@@ -44,7 +44,7 @@ var Bindings = []BindingGroup{
 		{"q / Ctrl+C", "quit (asks while a batch runs)"},
 	}},
 	{Title: "Repository", Bindings: []Binding{
-		{"Enter", "open in lazygit; tree: toggle family"},
+		{"Enter", "open in Git client; tree: toggle family"},
 		{"o", "launcher menu"},
 		{"y", "copy path, branch, remote or web URL"},
 	}},
@@ -65,7 +65,7 @@ var Bindings = []BindingGroup{
 		{"Enter / y", "delete the listed merged branches"},
 	}},
 	{Title: "Operations view", Right: true, Bindings: []Binding{
-		{"Enter", "open row in lazygit"},
+		{"Enter", "open row in Git client"},
 		{"c", "cancel batch / pending update"},
 		{"x", "retry failed operations"},
 		{"u", "continue the update"},

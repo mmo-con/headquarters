@@ -22,6 +22,7 @@ import (
 	"github.com/mmo-con/headquarters/internal/git"
 	"github.com/mmo-con/headquarters/internal/inventory"
 	"github.com/mmo-con/headquarters/internal/jobs"
+	"github.com/mmo-con/headquarters/internal/launcher"
 )
 
 func repo(name string, family domain.FamilyID, dirty bool) domain.Repository {
@@ -725,6 +726,19 @@ func TestFooterHintsFollowContext(t *testing.T) {
 	m.opSelected = 1
 	if h := ops(); strings.Contains(h, "cancel") || !strings.Contains(h, "x retry failed") || !strings.Contains(h, "t retry in terminal") {
 		t.Errorf("finished batch hints = %q", h)
+	}
+}
+
+func TestFooterHintsNameTheGitClient(t *testing.T) {
+	m := newModel(t)
+	// The name comes from the configuration, so the client need not exist.
+	m.app.GitClient = launcher.NewGitClient(config.GitClient{Command: "/opt/tools/tig", Enabled: true}, "")
+	if h := strings.Join(m.normalHints(), " "); !strings.Contains(h, "Enter tig") || strings.Contains(h, "lazygit") {
+		t.Errorf("main view hints = %q", h)
+	}
+	fetchBatch(t, m, "a")
+	if h := strings.Join(m.operationHints(), " "); !strings.Contains(h, "Enter tig") || strings.Contains(h, "lazygit") {
+		t.Errorf("operations view hints = %q", h)
 	}
 }
 

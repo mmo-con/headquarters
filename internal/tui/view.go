@@ -204,7 +204,7 @@ func (m *Model) normalHints() []string {
 		}
 		pairs = append(pairs, "Enter", action)
 	} else if m.current() != nil {
-		pairs = append(pairs, "Enter", "lazygit", "y", "copy")
+		pairs = append(pairs, "Enter", m.app.GitClient.Name(), "y", "copy")
 	}
 	if len(m.marks) > 0 {
 		pairs = append(pairs, "f", "fetch marked", "u", "update marked", "A", "clear marks")
@@ -221,7 +221,7 @@ func (m *Model) normalHints() []string {
 // operationHints lists the actions that apply to the batch and the selected
 // row of the operations view.
 func (m *Model) operationHints() []string {
-	pairs := []string{"j/k", "move", "Enter", "lazygit"}
+	pairs := []string{"j/k", "move", "Enter", m.app.GitClient.Name()}
 	if b := m.ops.Batch(); b != nil {
 		failed := false
 		for _, r := range b.Rows {

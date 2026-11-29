@@ -353,7 +353,7 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 			m.recompute()
 			return nil
 		}
-		return m.openLazygit(m.current())
+		return m.openGitClient(m.current())
 	case "l", "right":
 		if row := m.currentRow(); m.tree && row.count > 0 {
 			m.setExpanded(row.family, true)
@@ -594,7 +594,7 @@ func (m *Model) keyOperations(key string) tea.Cmd {
 		if b == nil || m.opSelected >= len(b.Rows) {
 			return nil
 		}
-		cmd := m.openLazygit(m.repo(b.Rows[m.opSelected].Job.RepositoryID))
+		cmd := m.openGitClient(m.repo(b.Rows[m.opSelected].Job.RepositoryID))
 		if cmd != nil {
 			m.visit = &visit{batch: b, row: m.opSelected}
 		}
@@ -726,7 +726,7 @@ func (m *Model) startFetch(targets []domain.Repository, hidden int) {
 	}
 }
 
-func (m *Model) openLazygit(r *domain.Repository) tea.Cmd {
+func (m *Model) openGitClient(r *domain.Repository) tea.Cmd {
 	if r == nil {
 		return nil
 	}
@@ -738,7 +738,7 @@ func (m *Model) openLazygit(r *domain.Repository) tea.Cmd {
 		m.setError(m.app.GitClient.Err.Error())
 		return nil
 	}
-	return m.handover(*r, "lazygit", m.app.GitClient.Command(r.Location.WorktreeRoot))
+	return m.handover(*r, m.app.GitClient.Name(), m.app.GitClient.Command(r.Location.WorktreeRoot))
 }
 
 func (m *Model) interactiveFetch(r domain.Repository) tea.Cmd {

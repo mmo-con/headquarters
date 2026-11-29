@@ -90,7 +90,7 @@ type updatePreview struct {
 	ret mode
 }
 
-// visit remembers which batch row was opened in lazygit.
+// visit remembers which batch row was opened in the Git client.
 type visit struct {
 	batch *app.Batch
 	row   int
