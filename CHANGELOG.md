@@ -16,6 +16,10 @@ not listed.
   `main` and `master`, that no worktree has checked out, without touching
   the worktree; the confirmation and the operations view list them per
   branch ([#24](https://github.com/mmo-con/headquarters/issues/24)).
+- The branch cleanup preview (`d`, `D`) shows for every branch whether its
+  upstream exists on the server or is gone, how the default branch contains
+  it (merged, by content after a squash or rebase merge, or not merged), and
+  the age of its last commit.
 
 ## [1.1.0] – 2026-11-29
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -1854,5 +1855,94 @@ func TestCopyReportsClipboardErrors(t *testing.T) {
 	copyEntry(m, 0)
 	if !m.messageErr || !strings.Contains(m.message, "no clipboard tool found (xclip, xsel)") {
 		t.Fatalf("message %q", m.message)
+	}
+}
+
+// cleanupModel opens the branch cleanup preview with rows that are already
+// read, in a terminal of the given size, at a fixed clock.
+func cleanupModel(t *testing.T, width, height int, rows ...app.CleanupCandidate) *Model {
+	t.Helper()
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: width, Height: height})
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	m.now = func() time.Time { return now }
+	r := cleanupFixtureRepo()
+	for i := range rows {
+		rows[i].Repository = r
+	}
+	m.cleanup = &cleanupPreview{read: []domain.Repository{r}, plans: [][]app.CleanupCandidate{rows}, done: []bool{true}}
+	m.mode, m.overlayIdx = modeCleanupPreview, 0
+	return m
+}
+
+func cleanupFixtureRepo() domain.Repository {
+	return domain.Repository{ID: "/r/loyalty", StoreID: "/r/loyalty/.git", Name: "loyalty", Availability: domain.Available}
+}
+
+// cleanupLine returns the line of the view that contains s.
+func cleanupLine(t *testing.T, m *Model, s string) string {
+	t.Helper()
+	v := ansi.Strip(m.View())
+	for _, l := range strings.Split(v, "\n") {
+		if strings.Contains(l, s) {
+			return l
+		}
+	}
+	t.Fatalf("no line with %q:\n%s", s, v)
+	return ""
+}
+
+func TestCleanupPreviewShowsServerMergeAndAge(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	m := cleanupModel(t, 120, 30,
+		app.CleanupCandidate{Branch: "feature/tier-badges", CommitID: "c1", RefDelete: true, Server: app.ServerGone,
+			Merge: app.MergedByContent, Upstream: "origin/feature/tier-badges", Default: "origin/main",
+			CommitTime: now.Add(-5 * 24 * time.Hour)},
+		app.CleanupCandidate{Branch: "chore/old-script", CommitID: "c2", Server: app.ServerNone,
+			Merge: app.MergedByAncestry, Default: "origin/main", CommitTime: now.AddDate(-2, 0, -1)},
+		app.CleanupCandidate{Branch: "release/2026.08", CommitID: "c3", Server: app.ServerExists, Merge: app.MergedByAncestry,
+			Upstream: "origin/release/2026.08", Default: "origin/main", CommitTime: now.Add(-90 * 24 * time.Hour),
+			Reason: "upstream origin/release/2026.08 still exists"},
+		app.CleanupCandidate{Branch: "feature/abandoned", CommitID: "c4", Server: app.ServerGone, Merge: app.NotMerged,
+			Upstream: "origin/feature/abandoned", Default: "origin/main", CommitTime: now.Add(-3 * time.Hour),
+			Reason: "upstream gone, changes not in origin/main"},
+		app.CleanupCandidate{Branch: "feature/old-git", CommitID: "c5", Server: app.ServerGone, Merge: app.MergeUnchecked,
+			Upstream: "origin/feature/old-git", Default: "origin/main", CommitTime: now.Add(-10 * time.Minute),
+			Reason: "upstream gone; squash check needs Git 2.38"},
+	)
+	if l := cleanupLine(t, m, "Server"); !regexp.MustCompile(`Server\s+Merge\s+Age`).MatchString(l) {
+		t.Fatalf("header = %q", l)
+	}
+	for branch, want := range map[string]string{
+		"feature/tier-badges": `delete .*feature/tier-badges\s+gone\s+by content\s+5 d`,
+		"chore/old-script":    `delete .*chore/old-script\s+none\s+merged\s+2 y`,
+		"release/2026.08":     `keep .*release/2026.08\s+exists\s+merged\s+3 mo\s+upstream`,
+		"feature/abandoned":   `keep .*feature/abandoned\s+gone\s+not merged\s+3 h\s+upstream gone`,
+		"feature/old-git":     `keep .*feature/old-git\s+gone\s+unchecked\s+10 min\s+upstream gone`,
+	} {
+		if l := cleanupLine(t, m, branch); !regexp.MustCompile(want).MatchString(l) {
+			t.Errorf("%s: %q does not match %s", branch, l, want)
+		}
+	}
+}
+
+func TestCleanupPreviewTruncatesTheReasonAfterTheColumns(t *testing.T) {
+	m := cleanupModel(t, 120, 30, app.CleanupCandidate{Branch: "feature/partner-api", CommitID: "c1",
+		Server: app.ServerExists, Merge: app.MergedByAncestry, Upstream: "origin/feature/partner-api",
+		Default: "origin/main", Reason: "has commits not pushed to origin/feature/partner-api"})
+	l := strings.TrimRight(cleanupLine(t, m, "feature/partner-api"), " │")
+	if !regexp.MustCompile(`exists\s+merged\s+.*has commits`).MatchString(l) || !strings.HasSuffix(l, "…") ||
+		strings.Contains(l, "origin/feature/partner-api") {
+		t.Fatalf("row = %q", l)
+	}
+}
+
+func TestCleanupPreviewLeavesOutColumnsWhenNarrow(t *testing.T) {
+	m := cleanupModel(t, 80, 30, app.CleanupCandidate{Branch: "release/2026.08", CommitID: "c1",
+		Server: app.ServerExists, Merge: app.MergedByAncestry, Upstream: "origin/release/2026.08",
+		Default: "origin/main", Reason: "upstream origin/release/2026.08 still exists"})
+	v := ansi.Strip(m.View())
+	if strings.Contains(v, "Server") || !regexp.MustCompile(`release/2026.08\s+upstream origin/rel`).MatchString(cleanupLine(t, m, "release/2026.08")) {
+		t.Fatalf("a narrow preview must show the reason without columns:\n%s", v)
 	}
 }

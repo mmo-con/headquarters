@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -126,25 +127,94 @@ func (m *Model) keyCleanupPreview(key string) tea.Cmd {
 	return nil
 }
 
+// Widths of the branch cleanup rows: the name and branch columns of rows
+// with server, merge, and age columns, and the width the reason keeps at
+// least to show them.
+const (
+	cleanupNameWidth   = 18
+	cleanupBranchWidth = 22
+	cleanupMinReason   = 12
+)
+
+// cleanupColumns reports whether the rows of the preview have room for the
+// server, merge, and age columns.
+func cleanupColumns(iw int) bool {
+	return iw >= runewidth.StringWidth(cleanupColumnsText("", "", "", "", "", ""))+cleanupMinReason
+}
+
+// cleanupColumnsText lays out a row with the server, merge, and age
+// columns, followed by the reason.
+func cleanupColumnsText(action, name, branch, server, merge, age string) string {
+	return fmt.Sprintf("%s%s %s  %-6s  %-10s  %-6s  ", runewidth.FillRight(action, 10),
+		runewidth.FillRight(runewidth.Truncate(name, cleanupNameWidth, "…"), cleanupNameWidth),
+		runewidth.FillRight(runewidth.Truncate(branch, cleanupBranchWidth, "…"), cleanupBranchWidth),
+		server, merge, age)
+}
+
+func cleanupServerLabel(s app.CleanupServer) string {
+	switch s {
+	case app.ServerExists:
+		return "exists"
+	case app.ServerGone:
+		return "gone"
+	}
+	return "none"
+}
+
+func cleanupMergeLabel(k app.CleanupMerge) string {
+	switch k {
+	case app.MergedByAncestry:
+		return "merged"
+	case app.MergedByContent:
+		return "by content"
+	case app.MergeUnchecked:
+		return "unchecked"
+	}
+	return "not merged"
+}
+
+// cleanupRowText is the text of a row of the preview: with the server,
+// merge, and age columns if columns is set and the row names a branch.
+func (m *Model) cleanupRowText(c app.CleanupCandidate, columns bool) string {
+	action := m.icons.failed + " delete"
+	if !c.Deletable() {
+		action = "– keep"
+	}
+	name, branch := domain.Printable(c.Repository.Name), domain.Printable(c.Branch)
+	if columns && c.Branch != "" {
+		age := ""
+		if !c.CommitTime.IsZero() {
+			age = commitAge(m.now(), c.CommitTime)
+		}
+		return strings.TrimRight(cleanupColumnsText(action, name, branch, cleanupServerLabel(c.Server),
+			cleanupMergeLabel(c.Merge), age)+c.Reason, " ")
+	}
+	name = runewidth.FillRight(runewidth.Truncate(name, 24, "…"), 24)
+	branch = runewidth.Truncate(branch, 32, "…")
+	action = runewidth.FillRight(action, 10)
+	if c.Deletable() {
+		return action + name + " " + branch
+	}
+	if branch != "" {
+		branch += "  "
+	}
+	return action + name + " " + branch + c.Reason
+}
+
 // viewCleanupPreview confirms deleting merged branches.
 func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 	t, p := m.theme, m.cleanup
+	columns := cleanupColumns(iw)
 	var list []string
 	deletable, repos := 0, map[domain.RepositoryID]bool{}
 	for i, c := range p.rows() {
-		name := runewidth.FillRight(runewidth.Truncate(domain.Printable(c.Repository.Name), 24, "…"), 24)
-		branch := runewidth.Truncate(domain.Printable(c.Branch), 32, "…")
-		text, style := fmt.Sprintf("%s delete  %s %s", m.icons.failed, name, branch), t.key
+		style := t.warn
 		if c.Deletable() {
 			deletable++
 			repos[c.Repository.ID] = true
-		} else {
-			if branch != "" {
-				branch += "  "
-			}
-			text, style = fmt.Sprintf("– keep    %s %s%s", name, branch, c.Reason), t.warn
+			style = t.key
 		}
-		list = append(list, m.selectable(text, i == m.overlayIdx, iw, style))
+		list = append(list, m.selectable(m.cleanupRowText(c, columns), i == m.overlayIdx, iw, style))
 	}
 	var head []string
 	switch {
@@ -173,6 +243,9 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 	}
 	if len(list) > 0 {
 		head = append(head, "")
+		if columns {
+			head = append(head, t.dim.Render(strings.TrimRight(cleanupColumnsText("", "", "", "Server", "Merge", "Age"), " ")))
+		}
 	}
 	return "Delete merged branches", append(head, window(list, m.overlayIdx, min(len(list), max(rows-len(head), 3)))...)
 }
