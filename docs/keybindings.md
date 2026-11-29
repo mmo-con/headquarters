@@ -173,22 +173,24 @@ changed.
 Branches that are merged or whose upstream is gone, but are kept, are listed
 with the reason:
 
-| Reason | Meaning |
-|---|---|
-| `checked out` | checked out in this or another worktree |
-| `pinned` | a pinned branch of `[branches]` or of any entry of the repository store |
-| `upstream gone, changes not in …` | merging it would still change the default branch, for example after a squash merge whose lines were changed again; check it in the Git client |
-| `upstream gone; squash check needs Git 2.38` | not merged by ancestry; detecting squash and rebase merges needs Git 2.38 |
-| `rebase in progress; finish it first`, `bisect in progress; finish it first` | upstream gone and deleted without `git branch -d`, while a rebase or bisect runs in a worktree of the repository; finish or abort it and press `d` again |
-| `has commits not pushed to …` | ahead of its upstream |
-| `upstream … still exists` | merged, but its upstream still exists on the server, for example `develop` or a release branch; it is deleted once its upstream is gone |
-| `… update <branch> first` | without upstream, merged into the default branch, but not yet into HEAD, which `git branch -d` requires; a safe update fixes it |
-| `no commits of its own` | without upstream and at the commit of the default branch, for example just created |
+| Reason | Row | Meaning |
+|---|---|---|
+| `checked out` | `checked out` | checked out in this or another worktree |
+| `pinned` | `pinned` | a pinned branch of `[branches]` or of any entry of the repository store |
+| `upstream gone, changes not in …` | `changes left` | merging it would still change the default branch, for example after a squash merge whose lines were changed again; check it in the Git client |
+| `upstream gone; squash check needs Git 2.38` | `needs Git 2.38` | not merged by ancestry; detecting squash and rebase merges needs Git 2.38 |
+| `rebase in progress; finish it first`, `bisect in progress; finish it first` | `rebase running`, `bisect running` | upstream gone and deleted without `git branch -d`, while a rebase or bisect runs in a worktree of the repository; finish or abort it and press `d` again |
+| `has commits not pushed to …` | `unpushed` | ahead of its upstream |
+| `upstream … still exists` | `on server` | merged, but its upstream still exists on the server, for example `develop` or a release branch; it is deleted once its upstream is gone |
+| `… update <branch> first` | `update first` | without upstream, merged into the default branch, but not yet into HEAD, which `git branch -d` requires; a safe update fixes it |
+| `no commits of its own` | `no own commits` | without upstream and at the commit of the default branch, for example just created |
 
 The default branch itself and branches that are not merged are not listed.
 
-Every branch row shows three columns before the reason, which is truncated
-to the width of the dialog; in a narrow terminal the columns are left out:
+Every branch row shows three columns and the short form of the reason from
+the column Row above; the detail block below shows the full reason. In a
+narrow terminal the columns are left out and the row shows the full reason,
+truncated to the width of the dialog:
 
 | Column | Values |
 |---|---|

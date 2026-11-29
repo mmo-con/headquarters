@@ -129,12 +129,12 @@ func (m *Model) keyCleanupPreview(key string) tea.Cmd {
 }
 
 // Widths of the branch cleanup rows: the name and branch columns of rows
-// with server, merge, and age columns, and the width the reason keeps at
-// least to show them.
+// with server, merge, and age columns, and the width of the longest short
+// reason that follows them.
 const (
 	cleanupNameWidth   = 18
 	cleanupBranchWidth = 22
-	cleanupMinReason   = 12
+	cleanupMinReason   = 14
 )
 
 // cleanupColumns reports whether the rows of the preview have room for the
@@ -174,8 +174,37 @@ func cleanupMergeLabel(k app.CleanupMerge) string {
 	return "not merged"
 }
 
+// cleanupKeepLabel is the short reason to keep a branch in a row with
+// columns; the detail block shows the full reason.
+func cleanupKeepLabel(k app.CleanupKeep) string {
+	switch k {
+	case app.KeepCheckedOut:
+		return "checked out"
+	case app.KeepPinned:
+		return "pinned"
+	case app.KeepUnchecked:
+		return "needs Git 2.38"
+	case app.KeepChangesLeft:
+		return "changes left"
+	case app.KeepRebase:
+		return "rebase running"
+	case app.KeepBisect:
+		return "bisect running"
+	case app.KeepUnpushed:
+		return "unpushed"
+	case app.KeepOnServer:
+		return "on server"
+	case app.KeepNoOwnCommits:
+		return "no own commits"
+	case app.KeepUpdateFirst:
+		return "update first"
+	}
+	return ""
+}
+
 // cleanupRowText is the text of a row of the preview: with the server,
-// merge, and age columns if columns is set and the row names a branch.
+// merge, and age columns and the short reason if columns is set and the
+// row names a branch, otherwise with the full reason.
 func (m *Model) cleanupRowText(c app.CleanupCandidate, columns bool) string {
 	action := m.icons.failed + " delete"
 	if !c.Deletable() {
@@ -188,7 +217,7 @@ func (m *Model) cleanupRowText(c app.CleanupCandidate, columns bool) string {
 			age = commitAge(m.now(), c.CommitTime)
 		}
 		return strings.TrimRight(cleanupColumnsText(action, name, branch, cleanupServerLabel(c.Server),
-			cleanupMergeLabel(c.Merge), age)+c.Reason, " ")
+			cleanupMergeLabel(c.Merge), age)+cleanupKeepLabel(c.Keep), " ")
 	}
 	name = runewidth.FillRight(runewidth.Truncate(name, 24, "…"), 24)
 	branch = runewidth.Truncate(branch, 32, "…")
@@ -245,7 +274,7 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 	if len(list) > 0 {
 		head = append(head, "")
 		if columns {
-			head = append(head, t.dim.Render(strings.TrimRight(cleanupColumnsText("", "", "", "Server", "Merge", "Age"), " ")))
+			head = append(head, t.dim.Render(strings.TrimRight(cleanupColumnsText("", "", "", "Server", "Merge", "Age")+"Reason", " ")))
 		}
 	}
 	// While there are rows, the list leaves room for the detail block, so
