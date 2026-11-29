@@ -281,8 +281,19 @@ func BranchUpdateJobs(client git.Interface, all []domain.Repository, eligible []
 					return nil, skip("already up to date")
 				}
 				err = client.FastForwardBranch(ctx, r.Location, b.Branch, tip.CommitID, tip.UpstreamID)
-				if errors.Is(err, git.ErrNotFastForward) {
+				switch {
+				case err == nil:
+					return nil, nil
+				case errors.Is(err, git.ErrNotFastForward):
 					return nil, skip("not a fast-forward of " + b.Upstream)
+				case ctx.Err() != nil:
+					return nil, err
+				}
+				// The compare-and-swap fails if another tool moved the
+				// branch after the recheck; Git reports that only in its
+				// message, so the branch is read again instead.
+				if now, rerr := client.ReadBranchTip(ctx, r.Location, b.Branch, b.UpstreamRef); rerr == nil && now.CommitID != tip.CommitID {
+					return nil, skip("branch moved since the update was planned; press u to try again")
 				}
 				return nil, err
 			},
