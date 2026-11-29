@@ -2,13 +2,36 @@
 
 version='@VERSION@'
 
+# Colors only for a terminal, or if CLICOLOR_FORCE asks for them; NO_COLOR
+# turns them off. The basic ANSI colors follow the terminal's theme.
+bold='' dim='' green='' yellow='' red='' reset=''
+if [ -z "${NO_COLOR:-}" ] && {
+    [ "${CLICOLOR_FORCE:-0}" != 0 ] || { [ -t 2 ] && [ "${TERM:-dumb}" != dumb ]; }
+}; then
+    esc=$(printf '\033')
+    bold="${esc}[1m" dim="${esc}[2m" green="${esc}[32m" yellow="${esc}[33m" red="${esc}[31m"
+    reset="${esc}[0m"
+fi
+
 say() {
     printf '%s\n' "$@" >&2
 }
 
+step() {
+    say "  $dim$*$reset"
+}
+
 die() {
-    printf 'headquarters installer: %s\n' "$*" >&2
+    say "${red}headquarters installer:$reset $*"
     exit 1
+}
+
+# tilde shows a path below HOME as ~/...
+tilde() {
+    case "$1" in
+        "${HOME:-/nonexistent}"/*) printf '~%s\n' "${1#"$HOME"}" ;;
+        *) printf '%s\n' "$1" ;;
+    esac
 }
 
 case "$version" in
@@ -30,7 +53,7 @@ esac
 # A shell translated by Rosetta reports x86_64 on Apple Silicon.
 if [ "$os/$arch" = darwin/amd64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = 1 ]; then
     arch=arm64
-    say 'Running under Rosetta; installing the arm64 build.'
+    rosetta=yes
 fi
 
 bindir=${HEADQUARTERS_BIN_DIR:-}
@@ -97,7 +120,9 @@ download() {
         wget_download "$1"
     fi || die "Could not download $1 from release $version."
 }
-say "Downloading headquarters $version for $os/$arch"
+say "Setting up headquarters $bold$version$reset for $os/$arch"
+if [ -n "${rosetta:-}" ]; then step 'Running under Rosetta; installing the arm64 build'; fi
+step "Downloading $archive"
 download "$archive"
 download checksums.txt
 
@@ -122,7 +147,7 @@ checksum=$(LC_ALL=C awk -v file="$archive" '
         die 'sha256sum or shasum is required.'
     fi
 ) || die "SHA-256 verification failed for $archive."
-say 'Verified SHA-256 checksum'
+step 'Verified SHA-256 checksum'
 
 tar -xOzf "$work/$archive" "$name/headquarters" > "$work/headquarters" &&
     [ -s "$work/headquarters" ] || die "Could not extract headquarters from $archive."
@@ -155,14 +180,18 @@ mv -f "$staged" "$dest" || die "Could not install headquarters in $bindir."
 staged=
 
 if [ -z "$existing" ]; then
-    say "Installed headquarters $version to $dest"
+    result="headquarters $version installed"
 elif [ -z "$previous" ]; then
-    say "Replaced $dest (unknown version) with headquarters $version"
+    result="headquarters $version installed, replacing an unknown version"
 elif [ "$previous" = "$version" ]; then
-    say "Reinstalled headquarters $version in $dest"
+    result="headquarters $version reinstalled"
 else
-    say "Updated headquarters $previous -> $version in $dest"
+    result="headquarters updated from $previous to $version"
 fi
+say '' "$green$result$reset" '' \
+    "  ${dim}Version:$reset  $version" \
+    "  ${dim}Location:$reset $(tilde "$dest")"
+
 # The shell finds the new binary if the first headquarters on PATH is in
 # the target directory, possibly through a symbolic link.
 found=$(command -v headquarters 2>/dev/null) || found=
@@ -173,35 +202,41 @@ esac
 if [ -n "$found_dir" ] && [ "$found_dir" = "$(cd "$bindir" && pwd -P)" ]; then
     run=headquarters
 else
-    run=$dest
+    case "$dest" in
+        *[[:space:]]*) run="\"$dest\"" ;;
+        *) run=$(tilde "$dest") ;;
+    esac
     if [ -n "$found" ]; then
-        say "Warning: $found comes first on PATH and runs instead of $dest."
+        say '' "${yellow}Warning:$reset $(tilde "$found") comes first on PATH and runs instead of $(tilde "$dest")."
     fi
-    # Show directories below HOME as $HOME/... in the hint.
+    # Write directories below HOME as $HOME/... in the line to add.
     shown=$bindir
     case "$bindir" in
         "${HOME:-/nonexistent}"/*) shown=\$HOME${bindir#"$HOME"} ;;
     esac
+    line="export PATH=\"$shown:\$PATH\""
     case ":$PATH:" in
         *":$bindir:"*) ;;
         *)
             case "${SHELL:-}" in
                 */bash|bash) if [ "$os" = darwin ]; then file=.bash_profile; else file=.bashrc; fi ;;
                 */zsh|zsh) file=.zshrc ;;
-                */fish|fish) file= ;;
-                *) file=unknown ;;
+                *) file= ;;
             esac
-            if [ -z "$file" ]; then
-                say "$bindir is not on PATH. Add it in fish:" "  fish_add_path \"$shown\""
-            elif [ "$file" = unknown ]; then
-                say "$bindir is not on PATH. Add this line to your shell's startup file:" \
-                    "  export PATH=\"$shown:\$PATH\""
-            else
-                say "$bindir is not on PATH. Add this line to ~/$file:" \
-                    "  export PATH=\"$shown:\$PATH\""
-            fi
+            case "${SHELL:-}" in
+                */fish|fish)
+                    intro='Add it in fish:'
+                    line="fish_add_path \"$shown\"" ;;
+                *)
+                    if [ -n "$file" ]; then
+                        intro="Add this line to ~/$file:"
+                    else
+                        intro="Add this line to your shell's startup file:"
+                    fi ;;
+            esac
+            say '' "$(tilde "$bindir") is not on PATH. $intro" '' "    $bold$line$reset"
             ;;
     esac
 fi
-say "Next, run '$run --check' and see the configuration guide:" \
-    "  https://github.com/mmo-con/headquarters/blob/$version/docs/configuration.md"
+say '' "Next: Run $bold$run --check$reset to check your setup." \
+    "      ${dim}Configuration: https://github.com/mmo-con/headquarters/blob/$version/docs/configuration.md$reset"

@@ -139,7 +139,9 @@ independent signature. Under Rosetta on Apple Silicon, it installs the native
 arm64 build. Before replacing an existing binary, it checks that the new one
 runs, and it reports the previous and the new version. If the directory is
 not on `PATH`, it shows the line to add for your shell; if another
-`headquarters` comes first on `PATH`, it warns. If the selected release does
+`headquarters` comes first on `PATH`, it warns. In a terminal, it uses the
+terminal's basic colors; `NO_COLOR` turns them off, and `CLICOLOR_FORCE=1`
+keeps them when the output is not a terminal. If the selected release does
 not include `install.sh`, use [manual installation](#manual-installation).
 
 ### Manual installation
