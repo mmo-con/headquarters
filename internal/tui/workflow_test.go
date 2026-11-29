@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -813,5 +814,71 @@ func TestCleanupPreviewHintsAtMissingFetch(t *testing.T) {
 	pump(t, m)
 	if v := ansi.Strip(m.View()); strings.Contains(v, "not fetched since start") {
 		t.Fatalf("no hint after a fetch:\n%s", v)
+	}
+}
+
+// TestUpdateFastForwardsPinnedBranchesWithRealRepositories checks that the
+// update confirmation lists a pinned branch that is not checked out, and
+// that the confirmed update fast-forwards it in the same batch although the
+// worktree has local changes.
+func TestUpdateFastForwardsPinnedBranchesWithRealRepositories(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		t.Run(fmt.Sprintf("branches enabled %v", enabled), func(t *testing.T) {
+			tu.IsolateGit(t)
+			base := tu.Canonical(t, t.TempDir())
+			origin := tu.InitRepo(t, filepath.Join(base, "origin"))
+			tu.Git(t, base, "clone", "-q", origin, "clone")
+			clone := filepath.Join(base, "clone")
+			tu.Git(t, clone, "switch", "-q", "-c", "feature")
+			tu.Commit(t, origin, "new.txt", "new\n", "upstream change")
+			tu.Git(t, clone, "fetch", "-q")
+			tu.Commit(t, origin, "newer.txt", "newer\n", "upstream change after the fetch")
+			tu.WriteFile(t, filepath.Join(clone, "README"), "local edit\n")
+			before := tu.Git(t, clone, "rev-parse", "main")
+
+			cfg := config.Default()
+			cfg.Branches.Enabled = enabled
+			cfg.Repositories = []config.Repository{{Path: clone, Enabled: true}}
+			a := app.New("", cfg, git.New("git"))
+			t.Cleanup(a.Close)
+			m := New(a)
+			m.Update(tea.WindowSizeMsg{Width: 140, Height: 30})
+			m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
+			pump(t, m)
+
+			keys(m, "U")
+			v := ansi.Strip(m.View())
+			if listed := strings.Contains(v, "main") && strings.Contains(v, "↓1"); listed != enabled {
+				t.Fatalf("pinned branch listed = %v:\n%s", listed, v)
+			}
+			if enabled && !strings.Contains(v, "Pinned branches that are not checked out") {
+				t.Fatalf("the confirmation must explain the branch rows:\n%s", v)
+			}
+			keys(m, "y")
+			pump(t, m)
+			if !enabled {
+				b := m.ops.Batch()
+				if len(b.Rows) != 1 || b.Rows[0].Branch != "" || tu.Git(t, clone, "rev-parse", "main") != before {
+					t.Fatalf("without branch state, only the blocked repository is listed: %+v", b.Rows)
+				}
+				return
+			}
+			b := m.ops.Batch()
+			if b.Op != domain.OperationUpdate || len(b.Rows) != 2 {
+				t.Fatalf("batch = %s %+v", b.Op, b.Rows)
+			}
+			if got, want := tu.Git(t, clone, "rev-parse", "main"), tu.Git(t, origin, "rev-parse", "main"); got != want {
+				t.Fatalf("main = %s, want the fetched %s", got, want)
+			}
+			if head := tu.Git(t, clone, "symbolic-ref", "--short", "HEAD"); head != "feature" {
+				t.Fatalf("HEAD = %s", head)
+			}
+			if !strings.Contains(ansi.Strip(m.View()), "main") {
+				t.Fatalf("the operations view must name the branch:\n%s", ansi.Strip(m.View()))
+			}
+			if len(m.repo(m.repos[0].ID).Branches.Value) != 0 {
+				t.Fatalf("after the update main needs no attention: %+v", m.repo(m.repos[0].ID).Branches.Value)
+			}
+		})
 	}
 }

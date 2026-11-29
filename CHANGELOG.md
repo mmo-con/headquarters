@@ -10,6 +10,13 @@ not listed.
 
 ## [Unreleased]
 
+### Added
+
+- The safe update (`u`, `U`) also fast-forwards pinned branches, by default
+  `main` and `master`, that no worktree has checked out, without touching
+  the worktree; the confirmation and the operations view list them per
+  branch ([#24](https://github.com/mmo-con/headquarters/issues/24)).
+
 ## [1.1.0] – 2026-11-29
 
 ### Added

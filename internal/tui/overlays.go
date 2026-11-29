@@ -325,6 +325,12 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 		head = append(head, t.dim.Render("Fetching first; the update starts when the fetch is finished."))
 	}
 
+	// A cleanup lists a branch in every row, an update in the rows of pinned
+	// branches that are not checked out.
+	branchColumn := b.Op == domain.OperationCleanup
+	for _, row := range b.Rows {
+		branchColumn = branchColumn || row.Branch != ""
+	}
 	var list []string
 	// group holds for every line the index of its group title; the blank
 	// line before a title belongs to the title.
@@ -360,7 +366,7 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 				name = r.Name
 			}
 			text := fmt.Sprintf(" %s %s", icon, runewidth.FillRight(runewidth.Truncate(domain.Printable(name), 24, "…"), 24))
-			if b.Op == domain.OperationCleanup {
+			if branchColumn {
 				text += " " + runewidth.FillRight(runewidth.Truncate(domain.Printable(row.Branch), 24, "…"), 24)
 			}
 			if row.Result.Status.Final() && row.Result.Error != nil {
@@ -497,12 +503,26 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 		list = append(list, m.selectable(text, idx == m.overlayIdx, iw, style))
 		idx++
 	}
+	for _, b := range p.branches {
+		name := ansi.Truncate(domain.Printable(b.Repository.Name), 24, "…")
+		branch := ansi.Truncate(domain.Printable(b.Branch), 24, "…")
+		text := fmt.Sprintf("%s behind   %-24s %s %s%d", m.icons.behind, name, branch, m.icons.behind, b.Behind)
+		style := t.behind
+		if !b.Eligible() {
+			text, style = fmt.Sprintf("– keep     %-24s %s  %s", name, branch, b.Reason), t.warn
+		}
+		list = append(list, m.selectable(text, idx == m.overlayIdx, iw, style))
+		idx++
+	}
 	n := len(p.ok) + len(p.skip)
 	head := []string{
 		t.bold.Render(fmt.Sprintf("Fetch and update %d repositories?", n)),
 		t.dim.Render("Fetches first, then fast-forwards branches that can be updated safely."),
 		t.dim.Render("No merge commits, rebases, or stashes; local changes stay untouched."),
 		t.dim.Render("Repositories that cannot be updated are listed with the reason."),
+	}
+	if len(p.branches) > 0 {
+		head = append(head, t.dim.Render("Pinned branches that are not checked out are fast-forwarded as well."))
 	}
 	if p.hidden > 0 {
 		head = append(head, t.warn.Render(m.hiddenMarksNotice(p.hidden)))

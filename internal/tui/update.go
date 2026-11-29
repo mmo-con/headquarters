@@ -229,6 +229,7 @@ func (m *Model) openUpdatePreview(targets []domain.Repository, hidden int, ret m
 		p.targets = append(p.targets, r.ID)
 	}
 	p.ok, p.skip = m.ops.Plan(targets)
+	p.branches = m.ops.PlanBranches(m.repos, targets)
 	m.preview = p
 	m.mode, m.overlayIdx = modeUpdatePreview, 0
 }
@@ -625,7 +626,7 @@ func (m *Model) keyOperations(key string) tea.Cmd {
 }
 
 func (m *Model) keyUpdatePreview(key string) tea.Cmd {
-	if m.moveOverlay(key, len(m.preview.ok)+len(m.preview.skip)) {
+	if m.moveOverlay(key, len(m.preview.ok)+len(m.preview.skip)+len(m.preview.branches)) {
 		return nil
 	}
 	switch key {

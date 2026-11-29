@@ -74,7 +74,9 @@ shortcuts.
   that can be updated safely, without merge commits, rebases, or stashes, and
   lists every skipped repository with the reason. The operations view then
   serves as a worklist: open blocked repositories in the Git client, see
-  which blockers are resolved, and continue.
+  which blockers are resolved, and continue. Pinned branches such as `main`
+  are fast-forwarded too while another branch is checked out, also with
+  local changes in the worktree.
 - Delete merged local branches across repositories after a preview: only
   branches whose changes are all in the default branch, also after squash
   and rebase merges, and that no longer exist on the server; every kept

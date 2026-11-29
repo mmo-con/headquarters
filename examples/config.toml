@@ -64,7 +64,8 @@ fetch_timeout = "120s"
 fetch_prune = true
 untracked = "normal"
 
-# Local branches other than the checked-out one that need attention.
+# Local branches other than the checked-out one that need attention. The
+# safe update also fast-forwards pinned branches that are not checked out.
 [branches]
 enabled = true
 pinned = ["main", "master"]
