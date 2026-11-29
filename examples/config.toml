@@ -85,6 +85,10 @@ detail_commits = 3
 # the counts.
 incoming_commits = 10
 
+# Outgoing commits, which the upstream lacks, listed for a branch that is
+# ahead (0-50); 0 lists none.
+outgoing_commits = 10
+
 # Colors: ANSI names (green, bright-blue, gray, …), numbers 0-255, or #rrggbb.
 # Unset keys keep their defaults. NO_COLOR disables all colors.
 # preset selects a built-in scheme: default, high-contrast, low-color,

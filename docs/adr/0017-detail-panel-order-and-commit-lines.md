@@ -1,6 +1,6 @@
 # ADR 0017: Detail panel order and commit lines
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0025](0025-showing-outgoing-commits.md)
 
 ## Context
 
@@ -27,6 +27,8 @@ The detail panel has these sections, each only when it has content:
    the warning color, because it needs attention.
 2. **Error**.
 3. **Incoming commits**, as defined in ADR 0015.
+   ([ADR 0025](0025-showing-outgoing-commits.md) adds the outgoing commits
+   after them.)
 4. **Recent commits**, or the last commit.
 5. **Other branches**.
 6. **Repository**: path, family, workspace, and source as in ADR 0013,
@@ -35,7 +37,8 @@ The detail panel has these sections, each only when it has content:
 
 When the panel is small, lines are dropped as before: older recent commits,
 then incoming commits down to the newest, then blank lines, then other
-branches and section titles.
+branches and section titles. ([ADR 0025](0025-showing-outgoing-commits.md)
+drops outgoing commits after the older recent commits.)
 
 Recent and incoming commits use the same line in the detail panel, the
 update confirmation, and the operations view: short ID, age as in the
