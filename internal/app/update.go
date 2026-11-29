@@ -2,7 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -145,4 +148,142 @@ func changedSincePreview(preview, fresh domain.Repository) string {
 		return "upstream moved"
 	}
 	return ""
+}
+
+// BranchUpdate is a pinned branch that is not checked out, as planned for a
+// safe update: fast-forwarded, or listed with the reason it is kept.
+type BranchUpdate struct {
+	// Repository is the entry that reads the store.
+	Repository domain.Repository
+	Branch     string
+	// CommitID and UpstreamRef are the state the update was planned with.
+	CommitID    string
+	Upstream    string
+	UpstreamRef string
+	Behind      int
+	Reason      string
+}
+
+// Eligible reports whether the branch is fast-forwarded.
+func (b BranchUpdate) Eligible() bool { return b.Reason == "" }
+
+// PlanBranches lists the pinned branches of the stores of targets that are
+// behind their upstream or cannot follow it, from the inspected state. A
+// branch checked out in any worktree is left to the update of its row, and
+// an up-to-date branch is not listed.
+func PlanBranches(all, targets []domain.Repository, storeBusy func(domain.StoreID) bool) []BranchUpdate {
+	pinned := map[domain.StoreID][]string{}
+	for _, r := range all {
+		for _, name := range r.BranchPolicy.Pinned {
+			if !slices.Contains(pinned[r.StoreID], name) {
+				pinned[r.StoreID] = append(pinned[r.StoreID], name)
+			}
+		}
+	}
+	var out []BranchUpdate
+	seen := map[domain.StoreID]bool{}
+	for _, r := range targets {
+		if !r.IsAvailable() || r.StoreID == "" || seen[r.StoreID] {
+			continue
+		}
+		seen[r.StoreID] = true
+		// Every entry reports the branches that no worktree has checked
+		// out; a branch that one entry filters is reported by another one
+		// that pins it.
+		op := domain.NoOperation
+		var branches []domain.BranchState
+		for _, e := range all {
+			if e.StoreID != r.StoreID || !e.IsAvailable() {
+				continue
+			}
+			if e.Operation.Valid && (e.Operation.Value == domain.Rebasing || e.Operation.Value == domain.Bisecting) {
+				op = e.Operation.Value
+			}
+			if !e.Branches.Valid {
+				continue
+			}
+			for _, b := range e.Branches.Value {
+				if !b.Missing && slices.Contains(pinned[r.StoreID], b.Name) &&
+					!slices.ContainsFunc(branches, func(o domain.BranchState) bool { return o.Name == b.Name }) {
+					branches = append(branches, b)
+				}
+			}
+		}
+		busy := storeBusy(r.StoreID)
+		for _, b := range branches {
+			u := BranchUpdate{Repository: r, Branch: b.Name, CommitID: b.CommitID, Upstream: b.Upstream,
+				UpstreamRef: b.UpstreamRef, Behind: b.Behind}
+			switch {
+			case b.Upstream == "":
+				u.Reason = "no upstream"
+			case b.Gone:
+				u.Reason = "upstream " + b.Upstream + " gone"
+			case !strings.HasPrefix(b.UpstreamRef, "refs/remotes/"):
+				u.Reason = "upstream " + b.Upstream + " is not a remote-tracking branch"
+			case b.Ahead > 0 && b.Behind > 0:
+				u.Reason = "diverged from " + b.Upstream
+			case b.Ahead > 0:
+				u.Reason = "has commits not pushed to " + b.Upstream
+			case b.Behind == 0:
+				continue
+			case op != domain.NoOperation:
+				u.Reason = operationName(op) + " in progress; finish it first"
+			case busy:
+				u.Reason = "another operation or Git client session is active"
+			}
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// BranchUpdateJobs creates one fast-forward job per eligible branch. Each
+// job reads the branch again while holding the store lock and skips it if
+// it is checked out, used by a rebase or bisect, or differs from the plan.
+func BranchUpdateJobs(client git.Interface, all []domain.Repository, eligible []BranchUpdate, timeout time.Duration) []jobs.Job {
+	var out []jobs.Job
+	for _, b := range eligible {
+		r := b.Repository
+		out = append(out, jobs.Job{
+			Kind:         jobs.KindUpdate,
+			Operation:    domain.OperationUpdate,
+			RepositoryID: r.ID,
+			Repositories: StoreMembers(all, map[domain.StoreID]bool{r.StoreID: true}),
+			StoreID:      r.StoreID,
+			Mutating:     true,
+			Timeout:      timeout,
+			Run: func(ctx context.Context) (any, error) {
+				tip, err := client.ReadBranchTip(ctx, r.Location, b.Branch)
+				if err != nil {
+					return nil, fmt.Errorf("recheck failed: %w", err)
+				}
+				skip := func(reason string) error { return &jobs.SkipError{Reason: "update skipped: " + reason} }
+				switch {
+				case tip.CommitID == "":
+					return nil, skip("branch no longer exists")
+				case tip.Worktree != "":
+					return nil, skip("checked out in " + tip.Worktree)
+				case tip.InProgress != domain.NoOperation:
+					// While a rebase or bisect runs, the worktree's HEAD is
+					// detached, so a branch can be in use without being
+					// checked out.
+					return nil, skip(operationName(tip.InProgress) + " in progress; finish it first")
+				case tip.CommitID != b.CommitID:
+					return nil, skip("branch moved since the update was planned; press u to try again")
+				case tip.Upstream != b.UpstreamRef:
+					return nil, skip("upstream changed since the update was planned; press u to try again")
+				case tip.UpstreamID == "":
+					return nil, skip("upstream " + b.Upstream + " gone")
+				case tip.UpstreamID == tip.CommitID:
+					return nil, skip("already up to date")
+				}
+				err = client.FastForwardBranch(ctx, r.Location, b.Branch, tip.CommitID, tip.UpstreamID)
+				if errors.Is(err, git.ErrNotFastForward) {
+					return nil, skip("not a fast-forward of " + b.Upstream)
+				}
+				return nil, err
+			},
+		})
+	}
+	return out
 }

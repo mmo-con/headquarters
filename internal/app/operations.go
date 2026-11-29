@@ -29,7 +29,9 @@ type BatchRow struct {
 	// Incoming is the range an update row was planned with, read after the
 	// fetch; it stays fixed when the fast-forward moves HEAD.
 	Incoming IncomingRange
-	// Branch is the branch a cleanup row deletes or skips.
+	// Branch is the branch a cleanup row deletes or skips, or the pinned
+	// branch an update row fast-forwards or skips; it is empty for the row of
+	// a repository.
 	Branch string
 }
 
@@ -178,6 +180,13 @@ func (o *Operations) Plan(targets []domain.Repository) (eligible, skipped []Upda
 	return PlanUpdate(targets, o.StoreBusy)
 }
 
+// PlanBranches lists the pinned branches of the stores of targets that the
+// update fast-forwards or keeps, with their current state; repos is the
+// current list of entries.
+func (o *Operations) PlanBranches(repos, targets []domain.Repository) []BranchUpdate {
+	return PlanBranches(repos, targets, o.StoreBusy)
+}
+
 // Fetch starts a fetch of targets. It reports whether a batch started.
 func (o *Operations) Fetch(repos, targets []domain.Repository) (Notice, bool) {
 	if o.Running() {
@@ -248,8 +257,9 @@ func (o *Operations) Handle(ev jobs.Event) (reinspect []domain.RepositoryID, sum
 	if !res.Status.Final() {
 		return nil, Notice{}
 	}
-	// A branch deletion does not describe the state of the repository.
-	if b.Op != domain.OperationCleanup {
+	// A branch deletion or the update of a branch that is not checked out
+	// does not describe the state of the repository.
+	if b.Op != domain.OperationCleanup && b.Rows[ev.JobID].Branch == "" {
 		for _, id := range ev.Repositories {
 			o.last[id] = res
 		}
@@ -333,13 +343,11 @@ func (o *Operations) Retry() (Notice, bool) {
 		return Notice{}, false
 	}
 	var js []jobs.Job
-	var branches []string
-	planned := map[domain.RepositoryID]IncomingRange{}
+	var rows []BatchRow
 	for _, r := range o.batch.Rows {
 		if r.Result.Status == domain.StatusFailed || r.Result.Status == domain.StatusCancelled {
 			js = append(js, r.Job)
-			branches = append(branches, r.Branch)
-			planned[r.Job.RepositoryID] = r.Incoming
+			rows = append(rows, r)
 		}
 	}
 	if len(js) == 0 {
@@ -347,8 +355,8 @@ func (o *Operations) Retry() (Notice, bool) {
 	}
 	n := o.start(o.batch.Op, js, nil)
 	for i := range o.batch.Rows {
-		o.batch.Rows[i].Incoming = planned[o.batch.Rows[i].Job.RepositoryID]
-		o.batch.Rows[i].Branch = branches[i]
+		o.batch.Rows[i].Incoming = rows[i].Incoming
+		o.batch.Rows[i].Branch = rows[i].Branch
 	}
 	return n, true
 }
@@ -376,9 +384,10 @@ func (o *Operations) NotUpdated(repos []domain.Repository) ([]domain.Repository,
 	return targets, Notice{}
 }
 
-// runUpdate plans the update of the pending targets with their current state
-// and starts it. Fetch failures take precedence over every other reason,
-// because the state of these repositories is not fresh.
+// runUpdate plans the update of the pending targets and of their pinned
+// branches with their current state and starts it. Fetch failures take
+// precedence over every other reason, because the state of these
+// repositories is not fresh.
 func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.StoreID]string) (Notice, bool) {
 	targets := lookup(repos, o.update.targets)
 	o.update = nil
@@ -394,21 +403,44 @@ func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.Stor
 			blocked = append(blocked, c)
 		}
 	}
-	if len(eligible) == 0 && len(blocked) == 0 {
+	var branches, kept []BranchUpdate
+	for _, b := range o.PlanBranches(repos, targets) {
+		if reason, bad := failed[b.Repository.StoreID]; bad {
+			b.Reason = reason
+		}
+		if b.Eligible() {
+			branches = append(branches, b)
+		} else {
+			kept = append(kept, b)
+		}
+	}
+	if len(eligible) == 0 && len(blocked) == 0 && len(branches) == 0 && len(kept) == 0 {
 		return info("all %d repositories are up to date", len(targets)), false
 	}
-	js := UpdateJobs(o.app.Git, repos, eligible, o.app.Config.Git.FetchTimeout)
-	skipped := make([]skippedRow, len(blocked))
-	for i, c := range blocked {
-		skipped[i] = skippedRow{repo: c.Repository, reason: c.Verdict.String()}
+	timeout := o.app.Config.Git.FetchTimeout
+	js := append(UpdateJobs(o.app.Git, repos, eligible, timeout), BranchUpdateJobs(o.app.Git, repos, branches, timeout)...)
+	var skipped []skippedRow
+	for _, c := range blocked {
+		skipped = append(skipped, skippedRow{repo: c.Repository, reason: c.Verdict.String()})
+	}
+	for _, b := range kept {
+		skipped = append(skipped, skippedRow{repo: b.Repository, branch: b.Branch, reason: b.Reason})
 	}
 	n := o.start(domain.OperationUpdate, js, skipped)
+	if len(branches) > 0 {
+		n = info("update started for %d repositories and %d pinned branches", len(eligible), len(branches))
+	}
+	for i, b := range branches {
+		o.batch.Rows[len(eligible)+i].Branch = b.Branch
+	}
 	planned := map[domain.RepositoryID]IncomingRange{}
 	for _, c := range append(eligible, blocked...) {
 		planned[c.Repository.ID], _ = IncomingOf(&c.Repository)
 	}
 	for i := range o.batch.Rows {
-		o.batch.Rows[i].Incoming = planned[o.batch.Rows[i].Job.RepositoryID]
+		if o.batch.Rows[i].Branch == "" {
+			o.batch.Rows[i].Incoming = planned[o.batch.Rows[i].Job.RepositoryID]
+		}
 	}
 	return n, true
 }

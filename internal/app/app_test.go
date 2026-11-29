@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/mmo-con/headquarters/internal/domain"
 	"github.com/mmo-con/headquarters/internal/git"
 	"github.com/mmo-con/headquarters/internal/jobs"
+	tu "github.com/mmo-con/headquarters/internal/testutil"
 )
 
 func behindRepo() domain.Repository {
@@ -477,5 +479,231 @@ func TestBranchReportSanitizesNames(t *testing.T) {
 	b := branchReport(domain.BranchState{Name: "evil\x1b[2J", Upstream: "origin/\x07x", Behind: 1, CommitTime: time.Now()})
 	if b.Name != "evil�[2J" || b.Upstream == nil || b.Upstream.Name == nil || *b.Upstream.Name != "origin/�x" {
 		t.Errorf("name=%q upstream=%v", b.Name, b.Upstream)
+	}
+}
+
+// pinnedRepo returns an entry on feature whose pinned branch main is the
+// given reported branch.
+func pinnedRepo(branches ...domain.BranchState) domain.Repository {
+	r := behindRepo()
+	r.Head.Value.Branch = "feature"
+	r.BranchPolicy = domain.BranchPolicy{Enabled: true, Pinned: []string{"main", "master"}}
+	r.Branches = domain.KnownValue(branches)
+	return r
+}
+
+func behindMain() domain.BranchState {
+	return domain.BranchState{Name: "main", CommitID: "m1", Upstream: "origin/main",
+		UpstreamRef: "refs/remotes/origin/main", Behind: 2, Pinned: true}
+}
+
+func branchReasons(rows []BranchUpdate) map[string]string {
+	got := map[string]string{}
+	for _, b := range rows {
+		got[b.Branch] = b.Reason
+	}
+	return got
+}
+
+func notBusy(domain.StoreID) bool { return false }
+
+func TestPlanBranches(t *testing.T) {
+	tests := []struct {
+		name   string
+		mutate func(b *domain.BranchState)
+		want   string
+		listed bool
+	}{
+		{"behind", func(*domain.BranchState) {}, "", true},
+		{"no upstream", func(b *domain.BranchState) { *b = domain.BranchState{Name: "main", CommitID: "m1", Pinned: true} }, "no upstream", true},
+		{"gone", func(b *domain.BranchState) { b.Gone, b.Behind = true, 0 }, "upstream origin/main gone", true},
+		{"local upstream", func(b *domain.BranchState) { b.Upstream, b.UpstreamRef = "develop", "refs/heads/develop" },
+			"upstream develop is not a remote-tracking branch", true},
+		{"diverged", func(b *domain.BranchState) { b.Ahead = 1 }, "diverged from origin/main", true},
+		{"ahead", func(b *domain.BranchState) { b.Ahead, b.Behind = 1, 0 }, "has commits not pushed to origin/main", true},
+		{"up to date", func(b *domain.BranchState) { b.Behind = 0 }, "", false},
+		{"missing", func(b *domain.BranchState) { *b = domain.BranchState{Name: "main", Pinned: true, Missing: true} }, "", false},
+		{"not pinned", func(b *domain.BranchState) { b.Name, b.Pinned = "old", false }, "", false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			b := behindMain()
+			tc.mutate(&b)
+			r := pinnedRepo(b)
+			rows := PlanBranches([]domain.Repository{r}, []domain.Repository{r}, notBusy)
+			if !tc.listed {
+				if len(rows) != 0 {
+					t.Fatalf("rows = %+v", rows)
+				}
+				return
+			}
+			if len(rows) != 1 || rows[0].Branch != b.Name || rows[0].Reason != tc.want || rows[0].Repository.ID != r.ID {
+				t.Fatalf("rows = %+v", rows)
+			}
+			if tc.want == "" && (rows[0].CommitID != "m1" || rows[0].UpstreamRef != "refs/remotes/origin/main" || rows[0].Behind != 2) {
+				t.Fatalf("planned state = %+v", rows[0])
+			}
+		})
+	}
+}
+
+// TestPlanBranchesReadsEachStoreOnce checks that a store with several
+// entries is planned once, with the pinned branches of all its entries.
+func TestPlanBranchesReadsEachStoreOnce(t *testing.T) {
+	keep := behindMain()
+	keep.Name, keep.Pinned = "release", false
+	a := pinnedRepo(behindMain(), keep)
+	linked := pinnedRepo(behindMain())
+	linked.ID, linked.BranchPolicy.Pinned = "linked", []string{"release"}
+	rows := PlanBranches([]domain.Repository{a, linked}, []domain.Repository{linked, a}, notBusy)
+	got := branchReasons(rows)
+	if len(rows) != 2 || got["main"] != "" || got["release"] != "" || rows[0].Repository.ID != "linked" {
+		t.Fatalf("rows = %+v", rows)
+	}
+}
+
+func TestPlanBranchesKeepsBranchesOfUnusableStores(t *testing.T) {
+	rebasing := pinnedRepo(behindMain())
+	rebasing.Operation.Value = domain.Rebasing
+	if got := branchReasons(PlanBranches([]domain.Repository{rebasing}, []domain.Repository{rebasing}, notBusy)); got["main"] != "rebase in progress; finish it first" {
+		t.Fatalf("rebasing = %q", got["main"])
+	}
+	r := pinnedRepo(behindMain())
+	busy := func(domain.StoreID) bool { return true }
+	if got := branchReasons(PlanBranches([]domain.Repository{r}, []domain.Repository{r}, busy)); got["main"] != "another operation or Git client session is active" {
+		t.Fatalf("busy = %q", got["main"])
+	}
+	missing := pinnedRepo(behindMain())
+	missing.Availability = domain.Missing
+	disabled := pinnedRepo()
+	disabled.ID, disabled.StoreID, disabled.BranchPolicy.Enabled = "off", "off", false
+	disabled.Branches = domain.Known[[]domain.BranchState]{}
+	if rows := PlanBranches([]domain.Repository{missing, disabled}, []domain.Repository{missing, disabled}, notBusy); len(rows) != 0 {
+		t.Fatalf("rows = %+v", rows)
+	}
+}
+
+// branchUpdateFixture returns an entry on feature, with a dirty worktree,
+// whose pinned branch main is behind origin/main, planned for an update.
+func branchUpdateFixture(t *testing.T) (*git.Client, domain.Repository, BranchUpdate) {
+	t.Helper()
+	tu.IsolateGit(t)
+	dir := tu.Canonical(t, t.TempDir())
+	up := filepath.Join(dir, "up.git")
+	tu.Git(t, "", "init", "-q", "--bare", up)
+	clone := filepath.Join(dir, "clone")
+	tu.Git(t, "", "clone", "-q", up, clone)
+	tu.Commit(t, clone, "a", "a\n", "init")
+	tu.Git(t, clone, "push", "-q", "-u", "origin", "main")
+	tu.Git(t, clone, "switch", "-q", "-c", "feature")
+	other := filepath.Join(dir, "other")
+	tu.Git(t, "", "clone", "-q", up, other)
+	tu.Commit(t, other, "b", "b\n", "upstream change")
+	tu.Git(t, other, "push", "-q", "origin", "main")
+	tu.Git(t, clone, "fetch", "-q")
+	tu.WriteFile(t, filepath.Join(clone, "a"), "local change\n")
+
+	c := git.New("git")
+	v := c.Validate(context.Background(), clone)
+	r := domain.Repository{ID: domain.RepositoryID(clone), StoreID: domain.StoreID(v.Location.CommonDir), Name: "clone",
+		Availability: v.Availability, Location: v.Location,
+		BranchPolicy: domain.BranchPolicy{Enabled: true, Pinned: []string{"main"}}}
+	in, err := c.Inspect(context.Background(), r.Location, git.InspectOptions{Branches: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.ApplyInspection(1, in, nil, time.Now())
+	rows := PlanBranches([]domain.Repository{r}, []domain.Repository{r}, notBusy)
+	if len(rows) != 1 || !rows[0].Eligible() {
+		t.Fatalf("plan = %+v", rows)
+	}
+	return c, r, rows[0]
+}
+
+func runBranchUpdate(t *testing.T, c *git.Client, r domain.Repository, b BranchUpdate) domain.OperationResult {
+	t.Helper()
+	js := BranchUpdateJobs(c, []domain.Repository{r}, []BranchUpdate{b}, 5*time.Second)
+	if len(js) != 1 || !js[0].Mutating || js[0].StoreID != r.StoreID || js[0].Operation != domain.OperationUpdate {
+		t.Fatalf("jobs = %+v", js)
+	}
+	return runJobs(t, js)[0].Result
+}
+
+func TestBranchUpdateFastForwardsPinnedBranch(t *testing.T) {
+	c, r, b := branchUpdateFixture(t)
+	clone := r.Location.WorktreeRoot
+	before := tu.Git(t, clone, "status", "--porcelain=v2", "--branch")
+	if res := runBranchUpdate(t, c, r, b); res.Status != domain.StatusSucceeded {
+		t.Fatalf("result = %v %v", res.Status, res.Error)
+	}
+	if main, up := tu.Git(t, clone, "rev-parse", "main"), tu.Git(t, clone, "rev-parse", "origin/main"); main != up {
+		t.Fatalf("main = %s, want %s", main, up)
+	}
+	if after := tu.Git(t, clone, "status", "--porcelain=v2", "--branch"); after != before {
+		t.Fatalf("worktree changed:\n%s\n---\n%s", before, after)
+	}
+}
+
+func TestBranchUpdateSkipsBranchChangedSincePlanning(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(t *testing.T, clone string)
+		want   string
+	}{
+		{"checked out in a linked worktree", func(t *testing.T, clone string) {
+			tu.Git(t, clone, "worktree", "add", "-q", filepath.Join(filepath.Dir(clone), "wt"), "main")
+		}, "checked out in "},
+		{"rebase in progress", func(t *testing.T, clone string) {
+			tu.Git(t, clone, "stash", "-q")
+			tu.Commit(t, clone, "f", "f\n", "feature work")
+			if out, err := tu.TryGit(clone, "rebase", "-x", "false", "HEAD~1"); err == nil {
+				t.Fatalf("the rebase must stop: %s", out)
+			}
+		}, "rebase in progress; finish it first"},
+		{"moved", func(t *testing.T, clone string) {
+			tu.Git(t, clone, "commit", "-q", "--allow-empty", "-m", "x")
+			tu.Git(t, clone, "branch", "-f", "main", "HEAD")
+		}, "branch moved since the update was planned"},
+		{"ahead meanwhile", func(t *testing.T, clone string) {
+			wt := filepath.Join(filepath.Dir(clone), "wt")
+			tu.Git(t, clone, "worktree", "add", "-q", wt, "main")
+			tu.Commit(t, wt, "m", "m\n", "local main work")
+			tu.Git(t, clone, "worktree", "remove", wt)
+		}, "branch moved since the update was planned"},
+		{"upstream changed", func(t *testing.T, clone string) {
+			tu.Git(t, clone, "branch", "--set-upstream-to=feature", "main")
+		}, "upstream changed since the update was planned"},
+		{"deleted", func(t *testing.T, clone string) { tu.Git(t, clone, "branch", "-D", "main") }, "branch no longer exists"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c, r, b := branchUpdateFixture(t)
+			clone := r.Location.WorktreeRoot
+			tc.change(t, clone)
+			before, _ := tu.TryGit(clone, "rev-parse", "--verify", "-q", "refs/heads/main")
+			res := runBranchUpdate(t, c, r, b)
+			if res.Status != domain.StatusSkipped || res.Error == nil || !strings.Contains(res.Error.Error(), tc.want) {
+				t.Fatalf("result = %v %v", res.Status, res.Error)
+			}
+			if after, _ := tu.TryGit(clone, "rev-parse", "--verify", "-q", "refs/heads/main"); after != before {
+				t.Fatal("main must not move")
+			}
+		})
+	}
+}
+
+// TestBranchUpdateSkipsDivergedBranch checks that a branch that is not an
+// ancestor of its upstream is never moved, also if only the upstream was
+// rewritten since the plan.
+func TestBranchUpdateSkipsDivergedBranch(t *testing.T) {
+	c, r, b := branchUpdateFixture(t)
+	clone := r.Location.WorktreeRoot
+	tu.Git(t, clone, "update-ref", "refs/remotes/origin/main", tu.Git(t, clone, "commit-tree", "-m", "rewritten", "HEAD^{tree}"))
+	res := runBranchUpdate(t, c, r, b)
+	if res.Status != domain.StatusSkipped || res.Error == nil || !strings.Contains(res.Error.Error(), "not a fast-forward") {
+		t.Fatalf("result = %v %v", res.Status, res.Error)
+	}
+	if got := tu.Git(t, clone, "rev-parse", "main"); got != b.CommitID {
+		t.Fatal("main must not move")
 	}
 }
