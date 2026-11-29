@@ -3,7 +3,7 @@
 version='@VERSION@'
 
 say() {
-    printf '%s\n' "$*" >&2
+    printf '%s\n' "$@" >&2
 }
 
 die() {
@@ -97,6 +97,7 @@ download() {
         wget_download "$1"
     fi || die "Could not download $1 from release $version."
 }
+say "Downloading headquarters $version for $os/$arch"
 download "$archive"
 download checksums.txt
 
@@ -114,26 +115,47 @@ checksum=$(LC_ALL=C awk -v file="$archive" '
 (
     cd "$work" || exit 1
     if command -v sha256sum >/dev/null 2>&1; then
-        printf '%s  %s\n' "$checksum" "$archive" | sha256sum -c -
+        printf '%s  %s\n' "$checksum" "$archive" | sha256sum -c - >/dev/null 2>&1
     elif command -v shasum >/dev/null 2>&1; then
-        printf '%s  %s\n' "$checksum" "$archive" | shasum -a 256 -c -
+        printf '%s  %s\n' "$checksum" "$archive" | shasum -a 256 -c - >/dev/null 2>&1
     else
         die 'sha256sum or shasum is required.'
     fi
 ) || die "SHA-256 verification failed for $archive."
+say 'Verified SHA-256 checksum'
 
 tar -xOzf "$work/$archive" "$name/headquarters" > "$work/headquarters" &&
     [ -s "$work/headquarters" ] || die "Could not extract headquarters from $archive."
 
+dest=$bindir/headquarters
 mkdir -p "$bindir" || die "Could not create $bindir."
-[ ! -d "$bindir/headquarters" ] || die "$bindir/headquarters is a directory."
+[ ! -d "$dest" ] || die "$dest is a directory."
+# The previous version is empty if the existing file does not report one.
+existing=
+previous=
+if [ -e "$dest" ]; then
+    existing=yes
+    reported=$("$dest" --version 2>/dev/null </dev/null) || reported=
+    previous=${reported#headquarters }
+    case "$previous" in
+        "$reported"|*[!a-zA-Z0-9._-]*) previous= ;;
+    esac
+fi
 # Stage next to the destination so replacement is a rename on the same filesystem.
 staged=$(mktemp "$bindir/.headquarters.XXXXXXXX") || die "Could not stage the binary in $bindir."
 install -m 755 "$work/headquarters" "$staged" &&
-    mv -f "$staged" "$bindir/headquarters" || die "Could not install headquarters in $bindir."
+    mv -f "$staged" "$dest" || die "Could not install headquarters in $bindir."
 staged=
 
-printf 'Installed headquarters %s to %s/headquarters\n' "$version" "$bindir"
+if [ -z "$existing" ]; then
+    say "Installed headquarters $version to $dest"
+elif [ -z "$previous" ]; then
+    say "Replaced $dest (unknown version) with headquarters $version"
+elif [ "$previous" = "$version" ]; then
+    say "Reinstalled headquarters $version in $dest"
+else
+    say "Updated headquarters $previous -> $version in $dest"
+fi
 # Show directories below HOME as $HOME/... in the hint.
 shown=$bindir
 case "$bindir" in
@@ -141,6 +163,6 @@ case "$bindir" in
 esac
 case ":$PATH:" in
     *":$bindir:"*) ;;
-    *) printf '%s\n' "$bindir is not on PATH. Add it in your shell:" \
+    *) say "$bindir is not on PATH. Add it in your shell:" \
         "  export PATH=\"$shown:\$PATH\"" ;;
 esac
