@@ -121,6 +121,63 @@ func TestPlanCleanup(t *testing.T) {
 	}
 }
 
+func TestPlanCleanupReportsServerState(t *testing.T) {
+	rows := PlanCleanup(cleanupRepo(), cleanupState(
+		git.CleanupBranch{Name: "none", CommitID: "n", MergedDefault: true, MergedHead: true},
+		git.CleanupBranch{Name: "exists", CommitID: "e", Upstream: "origin/exists", MergedDefault: true, MergedHead: true},
+		git.CleanupBranch{Name: "gone", CommitID: "g", Upstream: "origin/gone", Gone: true, MergedDefault: true, MergedHead: true},
+	))
+	want := map[string]CleanupServer{"none": ServerNone, "exists": ServerExists, "gone": ServerGone}
+	for _, c := range rows {
+		if c.Server != want[c.Branch] {
+			t.Errorf("%s: server = %v, want %v", c.Branch, c.Server, want[c.Branch])
+		}
+	}
+	if len(rows) != len(want) {
+		t.Fatalf("rows = %+v", rows)
+	}
+}
+
+func TestPlanCleanupReportsMergeKind(t *testing.T) {
+	branches := []git.CleanupBranch{
+		{Name: "ancestry", CommitID: "a", MergedDefault: true, MergedHead: true},
+		{Name: "content", CommitID: "c", Upstream: "origin/content", Gone: true, Contained: true},
+		{Name: "unmerged", CommitID: "u", Upstream: "origin/unmerged", Gone: true},
+	}
+	want := map[string]CleanupMerge{"ancestry": MergedByAncestry, "content": MergedByContent, "unmerged": NotMerged}
+	got := map[string]CleanupMerge{}
+	for _, c := range PlanCleanup(cleanupRepo(), cleanupState(branches...)) {
+		got[c.Branch] = c.Merge
+	}
+	if len(got) != len(want) {
+		t.Fatalf("merge = %v", got)
+	}
+	for name, m := range want {
+		if got[name] != m {
+			t.Errorf("%s: merge = %v, want %v", name, got[name], m)
+		}
+	}
+
+	st := cleanupState(branches[2])
+	st.ContainmentChecked = false
+	if rows := PlanCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Merge != MergeUnchecked {
+		t.Fatalf("without the squash check: %+v", rows)
+	}
+}
+
+func TestPlanCleanupDescribesTheBranch(t *testing.T) {
+	at := time.Unix(1_700_000_000, 0)
+	rows := PlanCleanup(cleanupRepo(), cleanupState(git.CleanupBranch{Name: "a", CommitID: "c1",
+		Upstream: "origin/a", Gone: true, MergedDefault: true, MergedHead: true, CommitTime: at, Subject: "Add a"}))
+	if len(rows) != 1 {
+		t.Fatalf("rows = %+v", rows)
+	}
+	c := rows[0]
+	if c.Upstream != "origin/a" || c.Default != "origin/main" || !c.CommitTime.Equal(at) || c.Subject != "Add a" {
+		t.Fatalf("candidate = %+v", c)
+	}
+}
+
 func TestPlanCleanupWithoutContainmentCheck(t *testing.T) {
 	st := cleanupState(git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true})
 	st.ContainmentChecked = false

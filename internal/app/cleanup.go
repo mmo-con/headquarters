@@ -24,7 +24,44 @@ type CleanupCandidate struct {
 	// RefDelete deletes the branch with update-ref at CommitID instead of
 	// git branch -d, whose merge check would refuse it.
 	RefDelete bool
+	// Server, Merge, Upstream, CommitTime, and Subject describe the branch;
+	// they are zero for a repository row without Branch. Default is the
+	// short name of the default branch, such as origin/main, or "" if it is
+	// unknown.
+	Server     CleanupServer
+	Merge      CleanupMerge
+	Upstream   string
+	Default    string
+	CommitTime time.Time
+	Subject    string
 }
+
+// CleanupServer is the state of the upstream of a branch on the server, as
+// of the last fetch.
+type CleanupServer int
+
+const (
+	// ServerNone means the branch has no upstream.
+	ServerNone CleanupServer = iota
+	ServerExists
+	ServerGone
+)
+
+// CleanupMerge tells how the default branch contains a branch.
+type CleanupMerge int
+
+const (
+	// NotMerged means merging the branch would change the default branch.
+	NotMerged CleanupMerge = iota
+	// MergedByAncestry means the default branch reaches the branch.
+	MergedByAncestry
+	// MergedByContent means merging the branch would change nothing, for
+	// example after a squash or rebase merge.
+	MergedByContent
+	// MergeUnchecked means the content was not compared, which needs Git
+	// 2.38.
+	MergeUnchecked
+)
 
 // Deletable reports whether the branch is deleted.
 func (c CleanupCandidate) Deletable() bool { return c.Branch != "" && c.Reason == "" }
@@ -80,7 +117,9 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 		if b.Name == local || !(b.MergedDefault || (b.Upstream != "" && b.Gone)) {
 			continue
 		}
-		c := CleanupCandidate{Repository: r, Branch: b.Name, CommitID: b.CommitID}
+		c := CleanupCandidate{Repository: r, Branch: b.Name, CommitID: b.CommitID,
+			Server: cleanupServer(b), Merge: cleanupMerge(b, st.ContainmentChecked),
+			Upstream: b.Upstream, Default: def, CommitTime: b.CommitTime, Subject: b.Subject}
 		switch {
 		case b.Worktree == r.Location.WorktreeRoot:
 			c.Reason = "checked out"
@@ -121,6 +160,28 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 		}
 	}
 	return append(deletable, skipped...)
+}
+
+func cleanupServer(b git.CleanupBranch) CleanupServer {
+	switch {
+	case b.Upstream == "":
+		return ServerNone
+	case b.Gone:
+		return ServerGone
+	}
+	return ServerExists
+}
+
+func cleanupMerge(b git.CleanupBranch, containmentChecked bool) CleanupMerge {
+	switch {
+	case b.MergedDefault:
+		return MergedByAncestry
+	case !containmentChecked:
+		return MergeUnchecked
+	case b.Contained:
+		return MergedByContent
+	}
+	return NotMerged
 }
 
 // CleanupReadJob reads the branches of the store of r for the preview and
