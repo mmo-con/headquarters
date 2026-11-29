@@ -1905,38 +1905,50 @@ func TestCleanupPreviewShowsServerMergeAndAge(t *testing.T) {
 			Merge: app.MergedByAncestry, Default: "origin/main", CommitTime: now.AddDate(-2, 0, -1)},
 		app.CleanupCandidate{Branch: "release/2026.08", CommitID: "c3", Server: app.ServerExists, Merge: app.MergedByAncestry,
 			Upstream: "origin/release/2026.08", Default: "origin/main", CommitTime: now.Add(-90 * 24 * time.Hour),
-			Reason: "upstream origin/release/2026.08 still exists"},
+			Reason: "upstream origin/release/2026.08 still exists", Keep: app.KeepOnServer},
 		app.CleanupCandidate{Branch: "feature/abandoned", CommitID: "c4", Server: app.ServerGone, Merge: app.NotMerged,
 			Upstream: "origin/feature/abandoned", Default: "origin/main", CommitTime: now.Add(-3 * time.Hour),
-			Reason: "upstream gone, changes not in origin/main"},
+			Reason: "upstream gone, changes not in origin/main", Keep: app.KeepChangesLeft},
 		app.CleanupCandidate{Branch: "feature/old-git", CommitID: "c5", Server: app.ServerGone, Merge: app.MergeUnchecked,
 			Upstream: "origin/feature/old-git", Default: "origin/main", CommitTime: now.Add(-10 * time.Minute),
-			Reason: "upstream gone; squash check needs Git 2.38"},
+			Reason: "upstream gone; squash check needs Git 2.38", Keep: app.KeepUnchecked},
 	)
-	if l := cleanupLine(t, m, "Server"); !regexp.MustCompile(`Server\s+Merge\s+Age`).MatchString(l) {
+	if l := cleanupLine(t, m, "Server"); !regexp.MustCompile(`Server\s+Merge\s+Age\s+Reason`).MatchString(l) {
 		t.Fatalf("header = %q", l)
 	}
 	for branch, want := range map[string]string{
 		"feature/tier-badges": `delete .*feature/tier-badges\s+gone\s+by content\s+5 d`,
 		"chore/old-script":    `delete .*chore/old-script\s+none\s+merged\s+2 y`,
-		"release/2026.08":     `keep .*release/2026.08\s+exists\s+merged\s+3 mo\s+upstream`,
-		"feature/abandoned":   `keep .*feature/abandoned\s+gone\s+not merged\s+3 h\s+upstream gone`,
-		"feature/old-git":     `keep .*feature/old-git\s+gone\s+unchecked\s+10 min\s+upstream gone`,
+		"release/2026.08":     `keep .*release/2026.08\s+exists\s+merged\s+3 mo\s+on server$`,
+		"feature/abandoned":   `keep .*feature/abandoned\s+gone\s+not merged\s+3 h\s+changes left$`,
+		"feature/old-git":     `keep .*feature/old-git\s+gone\s+unchecked\s+10 min\s+needs Git 2.38$`,
 	} {
-		if l := cleanupLine(t, m, branch); !regexp.MustCompile(want).MatchString(l) {
+		if l := strings.TrimRight(cleanupLine(t, m, branch), " │"); !regexp.MustCompile(want).MatchString(l) {
 			t.Errorf("%s: %q does not match %s", branch, l, want)
 		}
 	}
 }
 
-func TestCleanupPreviewTruncatesTheReasonAfterTheColumns(t *testing.T) {
-	m := cleanupModel(t, 120, 30, app.CleanupCandidate{Branch: "feature/partner-api", CommitID: "c1",
-		Server: app.ServerExists, Merge: app.MergedByAncestry, Upstream: "origin/feature/partner-api",
-		Default: "origin/main", Reason: "has commits not pushed to origin/feature/partner-api"})
-	l := strings.TrimRight(cleanupLine(t, m, "feature/partner-api"), " │")
-	if !regexp.MustCompile(`exists\s+merged\s+.*has commits`).MatchString(l) || !strings.HasSuffix(l, "…") ||
-		strings.Contains(l, "origin/feature/partner-api") {
-		t.Fatalf("row = %q", l)
+func TestCleanupPreviewShowsTheShortReason(t *testing.T) {
+	labels := map[app.CleanupKeep]string{
+		app.KeepCheckedOut: "checked out", app.KeepPinned: "pinned", app.KeepUnchecked: "needs Git 2.38",
+		app.KeepChangesLeft: "changes left", app.KeepRebase: "rebase running", app.KeepBisect: "bisect running",
+		app.KeepUnpushed: "unpushed", app.KeepOnServer: "on server", app.KeepNoOwnCommits: "no own commits",
+		app.KeepUpdateFirst: "update first",
+	}
+	var rows []app.CleanupCandidate
+	for keep := range labels {
+		rows = append(rows, app.CleanupCandidate{Branch: fmt.Sprintf("branch-%d", keep),
+			CommitID: "c", Keep: keep, Server: app.ServerExists, Merge: app.MergedByAncestry,
+			Reason: "a full reason that is much too long to fit into the row of the preview"})
+	}
+	// The dialog is 100 columns wide, its narrowest width with columns.
+	m := cleanupModel(t, 104, 40, rows...)
+	for keep, label := range labels {
+		l := strings.TrimRight(cleanupLine(t, m, fmt.Sprintf(" branch-%d ", keep)), " │")
+		if !strings.HasSuffix(l, "  "+label) || strings.Contains(l, "full reason") {
+			t.Errorf("%v: row %q must end with %q", keep, l, label)
+		}
 	}
 }
 
@@ -1962,7 +1974,8 @@ func cleanupDetailRows() []app.CleanupCandidate {
 			Default: "origin/main", CommitTime: now.Add(-3 * time.Hour), Subject: "Add an import script"},
 		{Branch: "feature/partner-api", CommitID: "77e1a0b2", Server: app.ServerExists, Merge: app.MergedByAncestry,
 			Upstream: "origin/feature/partner-api", Default: "origin/main", CommitTime: now.Add(-24 * time.Hour),
-			Subject: "Document the partner API", Reason: "has commits not pushed to origin/feature/partner-api"},
+			Subject: "Document the partner API", Reason: "has commits not pushed to origin/feature/partner-api",
+			Keep: app.KeepUnpushed},
 	}
 }
 

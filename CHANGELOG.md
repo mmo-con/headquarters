@@ -19,7 +19,8 @@ not listed.
 - The branch cleanup preview (`d`, `D`) shows for every branch whether its
   upstream exists on the server or is gone, how the default branch contains
   it (merged, by content after a squash or rebase merge, or not merged), and
-  the age of its last commit. A detail block below the list describes the
+  the age of its last commit, and a kept branch with a short reason such as
+  `on server` or `unpushed`. A detail block below the list describes the
   selected row with the age of the last fetch, the last commit, and the
   deletion method or the full reason to keep it.
 

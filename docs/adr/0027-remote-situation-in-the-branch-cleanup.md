@@ -22,9 +22,13 @@ Every branch row of the preview shows three short columns under a header
 line: the server state of its upstream (`none`, `exists`, `gone`), how the
 default branch contains it (`merged`, `by content`, `not merged`, or
 `unchecked` without the squash check of Git 2.38), and the age of its last
-commit. The reason of a kept branch follows and is truncated to the
-width. If the dialog is too narrow, the columns and the header are left
-out and the reason stays.
+commit. A kept branch is followed by a short form of its reason, such as
+`on server` or `unpushed`, which fits the 100 columns of the dialog: the
+full reasons name branches and upstreams, so no width shows them reliably,
+and they mostly repeat what the columns already say. The short form is
+derived from the kind of the reason, not from its text. If the dialog is
+too narrow, the columns and the header are left out and the row shows the
+full reason, truncated to the width.
 
 Below the list, a detail block describes the selected row: for a branch,
 its upstream with the server state and the age of the last fetch of the
@@ -47,6 +51,7 @@ store, and moving the selection starts none.
   branch by cancelling, without opening the Git client.
 - The server state stays a statement about the last fetch; the detail
   block says so and shows its age, but the preview still does not fetch.
+- Each reason has a full and a short wording; the reference lists both.
 - The branch column is narrower than before, so long branch names are
   truncated earlier in the rows; the title of the detail block names the
   branch in full.
