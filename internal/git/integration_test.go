@@ -2,6 +2,7 @@ package git_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -913,4 +914,149 @@ func running(pid int) bool {
 		return stat[i+2] != 'Z'
 	}
 	return true
+}
+
+// pinnedBehindFixture returns a clone that has feature checked out while
+// main is behind origin/main, and a second clone that pushes to the server.
+func pinnedBehindFixture(t *testing.T) (clone, other string) {
+	t.Helper()
+	tu.IsolateGit(t)
+	dir := tu.Canonical(t, t.TempDir())
+	up := filepath.Join(dir, "up.git")
+	tu.Git(t, "", "init", "-q", "--bare", up)
+	clone = filepath.Join(dir, "clone")
+	tu.Git(t, "", "clone", "-q", up, clone)
+	tu.Commit(t, clone, "a", "a\n", "init")
+	tu.Git(t, clone, "push", "-q", "-u", "origin", "main")
+	tu.Git(t, clone, "switch", "-q", "-c", "feature")
+	other = filepath.Join(dir, "other")
+	tu.Git(t, "", "clone", "-q", up, other)
+	tu.Commit(t, other, "b", "b\n", "upstream change")
+	tu.Git(t, other, "push", "-q", "origin", "main")
+	tu.Git(t, clone, "fetch", "-q")
+	return clone, other
+}
+
+func TestReadBranchTip(t *testing.T) {
+	clone, _ := pinnedBehindFixture(t)
+	c := git.New("git")
+	loc := validate(t, c, clone)
+	ctx := context.Background()
+
+	tip, err := c.ReadBranchTip(ctx, loc, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := git.BranchTip{CommitID: tu.Git(t, clone, "rev-parse", "main"), Upstream: "refs/remotes/origin/main",
+		UpstreamID: tu.Git(t, clone, "rev-parse", "origin/main")}
+	if tip != want {
+		t.Fatalf("main = %+v, want %+v", tip, want)
+	}
+	if tip, err := c.ReadBranchTip(ctx, loc, "feature"); err != nil || tip.Worktree != clone || tip.Upstream != "" {
+		t.Fatalf("feature = %+v %v", tip, err)
+	}
+	if tip, err := c.ReadBranchTip(ctx, loc, "missing"); err != nil || tip != (git.BranchTip{}) {
+		t.Fatalf("missing = %+v %v", tip, err)
+	}
+	tu.Git(t, clone, "branch", "--track", "old", "origin/main")
+	tu.Git(t, clone, "update-ref", "-d", "refs/remotes/origin/main")
+	if tip, err := c.ReadBranchTip(ctx, loc, "old"); err != nil || tip.Upstream != "refs/remotes/origin/main" || tip.UpstreamID != "" {
+		t.Fatalf("gone upstream = %+v %v", tip, err)
+	}
+	tu.Git(t, clone, "branch", "--track", "local", "main")
+	if tip, err := c.ReadBranchTip(ctx, loc, "local"); err != nil || tip.Upstream != "refs/heads/main" || tip.UpstreamID != "" {
+		t.Fatalf("local upstream = %+v %v", tip, err)
+	}
+}
+
+func TestReadBranchTipReportsRebaseInLinkedWorktree(t *testing.T) {
+	clone, _ := pinnedBehindFixture(t)
+	c := git.New("git")
+	loc := validate(t, c, clone)
+	wt := filepath.Join(filepath.Dir(clone), "wt")
+	tu.Git(t, clone, "worktree", "add", "-q", "-b", "side", wt, "main")
+	tu.Commit(t, wt, "s", "s\n", "side one")
+	if out, err := tu.TryGit(wt, "rebase", "-x", "false", "HEAD~1"); err == nil {
+		t.Fatalf("the rebase must stop: %s", out)
+	}
+	tip, err := c.ReadBranchTip(context.Background(), loc, "main")
+	if err != nil || tip.InProgress != domain.Rebasing {
+		t.Fatalf("tip = %+v %v", tip, err)
+	}
+}
+
+func TestFastForwardBranchLeavesWorktreeAlone(t *testing.T) {
+	clone, _ := pinnedBehindFixture(t)
+	c := git.New("git")
+	loc := validate(t, c, clone)
+	tu.WriteFile(t, filepath.Join(clone, "a"), "changed\n")
+	tu.WriteFile(t, filepath.Join(clone, "staged"), "s\n")
+	tu.Git(t, clone, "add", "staged")
+	before := tu.Git(t, clone, "status", "--porcelain=v2", "--branch")
+	from, to := tu.Git(t, clone, "rev-parse", "main"), tu.Git(t, clone, "rev-parse", "origin/main")
+
+	if err := c.FastForwardBranch(context.Background(), loc, "main", from, to); err != nil {
+		t.Fatal(err)
+	}
+	if got := tu.Git(t, clone, "rev-parse", "main"); got != to {
+		t.Fatalf("main = %s, want %s", got, to)
+	}
+	if after := tu.Git(t, clone, "status", "--porcelain=v2", "--branch"); after != before {
+		t.Fatalf("status changed:\n%s\n---\n%s", before, after)
+	}
+	if head := tu.Git(t, clone, "symbolic-ref", "HEAD"); head != "refs/heads/feature" {
+		t.Fatalf("HEAD = %s", head)
+	}
+	if msg := tu.Git(t, clone, "reflog", "-1", "--format=%gs", "main"); msg != "headquarters: fast-forward" {
+		t.Fatalf("reflog = %q", msg)
+	}
+}
+
+func TestFastForwardBranchRefusesDivergedBranch(t *testing.T) {
+	clone, _ := pinnedBehindFixture(t)
+	c := git.New("git")
+	loc := validate(t, c, clone)
+	tu.Git(t, clone, "switch", "-q", "main")
+	tu.Commit(t, clone, "local", "l\n", "local work")
+	tu.Git(t, clone, "switch", "-q", "feature")
+	from, to := tu.Git(t, clone, "rev-parse", "main"), tu.Git(t, clone, "rev-parse", "origin/main")
+
+	err := c.FastForwardBranch(context.Background(), loc, "main", from, to)
+	if !errors.Is(err, git.ErrNotFastForward) {
+		t.Fatalf("err = %v", err)
+	}
+	if got := tu.Git(t, clone, "rev-parse", "main"); got != from {
+		t.Fatal("a diverged branch must not move")
+	}
+}
+
+func TestFastForwardBranchChecksTheCommit(t *testing.T) {
+	clone, _ := pinnedBehindFixture(t)
+	c := git.New("git")
+	loc := validate(t, c, clone)
+	from, to := tu.Git(t, clone, "rev-parse", "main"), tu.Git(t, clone, "rev-parse", "origin/main")
+	// Another tool moves main after it was read.
+	tu.Git(t, clone, "branch", "-f", "main", to)
+
+	if err := c.FastForwardBranch(context.Background(), loc, "main", from, to); err == nil {
+		t.Fatal("a branch that moved since it was read must not be updated")
+	}
+	if got := tu.Git(t, clone, "rev-parse", "main"); got != to {
+		t.Fatalf("main = %s", got)
+	}
+}
+
+func TestFastForwardBranchRejectsInvalidArguments(t *testing.T) {
+	clone, _ := pinnedBehindFixture(t)
+	c := git.New("git")
+	loc := validate(t, c, clone)
+	from, to := tu.Git(t, clone, "rev-parse", "main"), tu.Git(t, clone, "rev-parse", "origin/main")
+	for _, args := range [][3]string{{"", from, to}, {"-f", from, to}, {"main", "main", to}, {"main", from, "origin/main"}} {
+		if err := c.FastForwardBranch(context.Background(), loc, args[0], args[1], args[2]); err == nil {
+			t.Errorf("FastForwardBranch%q must be rejected", args)
+		}
+	}
+	if got := tu.Git(t, clone, "rev-parse", "main"); got != from {
+		t.Fatal("main must not move")
+	}
 }
