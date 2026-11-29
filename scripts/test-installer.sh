@@ -96,16 +96,27 @@ esac
 EOF
 chmod +x "$mock/uname" "$mock/tar" "$mock/sysctl" "$curl/curl" "$wget/wget"
 
-# run_installer OS ARCH [NAME=VALUE...] runs the installer for a simulated
-# platform; the assignments override the defaults.
+# run_installer OS ARCH [NAME=VALUE...] runs the script for a simulated
+# platform; the assignments override the defaults. The script is the
+# installer unless $script names another file; if $piped is set, the shell
+# reads the script from standard input, as in curl ... | sh.
+script=$installer
+piped=
 run_installer() {
     run_os=$1
     run_arch=$2
     shift 2
+    if [ -n "$piped" ]; then
+        set -- "$@" "$shell" -s
+        run_input=$script
+    else
+        set -- "$@" "$shell" "$script"
+        run_input=/dev/null
+    fi
     env -i TEST_OS="$run_os" TEST_ARCH="$run_arch" PATH="$default_path" \
         HOME="$home" SHELL= TMPDIR="$work" ASSETS="$assets" REAL_TAR="$real_tar" \
         EXTRACTED="$tmp/extracted" RELEASE_URL="$release_url" CALLS="$tmp/calls" \
-        "$@" "$shell" "$installer" > "$tmp/stdout" 2> "$output"
+        "$@" < "$run_input" > "$tmp/stdout" 2> "$output"
 }
 
 fail() {
@@ -256,6 +267,11 @@ printf '#!/bin/sh\nexit 1\n' > "$report/headquarters"
 installed 'report an unknown previous version' "$report" linux_amd64 HEADQUARTERS_BIN_DIR="$report"
 check_output "headquarters $version installed, replacing an unknown version"
 
+piped=yes
+installed 'install from standard input' "$tmp/piped" linux_amd64 HEADQUARTERS_BIN_DIR="$tmp/piped"
+check_output "headquarters $version installed"
+piped=
+
 colors=$tmp/colors
 installed 'colors with CLICOLOR_FORCE' "$colors" linux_amd64 HEADQUARTERS_BIN_DIR="$colors" CLICOLOR_FORCE=1
 check_output "${esc}[32mheadquarters $version installed${esc}[0m" "  ${esc}[2mVerified SHA-256 checksum${esc}[0m"
@@ -371,3 +387,24 @@ else
     failed Linux x86_64 'Could not stage the binary in' HOME="$tmp/home-readonly"
     chmod u+w "$tmp/home-readonly/.local/bin"
 fi
+
+# A download that breaks off must not run a part of the installer: a shell
+# that reads a truncated script from a pipe runs whatever arrived.
+lines=$(wc -l < "$installer")
+script=$tmp/truncated.sh
+piped=yes
+count=1
+while [ "$count" -lt "$lines" ]; do
+    head -n "$count" "$installer" > "$script"
+    rm -f "$tmp/calls"
+    run_installer Linux x86_64 HEADQUARTERS_BIN_DIR="$tmp/truncated" || true
+    if [ -e "$tmp/calls" ] || [ -e "$tmp/truncated" ] ||
+        grep -Fq -e 'headquarters installer:' -e 'Setting up' "$output"; then
+        fail "the first $count lines of the installer ran"
+    fi
+    check_clean
+    count=$((count + 1))
+done
+script=$installer
+piped=
+printf 'ok - truncated installer does nothing\n'

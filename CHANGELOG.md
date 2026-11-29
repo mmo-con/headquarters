@@ -49,9 +49,14 @@ not listed.
   step, and no longer shows the output of the checksum tool. In a terminal,
   it uses the basic ANSI colors unless `NO_COLOR` is set; `CLICOLOR_FORCE=1`
   keeps them without a terminal.
+- The README installs with `curl ... | sh`, so no `install.sh` remains in
+  the current directory; [scripts/README.md](scripts/README.md) describes
+  the installer, its environment variables, and how to inspect it first.
 
 ### Fixed
 
+- The release installer runs only once it has been downloaded completely,
+  so a download that breaks off while piped into `sh` runs nothing.
 - The release installer runs the new binary before it replaces the existing
   one, so a binary that cannot run, for example on a `noexec` file system,
   no longer breaks a working installation.

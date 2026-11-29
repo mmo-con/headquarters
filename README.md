@@ -117,16 +117,15 @@ write into the user interface.
 
 ### Quick install
 
-On Linux or macOS (amd64 or arm64), download the installer and run it:
+On Linux or macOS (amd64 or arm64):
 
 ```sh
-curl -fsSL https://github.com/mmo-con/headquarters/releases/latest/download/install.sh -o install.sh &&
-  sh install.sh
+curl -fsSL https://github.com/mmo-con/headquarters/releases/latest/download/install.sh | sh
 ```
 
 It installs to `~/.local/bin` without `sudo` and verifies the SHA-256
-checksum of the release; set `HEADQUARTERS_BIN_DIR` for another directory.
-See [scripts/README.md](scripts/README.md) for details.
+checksum of the release. To choose another directory or to inspect the
+installer first, see [scripts/README.md](scripts/README.md).
 
 ### Manual installation
 
