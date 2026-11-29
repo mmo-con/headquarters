@@ -63,10 +63,12 @@ reading every remote-tracking ref with its author and subject; the
 upstream commit is therefore read under the lock.
 
 **Update.** One mutating job per branch runs under the store lock. It reads
-the branch, its worktree, its upstream, and both commits in one process:
+the branch, its worktree, its upstream, and both commits in one process,
+with the planned upstream ref as the only remote-tracking ref, so the
+output does not grow with the number of remote refs:
 
 ```text
-git for-each-ref --format=… refs/heads/<branch> refs/remotes/
+git for-each-ref --format=… refs/heads/<branch> <planned upstream ref>
 ```
 
 It checks the rebase and bisect markers of every worktree of the store

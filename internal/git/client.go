@@ -51,7 +51,7 @@ type Interface interface {
 	ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string) (BranchCleanup, error)
 	DeleteBranch(ctx context.Context, loc domain.Location, name string) error
 	DeleteBranchRef(ctx context.Context, loc domain.Location, name, commit string) error
-	ReadBranchTip(ctx context.Context, loc domain.Location, name string) (BranchTip, error)
+	ReadBranchTip(ctx context.Context, loc domain.Location, name, upstream string) (BranchTip, error)
 	FastForwardBranch(ctx context.Context, loc domain.Location, name, from, to string) error
 }
 

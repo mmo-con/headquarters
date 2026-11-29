@@ -256,7 +256,7 @@ func BranchUpdateJobs(client git.Interface, all []domain.Repository, eligible []
 			Mutating:     true,
 			Timeout:      timeout,
 			Run: func(ctx context.Context) (any, error) {
-				tip, err := client.ReadBranchTip(ctx, r.Location, b.Branch)
+				tip, err := client.ReadBranchTip(ctx, r.Location, b.Branch, b.UpstreamRef)
 				if err != nil {
 					return nil, fmt.Errorf("recheck failed: %w", err)
 				}
