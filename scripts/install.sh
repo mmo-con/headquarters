@@ -33,7 +33,13 @@ case "$bindir" in
     /*) ;;
     *) die 'HEADQUARTERS_BIN_DIR must be an absolute path.' ;;
 esac
-command -v curl >/dev/null 2>&1 || die 'curl is required.'
+if command -v curl >/dev/null 2>&1; then
+    fetch=curl
+elif command -v wget >/dev/null 2>&1; then
+    fetch=wget
+else
+    die 'curl or wget is required.'
+fi
 
 name=headquarters_${version}_${os}_${arch}
 archive=$name.tar.gz
@@ -49,9 +55,38 @@ cleanup() {
 trap cleanup 0
 trap 'exit 1' HUP INT TERM
 
+# wget cannot restrict redirects to HTTPS, so wget_download follows them
+# itself and accepts only https:// locations.
+wget_download() {
+    url=$base/$1
+    hops=0
+    while :; do
+        headers=$(wget -q -S --max-redirect=0 --tries=3 --connect-timeout=10 \
+            -O "$work/$1" "$url" 2>&1) && return 0
+        location=$(printf '%s\n' "$headers" | LC_ALL=C awk '
+            { sub(/\r$/, "") }
+            $1 ~ /^HTTP\// { status = $2; location = "" }
+            tolower($1) == "location:" { location = $2 }
+            END { if (status ~ /^3/) print location }
+        ')
+        [ -n "$location" ] || return 1
+        case "$location" in
+            https://*) ;;
+            *) die "Refused a redirect to a non-HTTPS URL for $1." ;;
+        esac
+        hops=$((hops + 1))
+        [ "$hops" -le 5 ] || die "Too many redirects for $1."
+        url=$location
+    done
+}
+
 download() {
-    curl -q -fsSL --proto '=https' --proto-redir '=https' -o "$work/$1" "$base/$1" ||
-        die "Could not download $1 from release $version."
+    if [ "$fetch" = curl ]; then
+        curl -q -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 10 \
+            -o "$work/$1" "$base/$1"
+    else
+        wget_download "$1"
+    fi || die "Could not download $1 from release $version."
 }
 download "$archive"
 download checksums.txt
