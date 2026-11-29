@@ -51,8 +51,9 @@ shortcuts.
 - Status per repository: branch, detached or unborn HEAD, operations in
   progress, staged/modified/deleted/renamed/conflicting/untracked entries,
   upstream state, stash entries, remotes, latest commit, and last fetch time;
-  the detail panel lists the most recent commits (three by default) and the
-  incoming upstream commits as of the last fetch. Repositories not fetched
+  the detail panel lists the most recent commits (three by default), the
+  incoming upstream commits as of the last fetch, and the outgoing commits
+  that the upstream lacks. Repositories not fetched
   within seven days are flagged. Stash entries are only reported; applying
   or dropping them stays with the Git client.
 - Other local branches that need attention, such as a stale `main` or a

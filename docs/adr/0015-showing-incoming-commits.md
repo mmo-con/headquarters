@@ -1,6 +1,7 @@
 # ADR 0015: Showing incoming commits
 
 Status: Accepted, amended by [ADR 0017](0017-detail-panel-order-and-commit-lines.md)
+and [ADR 0025](0025-showing-outgoing-commits.md)
 
 ## Context
 
@@ -41,7 +42,9 @@ They are shown:
   above), for a branch behind its
   upstream, also when diverged; not when up to date, without upstream, or
   with the upstream gone. When the panel is small, older recent commits are
-  dropped first, then incoming commits down to the newest;
+  dropped first, then incoming commits down to the newest
+  ([ADR 0025](0025-showing-outgoing-commits.md) drops outgoing commits in
+  between);
 - in the update confirmation: every row states its incoming count, `↓?` if
   the upstream state is unknown, never zero; below the list, the commits of
   the selected repository. This amends "the commit list is not yet known"
@@ -60,7 +63,9 @@ the fetched commits before applying them would need a second confirmation.
 - Users can review incoming changes without leaving the dashboard, and see
   what an update applied.
 - Moving through a list starts at most one additional Git process at a time,
-  which only reads local objects. This amends the list of inspections in
+  which only reads local objects
+  ([ADR 0025](0025-showing-outgoing-commits.md) adds one for outgoing
+  commits). This amends the list of inspections in
   [ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md).
 - Before the update's fetch, the list can be incomplete; the operations view
   shows the commits that were actually applied.
