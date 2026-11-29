@@ -245,11 +245,14 @@ single colors of the preset.
 | `monokai` | Monokai, dark background |
 | `one` | `one-dark` or `one-light`, by the terminal background |
 | `one-dark` / `one-light` | One Dark / One Light, dark / light background |
+| `tokyonight` | `tokyonight-night` or `tokyonight-day`, by the terminal background |
+| `tokyonight-night` / `tokyonight-moon` | Tokyo Night, dark background |
+| `tokyonight-day` | Tokyo Night, light background |
 
 The ANSI-based presets follow the terminal's palette and suit light and dark
 backgrounds. The other presets use fixed `#rrggbb` colors and require a
-terminal with true color support. `catppuccin`, `gruvbox`, and `one`
-choose the dark or light variant themselves: headquarters asks the terminal
+terminal with true color support. `catppuccin`, `gruvbox`, `one`, and
+`tokyonight` choose the dark or light variant themselves: headquarters asks the terminal
 for its background color once at startup and keeps the answer for reloads
 with `R`. A terminal that does not answer, such as tmux without
 passthrough, counts as dark; choose the variant explicitly there. Color

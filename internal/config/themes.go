@@ -99,6 +99,30 @@ var ThemePresets = map[string]Theme{
 		Ahead: "#79740e", Behind: "#8f3f71", Success: "#79740e",
 		Error: "#9d0006", Warning: "#af3a03", Dim: "#7c6f64",
 	},
+	"tokyonight-night": {
+		ActiveBorder: "#7aa2f7", InactiveBorder: "#565f89", Title: "#bb9af7",
+		SelectedBackground: "#292e42", SelectedForeground: "#c0caf5", SelectedAccent: "#bb9af7",
+		HeaderBackground: "#7aa2f7", HeaderForeground: "#1a1b26",
+		Key: "#7dcfff", Branch: "#73daca", Clean: "#737aa2", Dirty: "#e0af68",
+		Ahead: "#9ece6a", Behind: "#bb9af7", Success: "#9ece6a",
+		Error: "#f7768e", Warning: "#ff9e64", Dim: "#737aa2",
+	},
+	"tokyonight-moon": {
+		ActiveBorder: "#82aaff", InactiveBorder: "#636da6", Title: "#c099ff",
+		SelectedBackground: "#2f334d", SelectedForeground: "#c8d3f5", SelectedAccent: "#c099ff",
+		HeaderBackground: "#82aaff", HeaderForeground: "#222436",
+		Key: "#86e1fc", Branch: "#4fd6be", Clean: "#737aa2", Dirty: "#ffc777",
+		Ahead: "#c3e88d", Behind: "#c099ff", Success: "#c3e88d",
+		Error: "#ff757f", Warning: "#ff966c", Dim: "#737aa2",
+	},
+	"tokyonight-day": {
+		ActiveBorder: "#2e7de9", InactiveBorder: "#848cb5", Title: "#9854f1",
+		SelectedBackground: "#c4c8da", SelectedForeground: "#3760bf", SelectedAccent: "#9854f1",
+		HeaderBackground: "#2e7de9", HeaderForeground: "#e1e2e7",
+		Key: "#007197", Branch: "#387068", Clean: "#68709a", Dirty: "#8c6c3e",
+		Ahead: "#587539", Behind: "#9854f1", Success: "#587539",
+		Error: "#f52a65", Warning: "#b15c00", Dim: "#68709a",
+	},
 }
 
 // ThemeVariants names the presets of a theme family for dark and light
@@ -111,6 +135,7 @@ var ThemeFamilies = map[string]ThemeVariants{
 	"catppuccin": {Dark: "catppuccin-mocha", Light: "catppuccin-latte"},
 	"gruvbox":    {Dark: "gruvbox-dark", Light: "gruvbox-light"},
 	"one":        {Dark: "one-dark", Light: "one-light"},
+	"tokyonight": {Dark: "tokyonight-night", Light: "tokyonight-day"},
 }
 
 // ThemePresetNames returns the preset and family names in alphabetical
