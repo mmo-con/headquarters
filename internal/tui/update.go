@@ -29,6 +29,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.reportStartup()
 	m.requestHistory()
 	m.requestIncoming()
+	m.requestOutgoing()
 	return m, tea.Batch(cmd, m.housekeeping())
 }
 
@@ -157,6 +158,7 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 	}
 	m.history = map[domain.RepositoryID]historyEntry{}
 	m.dropIncoming()
+	m.dropOutgoing()
 	m.refresh(m.allIDs())
 	if len(m.warnings) > 0 {
 		m.setError(fmt.Sprintf("%d configuration warning(s); press e for details", len(m.warnings)))
