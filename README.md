@@ -125,9 +125,21 @@ curl -fsSL https://github.com/mmo-con/headquarters/releases/latest/download/inst
 ```
 
 You can inspect `install.sh` before running it. It installs to `~/.local/bin`
-without `sudo` and tells you how to add that directory to `PATH` if needed.
-It verifies the archive against the SHA-256 checksum from the same release;
-the checksum is not an independent signature. If the selected release does
+without `sudo`; set `HEADQUARTERS_BIN_DIR` to an absolute path to choose
+another directory:
+
+```sh
+HEADQUARTERS_BIN_DIR=/opt/bin sh install.sh
+```
+
+The installer downloads over HTTPS only, with `curl` or, if `curl` is
+missing, GNU `wget`, and retries failed downloads. It verifies the archive
+against the SHA-256 checksum from the same release; the checksum is not an
+independent signature. Under Rosetta on Apple Silicon, it installs the native
+arm64 build. Before replacing an existing binary, it checks that the new one
+runs, and it reports the previous and the new version. If the directory is
+not on `PATH`, it shows the line to add for your shell; if another
+`headquarters` comes first on `PATH`, it warns. If the selected release does
 not include `install.sh`, use [manual installation](#manual-installation).
 
 ### Manual installation
@@ -152,6 +164,18 @@ make install          # installs into ~/.local/bin, like the installer
 `make install PREFIX=/usr/local` installs into `/usr/local/bin`; `BINDIR`
 sets the directory directly, and `DESTDIR` stages the installation for
 packaging.
+
+### Uninstall
+
+Remove the binary from the directory you installed it to, by default:
+
+```sh
+rm ~/.local/bin/headquarters
+```
+
+The configuration in `~/.config/headquarters` (or
+`$XDG_CONFIG_HOME/headquarters`) stays; remove it separately if you no longer
+need it.
 
 ## Usage
 

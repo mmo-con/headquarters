@@ -50,12 +50,15 @@ guard performance without depending on machine speed.
 `make perf` benchmarks 200 generated repositories locally. It is not in CI
 because process startup on shared runners, especially macOS, is too erratic
 for the two-second target. CI runs lint and race-detector tests with coverage
-on Linux with Git 2.34, Linux with the latest Git, and macOS. A version-tag
-push creates a release draft only after the matrix passes; publication is
-manual. [ADR 0014](0014-dependency-security-and-go-toolchain.md) sets the Go
+on Linux with Git 2.34, Linux with the latest Git, and macOS, and checks the
+shell scripts with shellcheck. A version-tag push creates a release draft
+only after the matrix and shellcheck pass; publication is manual. [ADR 0014](0014-dependency-security-and-go-toolchain.md) sets the Go
 version of the matrix and of releases and adds a vulnerability check that
 the release draft also waits for.
 
 The POSIX shell installer is shipped with each release and pins downloads
-to its own release tag. CI tests it on Linux and macOS with local archives
-and simulated downloads, without contacting GitHub.
+to its own release tag. It downloads over HTTPS only, including redirects,
+with `curl` or GNU `wget`, verifies the archive's SHA-256 checksum before
+extracting it, and replaces an existing binary only after the new one runs.
+CI tests it on Linux and macOS with local archives and simulated downloads,
+without contacting GitHub.

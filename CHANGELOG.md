@@ -26,6 +26,24 @@ not listed.
 - The Tokyo Night theme presets `tokyonight-night`, `tokyonight-moon`, and
   `tokyonight-day`, and the family `tokyonight`, which chooses `night` or
   `day` by the terminal background.
+- The release installer installs to the directory in
+  `HEADQUARTERS_BIN_DIR`, by default still `~/.local/bin`; downloads with
+  GNU `wget` if `curl` is missing, HTTPS only and with retries; installs the
+  arm64 build under Rosetta on Apple Silicon; reports its steps and the
+  previous and new version; warns if another `headquarters` comes first on
+  `PATH`; and shows the `PATH` line for bash, zsh, or fish
+  ([#78](https://github.com/mmo-con/headquarters/issues/78)).
+
+### Changed
+
+- The release installer writes all messages to standard error and no longer
+  shows the output of the checksum tool.
+
+### Fixed
+
+- The release installer runs the new binary before it replaces the existing
+  one, so a binary that cannot run, for example on a `noexec` file system,
+  no longer breaks a working installation.
 
 ## [1.1.0] – 2026-11-29
 
