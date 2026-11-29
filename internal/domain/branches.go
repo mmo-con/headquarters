@@ -10,12 +10,16 @@ import (
 // BranchState is the state of one local branch other than the one checked out
 // in the worktree of the entry.
 type BranchState struct {
-	Name       string
-	Upstream   string // empty if no upstream is configured
-	Gone       bool
-	Ahead      int
-	Behind     int
-	CommitTime time.Time
+	Name     string
+	CommitID string
+	Upstream string // short name, empty if no upstream is configured
+	// UpstreamRef is the full name of the upstream, such as
+	// refs/remotes/origin/main.
+	UpstreamRef string
+	Gone        bool
+	Ahead       int
+	Behind      int
+	CommitTime  time.Time
 	// Current is set for the branch checked out in this worktree; Worktree
 	// holds the path of another worktree that has the branch checked out.
 	Current  bool

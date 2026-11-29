@@ -190,7 +190,7 @@ func parseBranches(out []byte) (branchRefs, error) {
 			return branchRefs{}, fmt.Errorf("unexpected commit timestamp %q", f[9])
 		}
 		b := domain.BranchState{
-			Name: name, Upstream: f[2], CommitTime: time.Unix(ts, 0),
+			Name: name, CommitID: f[6], Upstream: f[2], UpstreamRef: f[3], CommitTime: time.Unix(ts, 0),
 			Current: f[0] == "*", Worktree: f[5],
 		}
 		if b.Current {

@@ -227,6 +227,9 @@ func TestParseBranches(t *testing.T) {
 	if !bs[2].Gone || bs[3].Behind != 4 || bs[3].Worktree != "/elsewhere" {
 		t.Errorf("tracking = %+v", bs[2:])
 	}
+	if b := bs[3]; b.CommitID != "ddd" || b.UpstreamRef != "refs/remotes/origin/other" || bs[0].UpstreamRef != "" {
+		t.Errorf("commit and upstream ref = %+v", b)
+	}
 	if current == nil || current.ID != "bbb" || current.Subject != "current subject" || current.Time.Unix() != 200 {
 		t.Errorf("current commit = %+v", current)
 	}
