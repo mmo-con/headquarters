@@ -124,25 +124,9 @@ curl -fsSL https://github.com/mmo-con/headquarters/releases/latest/download/inst
   sh install.sh
 ```
 
-You can inspect `install.sh` before running it. It installs to `~/.local/bin`
-without `sudo`; set `HEADQUARTERS_BIN_DIR` to an absolute path to choose
-another directory:
-
-```sh
-HEADQUARTERS_BIN_DIR=/opt/bin sh install.sh
-```
-
-The installer downloads over HTTPS only, with `curl` or, if `curl` is
-missing, GNU `wget`, and retries failed downloads. It verifies the archive
-against the SHA-256 checksum from the same release; the checksum is not an
-independent signature. Under Rosetta on Apple Silicon, it installs the native
-arm64 build. Before replacing an existing binary, it checks that the new one
-runs, and it reports the previous and the new version. If the directory is
-not on `PATH`, it shows the line to add for your shell; if another
-`headquarters` comes first on `PATH`, it warns. In a terminal, it uses the
-terminal's basic colors; `NO_COLOR` turns them off, and `CLICOLOR_FORCE=1`
-keeps them when the output is not a terminal. If the selected release does
-not include `install.sh`, use [manual installation](#manual-installation).
+It installs to `~/.local/bin` without `sudo` and verifies the SHA-256
+checksum of the release; set `HEADQUARTERS_BIN_DIR` for another directory.
+See [scripts/README.md](scripts/README.md) for details.
 
 ### Manual installation
 
@@ -234,25 +218,10 @@ Start with [examples/config.toml](examples/config.toml). All options are
 described in [docs/configuration.md](docs/configuration.md), and all keys in
 [docs/keybindings.md](docs/keybindings.md).
 
-## Versioning
+## Changelog
 
-headquarters follows [Semantic Versioning](https://semver.org). Its public
-interface is:
-
-- the command line: subcommands, flags, and arguments;
-- the configuration file: blocks, options, and their meaning;
-- the keys of the interactive view;
-- the report of `headquarters status`: fields, values, and exit statuses
-  ([docs/status.md](docs/status.md)).
-
-A patch release (1.0.x) only fixes bugs. A minor release (1.x.0) adds
-features or deprecates parts of the interface. A deprecated option keeps
-working with a warning and is removed no earlier than the next major
-release (x.0.0), which is the only kind of release that may change or remove
-parts of the interface. The layout of the interactive view, colors, and
-messages are not part of the interface.
-
-Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Changes and the compatibility promise are described in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Development
 

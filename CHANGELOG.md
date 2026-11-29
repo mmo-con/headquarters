@@ -2,8 +2,14 @@
 
 All notable changes to headquarters are documented in this file. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
-project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
-described in [Versioning](README.md#versioning).
+project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The
+public interface is the command line, the configuration file, the keys of
+the interactive view, and the report of `headquarters status`
+([docs/status.md](docs/status.md)); the layout, colors, and messages are
+not. Patch releases fix bugs, minor releases add features or deprecate parts
+of the interface, and only major releases change or remove them. A
+deprecated option keeps working with a warning until the next major
+release.
 
 Before 1.0.0, versions 0.1.0 to 0.5.0 were development releases; they are
 not listed.
