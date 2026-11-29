@@ -2,6 +2,8 @@
 # Tests scripts/install.sh against local archives and simulated downloads.
 # The installer runs with an empty environment and a PATH that holds only
 # mocks and links to the tools it needs, so missing tools can be simulated.
+# The expected PATH hints contain a literal $HOME and $PATH.
+# shellcheck disable=SC2016
 set -eu
 
 version=v9.8.7
@@ -157,7 +159,7 @@ check_output() {
 
 # check_binary FILE PLATFORM checks that FILE is the binary for PLATFORM.
 check_binary() {
-    [ -x "$1" ] && grep -Fqx "# $2" "$1" || fail "wrong or missing binary $1 for $2"
+    if [ ! -x "$1" ] || ! grep -Fqx "# $2" "$1"; then fail "wrong or missing binary $1 for $2"; fi
 }
 
 # success OS ARCH PLATFORM [NAME=VALUE...]

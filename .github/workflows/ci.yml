@@ -63,6 +63,16 @@ jobs:
           echo "**${{ matrix.name }}**" >> "$GITHUB_STEP_SUMMARY"
           sh scripts/coverage-summary.sh coverage.out >> "$GITHUB_STEP_SUMMARY"
 
+  # The runner image ships shellcheck; the test containers do not.
+  shellcheck:
+    name: shellcheck
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck --version
+      - run: make shellcheck
+
   # Scans with the toolchain that builds the releases, not with the minimum
   # Go version from go.mod that the tests use.
   vuln:
@@ -81,7 +91,7 @@ jobs:
   release:
     name: Create release draft
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [test, vuln]
+    needs: [test, shellcheck, vuln]
     runs-on: ubuntu-latest
     permissions:
       contents: write
