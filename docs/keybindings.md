@@ -196,6 +196,14 @@ to the width of the dialog; in a narrow terminal the columns are left out:
 | Merge | `merged`: the default branch contains the branch; `by content`: merging it would change nothing, after a squash or rebase merge; `not merged`; `unchecked`: the squash check needs Git 2.38 |
 | Age | age of the last commit of the branch |
 
+Below the list, a detail block describes the selected row: for a branch,
+its upstream with the age of the last fetch, how the default branch
+contains it, its last commit, and the decision, which names the deletion
+method (`git branch -d`, or a compare-and-delete at the checked commit) or
+the full reason to keep it; for a repository that cannot be planned, its
+primary remote, the age of the last fetch, and the reason with its remedy.
+The block is left out if the terminal is too short.
+
 A branch deleted on the server counts as gone only after a fetch. The
 confirmation therefore states how many repositories with remotes were not
 fetched since headquarters started; press `f` first to find these branches.

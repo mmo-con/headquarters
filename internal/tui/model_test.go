@@ -1875,8 +1875,11 @@ func cleanupModel(t *testing.T, width, height int, rows ...app.CleanupCandidate)
 	return m
 }
 
+// cleanupFixtureRepo is fetched two hours before the clock of cleanupModel.
 func cleanupFixtureRepo() domain.Repository {
-	return domain.Repository{ID: "/r/loyalty", StoreID: "/r/loyalty/.git", Name: "loyalty", Availability: domain.Available}
+	fetched := time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
+	return domain.Repository{ID: "/r/loyalty", StoreID: "/r/loyalty/.git", Name: "loyalty", Availability: domain.Available,
+		PrimaryRemote: &domain.Remote{Name: "origin"}, LastFetch: domain.KnownValue(&fetched)}
 }
 
 // cleanupLine returns the line of the view that contains s.
@@ -1944,5 +1947,126 @@ func TestCleanupPreviewLeavesOutColumnsWhenNarrow(t *testing.T) {
 	v := ansi.Strip(m.View())
 	if strings.Contains(v, "Server") || !regexp.MustCompile(`release/2026.08\s+upstream origin/rel`).MatchString(cleanupLine(t, m, "release/2026.08")) {
 		t.Fatalf("a narrow preview must show the reason without columns:\n%s", v)
+	}
+}
+
+// cleanupDetailRows are a squash-merged branch, a merged branch without
+// upstream, and a kept branch, in the order of the preview.
+func cleanupDetailRows() []app.CleanupCandidate {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	return []app.CleanupCandidate{
+		{Branch: "feature/tier-badges", CommitID: "3f2a91c0ffee", RefDelete: true, Server: app.ServerGone,
+			Merge: app.MergedByContent, Upstream: "origin/feature/tier-badges", Default: "origin/main",
+			CommitTime: now.Add(-5 * 24 * time.Hour), Subject: "Show badges in the header"},
+		{Branch: "chore/old-script", CommitID: "a1b2c3d4", Server: app.ServerNone, Merge: app.MergedByAncestry,
+			Default: "origin/main", CommitTime: now.Add(-3 * time.Hour), Subject: "Add an import script"},
+		{Branch: "feature/partner-api", CommitID: "77e1a0b2", Server: app.ServerExists, Merge: app.MergedByAncestry,
+			Upstream: "origin/feature/partner-api", Default: "origin/main", CommitTime: now.Add(-24 * time.Hour),
+			Subject: "Document the partner API", Reason: "has commits not pushed to origin/feature/partner-api"},
+	}
+}
+
+// wantDetail checks that each label of the detail block is followed by its
+// value on the same line.
+func wantDetail(t *testing.T, m *Model, want map[string]string) {
+	t.Helper()
+	for label, value := range want {
+		if l := cleanupLine(t, m, label); !strings.Contains(l, value) {
+			t.Errorf("%s: %q lacks %q", label, l, value)
+		}
+	}
+}
+
+func TestCleanupPreviewDetailDescribesTheSelectedBranch(t *testing.T) {
+	m := cleanupModel(t, 120, 40, cleanupDetailRows()...)
+	wantDetail(t, m, map[string]string{
+		"feature/tier-badges in loyalty": "feature/tier-badges in loyalty",
+		"Upstream":                       "origin/feature/tier-badges, gone as of the last fetch (2 h ago)",
+		"Default":                        "origin/main has all its changes, by content (squash or rebase merge)",
+		"Last commit":                    "5 d · 3f2a91c Show badges in the header",
+		"Decision":                       "delete: compare-and-delete at 3f2a91c",
+	})
+}
+
+func TestCleanupPreviewDetailFollowsTheSelection(t *testing.T) {
+	m := cleanupModel(t, 120, 40, cleanupDetailRows()...)
+	keys(m, "j")
+	wantDetail(t, m, map[string]string{
+		"chore/old-script in loyalty": "chore/old-script in loyalty",
+		"Upstream":                    "none",
+		"Default":                     "origin/main contains the branch",
+		"Last commit":                 "3 h · a1b2c3d Add an import script",
+		"Decision":                    "delete: git branch -d",
+	})
+	keys(m, "j")
+	wantDetail(t, m, map[string]string{
+		"Upstream": "origin/feature/partner-api, exists as of the last fetch (2 h ago)",
+		"Decision": "keep: has commits not pushed to origin/feature/partner-api",
+	})
+	keys(m, "k")
+	wantDetail(t, m, map[string]string{"Decision": "delete: git branch -d"})
+}
+
+func TestCleanupPreviewKeepsItsHeight(t *testing.T) {
+	rows := append(cleanupDetailRows(), app.CleanupCandidate{Reason: "no remote; the default branch is unknown"})
+	m := cleanupModel(t, 120, 40, rows...)
+	height := len(m.modal(36))
+	for range rows {
+		keys(m, "j")
+		if h := len(m.modal(36)); h != height {
+			t.Fatalf("row %d: height %d, want %d", m.overlayIdx, h, height)
+		}
+	}
+}
+
+func TestCleanupPreviewDetailDescribesARepositoryRow(t *testing.T) {
+	m := cleanupModel(t, 120, 40, app.CleanupCandidate{
+		Reason: "default branch unknown: refs/remotes/origin/HEAD is not set; run git remote set-head origin --auto"})
+	wantDetail(t, m, map[string]string{"Remote": "origin", "Fetched": "2 h ago", "Decision": "keep: default branch unknown"})
+	// The decision wraps below its label, so the remedy is shown in full.
+	if l := cleanupLine(t, m, "Decision") + cleanupLine(t, m, "--auto"); !strings.Contains(l, "run git remote") ||
+		!strings.Contains(l, "set-head origin --auto") {
+		t.Errorf("remedy = %q", l)
+	}
+	if strings.Contains(ansi.Strip(m.View()), "Upstream") {
+		t.Fatal("a repository row has no upstream")
+	}
+}
+
+func TestCleanupPreviewShowsNoDetailWithoutRows(t *testing.T) {
+	m := cleanupModel(t, 120, 40, cleanupDetailRows()...)
+	m.cleanup.pending = 1
+	if v := ansi.Strip(m.View()); strings.Contains(v, "Decision") {
+		t.Fatalf("no detail while reading:\n%s", v)
+	}
+	m = cleanupModel(t, 120, 40)
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "No merged branches") || strings.Contains(v, "Decision") {
+		t.Fatalf("no detail without rows:\n%s", v)
+	}
+}
+
+func TestCleanupPreviewDropsTheDetailInAShortTerminal(t *testing.T) {
+	rows := cleanupDetailRows()
+	for i := range 4 {
+		rows = append(rows, app.CleanupCandidate{Branch: fmt.Sprintf("kept-%d", i), CommitID: "k", Reason: "pinned"})
+	}
+	if v := ansi.Strip(cleanupModel(t, 120, 40, rows...).View()); !strings.Contains(v, "Decision") {
+		t.Fatalf("a tall terminal shows the detail:\n%s", v)
+	}
+	m := cleanupModel(t, 120, 18, rows...)
+	v := ansi.Strip(m.View())
+	listed := 0
+	for _, l := range strings.Split(v, "\n") {
+		if strings.Contains(l, "delete  loyalty") || strings.Contains(l, "keep    loyalty") {
+			listed++
+		}
+	}
+	for _, label := range []string{"Upstream", "Default", "Last commit", "Decision"} {
+		if strings.Contains(v, label) {
+			t.Fatalf("the detail must be left out entirely, found %q:\n%s", label, v)
+		}
+	}
+	if listed < 3 {
+		t.Fatalf("the list must keep at least three rows, got %d:\n%s", listed, v)
 	}
 }

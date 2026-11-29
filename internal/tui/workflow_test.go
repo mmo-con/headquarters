@@ -748,6 +748,18 @@ func TestDeleteMergedBranchesWithRealRepositories(t *testing.T) {
 		t.Fatalf("preview:\n%s", v)
 	}
 
+	if mergeTree {
+		// The rows are done and rebased, then dropped; the detail block
+		// describes the selected row from the real repository.
+		keys(m, "j")
+		v := ansi.Strip(m.View())
+		if !strings.Contains(v, "origin/main has all its changes, by content") || !strings.Contains(v, "rebased work") ||
+			!strings.Contains(v, "delete: compare-and-delete at") {
+			t.Fatalf("detail of rebased:\n%s", v)
+		}
+		keys(m, "k")
+	}
+
 	keys(m, "y")
 	if m.mode != modeOperations || m.ops.Batch() == nil || m.ops.Batch().Op != domain.OperationCleanup {
 		t.Fatalf("a confirmed preview must start the deletion: mode=%v", m.mode)

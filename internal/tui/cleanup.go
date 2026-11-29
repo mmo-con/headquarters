@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/app"
@@ -247,7 +248,117 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 			head = append(head, t.dim.Render(strings.TrimRight(cleanupColumnsText("", "", "", "Server", "Merge", "Age"), " ")))
 		}
 	}
-	return "Delete merged branches", append(head, window(list, m.overlayIdx, min(len(list), max(rows-len(head), 3)))...)
+	// While there are rows, the list leaves room for the detail block, so
+	// the dialog keeps its height while the selection moves.
+	reserve := 0
+	all := p.rows()
+	if p.pending == 0 && len(all) > 0 {
+		reserve = cleanupDetailHeight
+	}
+	body := append(head, window(list, m.overlayIdx, min(len(list), max(rows-len(head)-reserve, 3)))...)
+	if reserve > 0 && rows-len(body) >= reserve && m.overlayIdx < len(all) {
+		body = append(body, m.cleanupDetail(all[m.overlayIdx], iw)...)
+	}
+	return "Delete merged branches", body
+}
+
+// cleanupDetailHeight is the height of the detail block: a blank line, the
+// title, and four lines.
+const cleanupDetailHeight = 6
+
+// cleanupDetail describes the selected row of the preview in
+// cleanupDetailHeight lines: the upstream, the default branch, the last
+// commit, and the decision of a branch, or the remote, the last fetch, and
+// the reason of a repository that cannot be planned. The decision wraps
+// into the lines left free, so a reason with its remedy is shown in full.
+func (m *Model) cleanupDetail(c app.CleanupCandidate, iw int) []string {
+	t, now := m.theme, m.now()
+	r := c.Repository
+	label := func(name string, value ...string) string {
+		return t.dim.Render(runewidth.FillRight(name, 13)) + strings.Join(value, "")
+	}
+	decision := "keep: " + c.Reason
+	switch {
+	case c.Deletable() && c.RefDelete:
+		decision = "delete: compare-and-delete at " + shortID(c.CommitID)
+	case c.Deletable():
+		decision = "delete: git branch -d"
+	}
+	var lines []string
+	if c.Branch == "" {
+		remote := "none"
+		if r.PrimaryRemote != nil {
+			remote = domain.Printable(r.PrimaryRemote.Name)
+		}
+		fetch := m.fetchAge(now, &r)
+		lines = []string{
+			t.panelTitle.Render(domain.Printable(r.Name)),
+			label("Remote", remote),
+			label("Fetched", fetch.style.Render(fetch.text)),
+		}
+	} else {
+		upstream := "none"
+		if c.Upstream != "" {
+			state := "exists"
+			if c.Server == app.ServerGone {
+				state = "gone"
+			}
+			fetch := m.fetchAge(now, &r)
+			upstream = domain.Printable(c.Upstream) + ", " + state + " as of the last fetch " +
+				fetch.style.Render("("+cleanupFetchText(&r, fetch.text)+")")
+		}
+		commit := ""
+		if !c.CommitTime.IsZero() {
+			commit = commitAge(now, c.CommitTime) + " · "
+		}
+		commit += shortID(c.CommitID) + " " + domain.Printable(c.Subject)
+		lines = []string{
+			t.panelTitle.Render(domain.Printable(c.Branch) + " in " + domain.Printable(r.Name)),
+			label("Upstream", upstream),
+			label("Default", cleanupDefaultText(c)),
+			label("Last commit", commit),
+		}
+	}
+	// The decision gets the lines left below the blank line and the others.
+	wrapped := strings.Split(ansi.Wrap(domain.Printable(decision), max(iw-13, 8), ""), "\n")
+	if free := cleanupDetailHeight - 1 - len(lines); len(wrapped) > free {
+		wrapped = wrapped[:free]
+		wrapped[free-1] = ansi.Truncate(wrapped[free-1]+" …", max(iw-13, 8), "…")
+	}
+	lines = append(lines, label("Decision", wrapped[0]))
+	for _, l := range wrapped[1:] {
+		lines = append(lines, strings.Repeat(" ", 13)+l)
+	}
+	lines = append([]string{""}, lines...)
+	for len(lines) < cleanupDetailHeight {
+		lines = append(lines, "")
+	}
+	return lines
+}
+
+// cleanupFetchText is the age of the last fetch in the detail block.
+func cleanupFetchText(r *domain.Repository, age string) string {
+	switch {
+	case !r.LastFetch.Valid:
+		return "fetch time unknown"
+	case r.LastFetch.Value == nil:
+		return "never fetched"
+	}
+	return age
+}
+
+// cleanupDefaultText tells how the default branch contains the branch.
+func cleanupDefaultText(c app.CleanupCandidate) string {
+	def := domain.Printable(c.Default)
+	switch c.Merge {
+	case app.MergedByAncestry:
+		return def + " contains the branch"
+	case app.MergedByContent:
+		return def + " has all its changes, by content (squash or rebase merge)"
+	case app.MergeUnchecked:
+		return def + " does not contain it by ancestry; the squash check needs Git 2.38"
+	}
+	return def + " lacks changes of the branch"
 }
 
 // notFetchedSince counts the repositories with remotes whose store was not
@@ -271,4 +382,12 @@ func plural(n int, one, many string) string {
 		return one
 	}
 	return many
+}
+
+// shortID abbreviates a commit ID to seven characters.
+func shortID(id string) string {
+	if len(id) > 7 {
+		return id[:7]
+	}
+	return id
 }
