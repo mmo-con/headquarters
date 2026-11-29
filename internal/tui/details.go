@@ -227,8 +227,8 @@ func (m *Model) label(s string) seg {
 // detailLines builds the detail panel for a content width of width cells.
 // The status of the branch and the worktree and errors come first, so they
 // stay visible when the panel is cut off at the bottom, followed by incoming,
-// outgoing, and recent commits and other branches; the static location, remotes, and
-// linked worktrees of the repository come last.
+// outgoing, and recent commits and other branches; the static location,
+// remotes, and linked worktrees of the repository come last.
 func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	t := m.theme
 	now := m.now()
