@@ -1,25 +1,44 @@
 #!/bin/sh
+# Tests scripts/install.sh against local archives and simulated downloads.
+# The installer runs with an empty environment and a PATH that holds only
+# mocks and links to the tools it needs, so missing tools can be simulated.
 set -eu
 
 version=v9.8.7
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/headquarters-installer-test.XXXXXXXX")
-trap 'find "$tmp" -depth -delete' 0
+trap 'chmod -R u+w "$tmp"; find "$tmp" -depth -delete' 0
 installer=$tmp/install.sh
 make --no-print-directory installer VERSION="$version" > "$installer"
 mock=$tmp/mock
+curl=$tmp/curl
+tools=$tmp/tools
+sums=$tmp/sums
 assets=$tmp/assets
 home=$tmp/home
 work=$tmp/work
 output=$tmp/output
 binary=$home/.local/bin/headquarters
-mkdir -p "$mock" "$assets" "$home" "$work"
+release_url=https://github.com/mmo-con/headquarters/releases/download/$version
+mkdir -p "$mock" "$curl" "$tools" "$sums" "$assets" "$home" "$work"
 
+shell=$(command -v sh)
 real_tar=$(command -v tar)
-export real_tar
+link_tool() {
+    tool_path=$(command -v "$2") || return 0
+    ln -s "$tool_path" "$1/$2"
+}
+for tool in awk cat cp gzip install mkdir mktemp mv rm rmdir sh tar touch; do
+    link_tool "$tools" "$tool"
+done
+link_tool "$sums" sha256sum
+link_tool "$sums" shasum
+[ -n "$(ls -A "$sums")" ] || { echo 'sha256sum or shasum is required' >&2; exit 1; }
+default_path=$mock:$curl:$tools:$sums
+
 cat > "$mock/tar" <<'EOF'
 #!/bin/sh
 touch "$EXTRACTED"
-exec "$real_tar" "$@"
+exec "$REAL_TAR" "$@"
 EOF
 cat > "$mock/uname" <<'EOF'
 #!/bin/sh
@@ -29,7 +48,7 @@ case "$1" in
     *) exit 1 ;;
 esac
 EOF
-cat > "$mock/curl" <<'EOF'
+cat > "$curl/curl" <<'EOF'
 #!/bin/sh
 while [ "$#" -gt 2 ]; do shift; done
 case "$2" in
@@ -37,13 +56,18 @@ case "$2" in
     *) printf 'Unexpected URL: %s\n' "$2" >&2; exit 1 ;;
 esac
 EOF
-chmod +x "$mock/curl" "$mock/uname" "$mock/tar"
+chmod +x "$mock/uname" "$mock/tar" "$curl/curl"
 
+# run_installer OS ARCH [NAME=VALUE...] runs the installer for a simulated
+# platform; the assignments override the defaults.
 run_installer() {
-    TEST_OS=$1 TEST_ARCH=$2 PATH="$mock:$3" HOME="$home" TMPDIR="$work" \
-        ASSETS="$assets" EXTRACTED="$tmp/extracted" \
-        RELEASE_URL="https://github.com/mmo-con/headquarters/releases/download/$version" \
-        sh "$installer" > "$output" 2>&1
+    run_os=$1
+    run_arch=$2
+    shift 2
+    env -i TEST_OS="$run_os" TEST_ARCH="$run_arch" PATH="$default_path" \
+        HOME="$home" TMPDIR="$work" ASSETS="$assets" REAL_TAR="$real_tar" \
+        EXTRACTED="$tmp/extracted" RELEASE_URL="$release_url" \
+        "$@" "$shell" "$installer" > "$output" 2>&1
 }
 
 fail() {
@@ -52,67 +76,132 @@ fail() {
     exit 1
 }
 
+# make_archive PLATFORM [SCRIPT] builds the release archive for PLATFORM; its
+# headquarters binary is a script that prints the version.
 make_archive() {
     name=headquarters_"$version"_$1
-    mkdir "$tmp/$name"
-    printf '%s\n' "$1" > "$tmp/$name/headquarters"
+    mkdir -p "$tmp/$name"
+    body=${2:-"echo 'headquarters $version'"}
+    printf '#!/bin/sh\n# %s\n%s\n' "$1" "$body" > "$tmp/$name/headquarters"
+    chmod +x "$tmp/$name/headquarters"
     "$real_tar" -czf "$assets/$name.tar.gz" -C "$tmp" "$name"
+    rm -r "${tmp:?}/$name"
+}
+
+write_checksums() {
+    (
+        cd "$assets"
+        if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum headquarters_*.tar.gz
+        else
+            shasum -a 256 headquarters_*.tar.gz
+        fi
+    ) > "$tmp/checksums"
+    cp "$tmp/checksums" "$assets/checksums.txt"
 }
 
 for platform in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
     make_archive "$platform"
 done
-(
-    cd "$assets"
-    if command -v sha256sum >/dev/null 2>&1; then
-        sha256sum headquarters_*.tar.gz
-    else
-        shasum -a 256 headquarters_*.tar.gz
-    fi
-) > "$tmp/checksums"
-cp "$tmp/checksums" "$assets/checksums.txt"
+write_checksums
 
 check_clean() {
     [ -z "$(ls -A "$work")" ] || fail 'temporary files remain'
 }
 
-success() {
-    run_installer "$1" "$2" "$4" || fail "installing $1/$2"
-    [ -x "$binary" ] && [ "$(cat "$binary")" = "$3" ] || fail "wrong or missing binary for $1/$2"
-    check_clean
-    printf 'ok - install %s/%s\n' "$1" "$2"
+# check_binary FILE PLATFORM checks that FILE is the binary for PLATFORM.
+check_binary() {
+    [ -x "$1" ] && grep -Fqx "# $2" "$1" || fail "wrong or missing binary $1 for $2"
 }
 
-success Linux x86_64 linux_amd64 "$PATH"
+# success OS ARCH PLATFORM [NAME=VALUE...]
+success() {
+    success_os=$1
+    success_arch=$2
+    success_platform=$3
+    shift 3
+    run_installer "$success_os" "$success_arch" "$@" || fail "installing $success_os/$success_arch"
+    check_binary "$binary" "$success_platform"
+    check_clean
+    printf 'ok - install %s/%s\n' "$success_os" "$success_arch"
+}
+
+success Linux x86_64 linux_amd64
 grep -Fq 'export PATH="$HOME/.local/bin:$PATH"' "$output" || fail 'missing PATH hint'
-success Linux aarch64 linux_arm64 "$PATH"
-success Darwin x86_64 darwin_amd64 "$PATH"
-success Darwin arm64 darwin_arm64 "$home/.local/bin:$PATH"
+success Linux aarch64 linux_arm64
+success Darwin x86_64 darwin_amd64
+success Darwin arm64 darwin_arm64 PATH="$default_path:$home/.local/bin"
 if grep -Fq 'export PATH=' "$output"; then fail 'unexpected PATH hint'; fi
 
+# failure OS ARCH MESSAGE [NAME=VALUE...] checks that the installation fails
+# with MESSAGE and leaves the existing installation unchanged.
 failure() {
+    failure_os=$1
+    failure_arch=$2
+    failure_message=$3
+    shift 3
     rm -f "$tmp/extracted"
-    if run_installer "$1" "$2" "$PATH"; then fail "unexpected success: $3"; fi
-    grep -Fq "$3" "$output" || fail "missing error: $3"
-    [ ! -e "$tmp/extracted" ] || fail 'archive extracted before verification'
-    [ "$(cat "$binary")" = darwin_arm64 ] || fail 'existing installation changed'
+    if run_installer "$failure_os" "$failure_arch" "$@"; then fail "unexpected success: $failure_message"; fi
+    grep -Fq "$failure_message" "$output" || fail "missing error: $failure_message"
+    check_binary "$binary" darwin_arm64
     check_clean
+}
+
+# rejected OS ARCH MESSAGE [NAME=VALUE...] is a failure before the archive
+# is verified.
+rejected() {
+    failure "$@"
+    [ ! -e "$tmp/extracted" ] || fail 'archive extracted before verification'
     printf 'ok - %s\n' "$3"
 }
 
-failure FreeBSD x86_64 'Unsupported operating system'
-failure Linux i686 'Unsupported architecture'
+# failed OS ARCH MESSAGE [NAME=VALUE...] is a failure after the archive is
+# verified.
+failed() {
+    failure "$@"
+    printf 'ok - %s\n' "$3"
+}
+
+rejected FreeBSD x86_64 'Unsupported operating system'
+rejected Linux i686 'Unsupported architecture'
+rejected Linux x86_64 'HOME is not set.' HOME=
+rejected Linux x86_64 'sha256sum or shasum is required.' PATH="$mock:$curl:$tools"
 archive=headquarters_"$version"_linux_amd64.tar.gz
 mv "$assets/$archive" "$tmp/$archive"
-failure Linux x86_64 "Could not download $archive"
+rejected Linux x86_64 "Could not download $archive"
 mv "$tmp/$archive" "$assets/$archive"
 rm "$assets/checksums.txt"
-failure Linux x86_64 'Could not download checksums.txt'
+rejected Linux x86_64 'Could not download checksums.txt'
 printf 'invalid  %s.extra\n' "$archive" > "$assets/checksums.txt"
-failure Linux x86_64 'Expected exactly one valid SHA-256 entry'
+rejected Linux x86_64 'Expected exactly one valid SHA-256 entry'
 printf 'invalid  %s\n' "$archive" > "$assets/checksums.txt"
-failure Linux x86_64 'Expected exactly one valid SHA-256 entry'
+rejected Linux x86_64 'Expected exactly one valid SHA-256 entry'
 cat "$tmp/checksums" "$tmp/checksums" > "$assets/checksums.txt"
-failure Linux x86_64 'Expected exactly one valid SHA-256 entry'
+rejected Linux x86_64 'Expected exactly one valid SHA-256 entry'
 printf '%064d  %s\n' 0 "$archive" > "$assets/checksums.txt"
-failure Linux x86_64 'SHA-256 verification failed'
+rejected Linux x86_64 'SHA-256 verification failed'
+cp "$tmp/checksums" "$assets/checksums.txt"
+
+cp "$installer" "$tmp/installer.published"
+cp scripts/install.sh "$installer"
+rejected Linux x86_64 'Use install.sh from a published headquarters release.'
+cp "$tmp/installer.published" "$installer"
+
+mkdir "$tmp/empty"
+"$real_tar" -czf "$assets/$archive" -C "$tmp" empty
+write_checksums
+failed Linux x86_64 "Could not extract headquarters from $archive"
+make_archive linux_amd64
+write_checksums
+
+mkdir -p "$tmp/home-directory/.local/bin/headquarters"
+failed Linux x86_64 '.local/bin/headquarters is a directory.' HOME="$tmp/home-directory"
+
+if [ "$(id -u)" -eq 0 ]; then
+    printf 'ok - target directory not writable # skip as root\n'
+else
+    mkdir -p "$tmp/home-readonly/.local/bin"
+    chmod a-w "$tmp/home-readonly/.local/bin"
+    failed Linux x86_64 'Could not stage the binary in' HOME="$tmp/home-readonly"
+    chmod u+w "$tmp/home-readonly/.local/bin"
+fi
