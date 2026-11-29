@@ -64,6 +64,7 @@ without an upstream keep the reason `update <branch> first`.
   need a safe update first.
 - The guarantee is no longer Git's own merge check but the containment
   check above, which compares exact content. A squash merge whose lines
-  were changed again on the default branch is kept and stays with lazygit.
+  were changed again on the default branch is kept and stays with the Git
+  client.
 - The ref and its reflog are removed; the content stays in the default
   branch.

@@ -8,7 +8,7 @@ The safe update of [ADR 0004](0004-batch-fetch-and-safe-update.md)
 fast-forwards repositories after one confirmation. The confirmation stated
 only the intent and the state before the fetch, and the detail panel listed
 only local commits. To review the upstream commits an update would bring,
-users had to open every repository in lazygit first
+users had to open every repository in the Git client first
 ([#17](https://github.com/mmo-con/headquarters/issues/17)).
 
 ## Decision

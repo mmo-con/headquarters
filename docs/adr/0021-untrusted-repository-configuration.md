@@ -36,9 +36,9 @@ detached HEAD:
 git log -1 --no-color --no-show-signature --format=%H%x00%h%x00%an%x00%ct%x00%s
 ```
 
-Interactive children of the terminal handover are not changed: lazygit,
-launchers, and the interactive fetch run as the user started them in that
-repository ([ADR 0005](0005-terminal-handover-and-job-coordination.md)).
+Interactive children of the terminal handover are not changed: the Git
+client, launchers, and the interactive fetch run as the user started them in
+that repository ([ADR 0005](0005-terminal-handover-and-job-coordination.md)).
 
 This amends ADR 0003, which inherits every setting: these two settings no
 longer apply to background processes. The configuration itself is not
@@ -51,7 +51,7 @@ changed.
   repository, does not speed up headquarters' `git status`. Inspection
   stays within the time budget of
   [ADR 0008](0008-compatibility-performance-and-testing.md) for usual
-  repositories; lazygit and the user's own Git commands still use it.
+  repositories; the Git client and the user's own Git commands still use it.
 - The fast-forward of the safe update rewrites the index without the
   fsmonitor extension. The user's next `git status` synchronizes with the
   fsmonitor once and restores the extension; no state is lost.
