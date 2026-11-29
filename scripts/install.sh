@@ -143,8 +143,15 @@ if [ -e "$dest" ]; then
 fi
 # Stage next to the destination so replacement is a rename on the same filesystem.
 staged=$(mktemp "$bindir/.headquarters.XXXXXXXX") || die "Could not stage the binary in $bindir."
-install -m 755 "$work/headquarters" "$staged" &&
-    mv -f "$staged" "$dest" || die "Could not install headquarters in $bindir."
+install -m 755 "$work/headquarters" "$staged" || die "Could not install headquarters in $bindir."
+# Run the staged copy so that a binary that cannot run here, for example
+# for another architecture or on a noexec filesystem, does not replace a
+# working one.
+staged_version=$("$staged" --version 2>/dev/null </dev/null) ||
+    die "The headquarters binary from $archive does not run on this system."
+[ "$staged_version" = "headquarters $version" ] ||
+    die "The headquarters binary from $archive reports '$staged_version' instead of 'headquarters $version'."
+mv -f "$staged" "$dest" || die "Could not install headquarters in $bindir."
 staged=
 
 if [ -z "$existing" ]; then
