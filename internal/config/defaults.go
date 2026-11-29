@@ -20,7 +20,11 @@ const (
 	DefaultIncomingCommits = 10
 	// MaxIncomingCommits bounds [ui].incoming_commits; reviewing longer
 	// lists is left to the Git client.
-	MaxIncomingCommits = 50
+	MaxIncomingCommits     = 50
+	DefaultOutgoingCommits = 10
+	// MaxOutgoingCommits bounds [ui].outgoing_commits, like
+	// MaxIncomingCommits.
+	MaxOutgoingCommits = 50
 )
 
 // DefaultPinnedBranches are evaluated in every repository, regardless of age
@@ -47,7 +51,8 @@ func Default() *Config {
 		},
 		GitClient: GitClient{Command: DefaultGitClientCommand, Enabled: true},
 		UI: UI{Icons: "unicode", View: "list", Sort: "name", DetailCommits: DefaultDetailCommits,
-			IncomingCommits: DefaultIncomingCommits, Theme: DefaultTheme()},
+			IncomingCommits: DefaultIncomingCommits,
+			OutgoingCommits: DefaultOutgoingCommits, Theme: DefaultTheme()},
 	}
 }
 
