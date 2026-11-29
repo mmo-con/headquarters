@@ -10,16 +10,16 @@ const (
 	DefaultFetchParallelism      = 4
 	DefaultFetchTimeout          = 120 * time.Second
 	DefaultMaxDepth              = 3
-	DefaultLazygitCommand        = "lazygit"
+	DefaultGitClientCommand      = "lazygit"
 	DefaultUntracked             = "normal"
 	DefaultBranchesMaxAge        = 30 * 24 * time.Hour
 	DefaultDetailCommits         = 3
 	// MaxDetailCommits bounds [ui].detail_commits; the detail panel is not a
-	// history browser, lazygit is.
+	// history browser, the Git client is.
 	MaxDetailCommits       = 20
 	DefaultIncomingCommits = 10
 	// MaxIncomingCommits bounds [ui].incoming_commits; reviewing longer
-	// lists is left to lazygit.
+	// lists is left to the Git client.
 	MaxIncomingCommits = 50
 )
 
@@ -45,7 +45,7 @@ func Default() *Config {
 			Pinned:  append([]string(nil), DefaultPinnedBranches...),
 			MaxAge:  DefaultBranchesMaxAge,
 		},
-		Lazygit: Lazygit{Command: DefaultLazygitCommand, Enabled: true},
+		GitClient: GitClient{Command: DefaultGitClientCommand, Enabled: true},
 		UI: UI{Icons: "unicode", View: "list", Sort: "name", DetailCommits: DefaultDetailCommits,
 			IncomingCommits: DefaultIncomingCommits, Theme: DefaultTheme()},
 	}

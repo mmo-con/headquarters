@@ -40,6 +40,9 @@ func TestParseExample(t *testing.T) {
 	if cfg.Git.FetchTimeout != 120*time.Second || cfg.Git.InspectionTimeout != 10*time.Second || !cfg.Git.FetchPrune {
 		t.Errorf("git: %+v", cfg.Git)
 	}
+	if len(cfg.Warnings) != 0 {
+		t.Errorf("the example must not cause warnings: %q", cfg.Warnings)
+	}
 }
 
 func TestDefaultsWhenEmpty(t *testing.T) {
@@ -48,7 +51,7 @@ func TestDefaultsWhenEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.Git.Executable != "git" || cfg.Git.InspectionParallelism != 8 || cfg.Git.FetchParallelism != 4 ||
-		!cfg.Git.FetchPrune || cfg.Lazygit.Command != "lazygit" || !cfg.Lazygit.Enabled || cfg.Git.Untracked != "normal" {
+		!cfg.Git.FetchPrune || cfg.GitClient.Command != "lazygit" || !cfg.GitClient.Enabled || cfg.Git.Untracked != "normal" {
 		t.Fatalf("%+v", cfg)
 	}
 }
@@ -89,6 +92,60 @@ func TestRejectsInvalidConfiguration(t *testing.T) {
 				t.Fatal("expected error")
 			}
 		})
+	}
+}
+
+func TestGitClient(t *testing.T) {
+	tests := []struct {
+		name, data string
+		want       GitClient
+		warning    string
+	}{
+		{
+			name:    "new block",
+			data:    "[git_client]\ncommand = \"tig\"\nargs = [\"--all\"]\nenabled = false\n",
+			want:    GitClient{Command: "tig", Args: []string{"--all"}, Enabled: false},
+			warning: "",
+		},
+		{
+			name:    "deprecated block",
+			data:    "[lazygit]\ncommand = \"gitui\"\nargs = [\"-l\"]\nenabled = false\n",
+			want:    GitClient{Command: "gitui", Args: []string{"-l"}, Enabled: false},
+			warning: "[lazygit] is deprecated; rename it to [git_client]",
+		},
+		{
+			name:    "both blocks",
+			data:    "[git_client]\ncommand = \"tig\"\n[lazygit]\ncommand = \"gitui\"\nargs = [\"-l\"]\nenabled = false\n",
+			want:    GitClient{Command: "tig", Enabled: true},
+			warning: "[lazygit] is ignored because [git_client] is set",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := Parse([]byte("version = 1\n"+tt.data), "/x", env(nil))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(cfg.GitClient, tt.want) {
+				t.Errorf("git client = %+v; want %+v", cfg.GitClient, tt.want)
+			}
+			var want []string
+			if tt.warning != "" {
+				want = []string{tt.warning}
+			}
+			if !reflect.DeepEqual(cfg.Warnings, want) {
+				t.Errorf("warnings = %q; want %q", cfg.Warnings, want)
+			}
+		})
+	}
+}
+
+func TestGitClientErrorNamesTheBlock(t *testing.T) {
+	for _, block := range []string{"git_client", "lazygit"} {
+		_, err := Parse([]byte("version = 1\n["+block+"]\ncommand = \"${NOPE}/tig\"\n"), "/x", env(nil))
+		if err == nil || !strings.Contains(err.Error(), "["+block+"].command") {
+			t.Errorf("error for [%s] must name the block: %v", block, err)
+		}
 	}
 }
 

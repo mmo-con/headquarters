@@ -64,7 +64,7 @@ func TestFetchUpdateAndWorklistWithRealRepositories(t *testing.T) {
 	for _, p := range []string{behind, dirty, current} {
 		cfg.Repositories = append(cfg.Repositories, config.Repository{Path: p, Enabled: true, Family: "Work"})
 	}
-	cfg.Lazygit.Command = "true" // stands in for lazygit; the handover itself is not executed
+	cfg.GitClient.Command = "true" // stands in for lazygit; the handover itself is not executed
 	a := app.New("", cfg, git.New("git"))
 	t.Cleanup(a.Close)
 	m := New(a)

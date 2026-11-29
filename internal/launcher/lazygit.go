@@ -16,7 +16,7 @@ type Lazygit struct {
 }
 
 // NewLazygit resolves the configured lazygit executable once at startup.
-func NewLazygit(cfg config.Lazygit, configFile string) *Lazygit {
+func NewLazygit(cfg config.GitClient, configFile string) *Lazygit {
 	if !cfg.Enabled {
 		return &Lazygit{Err: errors.New("lazygit is disabled in [lazygit].enabled")}
 	}
