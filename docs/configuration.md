@@ -169,12 +169,14 @@ Durations use Go syntax, for example `"500ms"`, `"10s"`, or `"2m"`.
 Besides the checked-out branch, headquarters reports other local branches
 (`refs/heads`) that need attention. The table shows only their number, for
 example `⎇2`; the detail panel lists them. Row state, header counters `1`–`5`,
-sorting, and the safe update keep referring to the checked-out branch only.
+and sorting keep referring to the checked-out branch only. The safe update
+also fast-forwards pinned branches that no worktree has checked out; with
+`enabled = false`, it updates only the checked-out branch.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `enabled` | boolean | `true` | `false` reads only the checked-out branch |
-| `pinned` | array of strings | `["main", "master"]` | branches that are always evaluated, regardless of `ignore` and `max_age`; missing ones are not reported |
+| `pinned` | array of strings | `["main", "master"]` | branches that are always evaluated, regardless of `ignore` and `max_age`, and that the safe update fast-forwards when they are not checked out; missing ones are not reported |
 | `ignore` | array of strings | `[]` | doublestar patterns of branch names that are not reported, for example `"archive/**"` |
 | `max_age` | age | `"30d"` | branches whose latest commit is older are not reported; `"0"` disables the age filter |
 

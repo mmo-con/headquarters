@@ -134,6 +134,17 @@ A repository that changed after the update was planned, for example because
 another tool fetched new upstream commits, is skipped with
 `… since the update was planned; press u to try again`.
 
+The update also fast-forwards the pinned branches of `[branches]` that no
+worktree of the repository store has checked out, such as `main` while you
+work on a feature branch. It moves only the branch ref, so local changes in
+the worktree do not block it. The confirmation lists these branches below
+the repositories with `↓n`, or with the reason they are kept: no upstream, a
+gone upstream, an upstream that is a local branch, commits not pushed, or a
+rebase or bisect in progress. Up-to-date and checked-out branches are not
+listed. Each branch gets its own row in the operations view; it is skipped
+if it changed since the update was planned, and it does not change the
+health of its repository.
+
 A fast-forward does not update submodules: a submodule stays at its old
 commit and the repository counts as modified. If that is its only change,
 the next update is skipped with

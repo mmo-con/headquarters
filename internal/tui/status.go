@@ -405,8 +405,9 @@ func commitAge(now, t time.Time) string {
 // reported; a row that is still blocked only after the repository was
 // inspected again following a Git client session opened from the row.
 func (m *Model) followUp(row app.BatchRow) (text string, resolved bool) {
+	// The follow-up describes the checked-out branch, not a pinned branch.
 	if b := m.ops.Batch(); b == nil || b.Op != domain.OperationUpdate || !b.Done() ||
-		row.Result.Status == domain.StatusSucceeded {
+		row.Result.Status == domain.StatusSucceeded || row.Branch != "" {
 		return "", false
 	}
 	r := m.repo(row.Job.RepositoryID)

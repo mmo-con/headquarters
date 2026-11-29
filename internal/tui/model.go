@@ -98,6 +98,8 @@ type outgoingRequest struct {
 type updatePreview struct {
 	targets  []domain.RepositoryID
 	ok, skip []app.UpdateCandidate
+	// branches lists the pinned branches that are not checked out.
+	branches []app.BranchUpdate
 	// hidden counts the marked targets hidden from the list.
 	hidden int
 	// ret is the mode that closing the confirmation returns to.
