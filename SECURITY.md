@@ -39,7 +39,7 @@ external programs. Use trusted repositories, configuration files, and tools.
 
 Inspecting a repository runs no program that the repository's configuration
 names: background Git processes disable `core.fsmonitor` and signature
-verification. Fetching, the branch cleanup preview, and lazygit or other
+verification. Fetching, the branch cleanup preview, the Git client, and
 launchers still use the repository's configuration, for example
 `core.sshCommand` or merge drivers; see
 [ADR 0021](docs/adr/0021-untrusted-repository-configuration.md).

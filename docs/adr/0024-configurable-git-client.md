@@ -40,6 +40,10 @@ The configuration version stays 1, because the change only adds a name.
 - Both blocks have to be kept in the loader and the configuration reference
   until the version changes.
 - The documentation describes the role of the Git client and names lazygit,
-  gitui, and tig as examples. "lazygit-style panels" in
+  gitui, and tig as examples. Where earlier records say lazygit for the
+  program that `Enter` starts, they mean the configured Git client; the
+  manual handover test of
+  [ADR 0008](0008-compatibility-performance-and-testing.md) still uses
+  lazygit as the default. "lazygit-style panels" in
   [ADR 0007](0007-user-interface-principles.md) describes the appearance and
   is not affected.

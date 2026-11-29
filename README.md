@@ -5,7 +5,7 @@
 <h1 align="center">headquarters</h1>
 
 <p align="center">
-  A CLI dashboard that groups local Git repositories in a table view, runs batch fetches and safe fast-forward updates, and launches <code>lazygit</code> per repo.
+  A CLI dashboard that groups local Git repositories in a table view, runs batch fetches and safe fast-forward updates, and hands each repo over to a terminal Git client such as <code>lazygit</code>, <code>gitui</code>, or <code>tig</code>.
 </p>
 
 <p align="center">
@@ -20,12 +20,13 @@ headquarters is a terminal application for managing a curated collection of
 local Git repositories. It shows a cross-repository overview, groups
 repositories into families, runs safe batch operations such as fetch and
 fast-forward updates, and hands all detailed work within one repository over
-to [lazygit](https://github.com/jesseduffield/lazygit) or another terminal
-Git client, such as [gitui](https://github.com/gitui-org/gitui) or
+to a terminal Git client of your choice:
+[lazygit](https://github.com/jesseduffield/lazygit) by default, or another
+one such as [gitui](https://github.com/gitui-org/gitui) or
 [tig](https://github.com/jonas/tig).
 
-> headquarters manages the repository collection. lazygit manages the
-> individual repository.
+> headquarters manages the repository collection. Your Git client manages
+> the individual repository.
 
 ![Demo of headquarters: the flat list with the detail panel, switching to the
 family tree, quick and text filters, sorting by health, fetching marked
@@ -48,8 +49,8 @@ repositories by their first-level directory, then review it:
 headquarters init -o ~/.config/headquarters/config.toml ~/src
 ```
 
-Use `j` / `k` to navigate, `Enter` to open a repository in lazygit, `f` to
-fetch, and `u` for a safe update after confirmation. Press `?` for help or `q`
+Use `j` / `k` to navigate, `Enter` to open a repository in the Git client,
+`f` to fetch, and `u` for a safe update after confirmation. Press `?` for help or `q`
 to quit. See [key bindings](docs/keybindings.md) for all shortcuts.
 
 ## Features
@@ -66,7 +67,7 @@ repository](docs/images/headquarters-screenshot.png)
   the detail panel lists the most recent commits (three by default) and the
   incoming upstream commits as of the last fetch. Repositories not fetched
   within seven days are flagged. Stash entries are only reported; applying
-  or dropping them stays with lazygit.
+  or dropping them stays with the Git client.
 - Other local branches that need attention, such as a stale `main` or a
   branch with unpushed work, shown as a count with details in the detail
   panel;
@@ -74,9 +75,9 @@ repository](docs/images/headquarters-screenshot.png)
 - Families as a filter or as a collapsible tree; text, family, and state
   filters (`family:work`, `is:dirty`, `is:behind`, …); sorting, also by
   health with the most urgent repositories on top.
-- `Enter` opens the selected repository in lazygit, or in the terminal Git
-  client configured in `[lazygit]`; the dashboard refreshes the repository
-  afterward.
+- `Enter` opens the selected repository in the terminal Git client
+  configured in `[git_client]`, lazygit by default; the dashboard refreshes
+  the repository afterward.
 - Concurrent fetch of the marked or visible repositories with progress,
   cancellation, retry, and an interactive retry in the terminal for
   repositories that need a passphrase.
@@ -84,8 +85,8 @@ repository](docs/images/headquarters-screenshot.png)
   repository: the dashboard fetches first, then fast-forwards only branches
   that can be updated safely, without merge commits, rebases, or stashes, and
   lists every skipped repository with the reason. The operations view then
-  serves as a worklist: open blocked repositories in lazygit, see which
-  blockers are resolved, and continue.
+  serves as a worklist: open blocked repositories in the Git client, see
+  which blockers are resolved, and continue.
 - Delete merged local branches across repositories after a preview: only
   branches whose changes are all in the default branch, also after squash
   and rebase merges, and that no longer exist on the server; every kept
@@ -114,7 +115,8 @@ write into the user interface.
 - Linux or macOS
 - Git 2.34 or newer; detecting squash and rebase merges in the branch
   cleanup needs Git 2.38
-- lazygit or another terminal Git client (optional, for `Enter`)
+- a terminal Git client such as lazygit, gitui, or tig (optional, for
+  `Enter`)
 - `pbcopy` on macOS, or `wl-copy`, `xclip`, or `xsel` on Linux (optional,
   for copying to the clipboard with `y`)
 - Go 1.26 or newer to build from source
@@ -174,8 +176,8 @@ headquarters init -o config.toml ~/src   # write it to a file; --force replaces 
 
 With a path, headquarters shows the repositories found below that directory
 (or the directory itself if it is a repository) instead of the configured
-ones. All other settings of the configuration file, such as the theme,
-lazygit, and launchers, still apply. Options must precede the path.
+ones. All other settings of the configuration file, such as the theme, the
+Git client, and launchers, still apply. Options must precede the path.
 
 `headquarters init` scans directories once and prints a commented
 configuration with `[[discovery]]` entries, using each first-level

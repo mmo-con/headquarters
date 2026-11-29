@@ -1,9 +1,10 @@
 # headquarters — Architecture
 
 headquarters manages a collection of local Git repositories and hands
-single-repository work over to lazygit. This page is a map of the code and
-its architecture decisions; the ADRs are the source of truth for the
-decisions, their rationale, and their constraints.
+single-repository work over to a terminal Git client, lazygit by default.
+This page is a map of the code and its architecture decisions; the ADRs are
+the source of truth for the decisions, their rationale, and their
+constraints.
 
 ## Packages
 
@@ -16,7 +17,7 @@ decisions, their rationale, and their constraints.
 | `internal/git` | isolated Git command runner, parsers, inspection, fetch, update, branch deletion |
 | `internal/jobs` | scheduler, timeouts, store locks, event queue |
 | `internal/app` | application services, inspections, operations, branch cleanup, handover, health classification, filters, sorting, status collection and report |
-| `internal/launcher` | lazygit, custom launchers, browser |
+| `internal/launcher` | Git client, custom launchers, browser |
 | `internal/clipboard` | native clipboard tools, value checks |
 | `internal/domain` | repository and operation models |
 | `internal/tui` | Bubble Tea model, views, layout, theme, icons, key map |
