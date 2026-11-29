@@ -145,6 +145,7 @@ write_checksums
 check_clean() {
     [ -z "$(ls -A "$work")" ] || fail 'temporary files remain'
     [ ! -s "$tmp/stdout" ] || fail 'output on standard output'
+    [ -z "$(find "$home/.local/bin" -name '.headquarters.*')" ] || fail 'staged binary remains'
 }
 
 # check_output TEXT... checks that the messages contain each TEXT.
@@ -300,6 +301,15 @@ mkdir "$tmp/empty"
 "$real_tar" -czf "$assets/$archive" -C "$tmp" empty
 write_checksums
 failed Linux x86_64 "Could not extract headquarters from $archive"
+make_archive linux_amd64
+write_checksums
+
+make_archive linux_amd64 'exit 1'
+write_checksums
+failed Linux x86_64 "The headquarters binary from $archive does not run on this system."
+make_archive linux_amd64 "echo 'headquarters v0.0.1'"
+write_checksums
+failed Linux x86_64 "The headquarters binary from $archive reports 'headquarters v0.0.1'"
 make_archive linux_amd64
 write_checksums
 
