@@ -117,3 +117,18 @@ row that did not succeed. The stores are inspected again afterward.
   three processes under the lock.
 - The rule for rebases and bisects is as coarse as in ADR 0020: while one
   worktree rebases, no pinned branch of the store is moved.
+- `pinned` decides both which branches are always reported and which ones
+  the update moves, and the pins of all entries of a store apply together.
+  A branch cannot be reported without being fast-forwarded; keeping it
+  where it is means removing it from `pinned` and losing its report. This
+  is deliberate: a branch that is strictly behind loses nothing by the
+  fast-forward, and a separate option would split one setting into two
+  that must be kept consistent. An option can be added if a real need
+  appears.
+- `update-ref` does not check whether a worktree has the branch checked
+  out. If another tool checks out the branch between the recheck and the
+  compare-and-swap, the checked-out branch is moved and its worktree then
+  differs from HEAD, as after any ref update by another tool. The window is
+  the same as for the compare-and-delete of
+  [ADR 0019](0019-deleting-squash-and-rebase-merged-branches.md); closing
+  it would need a lock that Git does not offer.
