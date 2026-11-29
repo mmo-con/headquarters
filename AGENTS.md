@@ -39,6 +39,7 @@ Keep documentation consistent with the change:
 | design decision or constraint | the relevant ADR; follow [ADR maintenance](docs/adr/README.md) |
 | package structure | `docs/architecture.md` |
 | user-visible feature | `README.md` |
+| installer option or behavior | `scripts/README.md` |
 | user-visible change, fix, or deprecation | `CHANGELOG.md` under `Unreleased` |
 
 Documentation and code comments are written in English.

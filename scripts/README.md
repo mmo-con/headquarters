@@ -1,0 +1,58 @@
+# Scripts
+
+| Script | Purpose |
+|---|---|
+| `install.sh` | Release installer, published with every release |
+| `test-installer.sh` | Offline tests for the installer (`make test-installer`) |
+| `coverage-summary.sh` | Markdown coverage report (`make coverage`) |
+
+`make shellcheck` checks all scripts.
+
+## Release installer
+
+```sh
+curl -fsSL https://github.com/mmo-con/headquarters/releases/latest/download/install.sh -o install.sh &&
+  sh install.sh
+```
+
+The installer is a POSIX shell script for Linux and macOS on amd64 and
+arm64. It installs the release it belongs to; `make installer` fills in the
+version when the release is built, so `scripts/install.sh` itself refuses to
+run.
+
+### Environment
+
+| Variable | Effect |
+|---|---|
+| `HEADQUARTERS_BIN_DIR` | Absolute target directory; default `~/.local/bin` |
+| `NO_COLOR` | No colors |
+| `CLICOLOR_FORCE=1` | Colors even if standard error is not a terminal |
+
+### What it does
+
+1. Detects the platform; under Rosetta on Apple Silicon it picks the arm64
+   build.
+2. Downloads the archive and `checksums.txt` of its release with `curl` or,
+   without `curl`, GNU `wget`: HTTPS only, including redirects, with three
+   attempts and a ten-second connection timeout.
+3. Verifies the archive's SHA-256 checksum with `sha256sum` or `shasum`
+   before extracting it. The checksum comes from the same release; it is not
+   an independent signature.
+4. Stages the binary in the target directory and runs it with `--version`;
+   only a binary that reports the release version replaces the existing one,
+   by a rename.
+5. Reports the installed version, and the previous one if there was a
+   binary.
+6. Warns if another `headquarters` comes first on `PATH`, and shows the line
+   to add for bash, zsh, fish, or another shell if the directory is not on
+   `PATH`. It does not edit shell startup files.
+
+All messages go to standard error. Colors are used only for a terminal,
+unless `CLICOLOR_FORCE` or `NO_COLOR` says otherwise.
+
+### Tests
+
+`make test-installer` runs the installer against local archives with
+simulated `curl`, `wget`, `uname`, and `sysctl`, in an empty environment
+whose `PATH` holds only the mocks and links to the required tools. It does
+not contact GitHub.
