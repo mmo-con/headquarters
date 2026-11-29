@@ -943,7 +943,7 @@ func TestReadBranchTip(t *testing.T) {
 	loc := validate(t, c, clone)
 	ctx := context.Background()
 
-	tip, err := c.ReadBranchTip(ctx, loc, "main")
+	tip, err := c.ReadBranchTip(ctx, loc, "main", "refs/remotes/origin/main")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -952,19 +952,26 @@ func TestReadBranchTip(t *testing.T) {
 	if tip != want {
 		t.Fatalf("main = %+v, want %+v", tip, want)
 	}
-	if tip, err := c.ReadBranchTip(ctx, loc, "feature"); err != nil || tip.Worktree != clone || tip.Upstream != "" {
+	// Only the planned upstream is read; another one is reported without
+	// its commit, so that the caller notices the change.
+	tu.Git(t, clone, "update-ref", "refs/remotes/origin/other", "origin/main")
+	if tip, err := c.ReadBranchTip(ctx, loc, "main", "refs/remotes/origin/other"); err != nil ||
+		tip.Upstream != "refs/remotes/origin/main" || tip.UpstreamID != "" {
+		t.Fatalf("another planned upstream = %+v %v", tip, err)
+	}
+	if tip, err := c.ReadBranchTip(ctx, loc, "feature", ""); err != nil || tip.Worktree != clone || tip.Upstream != "" {
 		t.Fatalf("feature = %+v %v", tip, err)
 	}
-	if tip, err := c.ReadBranchTip(ctx, loc, "missing"); err != nil || tip != (git.BranchTip{}) {
+	if tip, err := c.ReadBranchTip(ctx, loc, "missing", "refs/remotes/origin/main"); err != nil || tip != (git.BranchTip{}) {
 		t.Fatalf("missing = %+v %v", tip, err)
 	}
 	tu.Git(t, clone, "branch", "--track", "old", "origin/main")
 	tu.Git(t, clone, "update-ref", "-d", "refs/remotes/origin/main")
-	if tip, err := c.ReadBranchTip(ctx, loc, "old"); err != nil || tip.Upstream != "refs/remotes/origin/main" || tip.UpstreamID != "" {
+	if tip, err := c.ReadBranchTip(ctx, loc, "old", "refs/remotes/origin/main"); err != nil || tip.Upstream != "refs/remotes/origin/main" || tip.UpstreamID != "" {
 		t.Fatalf("gone upstream = %+v %v", tip, err)
 	}
 	tu.Git(t, clone, "branch", "--track", "local", "main")
-	if tip, err := c.ReadBranchTip(ctx, loc, "local"); err != nil || tip.Upstream != "refs/heads/main" || tip.UpstreamID != "" {
+	if tip, err := c.ReadBranchTip(ctx, loc, "local", "refs/heads/main"); err != nil || tip.Upstream != "refs/heads/main" || tip.UpstreamID != "" {
 		t.Fatalf("local upstream = %+v %v", tip, err)
 	}
 }
@@ -979,7 +986,7 @@ func TestReadBranchTipReportsRebaseInLinkedWorktree(t *testing.T) {
 	if out, err := tu.TryGit(wt, "rebase", "-x", "false", "HEAD~1"); err == nil {
 		t.Fatalf("the rebase must stop: %s", out)
 	}
-	tip, err := c.ReadBranchTip(context.Background(), loc, "main")
+	tip, err := c.ReadBranchTip(context.Background(), loc, "main", "refs/remotes/origin/main")
 	if err != nil || tip.InProgress != domain.Rebasing {
 		t.Fatalf("tip = %+v %v", tip, err)
 	}

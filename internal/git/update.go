@@ -44,8 +44,9 @@ type BranchTip struct {
 	// CommitID is the commit of the branch, or "" if it does not exist.
 	CommitID string
 	// Upstream is the full name of the upstream ref, or "" if none is
-	// configured; UpstreamID is its commit, or "" if the ref does not exist
-	// or is not a remote-tracking ref.
+	// configured; UpstreamID is its commit, or "" if the ref does not exist,
+	// is not a remote-tracking ref, or is not the upstream that was asked
+	// for.
 	Upstream   string
 	UpstreamID string
 	// Worktree is the path of the worktree that has the branch checked out.
@@ -55,21 +56,27 @@ type BranchTip struct {
 }
 
 // ReadBranchTip reads the branch name, its upstream, and the rebases and
-// bisects of the store of loc. It reads local refs only and never fetches.
-func (c *Client) ReadBranchTip(ctx context.Context, loc domain.Location, name string) (BranchTip, error) {
+// bisects of the store of loc. Only the remote-tracking ref upstream, the
+// upstream the caller planned with, is read, so the output does not grow
+// with the number of remote refs; the commit of another upstream stays "".
+// It reads local refs only and never fetches.
+func (c *Client) ReadBranchTip(ctx context.Context, loc domain.Location, name, upstream string) (BranchTip, error) {
 	if name == "" || strings.HasPrefix(name, "-") {
 		return BranchTip{}, fmt.Errorf("invalid branch name %q", name)
 	}
-	// One process lists the branch and every remote-tracking ref; the
-	// objectname of a ref needs no commit to be read.
 	ref := "refs/heads/" + name
-	res, err := c.run.run(ctx, loc.WorktreeRoot, true, "for-each-ref",
-		"--format=%(refname)%00%(objectname)%00%(upstream)%00%(worktreepath)", ref, "refs/remotes/")
+	args := []string{"for-each-ref", "--format=%(refname)%00%(objectname)%00%(upstream)%00%(worktreepath)", ref}
+	// Refnames contain no glob characters, so the pattern matches the ref
+	// itself; a ref below it cannot exist next to it.
+	if strings.HasPrefix(upstream, "refs/remotes/") {
+		args = append(args, upstream)
+	}
+	res, err := c.run.run(ctx, loc.WorktreeRoot, true, args...)
 	if err != nil {
 		return BranchTip{}, fmt.Errorf("reading the branch failed: %w", err)
 	}
 	var tip BranchTip
-	remotes := map[string]string{}
+	var upstreamID string
 	for _, line := range strings.Split(string(res.stdout), "\n") {
 		if line == "" {
 			continue
@@ -78,17 +85,19 @@ func (c *Client) ReadBranchTip(ctx context.Context, loc domain.Location, name st
 		if len(f) != 4 {
 			return BranchTip{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
 		}
-		switch {
-		case f[0] == ref:
+		switch f[0] {
+		case ref:
 			tip.CommitID, tip.Upstream, tip.Worktree = f[1], f[2], f[3]
-		case strings.HasPrefix(f[0], "refs/remotes/"):
-			remotes[f[0]] = f[1]
+		case upstream:
+			upstreamID = f[1]
 		}
 	}
 	if tip.CommitID == "" {
 		return BranchTip{}, nil
 	}
-	tip.UpstreamID = remotes[tip.Upstream]
+	if tip.Upstream == upstream {
+		tip.UpstreamID = upstreamID
+	}
 	op, err := storeOperation(loc.CommonDir)
 	if err != nil {
 		return BranchTip{}, fmt.Errorf("reading the worktrees failed: %w", err)
