@@ -244,3 +244,75 @@ func TestConfirmCleanupListsEveryBranch(t *testing.T) {
 		t.Fatalf("without deletable branches nothing starts: %+v", n)
 	}
 }
+
+// TestUpdateAlsoFastForwardsPinnedBranches checks that a confirmed update
+// plans the checked-out branch and the pinned branches from the fetched
+// state in one batch, and that a failed fetch skips both.
+func TestUpdateAlsoFastForwardsPinnedBranches(t *testing.T) {
+	o := offlineOperations(t)
+	dirty := pinnedRepo(behindMain())
+	dirty.Worktree.Value.Modified = 1
+	repos := []domain.Repository{dirty}
+	o.ConfirmUpdate(repos, []domain.RepositoryID{dirty.ID})
+	finish(o, 0, domain.StatusSucceeded, nil)
+	if n, ok := o.Advance(repos, func(uint64) bool { return false }); !ok ||
+		n.Text != "update started for 0 repositories and 1 pinned branches" {
+		t.Fatalf("the update must start: %q", n.Text)
+	}
+	rows := o.Batch().Rows
+	if len(rows) != 2 || rows[0].Branch != "main" || rows[0].Result.Status != domain.StatusQueued ||
+		rows[1].Branch != "" || rows[1].Result.Status != domain.StatusSkipped {
+		t.Fatalf("rows = %+v", rows)
+	}
+	if rows[0].Incoming != (IncomingRange{}) || rows[1].Incoming == (IncomingRange{}) {
+		t.Fatalf("only the row of the checked-out branch has incoming commits: %+v", rows)
+	}
+
+	o = offlineOperations(t)
+	o.ConfirmUpdate(repos, []domain.RepositoryID{dirty.ID})
+	finish(o, 0, domain.StatusFailed, errors.New("remote unavailable"))
+	o.Advance(repos, func(uint64) bool { return false })
+	rows = o.Batch().Rows
+	if len(rows) != 2 {
+		t.Fatalf("rows = %+v", rows)
+	}
+	for _, row := range rows {
+		if row.Result.Status != domain.StatusSkipped || row.Result.Error.Error() != "fetch failed: remote unavailable" {
+			t.Fatalf("row %q = %v %v", row.Branch, row.Result.Status, row.Result.Error)
+		}
+	}
+}
+
+func TestUpdateIsUpToDateOnlyWithoutBehindPinnedBranches(t *testing.T) {
+	r := pinnedRepo(behindMain())
+	r.Upstream.Value.Behind = 0
+	o := offlineOperations(t)
+	o.ConfirmUpdate([]domain.Repository{r}, []domain.RepositoryID{r.ID})
+	finish(o, 0, domain.StatusSucceeded, nil)
+	if n, ok := o.Advance([]domain.Repository{r}, func(uint64) bool { return false }); !ok || len(o.Batch().Rows) != 1 {
+		t.Fatalf("a behind pinned branch must be updated: %q %v", n.Text, ok)
+	}
+}
+
+func TestBranchRowsKeepHealthAndContinueTheUpdate(t *testing.T) {
+	r := pinnedRepo(behindMain())
+	r.Upstream.Value.Behind = 0
+	repos := []domain.Repository{r}
+	o := offlineOperations(t)
+	o.ConfirmUpdate(repos, []domain.RepositoryID{r.ID})
+	finish(o, 0, domain.StatusSucceeded, nil)
+	o.Advance(repos, func(uint64) bool { return false })
+	finish(o, 0, domain.StatusFailed, errors.New("cannot lock ref"))
+	if _, ok := o.LastResult(r.ID); ok {
+		t.Fatal("a branch row must not change the latest result of the repository")
+	}
+	if targets, n := o.NotUpdated(repos); len(targets) != 1 || targets[0].ID != r.ID {
+		t.Fatalf("continue must target the repository of a failed branch: %+v %q", targets, n.Text)
+	}
+	if _, ok := o.Retry(); !ok {
+		t.Fatal("the failed branch must be retried")
+	}
+	if rows := o.Batch().Rows; len(rows) != 1 || rows[0].Branch != "main" || rows[0].Incoming != (IncomingRange{}) {
+		t.Fatalf("a retried branch row keeps its branch: %+v", rows)
+	}
+}
