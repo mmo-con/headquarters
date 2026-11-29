@@ -204,6 +204,26 @@ Start with [examples/config.toml](examples/config.toml). All options are
 described in [docs/configuration.md](docs/configuration.md), and all keys in
 [docs/keybindings.md](docs/keybindings.md).
 
+## Versioning
+
+headquarters follows [Semantic Versioning](https://semver.org). Its public
+interface is:
+
+- the command line: subcommands, flags, and arguments;
+- the configuration file: blocks, options, and their meaning;
+- the keys of the interactive view;
+- the report of `headquarters status`: fields, values, and exit statuses
+  ([docs/status.md](docs/status.md)).
+
+A patch release (1.0.x) only fixes bugs. A minor release (1.x.0) adds
+features or deprecates parts of the interface. A deprecated option keeps
+working with a warning and is removed no earlier than the next major
+release (x.0.0), which is the only kind of release that may change or remove
+parts of the interface. The layout of the interactive view, colors, and
+messages are not part of the interface.
+
+Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
 ## Development
 
 ```sh
