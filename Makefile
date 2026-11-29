@@ -12,7 +12,7 @@ COVERPKG = $(shell go list ./... | grep -v /internal/testutil | paste -sd, -)
 # knows the newest vulnerability data format.
 GOVULNCHECK_VERSION ?= latest
 
-.PHONY: build install test test-installer test-race coverage perf lint vuln tag release installer clean
+.PHONY: build install test test-installer test-race coverage perf lint shellcheck vuln tag release installer clean
 
 build:
 	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/$(BINARY) ./cmd/headquarters
@@ -44,6 +44,10 @@ perf:
 lint:
 	go vet ./...
 	@test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
+
+# Not part of lint, because shellcheck is not installed everywhere lint runs.
+shellcheck:
+	shellcheck scripts/*.sh
 
 # Reports known vulnerabilities that the code reaches, in the modules and in
 # the standard library of the Go toolchain on PATH.
