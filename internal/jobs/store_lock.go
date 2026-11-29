@@ -8,7 +8,7 @@ import (
 )
 
 // StoreLocks serializes mutating work per repository store. Interactive
-// handovers take the same lock so that no job runs while lazygit is open.
+// handovers take the same lock so that no job runs while the Git client is open.
 type StoreLocks struct {
 	mu    sync.Mutex
 	locks map[domain.StoreID]chan struct{}

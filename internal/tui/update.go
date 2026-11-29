@@ -734,11 +734,11 @@ func (m *Model) openLazygit(r *domain.Repository) tea.Cmd {
 		m.setError(r.Name + " is " + r.Availability.String())
 		return nil
 	}
-	if !m.app.Lazygit.Available() {
-		m.setError(m.app.Lazygit.Err.Error())
+	if !m.app.GitClient.Available() {
+		m.setError(m.app.GitClient.Err.Error())
 		return nil
 	}
-	return m.handover(*r, "lazygit", m.app.Lazygit.Command(r.Location.WorktreeRoot))
+	return m.handover(*r, "lazygit", m.app.GitClient.Command(r.Location.WorktreeRoot))
 }
 
 func (m *Model) interactiveFetch(r domain.Repository) tea.Cmd {

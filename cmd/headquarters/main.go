@@ -153,8 +153,8 @@ func check(a *app.Application, out io.Writer) int {
 		}
 		fmt.Fprintln(out, line)
 	}
-	if !a.Lazygit.Available() {
-		fmt.Fprintln(out, "warning:", a.Lazygit.Err)
+	if !a.GitClient.Available() {
+		fmt.Fprintln(out, "warning:", a.GitClient.Err)
 	}
 	for _, l := range a.Launchers {
 		if l.Err != nil {

@@ -23,7 +23,7 @@ type Batch struct {
 type BatchRow struct {
 	Job    jobs.Job
 	Result domain.OperationResult
-	// RevisitedAt is the time the user returned from lazygit after opening
+	// RevisitedAt is the time the user returned from the Git client after opening
 	// the repository from this row.
 	RevisitedAt time.Time
 	// Incoming is the range an update row was planned with, read after the

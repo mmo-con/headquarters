@@ -26,7 +26,7 @@ type Application struct {
 	Config    *config.Config
 	Git       *git.Client
 	Scheduler *jobs.Scheduler
-	Lazygit   *launcher.Lazygit
+	GitClient *launcher.GitClient
 	Launchers []launcher.Custom
 
 	generation atomic.Uint64
@@ -41,7 +41,7 @@ func New(configPath string, cfg *config.Config, client *git.Client) *Application
 		Config:     cfg,
 		Git:        client,
 		Scheduler:  s,
-		Lazygit:    launcher.NewLazygit(cfg.GitClient, cfg.File),
+		GitClient:  launcher.NewGitClient(cfg.GitClient, cfg.File),
 		Launchers:  launcher.NewCustom(cfg.Launchers),
 	}
 }
@@ -100,13 +100,13 @@ func (a *Application) LoadConfig(ctx context.Context) (*Loaded, error) {
 }
 
 // Activate makes a loaded configuration effective: the Git executable,
-// parallelism limits, lazygit, and launchers. It must be called from the
+// parallelism limits, the Git client, and launchers. It must be called from the
 // goroutine that owns the Application, such as the Bubble Tea update loop.
 func (a *Application) Activate(l *Loaded) {
 	a.Config = l.Config
 	a.Git = l.Git
 	a.Scheduler.SetLimits(limits(l.Config))
-	a.Lazygit = launcher.NewLazygit(l.Config.GitClient, l.Config.File)
+	a.GitClient = launcher.NewGitClient(l.Config.GitClient, l.Config.File)
 	a.Launchers = launcher.NewCustom(l.Config.Launchers)
 }
 

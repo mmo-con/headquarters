@@ -70,7 +70,7 @@ func Eligibility(r domain.Repository, storeBusy bool) Verdict {
 	case r.Upstream.Value.CommitID == "":
 		return Blocked("upstream commit is unknown")
 	case storeBusy:
-		return Blocked("another operation or lazygit session is active")
+		return Blocked("another operation or Git client session is active")
 	}
 	return Verdict{}
 }

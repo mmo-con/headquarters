@@ -115,7 +115,7 @@ family = "Work"
 [[repositories]]
 path = "`+missing+`"
 
-[lazygit]
+[git_client]
 command = "/nonexistent/lazygit"
 
 [[launchers]]
@@ -133,7 +133,7 @@ command = ["/nonexistent/editor"]
 		repo,
 		"missing",
 		missing,
-		"warning: cannot start lazygit",
+		"warning: cannot start the Git client",
 		"warning: launcher Broken",
 		"2 repositories",
 	} {
