@@ -50,8 +50,9 @@ headquarters init -o ~/.config/headquarters/config.toml ~/src
 ```
 
 Use `j` / `k` to navigate, `Enter` to open a repository in the Git client,
-`f` to fetch, and `u` for a safe update after confirmation. Press `?` for help or `q`
-to quit. See [key bindings](docs/keybindings.md) for all shortcuts.
+`f` to fetch, and `u` for a safe update after confirmation. Press `?` for
+help or `q` to quit. See [key bindings](docs/keybindings.md) for all
+shortcuts.
 
 ## Features
 
