@@ -16,6 +16,8 @@ not listed.
 
 ## [Unreleased]
 
+## [1.2.0] – 2026-11-29
+
 ### Added
 
 - The safe update (`u`, `U`) also fast-forwards pinned branches, by default
@@ -234,7 +236,8 @@ status overview, families, list and tree views, filters and sorting,
 concurrent fetch, safe fast-forward updates after one confirmation, and
 handover to lazygit.
 
-[Unreleased]: https://github.com/mmo-con/headquarters/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/mmo-con/headquarters/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/mmo-con/headquarters/compare/v1.0.10...v1.1.0
 [1.0.10]: https://github.com/mmo-con/headquarters/compare/v1.0.9...v1.0.10
 [1.0.9]: https://github.com/mmo-con/headquarters/compare/v1.0.8...v1.0.9
