@@ -86,6 +86,28 @@ type fakeGit struct {
 	cleanup    git.BranchCleanup
 	deleted    []string
 	deleteErr  error
+	// tips are returned by ReadBranchTip one after another; the last one
+	// repeats. ffErr fails FastForwardBranch, which records its calls in ff.
+	tips  []git.BranchTip
+	ffErr error
+	ff    []string
+}
+
+func (f *fakeGit) ReadBranchTip(context.Context, domain.Location, string, string) (git.BranchTip, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	tip := f.tips[0]
+	if len(f.tips) > 1 {
+		f.tips = f.tips[1:]
+	}
+	return tip, nil
+}
+
+func (f *fakeGit) FastForwardBranch(_ context.Context, _ domain.Location, name, from, to string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ff = append(f.ff, name+":"+from+".."+to)
+	return f.ffErr
 }
 
 func (f *fakeGit) ReadBranchCleanup(context.Context, domain.Location, string) (git.BranchCleanup, error) {
@@ -707,5 +729,37 @@ func TestBranchUpdateSkipsDivergedBranch(t *testing.T) {
 	}
 	if got := tu.Git(t, clone, "rev-parse", "main"); got != b.CommitID {
 		t.Fatal("main must not move")
+	}
+}
+
+// TestBranchUpdateSkipsBranchMovedDuringTheUpdate checks that a failed
+// compare-and-swap is a skip if another tool moved the branch after the
+// recheck, and a failure otherwise.
+func TestBranchUpdateSkipsBranchMovedDuringTheUpdate(t *testing.T) {
+	r := pinnedRepo(behindMain())
+	b := BranchUpdate{Repository: r, Branch: "main", CommitID: "m1", Upstream: "origin/main", UpstreamRef: "refs/remotes/origin/main"}
+	read := git.BranchTip{CommitID: "m1", Upstream: "refs/remotes/origin/main", UpstreamID: "u1"}
+	moved := read
+	moved.CommitID = "m2"
+	tests := []struct {
+		name   string
+		after  git.BranchTip
+		status domain.OperationStatus
+		reason string
+	}{
+		{"moved by another tool", moved, domain.StatusSkipped, "branch moved since the update was planned"},
+		{"not moved", read, domain.StatusFailed, "cannot lock ref"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeGit{tips: []git.BranchTip{read, tc.after}, ffErr: errors.New("cannot lock ref 'refs/heads/main'")}
+			ev := runJobs(t, BranchUpdateJobs(f, []domain.Repository{r}, []BranchUpdate{b}, time.Second))[0].Result
+			if ev.Status != tc.status || ev.Error == nil || !strings.Contains(ev.Error.Error(), tc.reason) {
+				t.Fatalf("result = %v %v", ev.Status, ev.Error)
+			}
+			if len(f.ff) != 1 || f.ff[0] != "main:m1..u1" {
+				t.Fatalf("fast-forwards = %v", f.ff)
+			}
+		})
 	}
 }
