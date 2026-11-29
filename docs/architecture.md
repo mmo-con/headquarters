@@ -14,7 +14,7 @@ constraints.
 | `internal/config` | TOML decoding, defaults, paths, validation, themes |
 | `internal/inventory` | discovery, patterns, identity, precedence, validation states |
 | `internal/initconfig` | one-time scan and generation of a starting configuration, atomic file writing |
-| `internal/git` | isolated Git command runner, parsers, inspection, fetch, update, branch deletion |
+| `internal/git` | isolated Git command runner, parsers, inspection, fetch, update, branch fast-forward, branch deletion |
 | `internal/jobs` | scheduler, timeouts, store locks, event queue |
 | `internal/app` | application services, inspections, operations, branch cleanup, handover, health classification, filters, sorting, status collection and report |
 | `internal/launcher` | Git client, custom launchers, browser |
@@ -59,6 +59,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Fetch hint in the branch cleanup | [ADR 0023](adr/0023-fetch-hint-in-the-branch-cleanup.md) |
 | Configurable Git client | [ADR 0024](adr/0024-configurable-git-client.md) |
 | Showing outgoing commits | [ADR 0025](adr/0025-showing-outgoing-commits.md) |
+| Updating pinned branches | [ADR 0026](adr/0026-updating-pinned-branches.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

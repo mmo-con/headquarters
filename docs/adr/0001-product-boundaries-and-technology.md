@@ -1,7 +1,8 @@
 # ADR 0001: Product boundaries and technology
 
-Status: Accepted, amended by [ADR 0018](0018-deleting-merged-branches.md) and
-[ADR 0024](0024-configurable-git-client.md)
+Status: Accepted, amended by [ADR 0018](0018-deleting-merged-branches.md),
+[ADR 0024](0024-configurable-git-client.md), and
+[ADR 0026](0026-updating-pinned-branches.md)
 
 ## Context
 
@@ -18,6 +19,8 @@ embed or fork a Git client, or run arbitrary commands across repositories.
 Cloning and detailed single-repository work remain with other tools.
 [ADR 0018](0018-deleting-merged-branches.md) allows deleting local branches
 that are fully merged into the default branch, after a preview.
+[ADR 0026](0026-updating-pinned-branches.md) fast-forwards pinned branches
+that are not checked out as part of the safe update.
 lazygit is the default; headquarters starts it only as an external process
 in the worktree root, so another terminal Git client such as gitui or tig
 can be configured in its place.
