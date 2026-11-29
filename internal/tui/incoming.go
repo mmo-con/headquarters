@@ -141,7 +141,7 @@ func (m *Model) cachedIncoming(id domain.RepositoryID, rng app.IncomingRange) (i
 	return e, true
 }
 
-// commitLine renders a recent or incoming commit: hash, age, author, and
+// commitLine renders a recent, outgoing, or incoming commit: hash, age, author, and
 // subject. Ages are right-aligned, so the authors line up.
 func (m *Model) commitLine(now time.Time, c domain.CommitSummary) string {
 	t := m.theme
@@ -159,13 +159,19 @@ func (m *Model) incomingMore(n int) string {
 // incomingStatus returns a line that replaces the list of a range with
 // incoming commits while it cannot be shown, or "" if the commits are cached.
 func (m *Model) incomingStatus(id domain.RepositoryID, rng app.IncomingRange) (string, []domain.CommitSummary) {
-	dim := m.theme.dim
-	if !rng.Listable() {
-		return line(seg{fmt.Sprintf("%d commits; the upstream commit is unknown, press r", rng.Behind), dim}), nil
-	}
 	e, ok := m.cachedIncoming(id, rng)
+	return m.listStatus(rng.Listable(), rng.Behind, e, ok)
+}
+
+// listStatus returns a line that replaces a list of total incoming or
+// outgoing commits while it cannot be shown, or "" and the commits of the
+// cached entry e.
+func (m *Model) listStatus(listable bool, total int, e incomingEntry, cached bool) (string, []domain.CommitSummary) {
+	dim := m.theme.dim
 	switch {
-	case !ok:
+	case !listable:
+		return line(seg{fmt.Sprintf("%d commits; the upstream commit is unknown, press r", total), dim}), nil
+	case !cached:
 		return line(seg{"loading…", dim}), nil
 	case e.err != nil:
 		return line(seg{"unavailable: " + firstLine(e.err.Error()), dim}), nil

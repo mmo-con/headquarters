@@ -76,7 +76,10 @@ const (
 	// detailOlderCommit is a recent commit other than the latest one; these
 	// lines are dropped first, oldest first.
 	detailOlderCommit
-	// detailIncoming is an incoming commit; after the older commits, these
+	// detailOutgoing is an outgoing commit; after the older commits, these
+	// lines are dropped down to the newest, oldest first.
+	detailOutgoing
+	// detailIncoming is an incoming commit; after the outgoing commits, these
 	// lines are dropped down to the newest, oldest first.
 	detailIncoming
 )
@@ -87,10 +90,10 @@ type details struct {
 	kinds []detailKind
 	// more renders the line that replaces n hidden other branches.
 	more func(n int) string
-	// incomingMore renders the line that stands for n incoming commits that
-	// are not listed; incomingOmitted of them were not read.
-	incomingMore    func(n int) string
-	incomingOmitted int
+	// listMore renders the line that stands for n commits of an outgoing or
+	// incoming list that are not shown; omitted of them were not read.
+	listMore func(n int) string
+	omitted  map[detailKind]int
 	// width is the width of a section rule, drawn in the rule style.
 	width int
 	rule  lipgloss.Style
@@ -114,88 +117,101 @@ func (d *details) section(title string, style lipgloss.Style) {
 	d.add(d.rule.Render("── ")+style.Render(title)+d.rule.Render(" "+strings.Repeat("─", rest)), detailSection)
 }
 
+// keep is the number of lines of each shortened list that render keeps.
+type keep struct {
+	older, outgoing, incoming, branches int
+}
+
+// listed returns the number of kept lines of a commit list kind.
+func (k keep) listed(kind detailKind) int {
+	if kind == detailOutgoing {
+		return k.outgoing
+	}
+	return k.incoming
+}
+
 // fit returns at most n lines if possible. At most maxBranchLines other
 // branches are listed. If the panel is too small, older commits are dropped
-// first, oldest first, then incoming commits down to the newest, then blank
-// lines, then the other branches list is shortened, then the section titles
-// are dropped.
+// first, oldest first, then outgoing commits down to the newest, then
+// incoming commits down to the newest, then blank lines, then the other
+// branches list is shortened, then the section titles are dropped.
 func (d *details) fit(n int) []string {
-	total, commits, incoming := 0, 0, 0
+	count := map[detailKind]int{}
 	for _, k := range d.kinds {
-		switch k {
-		case detailBranch:
-			total++
-		case detailOlderCommit:
-			commits++
-		case detailIncoming:
-			incoming++
-		}
+		count[k]++
 	}
-	shown := min(total, maxBranchLines)
-	for c := commits; c >= 0; c-- {
-		if out := d.render(c, incoming, shown, total); len(out) <= n {
+	total := count[detailBranch]
+	k := keep{older: count[detailOlderCommit], outgoing: count[detailOutgoing], incoming: count[detailIncoming],
+		branches: min(total, maxBranchLines)}
+	try := func(drop ...detailKind) ([]string, bool) {
+		out := d.render(k, total, drop...)
+		return out, len(out) <= n
+	}
+	for ; k.older >= 0; k.older-- {
+		if out, ok := try(); ok {
 			return out
 		}
 	}
-	newest := min(incoming, 1)
-	for in := incoming - 1; in >= newest; in-- {
-		if out := d.render(0, in, shown, total); len(out) <= n {
-			return out
-		}
-	}
-	for _, drop := range [][]detailKind{{detailBlank}, {detailBlank, detailSection}} {
-		for b := shown; b >= 0; b-- {
-			if out := d.render(0, newest, b, total, drop...); len(out) <= n {
+	k.older = 0
+	for _, list := range []*int{&k.outgoing, &k.incoming} {
+		for newest := min(*list, 1); *list > newest; {
+			*list--
+			if out, ok := try(); ok {
 				return out
 			}
 		}
 	}
-	return d.render(0, newest, 0, total, detailBlank, detailSection)
+	for _, drop := range [][]detailKind{{detailBlank}, {detailBlank, detailSection}} {
+		for b := k.branches; b >= 0; b-- {
+			k.branches = b
+			if out, ok := try(drop...); ok {
+				return out
+			}
+		}
+		k.branches = min(total, maxBranchLines)
+	}
+	k.branches = 0
+	out, _ := try(detailBlank, detailSection)
+	return out
 }
 
-// render returns the lines with at most commits older commits, incoming
-// incoming commits, and branches other branches, of total, without the kinds
-// in drop.
-func (d *details) render(commits, incoming, branches, total int, drop ...detailKind) []string {
+// render returns the lines with the older commits, outgoing and incoming
+// commits, and other branches of total that k keeps, without the kinds in
+// drop. A commit list ends with the number of its commits not shown.
+func (d *details) render(k keep, total int, drop ...detailKind) []string {
 	var out []string
-	seen, older, in := 0, 0, 0
-	inTotal := 0
-	for _, k := range d.kinds {
-		if k == detailIncoming {
-			inTotal++
-		}
+	listTotal := map[detailKind]int{}
+	for _, kind := range d.kinds {
+		listTotal[kind]++
 	}
+	seen := map[detailKind]int{}
 	for i, l := range d.lines {
-		k := d.kinds[i]
-		if k == detailOlderCommit {
-			older++
-			if older <= commits {
+		kind := d.kinds[i]
+		seen[kind]++
+		switch kind {
+		case detailOlderCommit:
+			if seen[kind] <= k.older {
 				out = append(out, l)
 			}
-			continue
-		}
-		if k == detailIncoming {
-			in++
-			if in <= incoming {
+		case detailOutgoing, detailIncoming:
+			limit := k.listed(kind)
+			if seen[kind] <= limit {
 				out = append(out, l)
 			}
-			if hidden := inTotal - min(incoming, inTotal) + d.incomingOmitted; in == inTotal && hidden > 0 {
-				out = append(out, d.incomingMore(hidden))
+			if hidden := listTotal[kind] - min(limit, listTotal[kind]) + d.omitted[kind]; seen[kind] == listTotal[kind] && hidden > 0 {
+				out = append(out, d.listMore(hidden))
 			}
-			continue
-		}
-		if k == detailBranch {
-			seen++
-			if seen <= branches {
+		case detailBranch:
+			if seen[kind] <= k.branches {
 				out = append(out, l)
 			}
-			if seen == total && total > branches {
-				out = append(out, d.more(total-branches))
+			if seen[kind] == total && total > k.branches {
+				out = append(out, d.more(total-k.branches))
 			}
-			continue
-		}
-		if !slices.Contains(drop, k) {
-			out = append(out, l)
+		default:
+			if !slices.Contains(drop, kind) {
+				out = append(out, l)
+			}
 		}
 	}
 	return out
@@ -210,14 +226,14 @@ func (m *Model) label(s string) seg {
 
 // detailLines builds the detail panel for a content width of width cells.
 // The status of the branch and the worktree and errors come first, so they
-// stay visible when the panel is cut off at the bottom, followed by incoming
-// and recent commits and other branches; the static location, remotes, and
+// stay visible when the panel is cut off at the bottom, followed by incoming,
+// outgoing, and recent commits and other branches; the static location, remotes, and
 // linked worktrees of the repository come last.
 func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	t := m.theme
 	now := m.now()
 	d := &details{more: func(n int) string { return line(seg{fmt.Sprintf("  +%d more", n), t.dim}) },
-		incomingMore: m.incomingMore, width: width, rule: t.inactiveBorder}
+		listMore: m.incomingMore, omitted: map[detailKind]int{}, width: width, rule: t.inactiveBorder}
 
 	inspected := r.IsAvailable() && loaded(r)
 	if inspected {
@@ -266,28 +282,56 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 				for _, c := range commits {
 					d.add(m.commitLine(now, c), detailIncoming)
 				}
-				d.incomingOmitted = max(rng.Behind-len(commits), 0)
+				d.omitted[detailIncoming] = max(rng.Behind-len(commits), 0)
+			}
+		}
+
+		// Recent commits that are listed as outgoing are not repeated.
+		var listed map[string]bool
+		if rng, ok := app.OutgoingOf(r); ok && rng.Ahead > 0 && m.outgoingCount() > 0 {
+			d.section("outgoing commits", t.title)
+			if status, commits := m.outgoingStatus(r.ID, rng); status != "" {
+				d.add(status, detailText)
+			} else {
+				listed = map[string]bool{}
+				for _, c := range commits {
+					d.add(m.commitLine(now, c), detailOutgoing)
+					listed[c.ID] = true
+				}
+				d.omitted[detailOutgoing] = max(rng.Ahead-len(commits), 0)
 			}
 		}
 
 		if r.LastCommit.Valid {
-			title := "last commit"
-			if m.historyCount() > 1 {
-				title = "recent commits"
+			last := r.LastCommit.Value
+			var commits []domain.CommitSummary
+			var historyErr error
+			if last != nil {
+				commits = []domain.CommitSummary{*last}
+				if e, ok := m.recentCommits(r); ok && e.err == nil && len(e.commits) > 0 {
+					commits = e.commits
+				} else if ok {
+					historyErr = e.err
+				}
+				commits = slices.DeleteFunc(slices.Clone(commits), func(c domain.CommitSummary) bool { return listed[c.ID] })
 			}
-			d.section(title, t.title)
-			if c := r.LastCommit.Value; c == nil {
+			if last == nil || len(commits) > 0 || historyErr != nil {
+				title := "last commit"
+				if m.historyCount() > 1 {
+					title = "recent commits"
+				}
+				d.section(title, t.title)
+			}
+			kind := detailText
+			if last == nil {
 				d.text(seg{"no commits yet", t.dim})
-			} else if e, ok := m.recentCommits(r); ok && e.err == nil && len(e.commits) > 0 {
-				d.add(m.commitLine(now, e.commits[0]), detailText)
-				for _, older := range e.commits[1:] {
-					d.add(m.commitLine(now, older), detailOlderCommit)
-				}
-			} else {
-				d.add(m.commitLine(now, *c), detailText)
-				if ok && e.err != nil {
-					d.add(line(seg{"older commits unavailable: " + firstLine(e.err.Error()), t.dim}), detailOlderCommit)
-				}
+			}
+			for _, c := range commits {
+				d.add(m.commitLine(now, c), kind)
+				kind = detailOlderCommit
+			}
+			if historyErr != nil {
+				d.add(line(seg{"older commits unavailable: " + firstLine(historyErr.Error()), t.dim}), kind)
 			}
 		}
 

@@ -78,6 +78,20 @@ type incomingRequest struct {
 	n     int
 }
 
+// outgoingKey identifies the outgoing commits of a repository by the
+// commits of its range, so a cached list stays valid while they do.
+type outgoingKey struct {
+	repo domain.RepositoryID
+	rng  app.OutgoingRange
+}
+
+// outgoingRequest is the outgoing job for the selected repository.
+type outgoingRequest struct {
+	batch uint64
+	key   outgoingKey
+	n     int
+}
+
 // updatePreview is the update confirmation. It exists while the confirmation
 // is open, also behind the quit confirmation, and holds the plan with the
 // state the user confirms.
@@ -165,6 +179,8 @@ type Model struct {
 	// selected confirmation row, or the selected batch row; one at a time.
 	incoming        map[incomingKey]incomingEntry
 	incomingPending *incomingRequest
+	outgoing        map[outgoingKey]incomingEntry
+	outgoingPending *outgoingRequest
 
 	fatal error
 	now   func() time.Time
@@ -189,6 +205,7 @@ func New(a *app.Application) *Model {
 		expanded:         map[domain.FamilyID]bool{},
 		history:          map[domain.RepositoryID]historyEntry{},
 		incoming:         map[incomingKey]incomingEntry{},
+		outgoing:         map[outgoingKey]incomingEntry{},
 		routes:           map[uint64]route{},
 		loadingInventory: true,
 		started:          time.Now(),
@@ -553,6 +570,11 @@ func (m *Model) refresh(ids []domain.RepositoryID) uint64 {
 	for k, e := range m.incoming {
 		if seen[k.repo] && e.err != nil {
 			delete(m.incoming, k)
+		}
+	}
+	for k, e := range m.outgoing {
+		if seen[k.repo] && e.err != nil {
+			delete(m.outgoing, k)
 		}
 	}
 	return m.inspections.Start(repos)
