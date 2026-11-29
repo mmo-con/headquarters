@@ -276,6 +276,19 @@ func TestOneAndMonokaiPresets(t *testing.T) {
 	}
 }
 
+func TestTokyoNightPresets(t *testing.T) {
+	for _, name := range []string{"tokyonight", "tokyonight-night", "tokyonight-moon", "tokyonight-day"} {
+		cfg, err := Parse([]byte("version = 1\n[ui.theme]\npreset = \""+name+"\"\n"), "/x", env(nil))
+		if err != nil {
+			t.Errorf("preset %s: %v", name, err)
+			continue
+		}
+		if cfg.UI.Theme == DefaultTheme() {
+			t.Errorf("preset %s must not be the default theme", name)
+		}
+	}
+}
+
 func TestThemeFamilyFollowsBackground(t *testing.T) {
 	for family, v := range ThemeFamilies {
 		cfg, err := Parse([]byte("version = 1\n[ui.theme]\npreset = \""+family+"\"\n"), "/x", env(nil))

@@ -94,7 +94,8 @@ outgoing_commits = 10
 # Unset keys keep their defaults. NO_COLOR disables all colors.
 # preset selects a built-in scheme: default, high-contrast, low-color,
 # monochrome, catppuccin-mocha, catppuccin-latte, dracula, gruvbox-dark,
-# gruvbox-light, monokai, one-dark, or one-light; catppuccin, gruvbox, and one
+# gruvbox-light, monokai, one-dark, one-light, tokyonight-night,
+# tokyonight-moon, or tokyonight-day; catppuccin, gruvbox, one, and tokyonight
 # choose the dark or light variant by the terminal background. The keys below
 # override single colors of the preset.
 [ui.theme]

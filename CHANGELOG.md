@@ -23,6 +23,9 @@ not listed.
   `on server` or `unpushed`. A detail block below the list describes the
   selected row with the age of the last fetch, the last commit, and the
   deletion method or the full reason to keep it.
+- The Tokyo Night theme presets `tokyonight-night`, `tokyonight-moon`, and
+  `tokyonight-day`, and the family `tokyonight`, which chooses `night` or
+  `day` by the terminal background.
 
 ## [1.1.0] – 2026-11-29
 
