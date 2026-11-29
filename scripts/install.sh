@@ -163,13 +163,45 @@ elif [ "$previous" = "$version" ]; then
 else
     say "Updated headquarters $previous -> $version in $dest"
 fi
-# Show directories below HOME as $HOME/... in the hint.
-shown=$bindir
-case "$bindir" in
-    "${HOME:-/nonexistent}"/*) shown=\$HOME${bindir#"$HOME"} ;;
+# The shell finds the new binary if the first headquarters on PATH is in
+# the target directory, possibly through a symbolic link.
+found=$(command -v headquarters 2>/dev/null) || found=
+found_dir=
+case "$found" in
+    /*) found_dir=$(cd "${found%/*}/" 2>/dev/null && pwd -P) || found_dir= ;;
 esac
-case ":$PATH:" in
-    *":$bindir:"*) ;;
-    *) say "$bindir is not on PATH. Add it in your shell:" \
-        "  export PATH=\"$shown:\$PATH\"" ;;
-esac
+if [ -n "$found_dir" ] && [ "$found_dir" = "$(cd "$bindir" && pwd -P)" ]; then
+    run=headquarters
+else
+    run=$dest
+    if [ -n "$found" ]; then
+        say "Warning: $found comes first on PATH and runs instead of $dest."
+    fi
+    # Show directories below HOME as $HOME/... in the hint.
+    shown=$bindir
+    case "$bindir" in
+        "${HOME:-/nonexistent}"/*) shown=\$HOME${bindir#"$HOME"} ;;
+    esac
+    case ":$PATH:" in
+        *":$bindir:"*) ;;
+        *)
+            case "${SHELL:-}" in
+                */bash|bash) if [ "$os" = darwin ]; then file=.bash_profile; else file=.bashrc; fi ;;
+                */zsh|zsh) file=.zshrc ;;
+                */fish|fish) file= ;;
+                *) file=unknown ;;
+            esac
+            if [ -z "$file" ]; then
+                say "$bindir is not on PATH. Add it in fish:" "  fish_add_path \"$shown\""
+            elif [ "$file" = unknown ]; then
+                say "$bindir is not on PATH. Add this line to your shell's startup file:" \
+                    "  export PATH=\"$shown:\$PATH\""
+            else
+                say "$bindir is not on PATH. Add this line to ~/$file:" \
+                    "  export PATH=\"$shown:\$PATH\""
+            fi
+            ;;
+    esac
+fi
+say "Next, run '$run --check' and see the configuration guide:" \
+    "  https://github.com/mmo-con/headquarters/blob/$version/docs/configuration.md"
