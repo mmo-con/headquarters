@@ -505,11 +505,11 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 	}
 	for _, b := range p.branches {
 		name := ansi.Truncate(domain.Printable(b.Repository.Name), 24, "…")
-		branch := ansi.Truncate(domain.Printable(b.Branch), 24, "…")
+		branch := runewidth.FillRight(runewidth.Truncate(domain.Printable(b.Branch), 24, "…"), 24)
 		text := fmt.Sprintf("%s behind   %-24s %s %s%d", m.icons.behind, name, branch, m.icons.behind, b.Behind)
 		style := t.behind
 		if !b.Eligible() {
-			text, style = fmt.Sprintf("– keep     %-24s %s  %s", name, branch, b.Reason), t.warn
+			text, style = fmt.Sprintf("– keep     %-24s %s %s", name, branch, b.Reason), t.warn
 		}
 		list = append(list, m.selectable(text, idx == m.overlayIdx, iw, style))
 		idx++
