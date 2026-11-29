@@ -80,7 +80,9 @@ shortcuts.
 - Delete merged local branches across repositories after a preview: only
   branches whose changes are all in the default branch, also after squash
   and rebase merges, and that no longer exist on the server; every kept
-  branch is listed with the reason.
+  branch is listed with the reason. Each row shows whether the branch still
+  exists on the server, how it was merged, and its age; a detail block
+  explains the selected branch.
 - [`headquarters status`](#status-for-scripts) prints the same status as
   JSON for scripts and status bars.
 - Configurable launchers for a shell, an editor, or a file manager, and
