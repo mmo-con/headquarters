@@ -11,9 +11,29 @@
 ## Release installer
 
 ```sh
-curl -fsSL https://github.com/mmo-con/headquarters/releases/latest/download/install.sh -o install.sh &&
-  sh install.sh
+curl -fsSL https://github.com/mmo-con/headquarters/releases/latest/download/install.sh | sh
 ```
+
+Environment variables go before `sh`:
+
+```sh
+curl -fsSL https://github.com/mmo-con/headquarters/releases/latest/download/install.sh |
+  HEADQUARTERS_BIN_DIR=/opt/bin sh
+```
+
+To inspect the installer before running it, download it to a temporary
+file:
+
+```sh
+script=$(mktemp) &&
+  curl -fsSL https://github.com/mmo-con/headquarters/releases/latest/download/install.sh -o "$script" &&
+  less "$script" &&
+  sh "$script"; rm -f "$script"
+```
+
+The script runs only once it has arrived completely: everything happens in a
+function that its last line calls, so a download that breaks off while
+piped into `sh` runs nothing.
 
 The installer is a POSIX shell script for Linux and macOS on amd64 and
 arm64. It installs the release it belongs to; `make installer` fills in the
@@ -54,5 +74,7 @@ unless `CLICOLOR_FORCE` or `NO_COLOR` says otherwise.
 
 `make test-installer` runs the installer against local archives with
 simulated `curl`, `wget`, `uname`, and `sysctl`, in an empty environment
-whose `PATH` holds only the mocks and links to the required tools. It does
-not contact GitHub.
+whose `PATH` holds only the mocks and links to the required tools, both as a
+file and from standard input. It also runs every truncated prefix of the
+script and checks that none of them does anything. It does not contact
+GitHub.
