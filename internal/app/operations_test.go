@@ -159,7 +159,7 @@ func TestRetryAndCancelBatch(t *testing.T) {
 	if _, ok := o.Retry(); ok {
 		t.Fatal("nothing to retry without a batch")
 	}
-	o.start(domain.OperationFetch, []jobs.Job{job}, nil)
+	o.start(domain.OperationFetch, jobRows([]jobs.Job{job}))
 	if _, ok := o.Retry(); ok {
 		t.Fatal("retry must wait until the batch is finished")
 	}
@@ -256,7 +256,7 @@ func TestUpdateAlsoFastForwardsPinnedBranches(t *testing.T) {
 	o.ConfirmUpdate(repos, []domain.RepositoryID{dirty.ID})
 	finish(o, 0, domain.StatusSucceeded, nil)
 	if n, ok := o.Advance(repos, func(uint64) bool { return false }); !ok ||
-		n.Text != "update started for 0 repositories and 1 pinned branches" {
+		n.Text != "update started for 1 pinned branches" {
 		t.Fatalf("the update must start: %q", n.Text)
 	}
 	rows := o.Batch().Rows
@@ -309,8 +309,8 @@ func TestBranchRowsKeepHealthAndContinueTheUpdate(t *testing.T) {
 	if targets, n := o.NotUpdated(repos); len(targets) != 1 || targets[0].ID != r.ID {
 		t.Fatalf("continue must target the repository of a failed branch: %+v %q", targets, n.Text)
 	}
-	if _, ok := o.Retry(); !ok {
-		t.Fatal("the failed branch must be retried")
+	if n, ok := o.Retry(); !ok || n.Text != "update started for 1 pinned branches" {
+		t.Fatalf("the failed branch must be retried: %q", n.Text)
 	}
 	if rows := o.Batch().Rows; len(rows) != 1 || rows[0].Branch != "main" || rows[0].Incoming != (IncomingRange{}) {
 		t.Fatalf("a retried branch row keeps its branch: %+v", rows)
@@ -331,5 +331,22 @@ func TestContinueEndsWithBranchesThatMissNothing(t *testing.T) {
 	finish(o, 0, domain.StatusSucceeded, nil)
 	if targets, n := o.NotUpdated(repos); len(targets) != 0 || n.Text != "nothing left to update" {
 		t.Fatalf("targets = %+v, notice = %q", targets, n.Text)
+	}
+}
+
+func TestUpdateWithOnlyKeptBranchesNamesThem(t *testing.T) {
+	diverged := behindMain()
+	diverged.Ahead = 1
+	r := pinnedRepo(diverged)
+	r.Upstream.Value.Behind = 0
+	repos := []domain.Repository{r}
+	o := offlineOperations(t)
+	o.ConfirmUpdate(repos, []domain.RepositoryID{r.ID})
+	finish(o, 0, domain.StatusSucceeded, nil)
+	if n, ok := o.Advance(repos, func(uint64) bool { return false }); !ok || n.Text != "nothing to update; 1 kept branches listed" {
+		t.Fatalf("notice = %q", n.Text)
+	}
+	if rows := o.Batch().Rows; len(rows) != 1 || rows[0].Branch != "main" || rows[0].Result.Status != domain.StatusSkipped {
+		t.Fatalf("rows = %+v", rows)
 	}
 }

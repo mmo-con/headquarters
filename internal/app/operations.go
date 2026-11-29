@@ -196,7 +196,7 @@ func (o *Operations) Fetch(repos, targets []domain.Repository) (Notice, bool) {
 	if len(js) == 0 {
 		return failure("no available repositories to fetch"), false
 	}
-	return o.start(domain.OperationFetch, js, nil), true
+	return o.start(domain.OperationFetch, jobRows(js)), true
 }
 
 // ConfirmUpdate starts a confirmed update of targets: it fetches their stores
@@ -211,7 +211,7 @@ func (o *Operations) ConfirmUpdate(repos []domain.Repository, targets []domain.R
 	if len(js) == 0 {
 		return o.runUpdate(repos, nil)
 	}
-	o.start(domain.OperationFetch, js, nil)
+	o.start(domain.OperationFetch, jobRows(js))
 	o.update.fetch = o.batch
 	return info("fetching %d repository stores before the update", len(js)), true
 }
@@ -224,23 +224,23 @@ func (o *Operations) ConfirmCleanup(repos []domain.Repository, plan []CleanupCan
 		return failure("another batch is still running"), false
 	}
 	var deletable []CleanupCandidate
-	var branches []string
-	var skipped []skippedRow
+	var skipped []newRow
 	for _, c := range plan {
 		if c.Deletable() {
 			deletable = append(deletable, c)
-			branches = append(branches, c.Branch)
 		} else {
-			skipped = append(skipped, skippedRow{repo: c.Repository, branch: c.Branch, reason: c.Reason})
+			skipped = append(skipped, skippedRow(c.Repository, c.Branch, c.Reason))
 		}
 	}
 	if len(deletable) == 0 {
 		return info("no merged branches to delete"), false
 	}
-	o.start(domain.OperationCleanup, CleanupJobs(o.app.Git, repos, deletable, o.app.Config.Git.FetchTimeout), skipped)
-	for i, name := range branches {
-		o.batch.Rows[i].Branch = name
+	var rows []newRow
+	// CleanupJobs creates one job per candidate, in their order.
+	for i, j := range CleanupJobs(o.app.Git, repos, deletable, o.app.Config.Git.FetchTimeout) {
+		rows = append(rows, newRow{job: j, branch: deletable[i].Branch})
 	}
+	o.start(domain.OperationCleanup, append(rows, skipped...))
 	return info("deleting %d merged branches", len(deletable)), true
 }
 
@@ -342,23 +342,16 @@ func (o *Operations) Retry() (Notice, bool) {
 	if o.batch == nil || o.Running() {
 		return Notice{}, false
 	}
-	var js []jobs.Job
-	var rows []BatchRow
+	var rows []newRow
 	for _, r := range o.batch.Rows {
 		if r.Result.Status == domain.StatusFailed || r.Result.Status == domain.StatusCancelled {
-			js = append(js, r.Job)
-			rows = append(rows, r)
+			rows = append(rows, newRow{job: r.Job, branch: r.Branch, incoming: r.Incoming})
 		}
 	}
-	if len(js) == 0 {
+	if len(rows) == 0 {
 		return info("nothing to retry"), false
 	}
-	n := o.start(o.batch.Op, js, nil)
-	for i := range o.batch.Rows {
-		o.batch.Rows[i].Incoming = rows[i].Incoming
-		o.batch.Rows[i].Branch = rows[i].Branch
-	}
-	return n, true
+	return o.start(o.batch.Op, rows), true
 }
 
 // NotUpdated returns every repository of the finished update batch that has
@@ -418,67 +411,110 @@ func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.Stor
 		return info("all %d repositories are up to date", len(targets)), false
 	}
 	timeout := o.app.Config.Git.FetchTimeout
-	js := append(UpdateJobs(o.app.Git, repos, eligible, timeout), BranchUpdateJobs(o.app.Git, repos, branches, timeout)...)
-	var skipped []skippedRow
+	var rows, skipped []newRow
+	// UpdateJobs and BranchUpdateJobs create one job per candidate, in
+	// their order.
+	for i, j := range UpdateJobs(o.app.Git, repos, eligible, timeout) {
+		incoming, _ := IncomingOf(&eligible[i].Repository)
+		rows = append(rows, newRow{job: j, incoming: incoming})
+	}
+	for i, j := range BranchUpdateJobs(o.app.Git, repos, branches, timeout) {
+		rows = append(rows, newRow{job: j, branch: branches[i].Branch})
+	}
 	for _, c := range blocked {
-		skipped = append(skipped, skippedRow{repo: c.Repository, reason: c.Verdict.String()})
+		row := skippedRow(c.Repository, "", c.Verdict.String())
+		row.incoming, _ = IncomingOf(&c.Repository)
+		skipped = append(skipped, row)
 	}
 	for _, b := range kept {
-		skipped = append(skipped, skippedRow{repo: b.Repository, branch: b.Branch, reason: b.Reason})
+		skipped = append(skipped, skippedRow(b.Repository, b.Branch, b.Reason))
 	}
-	n := o.start(domain.OperationUpdate, js, skipped)
-	if len(branches) > 0 {
-		n = info("update started for %d repositories and %d pinned branches", len(eligible), len(branches))
-	}
-	for i, b := range branches {
-		o.batch.Rows[len(eligible)+i].Branch = b.Branch
-	}
-	planned := map[domain.RepositoryID]IncomingRange{}
-	for _, c := range append(eligible, blocked...) {
-		planned[c.Repository.ID], _ = IncomingOf(&c.Repository)
-	}
-	for i := range o.batch.Rows {
-		if o.batch.Rows[i].Branch == "" {
-			o.batch.Rows[i].Incoming = planned[o.batch.Rows[i].Job.RepositoryID]
-		}
-	}
-	return n, true
+	return o.start(domain.OperationUpdate, append(rows, skipped...)), true
 }
 
-// skippedRow is a repository or branch that a batch excluded with a reason.
-type skippedRow struct {
-	repo   domain.Repository
-	branch string
-	reason string
+// newRow is a row of a new batch: a job that runs, or a row that the batch
+// lists as skipped with a reason and never runs.
+type newRow struct {
+	job      jobs.Job
+	branch   string
+	incoming IncomingRange
+	skip     string
 }
 
-// start makes js the current batch. skipped lists repositories or branches
-// that the batch excluded; they are added as skipped rows.
-func (o *Operations) start(op domain.OperationType, js []jobs.Job, skipped []skippedRow) Notice {
-	b := &Batch{Op: op, Rows: make([]BatchRow, len(js), len(js)+len(skipped))}
+func jobRows(js []jobs.Job) []newRow {
+	rows := make([]newRow, len(js))
 	for i, j := range js {
-		b.Rows[i] = BatchRow{Job: j, Result: domain.OperationResult{
-			RepositoryID: j.RepositoryID, StoreID: j.StoreID, Operation: op, Status: domain.StatusQueued,
-		}}
+		rows[i] = newRow{job: j}
 	}
+	return rows
+}
+
+func skippedRow(r domain.Repository, branch, reason string) newRow {
+	return newRow{job: jobs.Job{RepositoryID: r.ID, StoreID: r.StoreID}, branch: branch, skip: reason}
+}
+
+// start makes rows the current batch and starts the jobs of the rows that
+// are not skipped. The rows that run come first, in their order, because an
+// event names its row by the index of its job.
+func (o *Operations) start(op domain.OperationType, rows []newRow) Notice {
+	b := &Batch{Op: op}
+	var js []jobs.Job
+	var run, skip counts
 	now := o.now()
-	for _, c := range skipped {
-		r := c.repo
-		b.Rows = append(b.Rows, BatchRow{
-			Job: jobs.Job{RepositoryID: r.ID, StoreID: r.StoreID, Operation: op},
-			Result: domain.OperationResult{
-				RepositoryID: r.ID, StoreID: r.StoreID, Operation: op, Status: domain.StatusSkipped,
-				FinishedAt: now, Error: errors.New(c.reason),
-			},
-			Branch: c.branch,
-		})
+	for _, r := range rows {
+		if r.skip != "" {
+			continue
+		}
+		js = append(js, r.job)
+		run.add(r.branch)
+		b.Rows = append(b.Rows, BatchRow{Job: r.job, Branch: r.branch, Incoming: r.incoming, Result: domain.OperationResult{
+			RepositoryID: r.job.RepositoryID, StoreID: r.job.StoreID, Operation: op, Status: domain.StatusQueued,
+		}})
+	}
+	for _, r := range rows {
+		if r.skip == "" {
+			continue
+		}
+		skip.add(r.branch)
+		j := r.job
+		j.Operation = op
+		b.Rows = append(b.Rows, BatchRow{Job: j, Branch: r.branch, Incoming: r.incoming, Result: domain.OperationResult{
+			RepositoryID: j.RepositoryID, StoreID: j.StoreID, Operation: op, Status: domain.StatusSkipped,
+			FinishedAt: now, Error: errors.New(r.skip),
+		}})
 	}
 	o.batch = b
 	if len(js) == 0 {
-		return info("nothing to %s; %d blocked repositories listed", op, len(skipped))
+		return info("nothing to %s; %s listed", op, skip.text("blocked repositories", "kept branches"))
 	}
 	b.ID = o.submit(js)
-	return info("%s started for %d repositories", op, len(js))
+	branches := "branches"
+	if op == domain.OperationUpdate {
+		branches = "pinned branches"
+	}
+	return info("%s started for %s", op, run.text("repositories", branches))
+}
+
+// counts counts the repository and branch rows of a batch for a notice.
+type counts struct{ repos, branches int }
+
+func (c *counts) add(branch string) {
+	if branch == "" {
+		c.repos++
+	} else {
+		c.branches++
+	}
+}
+
+// text names both counts, or only the one that is not zero.
+func (c counts) text(repos, branches string) string {
+	switch {
+	case c.branches == 0:
+		return fmt.Sprintf("%d %s", c.repos, repos)
+	case c.repos == 0:
+		return fmt.Sprintf("%d %s", c.branches, branches)
+	}
+	return fmt.Sprintf("%d %s and %d %s", c.repos, repos, c.branches, branches)
 }
 
 func (o *Operations) fetchJobs(repos, targets []domain.Repository) []jobs.Job {
