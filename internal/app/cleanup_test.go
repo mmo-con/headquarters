@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -175,6 +176,50 @@ func TestPlanCleanupDescribesTheBranch(t *testing.T) {
 	c := rows[0]
 	if c.Upstream != "origin/a" || c.Default != "origin/main" || !c.CommitTime.Equal(at) || c.Subject != "Add a" {
 		t.Fatalf("candidate = %+v", c)
+	}
+}
+
+func TestPlanCleanupNamesTheKindOfReason(t *testing.T) {
+	merged := func(name string) git.CleanupBranch {
+		return git.CleanupBranch{Name: name, CommitID: "c-" + name, MergedDefault: true, MergedHead: true}
+	}
+	with := func(b git.CleanupBranch, f func(*git.CleanupBranch)) git.CleanupBranch { f(&b); return b }
+	tests := []struct {
+		branch git.CleanupBranch
+		want   CleanupKeep
+	}{
+		{merged("deleted"), KeepNone},
+		{with(merged("here"), func(b *git.CleanupBranch) { b.Worktree = "/w/r" }), KeepCheckedOut},
+		{with(merged("there"), func(b *git.CleanupBranch) { b.Worktree = "/w/other" }), KeepCheckedOut},
+		{merged("release"), KeepPinned},
+		{git.CleanupBranch{Name: "left", CommitID: "x", Upstream: "origin/left", Gone: true}, KeepChangesLeft},
+		{with(merged("unpushed"), func(b *git.CleanupBranch) { b.Upstream, b.Ahead = "origin/unpushed", 1 }), KeepUnpushed},
+		{with(merged("server"), func(b *git.CleanupBranch) { b.Upstream = "origin/server" }), KeepOnServer},
+		{with(merged("fresh"), func(b *git.CleanupBranch) { b.CommitID = "d0" }), KeepNoOwnCommits},
+		{with(merged("behind"), func(b *git.CleanupBranch) { b.MergedHead = false }), KeepUpdateFirst},
+	}
+	for _, tc := range tests {
+		rows := PlanCleanup(cleanupRepo(), cleanupState(tc.branch))
+		i := slices.IndexFunc(rows, func(c CleanupCandidate) bool { return c.Branch == tc.branch.Name })
+		if i < 0 {
+			t.Fatalf("%s is not listed", tc.branch.Name)
+		}
+		if rows[i].Keep != tc.want {
+			t.Errorf("%s: kind %v (%q), want %v", tc.branch.Name, rows[i].Keep, rows[i].Reason, tc.want)
+		}
+	}
+
+	st := cleanupState(git.CleanupBranch{Name: "old", CommitID: "x", Upstream: "origin/old", Gone: true})
+	st.ContainmentChecked = false
+	if rows := PlanCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Keep != KeepUnchecked {
+		t.Fatalf("without the squash check: %+v", rows)
+	}
+	for op, want := range map[domain.OperationInProgress]CleanupKeep{domain.Rebasing: KeepRebase, domain.Bisecting: KeepBisect} {
+		st := cleanupState(git.CleanupBranch{Name: "s", CommitID: "s1", Upstream: "origin/s", Gone: true, Contained: true})
+		st.InProgress = op
+		if rows := PlanCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Keep != want {
+			t.Errorf("%v: %+v", op, rows)
+		}
 	}
 }
 

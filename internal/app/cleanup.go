@@ -28,6 +28,9 @@ type CleanupCandidate struct {
 	// they are zero for a repository row without Branch. Default is the
 	// short name of the default branch, such as origin/main, or "" if it is
 	// unknown.
+	// Keep is the kind of Reason of a kept branch; it is KeepNone for a
+	// deleted branch and for a repository row.
+	Keep       CleanupKeep
 	Server     CleanupServer
 	Merge      CleanupMerge
 	Upstream   string
@@ -35,6 +38,23 @@ type CleanupCandidate struct {
 	CommitTime time.Time
 	Subject    string
 }
+
+// CleanupKeep is the kind of reason to keep a branch.
+type CleanupKeep int
+
+const (
+	KeepNone CleanupKeep = iota
+	KeepCheckedOut
+	KeepPinned
+	KeepUnchecked
+	KeepChangesLeft
+	KeepRebase
+	KeepBisect
+	KeepUnpushed
+	KeepOnServer
+	KeepNoOwnCommits
+	KeepUpdateFirst
+)
 
 // CleanupServer is the state of the upstream of a branch on the server, as
 // of the last fetch.
@@ -122,20 +142,20 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 			Upstream: b.Upstream, Default: def, CommitTime: b.CommitTime, Subject: b.Subject}
 		switch {
 		case b.Worktree == r.Location.WorktreeRoot:
-			c.Reason = "checked out"
+			c.Reason, c.Keep = "checked out", KeepCheckedOut
 		case b.Worktree != "":
-			c.Reason = "checked out in " + b.Worktree
+			c.Reason, c.Keep = "checked out in "+b.Worktree, KeepCheckedOut
 		case slices.Contains(r.BranchPolicy.Pinned, b.Name):
-			c.Reason = "pinned"
+			c.Reason, c.Keep = "pinned", KeepPinned
 		case !b.MergedDefault && !st.ContainmentChecked:
-			c.Reason = "upstream gone; squash check needs Git 2.38"
+			c.Reason, c.Keep = "upstream gone; squash check needs Git 2.38", KeepUnchecked
 		case !b.MergedDefault && !b.Contained:
-			c.Reason = "upstream gone, changes not in " + def
+			c.Reason, c.Keep = "upstream gone, changes not in "+def, KeepChangesLeft
 		case b.Gone && (!b.MergedDefault || !b.MergedHead) && st.InProgress != domain.NoOperation:
 			// The checked ref would be deleted without Git's check of the
 			// worktrees, which refuses a branch that a rebase or bisect uses
 			// while its worktree's HEAD is detached.
-			c.Reason = operationName(st.InProgress) + " in progress; finish it first"
+			c.Reason, c.Keep = operationName(st.InProgress)+" in progress; finish it first", operationKeep(st.InProgress)
 		case b.Gone:
 			// Everything is in the default branch: by ancestry, or because a
 			// squash or rebase merge left nothing to merge. git branch -d
@@ -143,15 +163,15 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 			// checked ref is deleted instead.
 			c.RefDelete = !b.MergedDefault || !b.MergedHead
 		case b.Upstream != "" && b.Ahead > 0:
-			c.Reason = "has commits not pushed to " + b.Upstream
+			c.Reason, c.Keep = "has commits not pushed to "+b.Upstream, KeepUnpushed
 		case b.Upstream != "":
 			// A branch that still exists on the server, such as develop or
 			// a release branch, is in use even if it is merged.
-			c.Reason = "upstream " + b.Upstream + " still exists"
+			c.Reason, c.Keep = "upstream "+b.Upstream+" still exists", KeepOnServer
 		case b.CommitID == st.DefaultID:
-			c.Reason = "no commits of its own"
+			c.Reason, c.Keep = "no commits of its own", KeepNoOwnCommits
 		case !b.MergedHead:
-			c.Reason = "merged into " + def + " but not into " + head + "; update " + head + " first"
+			c.Reason, c.Keep = "merged into "+def+" but not into "+head+"; update "+head+" first", KeepUpdateFirst
 		}
 		if c.Reason == "" {
 			deletable = append(deletable, c)
@@ -208,6 +228,15 @@ func primaryRemoteName(r domain.Repository) string {
 		return ""
 	}
 	return r.PrimaryRemote.Name
+}
+
+// operationKeep is the kind of reason to keep a branch during a rebase or
+// bisect.
+func operationKeep(op domain.OperationInProgress) CleanupKeep {
+	if op == domain.Bisecting {
+		return KeepBisect
+	}
+	return KeepRebase
 }
 
 // operationName names a rebase or bisect in a reason.
