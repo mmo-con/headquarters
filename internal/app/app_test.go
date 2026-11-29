@@ -515,12 +515,14 @@ func TestPlanBranches(t *testing.T) {
 		listed bool
 	}{
 		{"behind", func(*domain.BranchState) {}, "", true},
-		{"no upstream", func(b *domain.BranchState) { *b = domain.BranchState{Name: "main", CommitID: "m1", Pinned: true} }, "no upstream", true},
-		{"gone", func(b *domain.BranchState) { b.Gone, b.Behind = true, 0 }, "upstream origin/main gone", true},
 		{"local upstream", func(b *domain.BranchState) { b.Upstream, b.UpstreamRef = "develop", "refs/heads/develop" },
 			"upstream develop is not a remote-tracking branch", true},
 		{"diverged", func(b *domain.BranchState) { b.Ahead = 1 }, "diverged from origin/main", true},
-		{"ahead", func(b *domain.BranchState) { b.Ahead, b.Behind = 1, 0 }, "has commits not pushed to origin/main", true},
+		// A branch that misses nothing of its upstream is not listed, so
+		// that it does not come back with every update.
+		{"no upstream", func(b *domain.BranchState) { *b = domain.BranchState{Name: "main", CommitID: "m1", Pinned: true} }, "", false},
+		{"gone", func(b *domain.BranchState) { b.Gone, b.Behind = true, 0 }, "", false},
+		{"ahead", func(b *domain.BranchState) { b.Ahead, b.Behind = 1, 0 }, "", false},
 		{"up to date", func(b *domain.BranchState) { b.Behind = 0 }, "", false},
 		{"missing", func(b *domain.BranchState) { *b = domain.BranchState{Name: "main", Pinned: true, Missing: true} }, "", false},
 		{"not pinned", func(b *domain.BranchState) { b.Name, b.Pinned = "old", false }, "", false},

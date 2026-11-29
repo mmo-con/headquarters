@@ -138,10 +138,11 @@ The update also fast-forwards the pinned branches of `[branches]` that no
 worktree of the repository store has checked out, such as `main` while you
 work on a feature branch. It moves only the branch ref, so local changes in
 the worktree do not block it. The confirmation lists these branches below
-the repositories with `↓n`, or with the reason they are kept: no upstream, a
-gone upstream, an upstream that is a local branch, commits not pushed, or a
-rebase or bisect in progress. Up-to-date and checked-out branches are not
-listed. Each branch gets its own row in the operations view; it is skipped
+the repositories with `↓n`, or with the reason they are kept: diverged from
+the upstream, an upstream that is a local branch, a rebase or bisect in
+progress, or another operation in the store. Only branches behind their
+upstream are listed; checked-out branches are left to the update of their
+row. Each branch gets its own row in the operations view; it is skipped
 if it changed since the update was planned, and it does not change the
 health of its repository.
 
