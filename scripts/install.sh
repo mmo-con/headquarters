@@ -2,6 +2,10 @@
 
 version='@VERSION@'
 
+say() {
+    printf '%s\n' "$*" >&2
+}
+
 die() {
     printf 'headquarters installer: %s\n' "$*" >&2
     exit 1
@@ -23,6 +27,11 @@ case "$machine" in
     aarch64|arm64) arch=arm64 ;;
     *) die "Unsupported architecture: $machine (expected amd64 or arm64)." ;;
 esac
+# A shell translated by Rosetta reports x86_64 on Apple Silicon.
+if [ "$os/$arch" = darwin/amd64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = 1 ]; then
+    arch=arm64
+    say 'Running under Rosetta; installing the arm64 build.'
+fi
 
 bindir=${HEADQUARTERS_BIN_DIR:-}
 if [ -z "$bindir" ]; then

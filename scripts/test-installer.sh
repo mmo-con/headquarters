@@ -49,6 +49,12 @@ case "$1" in
     *) exit 1 ;;
 esac
 EOF
+# Without TEST_TRANSLATED, the key is unknown, as on older Intel Macs.
+cat > "$mock/sysctl" <<'EOF'
+#!/bin/sh
+[ "$*" = '-n sysctl.proc_translated' ] && [ -n "${TEST_TRANSLATED:-}" ] || exit 1
+printf '%s\n' "$TEST_TRANSLATED"
+EOF
 cat > "$curl/curl" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >> "$CALLS"
@@ -85,7 +91,7 @@ case "$2" in
     *) printf 'Unexpected URL: %s\n' "$2" >&2; exit 1 ;;
 esac
 EOF
-chmod +x "$mock/uname" "$mock/tar" "$curl/curl" "$wget/wget"
+chmod +x "$mock/uname" "$mock/tar" "$mock/sysctl" "$curl/curl" "$wget/wget"
 
 # run_installer OS ARCH [NAME=VALUE...] runs the installer for a simulated
 # platform; the assignments override the defaults.
@@ -159,6 +165,9 @@ success Linux x86_64 linux_amd64
 grep -Fq 'export PATH="$HOME/.local/bin:$PATH"' "$output" || fail 'missing PATH hint'
 success Linux aarch64 linux_arm64
 success Darwin x86_64 darwin_amd64
+success Darwin x86_64 darwin_amd64 TEST_TRANSLATED=0
+success Darwin x86_64 darwin_arm64 TEST_TRANSLATED=1
+grep -Fq 'Rosetta' "$output" || fail 'Rosetta not reported'
 success Darwin arm64 darwin_arm64 PATH="$default_path:$home/.local/bin"
 if grep -Fq 'export PATH=' "$output"; then fail 'unexpected PATH hint'; fi
 
