@@ -1,5 +1,5 @@
 // Package launcher builds interactive child processes for the terminal
-// handover: lazygit, interactive fetch retries, and configured launchers.
+// handover: the Git client, interactive fetch retries, and configured launchers.
 package launcher
 
 import (

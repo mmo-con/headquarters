@@ -43,7 +43,7 @@ func TestUserInterfaceDoesNotImportGit(t *testing.T) {
 
 func TestReloadActivatesConfigurationInUpdateLoop(t *testing.T) {
 	m := newModel(t)
-	p := writeConfig(t, m, "[git]\nfetch_parallelism = 1\n[lazygit]\nenabled = false\n")
+	p := writeConfig(t, m, "[git]\nfetch_parallelism = 1\n[git_client]\nenabled = false\n")
 	keys(m, "R")
 	if !m.loadingInventory {
 		t.Fatal("R must start reloading")
@@ -69,7 +69,7 @@ func TestReloadActivatesConfigurationInUpdateLoop(t *testing.T) {
 		t.Fatal("the configuration must not change before the update loop applies it")
 	}
 	m.Update(msg)
-	if m.app.Config.File != p || m.app.Config.Git.FetchParallelism != 1 || m.app.Lazygit.Available() {
+	if m.app.Config.File != p || m.app.Config.Git.FetchParallelism != 1 || m.app.GitClient.Available() {
 		t.Fatalf("reloaded configuration not active: %+v", m.app.Config.Git)
 	}
 	if m.loadingInventory || len(m.repos) != 0 {

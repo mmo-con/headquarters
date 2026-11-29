@@ -56,7 +56,7 @@ func TestEligibility(t *testing.T) {
 		{"ahead", func(r *domain.Repository) { r.Upstream.Value = domain.UpstreamState{Configured: true, Ahead: 1} }, false, "ahead of upstream"},
 		{"up to date", func(r *domain.Repository) { r.Upstream.Value.Behind = 0 }, false, "already up to date"},
 		{"upstream commit unknown", func(r *domain.Repository) { r.Upstream.Value.CommitID = "" }, false, "upstream commit is unknown"},
-		{"busy", func(*domain.Repository) {}, true, "another operation or lazygit session is active"},
+		{"busy", func(*domain.Repository) {}, true, "another operation or Git client session is active"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
