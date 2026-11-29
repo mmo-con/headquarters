@@ -7,7 +7,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mmo-con/headquarters/internal/domain"
 )
@@ -49,6 +51,9 @@ type CleanupBranch struct {
 	// into the default branch, if merging it into the default branch would
 	// change nothing, for example after a squash or rebase merge.
 	Contained bool
+	// CommitTime and Subject describe the commit the branch points to.
+	CommitTime time.Time
+	Subject    string
 }
 
 // ReadBranchCleanup reads the local branches of the store of loc and whether
@@ -86,7 +91,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			continue
 		}
 		f := strings.Split(line, "\x00")
-		if len(f) != 7 {
+		if len(f) != 9 {
 			return BranchCleanup{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
 		}
 		name, local := strings.CutPrefix(f[1], "refs/heads/")
@@ -96,7 +101,12 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			}
 			continue
 		}
-		b := CleanupBranch{Name: name, CommitID: f[2], Upstream: f[3], Worktree: f[5]}
+		committed, err := strconv.ParseInt(f[7], 10, 64)
+		if err != nil {
+			return BranchCleanup{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
+		}
+		b := CleanupBranch{Name: name, CommitID: f[2], Upstream: f[3], Worktree: f[5],
+			CommitTime: time.Unix(committed, 0), Subject: f[8]}
 		if b.Upstream != "" {
 			var track domain.BranchState
 			if err := parseTrack(f[4], &track); err != nil {
@@ -166,7 +176,7 @@ func (c *Client) contained(ctx context.Context, dir, base, commit, baseTree stri
 }
 
 // cleanupFormat lists one ref per line with NUL-separated fields.
-const cleanupFormat = "%(HEAD)%00%(refname)%00%(objectname)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(worktreepath)%00%(tree)"
+const cleanupFormat = "%(HEAD)%00%(refname)%00%(objectname)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(worktreepath)%00%(tree)%00%(committerdate:unix)%00%(contents:subject)"
 
 // storeOperation returns a rebase or bisect in progress in any worktree of
 // the store with the common Git directory commonDir, through the file system

@@ -3,8 +3,10 @@ package git_test
 import (
 	"context"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mmo-con/headquarters/internal/domain"
 	"github.com/mmo-con/headquarters/internal/git"
@@ -76,6 +78,14 @@ func TestReadBranchCleanup(t *testing.T) {
 	}
 	if main := got["main"]; main.Worktree != clone || main.Upstream != "origin/main" {
 		t.Fatalf("main = %+v", main)
+	}
+	committed, err := strconv.ParseInt(tu.Git(t, clone, "log", "-1", "--format=%ct", "done"), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !done.CommitTime.Equal(time.Unix(committed, 0)) || done.Subject != "done work" ||
+		got["wip"].Subject != "wip work" {
+		t.Fatalf("last commit of done = %v %q, wip = %q", done.CommitTime, done.Subject, got["wip"].Subject)
 	}
 
 	tu.Git(t, clone, "merge", "-q", "--ff-only", "origin/main")
