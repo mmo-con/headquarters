@@ -304,8 +304,10 @@ func (m *Model) cleanupDetail(c app.CleanupCandidate, iw int) []string {
 				state = "gone"
 			}
 			fetch := m.fetchAge(now, &r)
-			upstream = domain.Printable(c.Upstream) + ", " + state + " as of the last fetch " +
-				fetch.style.Render("("+cleanupFetchText(&r, fetch.text)+")")
+			// The fetch age comes first, so a long upstream name cannot
+			// truncate it.
+			upstream = state + " as of the last fetch " +
+				fetch.style.Render("("+cleanupFetchText(&r, fetch.text)+")") + ": " + domain.Printable(c.Upstream)
 		}
 		commit := ""
 		if !c.CommitTime.IsZero() {
