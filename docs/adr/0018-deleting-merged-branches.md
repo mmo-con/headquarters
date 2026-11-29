@@ -8,10 +8,10 @@ Status: Accepted, amended by [ADR 0019](0019-deleting-squash-and-rebase-merged-b
 
 Local branches accumulate after their work was merged. headquarters reports
 other local branches that need attention, including those whose upstream is
-gone, but removing them meant opening every repository in lazygit
+gone, but removing them meant opening every repository in the Git client
 ([#45](https://github.com/mmo-con/headquarters/issues/45)).
 [ADR 0001](0001-product-boundaries-and-technology.md) kept all changes
-within a repository, apart from fetch and the safe update, with lazygit.
+within a repository, apart from fetch and the safe update, with the Git client.
 [ADR 0004](0004-batch-fetch-and-safe-update.md) kept base-branch
 comparisons out of scope, because detecting merged branches needs further
 Git processes.
@@ -20,7 +20,7 @@ Git processes.
 
 headquarters can delete local branches that are fully merged into the
 default branch, as a batch with a preview and one confirmation. This amends
-the product boundaries of ADR 0001; lazygit remains responsible for every
+the product boundaries of ADR 0001; the Git client remains responsible for every
 other change to branches.
 
 **Targets and preview.** `d` targets marked repositories, or the repository

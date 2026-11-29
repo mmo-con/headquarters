@@ -37,8 +37,9 @@ run as root, as in the Git 2.34 container job.
 
 Handover tests use a controlled helper executable to report working directory
 and environment and return chosen exit codes; they verify that events
-produced during handover arrive afterward. Test the real lazygit handover
-manually for alternate screen, input, resize, redraw, and refresh.
+produced during handover arrive afterward. Test the real handover to the
+Git client manually, at least with the default lazygit, for alternate
+screen, input, resize, redraw, and refresh.
 
 ## Consequences
 

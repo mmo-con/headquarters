@@ -34,6 +34,6 @@ commit, and the branch has no other changes.
 - A merged branch whose upstream still exists stays until it is deleted on
   the server and a fetch with `--prune` marks it as gone; it is then
   deleted like any gone branch. Hosting services that keep merged branches
-  leave such branches to lazygit.
+  leave such branches to the Git client.
 - `git branch -d` is no longer used for branches with an existing upstream,
   so its rule of merging into the upstream no longer decides a deletion.

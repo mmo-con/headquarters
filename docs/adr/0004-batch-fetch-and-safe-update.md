@@ -70,7 +70,7 @@ clone, remote rewrite, or Git configuration change.
 ### Worklist and other branches
 
 The operations view is the update worklist: updated, failed, cancelled, and
-skipped targets, except those already up to date. Open rows in lazygit;
+skipped targets, except those already up to date. Open rows in the Git client;
 after inspection they show `→ now eligible`, `→ now up to date`, or
 `→ still blocked: <reason>`. `u` opens a new confirmation for everything
 not yet updated.
@@ -101,7 +101,7 @@ The fast-forward does not update submodules, like `git merge` itself. A
 submodule whose recorded commit moved stays at its old commit, so the
 worktree is modified and the next update is blocked. If these submodules are
 the only change, the reason names `git submodule update`; running it stays
-with the user or lazygit.
+with the user or the Git client.
 
 Reporting only branches needing attention avoids noise without missing
 unpublished work, unlike a fixed base branch per repository. Asynchronous

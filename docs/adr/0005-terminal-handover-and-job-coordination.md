@@ -10,7 +10,7 @@ Linked worktrees share a store and can contend over Git data.
 
 ## Decision
 
-Run lazygit, interactive fetch retry, and launchers as synchronous
+Run the Git client, interactive fetch retry, and launchers as synchronous
 foreground children through Bubble Tea's `tea.ExecProcess`. The working
 directory is the worktree root; stdin, stdout, and stderr are the terminal.
 Use the user's environment without the redirecting `GIT_*` variables listed
@@ -62,8 +62,9 @@ attached. It takes no store lock and triggers no inspection.
 
 ## Consequences
 
-The lazygit process boundary avoids dependence on its internal, non-public
-packages and uses the user's version and configuration. It also makes
-terminal ownership explicit. Missing lazygit is detected at startup and
+The process boundary avoids dependence on the internals of the Git client,
+such as the non-public packages of lazygit, and uses the user's version and
+configuration. It also makes terminal ownership explicit. A missing Git
+client is detected at startup and
 reported on `Enter`, without making the dashboard unusable. The event queue
 allows workers to finish even while the UI is unable to receive messages.

@@ -5,7 +5,7 @@ and [ADR 0021](0021-untrusted-repository-configuration.md)
 
 ## Context
 
-Git, lazygit, and the dashboard must agree on repository state, while
+Git, the Git client, and the dashboard must agree on repository state, while
 background processes must not interfere with the terminal or be redirected
 to another repository by inherited environment variables.
 
@@ -113,7 +113,7 @@ git log -1 --no-color --no-show-signature --format=%H%x00%h%x00%an%x00%ct%x00%s
 Git 2.34 lacks the porcelain stash header and needs one additional process:
 `git rev-list --walk-reflogs --count --ignore-missing refs/stash`. Stashes
 belong to the store; all its worktrees report the same count. The dashboard
-only reports them; applying or dropping them stays with lazygit. `config`
+only reports them; applying or dropping them stays with the Git client. `config`
 exits with 1 when no remote exists.
 
 Operation markers and last fetch time come from `stat` on cached paths. An

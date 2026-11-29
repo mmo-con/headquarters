@@ -7,14 +7,14 @@ Status: Accepted, amended by [ADR 0018](0018-deleting-merged-branches.md) and
 
 headquarters gives users an overview of a curated collection of local Git
 repositories and safe batch operations. Detailed work within a repository
-already has a dedicated tool, lazygit.
+already has dedicated tools, terminal Git clients such as lazygit.
 
 ## Decision
 
-headquarters manages the repository collection; lazygit manages the
+headquarters manages the repository collection; the Git client manages the
 individual repository. headquarters does not implement a Git user interface,
 create commits, resolve conflicts, implement Git protocols or credentials,
-embed or fork lazygit, or run arbitrary commands across repositories.
+embed or fork a Git client, or run arbitrary commands across repositories.
 Cloning and detailed single-repository work remain with other tools.
 [ADR 0018](0018-deleting-merged-branches.md) allows deleting local branches
 that are fully merged into the default branch, after a preview.
