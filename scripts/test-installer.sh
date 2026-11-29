@@ -11,6 +11,7 @@ installer=$tmp/install.sh
 make --no-print-directory installer VERSION="$version" > "$installer"
 mock=$tmp/mock
 curl=$tmp/curl
+wget=$tmp/wget
 tools=$tmp/tools
 sums=$tmp/sums
 assets=$tmp/assets
@@ -19,7 +20,7 @@ work=$tmp/work
 output=$tmp/output
 binary=$home/.local/bin/headquarters
 release_url=https://github.com/mmo-con/headquarters/releases/download/$version
-mkdir -p "$mock" "$curl" "$tools" "$sums" "$assets" "$home" "$work"
+mkdir -p "$mock" "$curl" "$wget" "$tools" "$sums" "$assets" "$home" "$work"
 
 shell=$(command -v sh)
 real_tar=$(command -v tar)
@@ -50,13 +51,41 @@ esac
 EOF
 cat > "$curl/curl" <<'EOF'
 #!/bin/sh
+printf '%s\n' "$*" >> "$CALLS"
 while [ "$#" -gt 2 ]; do shift; done
 case "$2" in
     "$RELEASE_URL/"*) cp "$ASSETS/${2#"$RELEASE_URL/"}" "$1" ;;
     *) printf 'Unexpected URL: %s\n' "$2" >&2; exit 1 ;;
 esac
 EOF
-chmod +x "$mock/uname" "$mock/tar" "$curl/curl"
+# The simulated wget redirects release downloads to $WGET_REDIRECT, like
+# GitHub, and redirects there again if WGET_LOOP is set.
+cat > "$wget/wget" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >> "$CALLS"
+while [ "$#" -gt 2 ]; do shift; done
+: > "$1"
+redirect=${WGET_REDIRECT:-https://assets.example}
+case "$2" in
+    "$RELEASE_URL/"*)
+        printf '  HTTP/1.1 302 Found\r\n  Location: %s/%s\r\n' "$redirect" "${2#"$RELEASE_URL/"}" >&2
+        exit 8 ;;
+    "$redirect/"*)
+        if [ -n "${WGET_LOOP:-}" ]; then
+            printf '  HTTP/1.1 302 Found\r\n  Location: %s\r\n' "$2" >&2
+            exit 8
+        fi
+        if [ -f "$ASSETS/${2#"$redirect/"}" ]; then
+            printf '  HTTP/1.1 200 OK\r\n' >&2
+            cp "$ASSETS/${2#"$redirect/"}" "$1"
+        else
+            printf '  HTTP/1.1 404 Not Found\r\n' >&2
+            exit 8
+        fi ;;
+    *) printf 'Unexpected URL: %s\n' "$2" >&2; exit 1 ;;
+esac
+EOF
+chmod +x "$mock/uname" "$mock/tar" "$curl/curl" "$wget/wget"
 
 # run_installer OS ARCH [NAME=VALUE...] runs the installer for a simulated
 # platform; the assignments override the defaults.
@@ -66,7 +95,7 @@ run_installer() {
     shift 2
     env -i TEST_OS="$run_os" TEST_ARCH="$run_arch" PATH="$default_path" \
         HOME="$home" TMPDIR="$work" ASSETS="$assets" REAL_TAR="$real_tar" \
-        EXTRACTED="$tmp/extracted" RELEASE_URL="$release_url" \
+        EXTRACTED="$tmp/extracted" RELEASE_URL="$release_url" CALLS="$tmp/calls" \
         "$@" "$shell" "$installer" > "$output" 2>&1
 }
 
@@ -154,6 +183,25 @@ installed 'HEADQUARTERS_BIN_DIR without HOME' "$custom" linux_amd64 HEADQUARTERS
 installed 'HEADQUARTERS_BIN_DIR below HOME' "$home/bin" linux_amd64 HEADQUARTERS_BIN_DIR="$home/bin"
 grep -Fq 'export PATH="$HOME/bin:$PATH"' "$output" || fail 'PATH hint without $HOME'
 
+# check_calls COUNT TEXT... checks that COUNT download calls passed each TEXT.
+check_calls() {
+    check_count=$1
+    shift
+    for check_text in "$@"; do
+        [ "$(grep -Fc -e "$check_text" "$tmp/calls")" -eq "$check_count" ] ||
+            fail "not $check_count download calls with $check_text"
+    done
+}
+
+rm -f "$tmp/calls"
+installed 'download with curl' "$tmp/curl-bin" linux_amd64 HEADQUARTERS_BIN_DIR="$tmp/curl-bin"
+check_calls 2 '--proto =https' '--proto-redir =https' '--retry 3' '--connect-timeout 10'
+rm -f "$tmp/calls"
+wget_path=$mock:$wget:$tools:$sums
+installed 'download with wget' "$tmp/wget-bin" linux_amd64 HEADQUARTERS_BIN_DIR="$tmp/wget-bin" PATH="$wget_path"
+check_calls 4 '--max-redirect=0' '--tries=3' '--connect-timeout=10'
+check_calls 2 ' https://github.com/' ' https://assets.example/'
+
 # failure OS ARCH MESSAGE [NAME=VALUE...] checks that the installation fails
 # with MESSAGE and leaves the existing installation unchanged.
 failure() {
@@ -188,9 +236,13 @@ rejected Linux i686 'Unsupported architecture'
 rejected Linux x86_64 'HOME is not set.' HOME=
 rejected Linux x86_64 'HEADQUARTERS_BIN_DIR must be an absolute path.' HEADQUARTERS_BIN_DIR=bin
 rejected Linux x86_64 'sha256sum or shasum is required.' PATH="$mock:$curl:$tools"
+rejected Linux x86_64 'curl or wget is required.' PATH="$mock:$tools:$sums"
+rejected Linux x86_64 'Refused a redirect to a non-HTTPS URL' PATH="$wget_path" WGET_REDIRECT=http://assets.example
+rejected Linux x86_64 'Too many redirects' PATH="$wget_path" WGET_LOOP=1
 archive=headquarters_"$version"_linux_amd64.tar.gz
 mv "$assets/$archive" "$tmp/$archive"
 rejected Linux x86_64 "Could not download $archive"
+rejected Linux x86_64 "Could not download $archive" PATH="$wget_path"
 mv "$tmp/$archive" "$assets/$archive"
 rm "$assets/checksums.txt"
 rejected Linux x86_64 'Could not download checksums.txt'
