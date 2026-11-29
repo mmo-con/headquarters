@@ -1,0 +1,202 @@
+# Changelog
+
+All notable changes to headquarters are documented in this file. The format
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
+described in [Versioning](README.md#versioning).
+
+Before 1.0.0, versions 0.1.0 to 0.5.0 were development releases; they are
+not listed.
+
+## [Unreleased]
+
+### Added
+
+- The detail panel lists the outgoing commits, which the upstream lacks, of
+  a branch that is ahead or diverged, between the incoming and the recent
+  commits; recent commits listed there are not repeated.
+  `[ui].outgoing_commits` (0–50, default 10) limits the list
+  ([#58](https://github.com/mmo-con/headquarters/issues/58),
+  [#76](https://github.com/mmo-con/headquarters/pull/76)).
+- `[git_client]` configures the terminal Git client that `Enter` opens, such
+  as lazygit, gitui, or tig; the help and the footer name the configured
+  client ([#74](https://github.com/mmo-con/headquarters/pull/74)).
+
+### Deprecated
+
+- `[lazygit]` is the deprecated name of `[git_client]`. It is still read,
+  with a warning, if `[git_client]` is absent; rename the block to
+  `[git_client]`. It will not be removed before 2.0.0
+  ([#74](https://github.com/mmo-con/headquarters/pull/74)).
+
+## [1.0.10] – 2026-11-28
+
+### Added
+
+- Theme families with a dark and a light variant, chosen by the terminal
+  background, and the presets `one-dark`, `one-light`, `one`, and `monokai`
+  ([#69](https://github.com/mmo-con/headquarters/pull/69)).
+- The `status` command reports why other branches need attention
+  ([#66](https://github.com/mmo-con/headquarters/pull/66)).
+- A skipped update names out-of-date submodules as the reason, and the
+  branch cleanup preview hints at missing fetches
+  ([#68](https://github.com/mmo-con/headquarters/pull/68)).
+
+### Changed
+
+- The `status` report was restructured: the checked-out branch is grouped
+  under `head`, the worktree state is separate from the stash count, state
+  counts in the summary are nested, each repository lists its matching
+  states, times have whole seconds, fetch errors appear only in
+  `fetch_result`, and unknown values such as a missing family or the
+  upstream counts without an existing upstream are `null`. The format is
+  pinned by a golden file
+  ([#71](https://github.com/mmo-con/headquarters/pull/71)).
+- Merged branches whose upstream still exists on the server are kept by the
+  branch cleanup ([#68](https://github.com/mmo-con/headquarters/pull/68)).
+- The help view is sized to its content and shows entries in full
+  ([#67](https://github.com/mmo-con/headquarters/pull/67)).
+
+### Removed
+
+- The redundant `--json` flag of the `status` command and the
+  `attention_branches` field of its report
+  ([#66](https://github.com/mmo-con/headquarters/pull/66),
+  [#71](https://github.com/mmo-con/headquarters/pull/71)).
+
+### Fixed
+
+- `is:stale` and the `status` command evaluate staleness at the time of the
+  view or report ([#71](https://github.com/mmo-con/headquarters/pull/71)).
+
+## [1.0.9] – 2026-11-28
+
+### Changed
+
+- Only failed operations count as health errors.
+
+### Fixed
+
+- The branch cleanup keeps the branches of rebases and bisects in progress.
+- `--fail-on unknown` of the `status` command matches every repository with
+  an unknown state ([#64](https://github.com/mmo-con/headquarters/pull/64)).
+
+### Security
+
+- headquarters runs no programs named by the configuration of a repository,
+  such as an fsmonitor hook or a signature verification program.
+- Passwords are redacted from URLs of every scheme, not only HTTP(S), and
+  bidirectional formatting characters in displayed text are replaced
+  ([#64](https://github.com/mmo-con/headquarters/pull/64)).
+
+## [1.0.8] – 2026-11-27
+
+### Added
+
+- The branch cleanup also deletes squash- and rebase-merged branches
+  ([#63](https://github.com/mmo-con/headquarters/pull/63)).
+
+## [1.0.7] – 2026-11-27
+
+### Added
+
+- `d` and `D` delete merged local branches after a preview
+  ([#61](https://github.com/mmo-con/headquarters/pull/61)).
+
+### Fixed
+
+- A race between submitting and cancelling batches in the job scheduler
+  ([#62](https://github.com/mmo-con/headquarters/pull/62)).
+
+## [1.0.6] – 2026-11-27
+
+### Added
+
+- The non-interactive `status` command for scripts
+  ([#54](https://github.com/mmo-con/headquarters/pull/54)).
+- The `family:` filter token, and sort orders chosen by letter
+  ([#56](https://github.com/mmo-con/headquarters/pull/56)).
+- The startup time is reported once.
+
+### Changed
+
+- The detail panel is ordered by urgency, and recent and incoming commits
+  share one commit line with age and author
+  ([#56](https://github.com/mmo-con/headquarters/pull/56)).
+- Nerd icons tell other attention apart from local changes.
+
+## [1.0.5] – 2026-11-26
+
+### Added
+
+- The update confirmation, the detail panel, and the operations view list
+  the incoming upstream commits as of the last fetch
+  ([#48](https://github.com/mmo-con/headquarters/pull/48)).
+- Sorting by health, with the most urgent repositories on top
+  ([#47](https://github.com/mmo-con/headquarters/pull/47)).
+
+### Fixed
+
+- Repositories whose validation did not finish are kept in the inventory
+  ([#51](https://github.com/mmo-con/headquarters/pull/51)).
+
+## [1.0.4] – 2026-11-25
+
+### Security
+
+- Vulnerabilities are checked in CI, and releases are built with the newest
+  stable Go toolchain
+  ([#37](https://github.com/mmo-con/headquarters/pull/37)).
+
+## [1.0.3] – 2026-11-25
+
+### Added
+
+- Navigating and acting on families in the tree
+  ([#34](https://github.com/mmo-con/headquarters/pull/34)).
+- The stale fetch filter; repositories not fetched for a while are flagged.
+
+### Changed
+
+- A calmer table, tree, and detail panel
+  ([#36](https://github.com/mmo-con/headquarters/pull/36)).
+
+## [1.0.2] – 2026-11-24
+
+### Added
+
+- `headquarters init` generates a starting configuration
+  ([#28](https://github.com/mmo-con/headquarters/pull/28)).
+- `y` copies the path, branch, remote URL, or web URL of a repository to
+  the clipboard ([#31](https://github.com/mmo-con/headquarters/pull/31)).
+
+### Security
+
+- User information is stripped from displayed HTTP(S) URLs.
+
+## [1.0.1] – 2026-11-23
+
+### Added
+
+- A version-pinned installer script
+  ([#13](https://github.com/mmo-con/headquarters/pull/13)).
+
+## [1.0.0] – 2026-11-22
+
+First stable release: a terminal dashboard for local Git repositories with
+status overview, families, list and tree views, filters and sorting,
+concurrent fetch, safe fast-forward updates after one confirmation, and
+handover to lazygit.
+
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v1.0.10...HEAD
+[1.0.10]: https://github.com/mmo-con/headquarters/compare/v1.0.9...v1.0.10
+[1.0.9]: https://github.com/mmo-con/headquarters/compare/v1.0.8...v1.0.9
+[1.0.8]: https://github.com/mmo-con/headquarters/compare/v1.0.7...v1.0.8
+[1.0.7]: https://github.com/mmo-con/headquarters/compare/v1.0.6...v1.0.7
+[1.0.6]: https://github.com/mmo-con/headquarters/compare/v1.0.5...v1.0.6
+[1.0.5]: https://github.com/mmo-con/headquarters/compare/v1.0.4...v1.0.5
+[1.0.4]: https://github.com/mmo-con/headquarters/compare/v1.0.3...v1.0.4
+[1.0.3]: https://github.com/mmo-con/headquarters/compare/v1.0.2...v1.0.3
+[1.0.2]: https://github.com/mmo-con/headquarters/compare/v1.0.1...v1.0.2
+[1.0.1]: https://github.com/mmo-con/headquarters/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/mmo-con/headquarters/releases/tag/v1.0.0
