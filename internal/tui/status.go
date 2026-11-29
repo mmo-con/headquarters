@@ -403,7 +403,7 @@ func commitAge(now, t time.Time) string {
 // followUp describes the current state of a row of a finished update batch
 // that was not updated. A row that became eligible or up to date is always
 // reported; a row that is still blocked only after the repository was
-// inspected again following a lazygit session opened from the row.
+// inspected again following a Git client session opened from the row.
 func (m *Model) followUp(row app.BatchRow) (text string, resolved bool) {
 	if b := m.ops.Batch(); b == nil || b.Op != domain.OperationUpdate || !b.Done() ||
 		row.Result.Status == domain.StatusSucceeded {

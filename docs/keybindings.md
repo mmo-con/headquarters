@@ -32,7 +32,7 @@ cursor moves within the current view before the list scrolls again.
 | `z` | in the tree: collapse all families if any is expanded, otherwise expand all |
 | `s` | choose sorting: name, family, latest commit, worktree state, upstream state, or health; name and path break ties. In the menu, `n`, `f`, `c`, `w`, `u`, or `h` sorts at once |
 | `r` | refresh visible repository state |
-| `R` | reload configuration, rebuild inventory, refresh all; a new Git executable, parallelism limits, lazygit, and launchers take effect at once. When started with a path, the same path is scanned again |
+| `R` | reload configuration, rebuild inventory, refresh all; a new Git executable, parallelism limits, the Git client, and launchers take effect at once. When started with a path, the same path is scanned again |
 | `e` | show error details and warnings |
 | `b` | show the operations view |
 | `?` | help |
@@ -48,7 +48,7 @@ active quick filter has a background and is bracketed, for example
 
 | Key | Action |
 |---|---|
-| `Enter` | open selected repository in lazygit, or expand/collapse a selected family row |
+| `Enter` | open selected repository in the Git client (`[git_client]`, lazygit by default; the footer shows its name), or expand/collapse a selected family row |
 | `o` | open launcher menu |
 | `y` | copy the worktree path, branch name, primary remote URL, or its web URL to the clipboard |
 
@@ -165,7 +165,7 @@ with the reason:
 |---|---|
 | `checked out` | checked out in this or another worktree |
 | `pinned` | a pinned branch of `[branches]` or of any entry of the repository store |
-| `upstream gone, changes not in …` | merging it would still change the default branch, for example after a squash merge whose lines were changed again; check it in lazygit |
+| `upstream gone, changes not in …` | merging it would still change the default branch, for example after a squash merge whose lines were changed again; check it in the Git client |
 | `upstream gone; squash check needs Git 2.38` | not merged by ancestry; detecting squash and rebase merges needs Git 2.38 |
 | `rebase in progress; finish it first`, `bisect in progress; finish it first` | upstream gone and deleted without `git branch -d`, while a rebase or bisect runs in a worktree of the repository; finish or abort it and press `d` again |
 | `has commits not pushed to …` | ahead of its upstream |
@@ -189,7 +189,7 @@ branch that changed since the preview is skipped.
 | Key | Action |
 |---|---|
 | `j` / `k` | select a row; failed rows show their stderr, rows with incoming commits list them |
-| `Enter` | open the repository of the selected row in lazygit; the view stays open |
+| `Enter` | open the repository of the selected row in the Git client; the view stays open |
 | `c` | cancel the running batch, or the update that waits for its fetch |
 | `x` | retry failed and cancelled operations |
 | `u` | update batch: confirm a new update of every repository that was not updated |
@@ -203,7 +203,7 @@ commits of its repository after the fetch.
 An update batch also lists the repositories that the update skipped, except
 those that were already up to date, so that every blocked repository can be
 opened from the list. After a repository is inspected again, its row shows
-`→ now eligible` or `→ now up to date`; after a lazygit session opened from
+`→ now eligible` or `→ now up to date`; after a Git client session opened from
 the row, it shows `→ still blocked: <reason>` if the blocker remains. Nothing
 is updated until the new update is confirmed.
 
