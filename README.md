@@ -1,11 +1,10 @@
-<p align="center">
-  <img src="docs/images/headquarters.png" alt="headquarters logo" width="160" />
-</p>
+<h1 align="center">
+  <img src="docs/images/headquarters.png" alt="" width="48" align="absmiddle" />
+  headquarters
+</h1>
 
-<h1 align="center">headquarters</h1>
-
 <p align="center">
-  A CLI dashboard that groups local Git repositories in a table view, runs batch fetches and safe fast-forward updates, and hands each repo over to a terminal Git client such as <code>lazygit</code>, <code>gitui</code>, or <code>tig</code>.
+  A CLI dashboard that groups local Git repositories in a table view, runs batch fetches and safe fast-forward updates, and hands each repo over to a terminal Git client such as <a href="https://github.com/jesseduffield/lazygit"><code>lazygit</code></a>, <a href="https://github.com/gitui-org/gitui"><code>gitui</code></a>, or <a href="https://github.com/jonas/tig"><code>tig</code></a>.
 </p>
 
 <p align="center">
@@ -15,15 +14,6 @@
 </p>
 
 ---
-
-headquarters is a terminal application for managing a curated collection of
-local Git repositories. It shows a cross-repository overview, groups
-repositories into families, runs safe batch operations such as fetch and
-fast-forward updates, and hands all detailed work within one repository over
-to a terminal Git client of your choice:
-[lazygit](https://github.com/jesseduffield/lazygit) by default, or another
-one such as [gitui](https://github.com/gitui-org/gitui) or
-[tig](https://github.com/jonas/tig).
 
 > headquarters manages the repository collection. Your Git client manages
 > the individual repository.
@@ -55,10 +45,6 @@ help or `q` to quit. See [key bindings](docs/keybindings.md) for all
 shortcuts.
 
 ## Features
-
-![headquarters in the tree view: repositories grouped by family with health
-symbols, family summaries, and the detail panel of the selected
-repository](docs/images/headquarters-screenshot.png)
 
 - Explicit repositories plus bounded discovery below root directories, with
   include and exclude patterns and clear precedence rules.
