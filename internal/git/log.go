@@ -33,6 +33,20 @@ func (c *Client) IncomingCommits(ctx context.Context, loc domain.Location, head,
 	return commits, nil
 }
 
+// OutgoingCommits returns up to n commits reachable from head but not from
+// upstream, newest first: the commits the upstream lacks. Both are commit
+// IDs, so only local objects are read.
+func (c *Client) OutgoingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error) {
+	if !isObjectID(head) || !isObjectID(upstream) {
+		return nil, fmt.Errorf("reading outgoing commits failed: invalid commit ID")
+	}
+	commits, err := c.log(ctx, loc, n, head, "^"+upstream)
+	if err != nil {
+		return nil, fmt.Errorf("reading outgoing commits failed: %w", err)
+	}
+	return commits, nil
+}
+
 // log runs git log for revs with one Git process. Subjects and author names
 // cannot contain a newline, so each commit is one line with NUL-separated
 // fields.

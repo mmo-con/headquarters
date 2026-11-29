@@ -172,6 +172,59 @@ func TestIncomingCommits(t *testing.T) {
 	}
 }
 
+// TestOutgoingCommits lists the local commits that the upstream lacks from
+// local refs, for a clone that is up to date, behind, ahead, truncated, or
+// diverged.
+func TestOutgoingCommits(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	base := tu.Canonical(t, t.TempDir())
+	origin := tu.InitRepo(t, filepath.Join(base, "origin"))
+	tu.Git(t, base, "clone", "-q", origin, "clone")
+	clone := filepath.Join(base, "clone")
+	loc := validate(t, c, clone)
+	outgoing := func(n int) string {
+		t.Helper()
+		in := inspect(t, c, loc)
+		commits, err := c.OutgoingCommits(context.Background(), loc, in.Head.Value.CommitID, in.Upstream.Value.CommitID, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var subjects []string
+		for _, cm := range commits {
+			if len(cm.ID) < 40 || cm.ShortID == "" || cm.Author != "Test" || cm.Time.IsZero() {
+				t.Fatalf("incomplete commit: %+v", cm)
+			}
+			subjects = append(subjects, cm.Subject)
+		}
+		return strings.Join(subjects, "|")
+	}
+
+	if got := outgoing(10); got != "" {
+		t.Fatalf("an up-to-date branch has no outgoing commits: %q", got)
+	}
+	tu.Commit(t, origin, "up.txt", "up\n", "upstream work")
+	tu.Git(t, clone, "fetch", "-q")
+	if got := outgoing(10); got != "" {
+		t.Fatalf("a branch behind its upstream has no outgoing commits: %q", got)
+	}
+	tu.Git(t, clone, "merge", "-q", "--ff-only", "origin/main")
+	for _, s := range []string{"one", "two", "three"} {
+		tu.Commit(t, clone, s+".txt", s+"\n", "local "+s)
+	}
+	if got := outgoing(10); got != "local three|local two|local one" {
+		t.Fatalf("ahead: %q, want every outgoing commit, newest first", got)
+	}
+	if got := outgoing(2); got != "local three|local two" {
+		t.Fatalf("truncated: %q, want the newest two", got)
+	}
+	tu.Commit(t, origin, "more.txt", "more\n", "upstream more")
+	tu.Git(t, clone, "fetch", "-q")
+	if got := outgoing(10); got != "local three|local two|local one" {
+		t.Fatalf("diverged: %q, want only the local commits", got)
+	}
+}
+
 func TestInspectStashes(t *testing.T) {
 	tu.IsolateGit(t)
 	base := tu.Canonical(t, t.TempDir())
