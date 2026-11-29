@@ -65,7 +65,7 @@ release: clean
 		echo "building $$name"; \
 		mkdir -p dist/$$name; \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags '$(LDFLAGS)' -o dist/$$name/$(BINARY) ./cmd/headquarters || exit 1; \
-		cp LICENSE README.md examples/config.toml dist/$$name/; \
+		cp LICENSE README.md CHANGELOG.md examples/config.toml dist/$$name/; \
 		tar -C dist -czf dist/$$name.tar.gz $$name; \
 		rm -rf dist/$$name; \
 	done
