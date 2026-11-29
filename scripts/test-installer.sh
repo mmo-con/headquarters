@@ -102,12 +102,12 @@ run_installer() {
     env -i TEST_OS="$run_os" TEST_ARCH="$run_arch" PATH="$default_path" \
         HOME="$home" TMPDIR="$work" ASSETS="$assets" REAL_TAR="$real_tar" \
         EXTRACTED="$tmp/extracted" RELEASE_URL="$release_url" CALLS="$tmp/calls" \
-        "$@" "$shell" "$installer" > "$output" 2>&1
+        "$@" "$shell" "$installer" > "$tmp/stdout" 2> "$output"
 }
 
 fail() {
     printf 'Installer test failed: %s\n' "$*" >&2
-    cat "$output" >&2
+    cat "$tmp/stdout" "$output" >&2
     exit 1
 }
 
@@ -140,8 +140,18 @@ for platform in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
 done
 write_checksums
 
+# check_clean checks that no temporary files remain and that all messages
+# went to standard error.
 check_clean() {
     [ -z "$(ls -A "$work")" ] || fail 'temporary files remain'
+    [ ! -s "$tmp/stdout" ] || fail 'output on standard output'
+}
+
+# check_output TEXT... checks that the messages contain each TEXT.
+check_output() {
+    for check_text in "$@"; do
+        grep -Fq -e "$check_text" "$output" || fail "missing message: $check_text"
+    done
 }
 
 # check_binary FILE PLATFORM checks that FILE is the binary for PLATFORM.
@@ -162,7 +172,10 @@ success() {
 }
 
 success Linux x86_64 linux_amd64
-grep -Fq 'export PATH="$HOME/.local/bin:$PATH"' "$output" || fail 'missing PATH hint'
+grep -Fqx '  export PATH="$HOME/.local/bin:$PATH"' "$output" || fail 'missing PATH hint'
+check_output \
+    "Downloading headquarters $version for linux/amd64" 'Verified SHA-256 checksum'
+if grep -Fq ': OK' "$output"; then fail 'output of the checksum tool'; fi
 success Linux aarch64 linux_arm64
 success Darwin x86_64 darwin_amd64
 success Darwin x86_64 darwin_amd64 TEST_TRANSLATED=0
@@ -187,10 +200,22 @@ installed() {
 
 custom="$tmp/custom bin"
 installed 'install to HEADQUARTERS_BIN_DIR' "$custom" linux_amd64 HEADQUARTERS_BIN_DIR="$custom"
-grep -Fq "export PATH=\"$custom:\$PATH\"" "$output" || fail 'PATH hint without the configured directory'
+grep -Fqx "  export PATH=\"$custom:\$PATH\"" "$output" || fail 'PATH hint without the configured directory'
 installed 'HEADQUARTERS_BIN_DIR without HOME' "$custom" linux_amd64 HEADQUARTERS_BIN_DIR="$custom" HOME=
 installed 'HEADQUARTERS_BIN_DIR below HOME' "$home/bin" linux_amd64 HEADQUARTERS_BIN_DIR="$home/bin"
-grep -Fq 'export PATH="$HOME/bin:$PATH"' "$output" || fail 'PATH hint without $HOME'
+grep -Fqx '  export PATH="$HOME/bin:$PATH"' "$output" || fail 'PATH hint without $HOME'
+
+report=$tmp/report
+installed 'report a new installation' "$report" linux_amd64 HEADQUARTERS_BIN_DIR="$report"
+check_output "Installed headquarters $version to $report/headquarters"
+installed 'report a reinstallation' "$report" linux_amd64 HEADQUARTERS_BIN_DIR="$report"
+check_output "Reinstalled headquarters $version in $report/headquarters"
+printf '#!/bin/sh\necho "headquarters v1.0.0"\n' > "$report/headquarters"
+installed 'report an update' "$report" linux_amd64 HEADQUARTERS_BIN_DIR="$report"
+check_output "Updated headquarters v1.0.0 -> $version in $report/headquarters"
+printf '#!/bin/sh\nexit 1\n' > "$report/headquarters"
+installed 'report an unknown previous version' "$report" linux_amd64 HEADQUARTERS_BIN_DIR="$report"
+check_output "Replaced $report/headquarters (unknown version) with headquarters $version"
 
 # check_calls COUNT TEXT... checks that COUNT download calls passed each TEXT.
 check_calls() {
@@ -263,6 +288,7 @@ cat "$tmp/checksums" "$tmp/checksums" > "$assets/checksums.txt"
 rejected Linux x86_64 'Expected exactly one valid SHA-256 entry'
 printf '%064d  %s\n' 0 "$archive" > "$assets/checksums.txt"
 rejected Linux x86_64 'SHA-256 verification failed'
+if grep -Fq -e FAILED -e WARNING "$output"; then fail 'output of the checksum tool'; fi
 cp "$tmp/checksums" "$assets/checksums.txt"
 
 cp "$installer" "$tmp/installer.published"
