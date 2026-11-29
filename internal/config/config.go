@@ -16,7 +16,7 @@ type Config struct {
 	Discovery    []Discovery
 	Git          Git
 	Branches     Branches
-	Lazygit      Lazygit
+	GitClient    GitClient
 	Launchers    []Launcher
 	UI           UI
 	Warnings     []string
@@ -71,7 +71,9 @@ type Branches struct {
 	MaxAge  time.Duration // 0 disables the age filter
 }
 
-type Lazygit struct {
+// GitClient configures the terminal Git client that Enter starts in the
+// worktree of the selected repository.
+type GitClient struct {
 	Command string
 	Args    []string
 	Enabled bool
@@ -181,7 +183,8 @@ type file struct {
 	Discovery    []fileDiscovery  `toml:"discovery"`
 	Git          fileGit          `toml:"git"`
 	Branches     fileBranches     `toml:"branches"`
-	Lazygit      fileLazygit      `toml:"lazygit"`
+	GitClient    *fileGitClient   `toml:"git_client"`
+	Lazygit      *fileGitClient   `toml:"lazygit"` // deprecated name of [git_client]
 	Launchers    []fileLauncher   `toml:"launchers"`
 	UI           fileUI           `toml:"ui"`
 }
@@ -257,7 +260,7 @@ type fileGit struct {
 	Untracked             string    `toml:"untracked"`
 }
 
-type fileLazygit struct {
+type fileGitClient struct {
 	Command string   `toml:"command"`
 	Args    []string `toml:"args"`
 	Enabled *bool    `toml:"enabled"`

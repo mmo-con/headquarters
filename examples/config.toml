@@ -103,8 +103,9 @@ header_background = "24"
 header_foreground = "bright-white"
 
 # Enter starts this terminal Git client in the worktree root; another client
-# such as "gitui" or "tig" works as well.
-[lazygit]
+# such as "gitui" or "tig" works as well. [lazygit] is the deprecated name of
+# this block.
+[git_client]
 command = "lazygit"
 args = []
 enabled = true

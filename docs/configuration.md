@@ -74,7 +74,7 @@ errors such as a missing directory.
 
 ## Paths
 
-All path values (`path`, `root`, `[git].executable`, `[lazygit].command`, and
+All path values (`path`, `root`, `[git].executable`, `[git_client].command`, and
 the first element of a launcher command) support:
 
 - `~` and `~/` at the beginning;
@@ -187,7 +187,7 @@ upstream gone, ahead, or missing), otherwise in the behind color.
 Ages are a number of days such as `"30d"`, a Go duration such as `"36h"`, or
 `"0"`.
 
-## `[lazygit]`
+## `[git_client]`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
@@ -195,15 +195,23 @@ Ages are a number of days such as `"30d"`, a Go duration such as `"36h"`, or
 | `args` | array of strings | `[]` | additional arguments; no placeholders |
 | `enabled` | boolean | `true` | `false` disables `Enter` |
 
-lazygit starts in the worktree root of the selected repository.
-
-Any terminal Git client that works on the repository in its current
-directory can take lazygit's place, for example gitui or tig:
+`Enter` starts the terminal Git client in the worktree root of the selected
+repository; headquarters takes the terminal back when it exits. Any client
+that works on the repository in its current directory fits, for example
+lazygit, gitui, or tig:
 
 ```toml
-[lazygit]
-command = "gitui"
+[git_client]
+command = "tig"
 ```
+
+`[git_client]` configures the program for single-repository work; `[git]`
+configures the Git executable that headquarters itself runs.
+
+`[lazygit]` is the deprecated name of this block and is still read with a
+warning if `[git_client]` is absent. If both are present, `[git_client]`
+applies in full, the fields of `[lazygit]` are not merged, and a warning
+says that `[lazygit]` is ignored.
 
 ## `[ui]`
 
@@ -293,7 +301,7 @@ No shell is involved. Placeholders must be complete arguments:
   root if none is configured. Use it to open a directory that contains the
   repository, for example `hsm1` for the repository `hsm1/src`.
 
-Launchers start in the worktree root, take over the terminal like lazygit,
+Launchers start in the worktree root, take over the terminal like the Git client,
 and the repository is refreshed afterward.
 
 ```toml

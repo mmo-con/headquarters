@@ -98,7 +98,7 @@ func build(f *file, baseDir string, getenv func(string) string) (*Config, error)
 	b.version(f.Version)
 	b.git(f.Git)
 	b.branches(f.Branches)
-	b.lazygit(f.Lazygit)
+	b.gitClient(f.GitClient, f.Lazygit)
 	for i, r := range f.Repositories {
 		b.repository(i, r)
 	}
@@ -183,18 +183,30 @@ func (b *builder) branches(fb fileBranches) {
 	}
 }
 
-func (b *builder) lazygit(l fileLazygit) {
-	cfg := &b.cfg.Lazygit
-	if l.Command != "" {
-		p, err := expandCommand(l.Command, b.baseDir, b.getenv)
+// gitClient reads [git_client], or the deprecated [lazygit] if only that is
+// set. The blocks are not merged: [git_client] replaces [lazygit] entirely.
+func (b *builder) gitClient(c, deprecated *fileGitClient) {
+	block := "git_client"
+	switch {
+	case c != nil && deprecated != nil:
+		b.warnf("[lazygit] is ignored because [git_client] is set")
+	case deprecated != nil:
+		b.warnf("[lazygit] is deprecated; rename it to [git_client]")
+		c, block = deprecated, "lazygit"
+	case c == nil:
+		return
+	}
+	cfg := &b.cfg.GitClient
+	if c.Command != "" {
+		p, err := expandCommand(c.Command, b.baseDir, b.getenv)
 		if err != nil {
-			b.errorf("[lazygit].command: %v", err)
+			b.errorf("[%s].command: %v", block, err)
 		}
 		cfg.Command = p
 	}
-	cfg.Args = l.Args
-	if l.Enabled != nil {
-		cfg.Enabled = *l.Enabled
+	cfg.Args = c.Args
+	if c.Enabled != nil {
+		cfg.Enabled = *c.Enabled
 	}
 }
 

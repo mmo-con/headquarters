@@ -64,7 +64,7 @@ func TestLazygitHandoverCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("GIT_DIR", "/elsewhere/.git")
-	lg := NewLazygit(config.Lazygit{Command: exe, Args: []string{"--debug"}, Enabled: true}, "")
+	lg := NewLazygit(config.GitClient{Command: exe, Args: []string{"--debug"}, Enabled: true}, "")
 	if !lg.Available() {
 		t.Fatal(lg.Err)
 	}
@@ -81,12 +81,12 @@ func TestLazygitHandoverCommand(t *testing.T) {
 }
 
 func TestLazygitUnavailable(t *testing.T) {
-	lg := NewLazygit(config.Lazygit{Command: "definitely-not-installed-xyz", Enabled: true}, "/cfg/config.toml")
+	lg := NewLazygit(config.GitClient{Command: "definitely-not-installed-xyz", Enabled: true}, "/cfg/config.toml")
 	if lg.Available() || !strings.Contains(lg.Err.Error(), "definitely-not-installed-xyz") ||
 		!strings.Contains(lg.Err.Error(), "/cfg/config.toml") {
 		t.Fatalf("err = %v", lg.Err)
 	}
-	if NewLazygit(config.Lazygit{Command: "sh", Enabled: false}, "").Available() {
+	if NewLazygit(config.GitClient{Command: "sh", Enabled: false}, "").Available() {
 		t.Fatal("disabled lazygit must be unavailable")
 	}
 	if _, err := Resolve(t.TempDir()); err == nil {

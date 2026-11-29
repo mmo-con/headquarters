@@ -1,6 +1,7 @@
 # ADR 0001: Product boundaries and technology
 
-Status: Accepted, amended by [ADR 0018](0018-deleting-merged-branches.md)
+Status: Accepted, amended by [ADR 0018](0018-deleting-merged-branches.md) and
+[ADR 0024](0024-configurable-git-client.md)
 
 ## Context
 
@@ -20,6 +21,8 @@ that are fully merged into the default branch, after a preview.
 lazygit is the default; headquarters starts it only as an external process
 in the worktree root, so another terminal Git client such as gitui or tig
 can be configured in its place.
+[ADR 0024](0024-configurable-git-client.md) calls this role the Git client
+and configures it in `[git_client]`.
 
 Use Go, Bubble Tea, and Lip Gloss. Use TOML for configuration, with unknown
 fields rejected. Configuration syntax and precedence are specified in

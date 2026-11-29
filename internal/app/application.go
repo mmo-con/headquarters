@@ -41,7 +41,7 @@ func New(configPath string, cfg *config.Config, client *git.Client) *Application
 		Config:     cfg,
 		Git:        client,
 		Scheduler:  s,
-		Lazygit:    launcher.NewLazygit(cfg.Lazygit, cfg.File),
+		Lazygit:    launcher.NewLazygit(cfg.GitClient, cfg.File),
 		Launchers:  launcher.NewCustom(cfg.Launchers),
 	}
 }
@@ -106,7 +106,7 @@ func (a *Application) Activate(l *Loaded) {
 	a.Config = l.Config
 	a.Git = l.Git
 	a.Scheduler.SetLimits(limits(l.Config))
-	a.Lazygit = launcher.NewLazygit(l.Config.Lazygit, l.Config.File)
+	a.Lazygit = launcher.NewLazygit(l.Config.GitClient, l.Config.File)
 	a.Launchers = launcher.NewCustom(l.Config.Launchers)
 }
 
