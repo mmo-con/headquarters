@@ -1981,7 +1981,7 @@ func TestCleanupPreviewDetailDescribesTheSelectedBranch(t *testing.T) {
 	m := cleanupModel(t, 120, 40, cleanupDetailRows()...)
 	wantDetail(t, m, map[string]string{
 		"feature/tier-badges in loyalty": "feature/tier-badges in loyalty",
-		"Upstream":                       "origin/feature/tier-badges, gone as of the last fetch (2 h ago)",
+		"Upstream":                       "gone as of the last fetch (2 h ago): origin/feature/tier-badges",
 		"Default":                        "origin/main has all its changes, by content (squash or rebase merge)",
 		"Last commit":                    "5 d · 3f2a91c Show badges in the header",
 		"Decision":                       "delete: compare-and-delete at 3f2a91c",
@@ -2000,7 +2000,7 @@ func TestCleanupPreviewDetailFollowsTheSelection(t *testing.T) {
 	})
 	keys(m, "j")
 	wantDetail(t, m, map[string]string{
-		"Upstream": "origin/feature/partner-api, exists as of the last fetch (2 h ago)",
+		"Upstream": "exists as of the last fetch (2 h ago): origin/feature/partner-api",
 		"Decision": "keep: has commits not pushed to origin/feature/partner-api",
 	})
 	keys(m, "k")
