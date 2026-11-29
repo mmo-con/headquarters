@@ -316,3 +316,20 @@ func TestBranchRowsKeepHealthAndContinueTheUpdate(t *testing.T) {
 		t.Fatalf("a retried branch row keeps its branch: %+v", rows)
 	}
 }
+
+// TestContinueEndsWithBranchesThatMissNothing checks that a pinned branch
+// with commits of its own does not keep the update worklist open.
+func TestContinueEndsWithBranchesThatMissNothing(t *testing.T) {
+	ahead := behindMain()
+	ahead.Ahead, ahead.Behind = 1, 0
+	r := pinnedRepo(ahead)
+	repos := []domain.Repository{r}
+	o := offlineOperations(t)
+	o.ConfirmUpdate(repos, []domain.RepositoryID{r.ID})
+	finish(o, 0, domain.StatusSucceeded, nil)
+	o.Advance(repos, func(uint64) bool { return false })
+	finish(o, 0, domain.StatusSucceeded, nil)
+	if targets, n := o.NotUpdated(repos); len(targets) != 0 || n.Text != "nothing left to update" {
+		t.Fatalf("targets = %+v, notice = %q", targets, n.Text)
+	}
+}

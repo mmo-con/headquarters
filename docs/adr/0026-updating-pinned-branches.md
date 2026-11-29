@@ -34,9 +34,12 @@ configuration option and no key are added; `[branches].pinned`, by default
 branches of all its entries, as in the branch cleanup
 ([ADR 0018](0018-deleting-merged-branches.md)). Several entries of a store
 are handled once. A branch checked out in any worktree is not listed; it is
-the safe update of the row of that worktree. Up-to-date branches are not
-listed either. With `[branches].enabled = false`, branch state is not read
-and no branch is offered.
+the safe update of the row of that worktree. A branch is listed only if it
+is behind its upstream: a branch without upstream, with a gone upstream, or
+with commits of its own but nothing to receive misses nothing, and listing
+it would bring it back with every update and keep the worklist of ADR 0004
+from ever being finished. With `[branches].enabled = false`, branch state
+is not read and no branch is offered.
 
 **Preview and plan.** The update confirmation lists the pinned branches
 from the inspected state as of the last fetch, after the repositories, with
@@ -44,14 +47,12 @@ from the inspected state as of the last fetch, after the repositories, with
 confirmation is for the intent; after it, the stores are fetched and
 inspected again, and the plan uses that state. A failed fetch is the skip
 reason for every repository and branch of the store; a cancelled fetch
-cancels the update. A branch is planned only if all of these hold:
+cancels the update. A listed branch is planned only if all of these hold:
 
 | Reason if not | Condition |
 |---|---|
-| no upstream | an upstream is configured |
-| upstream gone | the upstream exists |
 | not a remote-tracking upstream | the upstream is below `refs/remotes/` |
-| has commits not pushed / diverged | the branch is not ahead of its upstream |
+| diverged | the branch is not ahead of its upstream |
 | rebase or bisect in progress | no entry of the store reports one |
 | store busy | no other mutating job or interactive session uses the store |
 

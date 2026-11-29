@@ -168,66 +168,69 @@ type BranchUpdate struct {
 func (b BranchUpdate) Eligible() bool { return b.Reason == "" }
 
 // PlanBranches lists the pinned branches of the stores of targets that are
-// behind their upstream or cannot follow it, from the inspected state. A
-// branch checked out in any worktree is left to the update of its row, and
-// an up-to-date branch is not listed.
+// behind their upstream, from the inspected state: eligible, or kept with
+// the reason. A branch that misses nothing of its upstream is not listed, so
+// that it does not come back with every update; a branch checked out in any
+// worktree is left to the update of its row.
 func PlanBranches(all, targets []domain.Repository, storeBusy func(domain.StoreID) bool) []BranchUpdate {
-	pinned := map[domain.StoreID][]string{}
-	for _, r := range all {
-		for _, name := range r.BranchPolicy.Pinned {
-			if !slices.Contains(pinned[r.StoreID], name) {
-				pinned[r.StoreID] = append(pinned[r.StoreID], name)
+	// Pinned branches, a rebase or bisect, and the reported branches belong
+	// to the store. Every entry reports the branches that no worktree has
+	// checked out; a branch that one entry filters is reported by another
+	// entry that pins it.
+	type store struct {
+		pinned   []string
+		op       domain.OperationInProgress
+		branches []domain.BranchState
+	}
+	stores := map[domain.StoreID]*store{}
+	for _, e := range all {
+		if e.StoreID == "" {
+			continue
+		}
+		st := stores[e.StoreID]
+		if st == nil {
+			st = &store{}
+			stores[e.StoreID] = st
+		}
+		for _, name := range e.BranchPolicy.Pinned {
+			if !slices.Contains(st.pinned, name) {
+				st.pinned = append(st.pinned, name)
 			}
+		}
+		if !e.IsAvailable() {
+			continue
+		}
+		if e.Operation.Valid && (e.Operation.Value == domain.Rebasing || e.Operation.Value == domain.Bisecting) {
+			st.op = e.Operation.Value
+		}
+		if e.Branches.Valid {
+			st.branches = append(st.branches, e.Branches.Value...)
 		}
 	}
 	var out []BranchUpdate
-	seen := map[domain.StoreID]bool{}
+	planned := map[domain.StoreID]bool{}
 	for _, r := range targets {
-		if !r.IsAvailable() || r.StoreID == "" || seen[r.StoreID] {
+		st := stores[r.StoreID]
+		if !r.IsAvailable() || st == nil || planned[r.StoreID] {
 			continue
 		}
-		seen[r.StoreID] = true
-		// Every entry reports the branches that no worktree has checked
-		// out; a branch that one entry filters is reported by another one
-		// that pins it.
-		op := domain.NoOperation
-		var branches []domain.BranchState
-		for _, e := range all {
-			if e.StoreID != r.StoreID || !e.IsAvailable() {
-				continue
-			}
-			if e.Operation.Valid && (e.Operation.Value == domain.Rebasing || e.Operation.Value == domain.Bisecting) {
-				op = e.Operation.Value
-			}
-			if !e.Branches.Valid {
-				continue
-			}
-			for _, b := range e.Branches.Value {
-				if !b.Missing && slices.Contains(pinned[r.StoreID], b.Name) &&
-					!slices.ContainsFunc(branches, func(o domain.BranchState) bool { return o.Name == b.Name }) {
-					branches = append(branches, b)
-				}
-			}
-		}
+		planned[r.StoreID] = true
 		busy := storeBusy(r.StoreID)
-		for _, b := range branches {
+		listed := map[string]bool{}
+		for _, b := range st.branches {
+			if b.Behind == 0 || b.Missing || listed[b.Name] || !slices.Contains(st.pinned, b.Name) {
+				continue
+			}
+			listed[b.Name] = true
 			u := BranchUpdate{Repository: r, Branch: b.Name, CommitID: b.CommitID, Upstream: b.Upstream,
 				UpstreamRef: b.UpstreamRef, Behind: b.Behind}
 			switch {
-			case b.Upstream == "":
-				u.Reason = "no upstream"
-			case b.Gone:
-				u.Reason = "upstream " + b.Upstream + " gone"
 			case !strings.HasPrefix(b.UpstreamRef, "refs/remotes/"):
 				u.Reason = "upstream " + b.Upstream + " is not a remote-tracking branch"
-			case b.Ahead > 0 && b.Behind > 0:
-				u.Reason = "diverged from " + b.Upstream
 			case b.Ahead > 0:
-				u.Reason = "has commits not pushed to " + b.Upstream
-			case b.Behind == 0:
-				continue
-			case op != domain.NoOperation:
-				u.Reason = operationName(op) + " in progress; finish it first"
+				u.Reason = "diverged from " + b.Upstream
+			case st.op != domain.NoOperation:
+				u.Reason = operationName(st.op) + " in progress; finish it first"
 			case busy:
 				u.Reason = "another operation or Git client session is active"
 			}
