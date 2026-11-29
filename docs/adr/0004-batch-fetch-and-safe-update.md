@@ -1,8 +1,9 @@
 # ADR 0004: Batch fetch and safe update
 
 Status: Accepted, amended by [ADR 0011](0011-families-in-the-tree.md),
-[ADR 0015](0015-showing-incoming-commits.md), and
-[ADR 0018](0018-deleting-merged-branches.md)
+[ADR 0015](0015-showing-incoming-commits.md),
+[ADR 0018](0018-deleting-merged-branches.md), and
+[ADR 0026](0026-updating-pinned-branches.md)
 
 ## Context
 
@@ -75,8 +76,9 @@ after inspection they show `→ now eligible`, `→ now up to date`, or
 `→ still blocked: <reason>`. `u` opens a new confirmation for everything
 not yet updated.
 
-Rows, state filters, sorting, and safe updates describe the checked-out
-branch. Report other local branches only when they need attention: no
+Rows, state filters, and sorting describe the checked-out branch; the safe
+update also fast-forwards pinned branches that are not checked out
+([ADR 0026](0026-updating-pinned-branches.md)). Report other local branches only when they need attention: no
 upstream, upstream gone, ahead, or behind. Apply `[branches].max_age` and
 `ignore`; pinned branches bypass filters. A missing pinned branch is
 reported only for per-repository lists. Exclude branches checked out in
@@ -86,8 +88,10 @@ Only `refs/heads` are considered. A merged branch without upstream remains
 reported until it exceeds `max_age`; detecting merged branches needs another
 process or Git 2.41. Base-branch comparisons and remote-only branches are out
 of scope for this report; deleting merged branches compares with the
-default branch on demand ([ADR 0018](0018-deleting-merged-branches.md)). Fast-forwarding a non-checked-out branch would be a separate,
-opt-in operation with its own preview, never part of `u`.
+default branch on demand ([ADR 0018](0018-deleting-merged-branches.md)).
+Fast-forwarding a non-checked-out branch was planned as a separate operation;
+[ADR 0026](0026-updating-pinned-branches.md) makes it part of `u` for pinned
+branches instead.
 
 ## Consequences
 

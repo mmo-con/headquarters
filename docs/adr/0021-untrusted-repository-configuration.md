@@ -1,6 +1,6 @@
 # ADR 0021: Untrusted repository configuration
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0026](0026-updating-pinned-branches.md)
 
 ## Context
 
@@ -61,6 +61,10 @@ changed.
   and merge drivers named in the configuration and in `.gitattributes`
   during the containment check of the branch cleanup preview (`d`, `D`,
   [ADR 0019](0019-deleting-squash-and-rebase-merged-branches.md)).
+  Hooks run after an explicit key as well: the safe update (`u`, `U`)
+  starts `reference-transaction` and, for the checked-out branch,
+  `post-merge`; the branch cleanup (`d`, `D`) starts
+  `reference-transaction` ([ADR 0026](0026-updating-pinned-branches.md)).
   `SECURITY.md` describes this trust assumption.
 - An integration test configures both settings with a program that leaves
   a marker and checks that inspection and fast-forward do not start it; CI
