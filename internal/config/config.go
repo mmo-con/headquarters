@@ -89,6 +89,9 @@ type UI struct {
 	// IncomingCommits is the number of incoming upstream commits listed in
 	// the detail panel, the update confirmation, and the operations view.
 	IncomingCommits int
+	// OutgoingCommits is the number of outgoing commits, which the upstream
+	// lacks, listed in the detail panel.
+	OutgoingCommits int
 	// Theme is the theme for dark backgrounds, and for light ones unless
 	// LightTheme is set.
 	Theme Theme
@@ -195,6 +198,7 @@ type fileUI struct {
 	Sort            string    `toml:"sort"`
 	DetailCommits   *int      `toml:"detail_commits"`
 	IncomingCommits *int      `toml:"incoming_commits"`
+	OutgoingCommits *int      `toml:"outgoing_commits"`
 	Theme           fileTheme `toml:"theme"`
 }
 

@@ -322,6 +322,13 @@ func (b *builder) ui(u fileUI) {
 			cfg.IncomingCommits = *n
 		}
 	}
+	if n := u.OutgoingCommits; n != nil {
+		if *n < 0 || *n > MaxOutgoingCommits {
+			b.errorf("[ui].outgoing_commits must be between 0 and %d, not %d", MaxOutgoingCommits, *n)
+		} else {
+			cfg.OutgoingCommits = *n
+		}
+	}
 	b.theme(u.Theme)
 }
 
