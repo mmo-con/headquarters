@@ -186,6 +186,16 @@ with the reason:
 | `no commits of its own` | without upstream and at the commit of the default branch, for example just created |
 
 The default branch itself and branches that are not merged are not listed.
+
+Every branch row shows three columns before the reason, which is truncated
+to the width of the dialog; in a narrow terminal the columns are left out:
+
+| Column | Values |
+|---|---|
+| Server | `none`: no upstream; `exists`: the upstream exists on the server; `gone`: the upstream was deleted on the server, each as of the last fetch |
+| Merge | `merged`: the default branch contains the branch; `by content`: merging it would change nothing, after a squash or rebase merge; `not merged`; `unchecked`: the squash check needs Git 2.38 |
+| Age | age of the last commit of the branch |
+
 A branch deleted on the server counts as gone only after a fetch. The
 confirmation therefore states how many repositories with remotes were not
 fetched since headquarters started; press `f` first to find these branches.

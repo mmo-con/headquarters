@@ -737,9 +737,11 @@ func TestDeleteMergedBranchesWithRealRepositories(t *testing.T) {
 	}
 	pump(t, m)
 	v := ansi.Strip(m.View())
-	head, dropped := "Delete 2 merged branches", "upstream gone, changes not in origin/main"
+	// The reason is truncated after the columns; the merge column tells
+	// the cases apart.
+	head, dropped := "Delete 2 merged branches", "not merged"
 	if !mergeTree {
-		head, dropped = "Delete 1 merged branch", "needs Git 2.38"
+		head, dropped = "Delete 1 merged branch", "unchecked"
 	}
 	if !strings.Contains(v, head) || !strings.Contains(v, "done") || !strings.Contains(v, "rebased") ||
 		!strings.Contains(v, "dropped") || !strings.Contains(v, dropped) {
