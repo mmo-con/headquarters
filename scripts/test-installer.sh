@@ -133,6 +133,27 @@ success Darwin x86_64 darwin_amd64
 success Darwin arm64 darwin_arm64 PATH="$default_path:$home/.local/bin"
 if grep -Fq 'export PATH=' "$output"; then fail 'unexpected PATH hint'; fi
 
+# installed DESCRIPTION DIR PLATFORM [NAME=VALUE...] checks an installation
+# into DIR that leaves the default installation unchanged.
+installed() {
+    installed_description=$1
+    installed_dir=$2
+    installed_platform=$3
+    shift 3
+    run_installer Linux x86_64 "$@" || fail "$installed_description"
+    check_binary "$installed_dir/headquarters" "$installed_platform"
+    check_binary "$binary" darwin_arm64
+    check_clean
+    printf 'ok - %s\n' "$installed_description"
+}
+
+custom="$tmp/custom bin"
+installed 'install to HEADQUARTERS_BIN_DIR' "$custom" linux_amd64 HEADQUARTERS_BIN_DIR="$custom"
+grep -Fq "export PATH=\"$custom:\$PATH\"" "$output" || fail 'PATH hint without the configured directory'
+installed 'HEADQUARTERS_BIN_DIR without HOME' "$custom" linux_amd64 HEADQUARTERS_BIN_DIR="$custom" HOME=
+installed 'HEADQUARTERS_BIN_DIR below HOME' "$home/bin" linux_amd64 HEADQUARTERS_BIN_DIR="$home/bin"
+grep -Fq 'export PATH="$HOME/bin:$PATH"' "$output" || fail 'PATH hint without $HOME'
+
 # failure OS ARCH MESSAGE [NAME=VALUE...] checks that the installation fails
 # with MESSAGE and leaves the existing installation unchanged.
 failure() {
@@ -165,6 +186,7 @@ failed() {
 rejected FreeBSD x86_64 'Unsupported operating system'
 rejected Linux i686 'Unsupported architecture'
 rejected Linux x86_64 'HOME is not set.' HOME=
+rejected Linux x86_64 'HEADQUARTERS_BIN_DIR must be an absolute path.' HEADQUARTERS_BIN_DIR=bin
 rejected Linux x86_64 'sha256sum or shasum is required.' PATH="$mock:$curl:$tools"
 archive=headquarters_"$version"_linux_amd64.tar.gz
 mv "$assets/$archive" "$tmp/$archive"

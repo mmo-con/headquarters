@@ -24,13 +24,20 @@ case "$machine" in
     *) die "Unsupported architecture: $machine (expected amd64 or arm64)." ;;
 esac
 
-[ -n "${HOME:-}" ] || die 'HOME is not set.'
+bindir=${HEADQUARTERS_BIN_DIR:-}
+if [ -z "$bindir" ]; then
+    [ -n "${HOME:-}" ] || die 'HOME is not set.'
+    bindir=$HOME/.local/bin
+fi
+case "$bindir" in
+    /*) ;;
+    *) die 'HEADQUARTERS_BIN_DIR must be an absolute path.' ;;
+esac
 command -v curl >/dev/null 2>&1 || die 'curl is required.'
 
 name=headquarters_${version}_${os}_${arch}
 archive=$name.tar.gz
 base=https://github.com/mmo-con/headquarters/releases/download/$version
-bindir=$HOME/.local/bin
 work=$(mktemp -d "${TMPDIR:-/tmp}/headquarters-install.XXXXXXXX") ||
     die 'Could not create a temporary directory.'
 staged=
@@ -83,8 +90,13 @@ install -m 755 "$work/headquarters" "$staged" &&
 staged=
 
 printf 'Installed headquarters %s to %s/headquarters\n' "$version" "$bindir"
+# Show directories below HOME as $HOME/... in the hint.
+shown=$bindir
+case "$bindir" in
+    "${HOME:-/nonexistent}"/*) shown=\$HOME${bindir#"$HOME"} ;;
+esac
 case ":$PATH:" in
     *":$bindir:"*) ;;
     *) printf '%s\n' "$bindir is not on PATH. Add it in your shell:" \
-        '  export PATH="$HOME/.local/bin:$PATH"' ;;
+        "  export PATH=\"$shown:\$PATH\"" ;;
 esac
