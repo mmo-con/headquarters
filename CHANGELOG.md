@@ -36,8 +36,11 @@ not listed.
 
 ### Changed
 
-- The release installer writes all messages to standard error and no longer
-  shows the output of the checksum tool.
+- The release installer writes all messages to standard error, groups them
+  into its steps, the result with version and location, hints, and the next
+  step, and no longer shows the output of the checksum tool. In a terminal,
+  it uses the basic ANSI colors unless `NO_COLOR` is set; `CLICOLOR_FORCE=1`
+  keeps them without a terminal.
 
 ### Fixed
 

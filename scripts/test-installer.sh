@@ -25,6 +25,7 @@ release_url=https://github.com/mmo-con/headquarters/releases/download/$version
 mkdir -p "$mock" "$curl" "$wget" "$tools" "$sums" "$assets" "$home" "$work"
 
 shell=$(command -v sh)
+esc=$(printf '\033')
 real_tar=$(command -v tar)
 link_tool() {
     tool_path=$(command -v "$2") || return 0
@@ -175,19 +176,22 @@ success() {
 }
 
 success Linux x86_64 linux_amd64
-grep -Fqx '  export PATH="$HOME/.local/bin:$PATH"' "$output" || fail 'missing PATH hint'
+grep -Fqx '    export PATH="$HOME/.local/bin:$PATH"' "$output" || fail 'missing PATH hint'
 check_output \
-    "Downloading headquarters $version for linux/amd64" 'Verified SHA-256 checksum'
+    "Setting up headquarters $version for linux/amd64" \
+    "  Downloading headquarters_${version}_linux_amd64.tar.gz" '  Verified SHA-256 checksum' \
+    "  Version:  $version" '  Location: ~/.local/bin/headquarters'
+if grep -Fq "$esc" "$output"; then fail 'colors without a terminal'; fi
 if grep -Fq ': OK' "$output"; then fail 'output of the checksum tool'; fi
 success Linux aarch64 linux_arm64
 success Darwin x86_64 darwin_amd64
 success Darwin x86_64 darwin_amd64 TEST_TRANSLATED=0
 success Darwin x86_64 darwin_arm64 TEST_TRANSLATED=1
 grep -Fq 'Rosetta' "$output" || fail 'Rosetta not reported'
-check_output "Next, run '$binary --check'"
+check_output 'Next: Run ~/.local/bin/headquarters --check to check your setup.'
 success Darwin arm64 darwin_arm64 PATH="$default_path:$home/.local/bin"
 if grep -Fq 'PATH' "$output"; then fail 'unexpected PATH hint'; fi
-check_output "Next, run 'headquarters --check'" \
+check_output 'Next: Run headquarters --check to check your setup.' \
     "https://github.com/mmo-con/headquarters/blob/$version/docs/configuration.md"
 
 # installed DESCRIPTION DIR PLATFORM [NAME=VALUE...] checks an installation
@@ -206,10 +210,10 @@ installed() {
 
 custom="$tmp/custom bin"
 installed 'install to HEADQUARTERS_BIN_DIR' "$custom" linux_amd64 HEADQUARTERS_BIN_DIR="$custom"
-grep -Fqx "  export PATH=\"$custom:\$PATH\"" "$output" || fail 'PATH hint without the configured directory'
+grep -Fqx "    export PATH=\"$custom:\$PATH\"" "$output" || fail 'PATH hint without the configured directory'
 installed 'HEADQUARTERS_BIN_DIR without HOME' "$custom" linux_amd64 HEADQUARTERS_BIN_DIR="$custom" HOME=
 installed 'HEADQUARTERS_BIN_DIR below HOME' "$home/bin" linux_amd64 HEADQUARTERS_BIN_DIR="$home/bin"
-grep -Fqx '  export PATH="$HOME/bin:$PATH"' "$output" || fail 'PATH hint without $HOME'
+grep -Fqx '    export PATH="$HOME/bin:$PATH"' "$output" || fail 'PATH hint without $HOME'
 
 generic="Add this line to your shell's startup file:"
 check_output "$generic"
@@ -222,7 +226,7 @@ for case in 'linux bash .bashrc' 'darwin bash .bash_profile' 'linux zsh .zshrc' 
     check_output "Add this line to ~/$3:"
 done
 installed 'PATH hint for fish' "$home/bin" linux_amd64 HEADQUARTERS_BIN_DIR="$home/bin" SHELL=/usr/bin/fish
-grep -Fqx '  fish_add_path "$HOME/bin"' "$output" || fail 'missing fish PATH hint'
+grep -Fqx '    fish_add_path "$HOME/bin"' "$output" || fail 'missing fish PATH hint'
 installed 'PATH hint for another shell' "$home/bin" linux_amd64 HEADQUARTERS_BIN_DIR="$home/bin" SHELL=/bin/ksh
 check_output "$generic"
 
@@ -232,25 +236,34 @@ mkdir -p "$other"
 cp "$binary" "$other/headquarters"
 installed 'warn about a shadowed binary' "$shadow" linux_amd64 HEADQUARTERS_BIN_DIR="$shadow" \
     PATH="$default_path:$other:$shadow"
-check_output "Warning: $other/headquarters comes first on PATH" "Next, run '$shadow/headquarters --check'"
+check_output "Warning: $other/headquarters comes first on PATH" "Next: Run $shadow/headquarters --check"
 if grep -Fq 'not on PATH' "$output"; then fail 'unexpected PATH hint'; fi
 ln -s "$shadow" "$tmp/link"
 installed 'accept a link to the target directory on PATH' "$shadow" linux_amd64 HEADQUARTERS_BIN_DIR="$shadow" \
     PATH="$default_path:$tmp/link:$other"
 if grep -Fq -e Warning -e 'not on PATH' "$output"; then fail 'unexpected PATH message'; fi
-check_output "Next, run 'headquarters --check'"
+check_output 'Next: Run headquarters --check to check your setup.'
 
 report=$tmp/report
 installed 'report a new installation' "$report" linux_amd64 HEADQUARTERS_BIN_DIR="$report"
-check_output "Installed headquarters $version to $report/headquarters"
+check_output "headquarters $version installed" "  Location: $report/headquarters"
 installed 'report a reinstallation' "$report" linux_amd64 HEADQUARTERS_BIN_DIR="$report"
-check_output "Reinstalled headquarters $version in $report/headquarters"
+check_output "headquarters $version reinstalled"
 printf '#!/bin/sh\necho "headquarters v1.0.0"\n' > "$report/headquarters"
 installed 'report an update' "$report" linux_amd64 HEADQUARTERS_BIN_DIR="$report"
-check_output "Updated headquarters v1.0.0 -> $version in $report/headquarters"
+check_output "headquarters updated from v1.0.0 to $version"
 printf '#!/bin/sh\nexit 1\n' > "$report/headquarters"
 installed 'report an unknown previous version' "$report" linux_amd64 HEADQUARTERS_BIN_DIR="$report"
-check_output "Replaced $report/headquarters (unknown version) with headquarters $version"
+check_output "headquarters $version installed, replacing an unknown version"
+
+colors=$tmp/colors
+installed 'colors with CLICOLOR_FORCE' "$colors" linux_amd64 HEADQUARTERS_BIN_DIR="$colors" CLICOLOR_FORCE=1
+check_output "${esc}[32mheadquarters $version installed${esc}[0m" "  ${esc}[2mVerified SHA-256 checksum${esc}[0m"
+installed 'no colors with CLICOLOR_FORCE=0' "$colors" linux_amd64 HEADQUARTERS_BIN_DIR="$colors" CLICOLOR_FORCE=0
+if grep -Fq "$esc" "$output"; then fail 'colors with CLICOLOR_FORCE=0'; fi
+installed 'NO_COLOR overrides CLICOLOR_FORCE' "$colors" linux_amd64 HEADQUARTERS_BIN_DIR="$colors" \
+    CLICOLOR_FORCE=1 NO_COLOR=1
+if grep -Fq "$esc" "$output"; then fail 'colors with NO_COLOR'; fi
 
 # check_calls COUNT TEXT... checks that COUNT download calls passed each TEXT.
 check_calls() {
