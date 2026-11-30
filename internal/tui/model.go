@@ -4,6 +4,7 @@ package tui
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -124,7 +125,9 @@ type Model struct {
 	repoTop int
 	marks   map[domain.RepositoryID]bool
 
-	tree     bool
+	tree bool
+	// expanded holds the families expanded or collapsed at runtime; other
+	// families follow [ui].expanded_families.
 	expanded map[domain.FamilyID]bool
 	// filterExpanded holds expansion changes made while a text or quick
 	// filter is active. They are discarded when the filter is cleared, so
@@ -436,7 +439,10 @@ func (m *Model) isExpanded(f domain.FamilyID) bool {
 		}
 		return true
 	}
-	return m.expanded[f]
+	if v, ok := m.expanded[f]; ok {
+		return v
+	}
+	return slices.Contains(m.app.Config.UI.ExpandedFamilies, string(f))
 }
 
 // setExpanded expands or collapses a family; while a filter is active, only

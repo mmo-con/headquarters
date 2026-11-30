@@ -131,6 +131,10 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 		if sort := msg.loaded.Config.UI.Sort; sort != m.app.Config.UI.Sort {
 			m.sortKey = configuredSort(msg.loaded.Config.UI)
 		}
+		// And for the families expanded at runtime.
+		if !sameFamilies(msg.loaded.Config.UI.ExpandedFamilies, m.app.Config.UI.ExpandedFamilies) {
+			m.expanded = map[domain.FamilyID]bool{}
+		}
 		m.app.Activate(msg.loaded)
 	}
 	m.theme = newTheme(m.app.Config.UI.ThemeFor(m.dark))
@@ -789,4 +793,9 @@ func (m *Model) finishHandover(msg handoverDoneMsg) tea.Cmd {
 	}
 	m.refresh(app.StoreMembers(m.repos, map[domain.StoreID]bool{msg.store: true}))
 	return nil
+}
+
+// sameFamilies reports whether a and b list the same families, in any order.
+func sameFamilies(a, b []string) bool {
+	return slices.Equal(slices.Compact(slices.Sorted(slices.Values(a))), slices.Compact(slices.Sorted(slices.Values(b))))
 }
