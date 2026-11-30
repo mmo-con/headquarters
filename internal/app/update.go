@@ -106,15 +106,9 @@ func Eligibility(r domain.Repository, activity string) Verdict {
 	return Verdict{}
 }
 
-// busy is the verdict of a store that activity keeps busy.
+// busy is the verdict of a store that activity, a phrase such as "a fetch",
+// keeps busy.
 func busy(activity string) Verdict {
-	if !strings.HasPrefix(activity, "a ") && !strings.HasPrefix(activity, "an ") {
-		article := "a "
-		if strings.ContainsRune("aeiou", rune(activity[0])) {
-			article = "an "
-		}
-		activity = article + activity
-	}
 	return Blocked("store busy", activity+" is active for this repository; press u again when it is done")
 }
 

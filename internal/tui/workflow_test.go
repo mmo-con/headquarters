@@ -597,7 +597,7 @@ func TestInteractiveFetchRetry(t *testing.T) {
 	}
 	m.mode, m.opSelected = modeOperations, 0
 	keys(m, "t")
-	if m.message != "select a failed fetch to retry it in the terminal" || m.ops.StoreActivity(r.StoreID) != "fetch" {
+	if m.message != "select a failed fetch to retry it in the terminal" || m.ops.StoreActivity(r.StoreID) != "a fetch" {
 		t.Fatalf("a running fetch must not be retried: message = %q", m.message)
 	}
 
@@ -654,7 +654,7 @@ func TestLauncherMenu(t *testing.T) {
 		t.Fatal(n.Text)
 	}
 	choose(0)
-	if m.message != "fetch in progress for api" || m.ops.StoreActivity(api.StoreID) != "fetch" {
+	if m.message != "a fetch is in progress for api" || m.ops.StoreActivity(api.StoreID) != "a fetch" {
 		t.Errorf("a busy store must refuse the handover: message = %q", m.message)
 	}
 	setRow(m, 0, domain.StatusSucceeded, nil)
