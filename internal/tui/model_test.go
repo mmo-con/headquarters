@@ -930,9 +930,52 @@ func TestOperationsRowShowsTheLabel(t *testing.T) {
 	setRow(m, 0, domain.StatusSkipped, &jobs.SkipError{Label: "diverged",
 		Reason: "diverged from origin/main: 2 local and 5 incoming commits; merge or rebase manually"})
 	keys(m, "b")
-	row := lineWith(t, ansi.Strip(m.View()), "– api")
+	v := ansi.Strip(m.View())
+	row := lineWith(t, v, "– api")
 	if !strings.Contains(row, "– api") || !strings.HasSuffix(strings.TrimRight(row, " │"), " diverged") {
 		t.Fatalf("row = %q", row)
+	}
+	if !strings.Contains(v, "Skipped: diverged from origin/main: 2 local and 5 incoming commits") {
+		t.Fatalf("the selected row must show the full reason:\n%s", v)
+	}
+}
+
+// TestOperationsFailedRowShowsTheFirstLineAndTheFullError checks that a
+// row without a label shows the shortened first line of its error and the
+// selected row the full error.
+func TestOperationsFailedRowShowsTheFirstLineAndTheFullError(t *testing.T) {
+	m := newModel(t)
+	fetchBatch(t, m, "/r/api")
+	first := "fatal: unable to access 'https://example.invalid/team/api.git/': Could not resolve host"
+	setRow(m, 0, domain.StatusFailed, errors.New(first+"\nsecond line"))
+	keys(m, "b")
+	_, lines := m.viewOperations(96, 40)
+	v := ansi.Strip(strings.Join(lines, "\n"))
+	row := lineWith(t, v, "api ")
+	if reason := strings.TrimSpace(row[strings.Index(row, "api ")+3:]); !strings.HasPrefix(reason, "fatal: unable") ||
+		!strings.HasSuffix(reason, "…") || ansi.StringWidth(reason) > 32 {
+		t.Fatalf("row = %q", row)
+	}
+	if !strings.Contains(v, "Failed:  fatal: unable to access") || !strings.Contains(v, "second line") {
+		t.Fatalf("the selected row must show the full error:\n%s", v)
+	}
+}
+
+func TestOperationsKeepsItsHeightWhileTheSelectionMoves(t *testing.T) {
+	m := newModel(t)
+	fetchBatch(t, m, "/r/api", "/r/frontend", "/r/dotfiles")
+	setRow(m, 0, domain.StatusSkipped, &jobs.SkipError{Label: "diverged", Reason: "diverged from origin/main"})
+	setRow(m, 1, domain.StatusSucceeded, nil)
+	setRow(m, 2, domain.StatusSucceeded, nil)
+	keys(m, "b")
+	n := -1
+	for range 3 {
+		_, lines := m.viewOperations(96, 40)
+		if n >= 0 && len(lines) != n {
+			t.Fatalf("row %d: %d lines, want %d", m.opSelected, len(lines), n)
+		}
+		n = len(lines)
+		keys(m, "j")
 	}
 }
 
@@ -1102,7 +1145,7 @@ func TestUpdateWorklistAfterLazygit(t *testing.T) {
 	}
 	m.repo(api.ID).Availability = domain.Available
 	inspect(domain.WorktreeState{Modified: 1})
-	if fu, ok := m.followUp(b.Rows[0]); fu != "still blocked: local changes to tracked files: 1 modified; commit or stash them first" || ok {
+	if fu, ok := m.followUp(b.Rows[0]); fu != "still blocked: local changes" || ok {
 		t.Fatalf("follow-up = %q", fu)
 	}
 	inspect(domain.WorktreeState{})

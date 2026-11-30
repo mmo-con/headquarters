@@ -2,8 +2,9 @@
 
 Status: Accepted, amended by [ADR 0011](0011-families-in-the-tree.md),
 [ADR 0015](0015-showing-incoming-commits.md),
-[ADR 0018](0018-deleting-merged-branches.md), and
-[ADR 0026](0026-updating-pinned-branches.md)
+[ADR 0018](0018-deleting-merged-branches.md),
+[ADR 0026](0026-updating-pinned-branches.md), and
+[ADR 0029](0029-short-reasons-in-rows.md)
 
 ## Context
 
@@ -73,7 +74,8 @@ clone, remote rewrite, or Git configuration change.
 The operations view is the update worklist: updated, failed, cancelled, and
 skipped targets, except those already up to date. Open rows in the Git client;
 after inspection they show `→ now eligible`, `→ now up to date`, or
-`→ still blocked: <reason>`. `u` opens a new confirmation for everything
+`→ still blocked: <reason>`, with the short reason of
+[ADR 0029](0029-short-reasons-in-rows.md). `u` opens a new confirmation for everything
 not yet updated.
 
 Rows, state filters, and sorting describe the checked-out branch; the safe

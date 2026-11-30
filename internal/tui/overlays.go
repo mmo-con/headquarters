@@ -374,7 +374,10 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 				text += " " + runewidth.FillRight(runewidth.Truncate(domain.Printable(row.Branch), 24, "…"), 24)
 			}
 			if row.Result.Status.Final() && row.Result.Error != nil {
-				text += " " + rowReason(row.Result.Error)
+				// A label fits; the first line of an error without one is
+				// shortened, and the selected row shows it in full.
+				w := min(opReasonWidth, max(app.MaxLabelWidth, iw-runewidth.StringWidth(text)-1))
+				text += " " + runewidth.Truncate(domain.Printable(rowReason(row.Result.Error)), w, "…")
 			}
 			selected := i == m.opSelected
 			if selected {
@@ -396,6 +399,16 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 		}
 	}
 
+	// While any row has a reason, the list leaves room for the reason of
+	// the selected row, so its height does not change while the selection
+	// moves.
+	var reason []string
+	for _, row := range b.Rows {
+		if opReasonPrefix(row.Result) != "" {
+			reason = m.opReason(iw)
+			break
+		}
+	}
 	var detail []string
 	if m.opSelected < total {
 		res := b.Rows[m.opSelected].Result
@@ -420,7 +433,7 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 		}
 		incoming = []string{"", t.panelTitle.Render(title)}
 	}
-	avail := rows - len(head) - len(detail)
+	avail := rows - len(head) - len(reason) - len(detail)
 	if len(incoming) > 0 {
 		// The list keeps a few rows; the incoming commits take the rest up to
 		// the configured count and the line of omitted commits.
@@ -434,8 +447,42 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 		}
 	}
 	body := append(head, operationWindow(list, group, selLine, avail)...)
+	body = append(body, reason...)
 	body = append(body, incoming...)
 	return fmt.Sprintf("%s ─ %d repositories ─ %s", op, total, state), append(body, detail...)
+}
+
+// opReasonWidth is the most a reason without a label takes in a batch row.
+const opReasonWidth = 32
+
+// opReasonPrefix introduces the full reason of a finished row that was
+// skipped or failed with an error; it is "" for other rows.
+func opReasonPrefix(res domain.OperationResult) string {
+	switch {
+	case res.Error == nil:
+		return ""
+	case res.Status == domain.StatusSkipped:
+		return "Skipped:"
+	case res.Status == domain.StatusFailed:
+		return "Failed:"
+	}
+	return ""
+}
+
+// opReason shows the full reason of the selected batch row in
+// previewReasonLines lines; they stay blank for a row without one.
+func (m *Model) opReason(iw int) []string {
+	out := make([]string, previewReasonLines)
+	b := m.ops.Batch()
+	if m.opSelected < 0 || m.opSelected >= len(b.Rows) {
+		return out
+	}
+	res := b.Rows[m.opSelected].Result
+	prefix := opReasonPrefix(res)
+	if prefix == "" {
+		return out
+	}
+	return append(out[:1], m.reasonLines(prefix, res.Error.Error(), iw, previewReasonLines-1)...)
 }
 
 // rowReason is the reason of a batch row: the label of a skipped job that

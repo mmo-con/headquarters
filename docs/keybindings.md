@@ -240,13 +240,19 @@ branch that changed since the preview is skipped.
 
 | Key | Action |
 |---|---|
-| `j` / `k` | select a row; failed rows show their stderr, rows with incoming commits list them |
+| `j` / `k` | select a row; skipped and failed rows show their full reason, failed rows also their stderr, rows with incoming commits list them |
 | `Enter` | open the repository of the selected row in the Git client; the view stays open |
 | `c` | cancel the running batch, or the update that waits for its fetch |
 | `x` | retry failed and cancelled operations |
 | `u` | update batch: confirm a new update of every repository that was not updated |
 | `t` | retry the selected failed fetch in the terminal |
 | `Esc` / `b` | close the view; the batch continues |
+
+A skipped or failed row shows a short reason: the label from the update
+confirmation, such as `diverged`, `fetch failed`, or `branch moved`, or
+the first line of the error, shortened to 32 characters. Below the list,
+the selected row shows the full reason after `Skipped:` or `Failed:` in up
+to two lines.
 
 An update row lists the commits its fast-forward applies, as planned after
 the fetch, also once the update is finished. A fetch row lists the incoming
@@ -256,7 +262,8 @@ An update batch also lists the repositories that the update skipped, except
 those that were already up to date, so that every blocked repository can be
 opened from the list. After a repository is inspected again, its row shows
 `→ now eligible` or `→ now up to date`; after a Git client session opened from
-the row, it shows `→ still blocked: <reason>` if the blocker remains. Nothing
+the row, it shows `→ still blocked: <reason>` with the short reason if the
+blocker remains. Nothing
 is updated until the new update is confirmed.
 
 ## Error view

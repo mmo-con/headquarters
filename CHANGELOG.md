@@ -32,7 +32,9 @@ not listed.
   repository busy. The update confirmation shows a short label such as
   `diverged` or `local changes` in the row, the local and incoming commits
   in their own column (`↑2 ↓5`), and the full reason of the selected row
-  below the list; the operations view shows the label for a skipped row.
+  below the list. The operations view shows the label, or the shortened
+  first line of an error, in the row and the full reason of the selected
+  row below the list, also for a failed fetch or a skipped branch cleanup.
 
 ### Fixed
 
