@@ -77,6 +77,9 @@ max_age = "30d"
 icons = "unicode"
 # Repository view at startup: "list" (default) or "tree" grouped by family.
 view = "list"
+# Families that start expanded in the tree; all others start collapsed.
+# Names match exactly and case-sensitively.
+expanded_families = ["Work"]
 # Sort order at startup: "name" (default), "family", "commit", "worktree",
 # "upstream", or "health" (most urgent first).
 sort = "name"

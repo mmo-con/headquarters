@@ -61,6 +61,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Showing outgoing commits | [ADR 0025](adr/0025-showing-outgoing-commits.md) |
 | Updating pinned branches | [ADR 0026](adr/0026-updating-pinned-branches.md) |
 | Remote situation in the branch cleanup | [ADR 0027](adr/0027-remote-situation-in-the-branch-cleanup.md) |
+| Configured expanded families | [ADR 0028](adr/0028-configured-expanded-families.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

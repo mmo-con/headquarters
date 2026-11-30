@@ -60,9 +60,10 @@ shortcuts.
   branch with unpushed work, shown as a count with details in the detail
   panel;
   old and ignored branches are filtered out, pinned branches always count.
-- Families as a filter or as a collapsible tree; text, family, and state
-  filters (`family:work`, `is:dirty`, `is:behind`, …); sorting, also by
-  health with the most urgent repositories on top.
+- Families as a filter or as a collapsible tree, with chosen families
+  expanded at startup; text, family, and state filters (`family:work`,
+  `is:dirty`, `is:behind`, …); sorting, also by health with the most urgent
+  repositories on top.
 - `Enter` opens the selected repository in the terminal Git client
   configured in `[git_client]`, lazygit by default; the dashboard refreshes
   the repository afterward.
