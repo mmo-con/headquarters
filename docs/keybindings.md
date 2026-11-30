@@ -91,8 +91,9 @@ order with `[ui].sort`. When the first inventory is loaded and inspected,
 the status line shows once how long it took, unless it shows a configuration
 warning. In the
 tree, families are listed alphabetically, with the current sort order
-applied within each family. Filters still apply. Families start collapsed and
-retain their expansion state when you switch between views. While a text or
+applied within each family. Filters still apply. Families start collapsed,
+except those listed in `[ui].expanded_families`, and retain their expansion
+state when you switch between views. While a text or
 quick filter is active, every family with matches is expanded; expanding or
 collapsing during the filter lasts until the filter is cleared, which
 restores the previous state. The family filter does not expand families.

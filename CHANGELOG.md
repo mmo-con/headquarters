@@ -16,6 +16,12 @@ not listed.
 
 ## [Unreleased]
 
+### Added
+
+- `[ui].expanded_families` lists the families that start expanded in the
+  tree; all others start collapsed as before
+  ([#83](https://github.com/mmo-con/headquarters/issues/83)).
+
 ## [1.2.0] – 2026-11-29
 
 ### Added

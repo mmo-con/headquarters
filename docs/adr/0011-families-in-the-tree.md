@@ -1,6 +1,6 @@
 # ADR 0011: Families in the tree
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0028](0028-configured-expanded-families.md)
 
 ## Context
 
@@ -33,7 +33,8 @@ expanded. This amends the targets of ADR 0004:
   ADR 0004 requires for marks hidden by filters.
 
 Families are listed alphabetically, with the current sort order applied
-within each family, and start collapsed. Expansion state is kept when
+within each family, and start collapsed unless `[ui].expanded_families`
+lists them ([ADR 0028](0028-configured-expanded-families.md)). Expansion state is kept when
 switching between list and tree. A text or quick filter expands every family
 with matches, so matches are never hidden in collapsed families. Expanding or
 collapsing during such a filter lasts until it is cleared; clearing it
