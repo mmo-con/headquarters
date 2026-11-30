@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/config"
 	"github.com/mmo-con/headquarters/internal/domain"
+	"github.com/mmo-con/headquarters/internal/jobs"
 )
 
 // modal returns the dialog for the current mode, or nil.
@@ -372,7 +374,7 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 				text += " " + runewidth.FillRight(runewidth.Truncate(domain.Printable(row.Branch), 24, "…"), 24)
 			}
 			if row.Result.Status.Final() && row.Result.Error != nil {
-				text += " " + firstLine(row.Result.Error.Error())
+				text += " " + rowReason(row.Result.Error)
 			}
 			selected := i == m.opSelected
 			if selected {
@@ -436,6 +438,16 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 	return fmt.Sprintf("%s ─ %d repositories ─ %s", op, total, state), append(body, detail...)
 }
 
+// rowReason is the reason of a batch row: the label of a skipped job that
+// has one, otherwise the first line of the error.
+func rowReason(err error) string {
+	var skip *jobs.SkipError
+	if errors.As(err, &skip) && skip.Label != "" {
+		return skip.Label
+	}
+	return firstLine(err.Error())
+}
+
 // operationWindow returns at most rows lines around the selected line. If the
 // title of the first shown group is scrolled off, it is kept as the first
 // line, because the rows carry their status only through their group.
@@ -492,7 +504,7 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 	}
 	for _, c := range p.skip {
 		r := c.Repository
-		reason := c.Verdict.String()
+		reason := c.Verdict.Text()
 		if count := m.incomingCountText(&r); count != "" {
 			reason = count + " · " + reason
 		}
@@ -511,7 +523,7 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 		text := fmt.Sprintf("%s behind   %-24s %s %s%d", m.icons.behind, name, branch, m.icons.behind, b.Behind)
 		style := t.behind
 		if !b.Eligible() {
-			text, style = fmt.Sprintf("– keep     %-24s %s %s", name, branch, b.Reason), t.warn
+			text, style = fmt.Sprintf("– keep     %-24s %s %s", name, branch, b.Reason.Text), t.warn
 		}
 		list = append(list, m.selectable(text, idx == m.overlayIdx, iw, style))
 		idx++

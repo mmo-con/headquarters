@@ -24,6 +24,14 @@ not listed.
 - The help view (`?`) shows the version of headquarters in its bottom
   border.
 
+### Changed
+
+- The safe update names its reasons precisely: the kinds of local changes
+  with their counts, the local and incoming commits of a diverged branch,
+  the upstream, the error of a failed inspection, and what keeps a
+  repository busy. The operations view shows a short label such as
+  `diverged` or `local changes` for a skipped row.
+
 ### Fixed
 
 - `headquarters --version` prints the module version instead of `dev` for

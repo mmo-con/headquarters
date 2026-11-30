@@ -97,7 +97,7 @@ func TestFetchOutcomeDecidesUpdate(t *testing.T) {
 		skip    string
 	}{
 		{"failed fetch blocks the update", behindRepo(), domain.StatusFailed, errors.New("remote unavailable\ndetails"),
-			true, "nothing to update; 1 blocked repositories listed", "fetch failed: remote unavailable"},
+			true, "nothing to update; 1 blocked repositories listed", "fetch failed: remote unavailable\ndetails"},
 		{"failed fetch outweighs an up-to-date state", upToDate, domain.StatusFailed, nil,
 			true, "nothing to update; 1 blocked repositories listed", "fetch failed"},
 		{"cancelled fetch cancels the update", behindRepo(), domain.StatusCancelled, nil,
@@ -120,7 +120,7 @@ func TestFetchOutcomeDecidesUpdate(t *testing.T) {
 			}
 			b := o.Batch()
 			if b.Op != domain.OperationUpdate || len(b.Rows) != 1 || b.Rows[0].Result.Status != domain.StatusSkipped ||
-				b.Rows[0].Result.Error.Error() != tc.skip {
+				b.Rows[0].Result.Error.Error() != tc.skip || skipLabel(b.Rows[0].Result.Error) != "fetch failed" {
 				t.Fatalf("rows = %+v", b.Rows)
 			}
 		})
@@ -277,7 +277,8 @@ func TestUpdateAlsoFastForwardsPinnedBranches(t *testing.T) {
 		t.Fatalf("rows = %+v", rows)
 	}
 	for _, row := range rows {
-		if row.Result.Status != domain.StatusSkipped || row.Result.Error.Error() != "fetch failed: remote unavailable" {
+		if row.Result.Status != domain.StatusSkipped || row.Result.Error.Error() != "fetch failed: remote unavailable" ||
+			skipLabel(row.Result.Error) != "fetch failed" {
 			t.Fatalf("row %q = %v %v", row.Branch, row.Result.Status, row.Result.Error)
 		}
 	}
@@ -346,7 +347,45 @@ func TestUpdateWithOnlyKeptBranchesNamesThem(t *testing.T) {
 	if n, ok := o.Advance(repos, func(uint64) bool { return false }); !ok || n.Text != "nothing to update; 1 kept branches listed" {
 		t.Fatalf("notice = %q", n.Text)
 	}
-	if rows := o.Batch().Rows; len(rows) != 1 || rows[0].Branch != "main" || rows[0].Result.Status != domain.StatusSkipped {
+	if rows := o.Batch().Rows; len(rows) != 1 || rows[0].Branch != "main" || rows[0].Result.Status != domain.StatusSkipped ||
+		skipLabel(rows[0].Result.Error) != "diverged" ||
+		rows[0].Result.Error.Error() != "diverged from origin/main: 1 local and 2 incoming commits; merge or rebase manually" {
 		t.Fatalf("rows = %+v", rows)
+	}
+}
+
+// TestBlockedUpdateRowsCarryTheLabel checks that a repository blocked at
+// planning is listed in the batch with the label and the full text.
+func TestBlockedUpdateRowsCarryTheLabel(t *testing.T) {
+	r := behindRepo()
+	r.Head.Value.Detached = true
+	repos := []domain.Repository{r}
+	o := offlineOperations(t)
+	o.ConfirmUpdate(repos, []domain.RepositoryID{r.ID})
+	finish(o, 0, domain.StatusSucceeded, nil)
+	o.Advance(repos, func(uint64) bool { return false })
+	rows := o.Batch().Rows
+	if len(rows) != 1 || rows[0].Result.Status != domain.StatusSkipped || skipLabel(rows[0].Result.Error) != "detached HEAD" ||
+		rows[0].Result.Error.Error() != "HEAD is detached at abc; switch to a branch to update it" {
+		t.Fatalf("rows = %+v", rows)
+	}
+}
+
+// TestPlanNamesTheStoreActivity checks that a busy store names what keeps
+// it busy.
+func TestPlanNamesTheStoreActivity(t *testing.T) {
+	o := offlineOperations(t)
+	r := pinnedRepo(behindMain())
+	if _, ok := o.BeginHandover(r.StoreID); !ok {
+		t.Fatal("handover must start")
+	}
+	defer o.EndHandover(r.StoreID)
+	const want = "an interactive session is active for this repository; press u again when it is done"
+	_, skip := o.Plan([]domain.Repository{r})
+	if len(skip) != 1 || skip[0].Verdict.Label() != "store busy" || skip[0].Verdict.Text() != want {
+		t.Fatalf("skip = %+v", skip)
+	}
+	if b := o.PlanBranches([]domain.Repository{r}, []domain.Repository{r}); len(b) != 1 || b[0].Reason.Text != want {
+		t.Fatalf("branches = %+v", b)
 	}
 }

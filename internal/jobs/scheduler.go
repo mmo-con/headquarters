@@ -34,8 +34,9 @@ type Job struct {
 	Run func(ctx context.Context) (payload any, err error)
 }
 
-// SkipError reports that a job was intentionally not executed.
-type SkipError struct{ Reason string }
+// SkipError reports that a job was intentionally not executed. Label is a
+// short form of Reason for a row; it may be empty.
+type SkipError struct{ Label, Reason string }
 
 func (e *SkipError) Error() string { return e.Reason }
 

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -177,14 +176,14 @@ func (o *Operations) EndHandover(id domain.StoreID) {
 // Plan splits targets into eligible and skipped repositories with their
 // current state.
 func (o *Operations) Plan(targets []domain.Repository) (eligible, skipped []UpdateCandidate) {
-	return PlanUpdate(targets, o.StoreBusy)
+	return PlanUpdate(targets, o.StoreActivity)
 }
 
 // PlanBranches lists the pinned branches of the stores of targets that the
 // update fast-forwards or keeps, with their current state; repos is the
 // current list of entries.
 func (o *Operations) PlanBranches(repos, targets []domain.Repository) []BranchUpdate {
-	return PlanBranches(repos, targets, o.StoreBusy)
+	return PlanBranches(repos, targets, o.StoreActivity)
 }
 
 // Fetch starts a fetch of targets. It reports whether a batch started.
@@ -229,7 +228,7 @@ func (o *Operations) ConfirmCleanup(repos []domain.Repository, plan []CleanupCan
 		if c.Deletable() {
 			deletable = append(deletable, c)
 		} else {
-			skipped = append(skipped, skippedRow(c.Repository, c.Branch, c.Reason))
+			skipped = append(skipped, skippedRow(c.Repository, c.Branch, Reason{Text: c.Reason}))
 		}
 	}
 	if len(deletable) == 0 {
@@ -300,16 +299,16 @@ func (o *Operations) Advance(repos []domain.Repository, inspecting func(batch ui
 			return Notice{}, false
 		}
 	}
-	failed := map[domain.StoreID]string{}
+	failed := map[domain.StoreID]Reason{}
 	for _, row := range u.fetch.Rows {
 		switch row.Result.Status {
 		case domain.StatusCancelled:
 			o.update = nil
 			return info("update cancelled during the fetch; press u to try again"), false
 		case domain.StatusFailed:
-			reason := "fetch failed"
+			reason := Reason{Label: "fetch failed", Text: "fetch failed"}
 			if row.Result.Error != nil {
-				reason += ": " + firstLine(row.Result.Error.Error())
+				reason.Text += ": " + row.Result.Error.Error()
 			}
 			failed[row.Job.StoreID] = reason
 		}
@@ -381,14 +380,14 @@ func (o *Operations) NotUpdated(repos []domain.Repository) ([]domain.Repository,
 // branches with their current state and starts it. Fetch failures take
 // precedence over every other reason, because the state of these
 // repositories is not fresh.
-func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.StoreID]string) (Notice, bool) {
+func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.StoreID]Reason) (Notice, bool) {
 	targets := lookup(repos, o.update.targets)
 	o.update = nil
 	ok, skip := o.Plan(targets)
 	var eligible, blocked []UpdateCandidate
 	for _, c := range append(ok, skip...) {
 		if reason, bad := failed[c.Repository.StoreID]; bad {
-			c.Verdict = Blocked(reason)
+			c.Verdict = Blocked(reason.Label, reason.Text)
 			blocked = append(blocked, c)
 		} else if c.Verdict.Eligible() {
 			eligible = append(eligible, c)
@@ -422,7 +421,7 @@ func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.Stor
 		rows = append(rows, newRow{job: j, branch: branches[i].Branch})
 	}
 	for _, c := range blocked {
-		row := skippedRow(c.Repository, "", c.Verdict.String())
+		row := skippedRow(c.Repository, "", c.Verdict.reason)
 		row.incoming, _ = IncomingOf(&c.Repository)
 		skipped = append(skipped, row)
 	}
@@ -438,7 +437,9 @@ type newRow struct {
 	job      jobs.Job
 	branch   string
 	incoming IncomingRange
-	skip     string
+	// skip is the reason of a row that does not run; its label may be
+	// empty.
+	skip Reason
 }
 
 func jobRows(js []jobs.Job) []newRow {
@@ -449,7 +450,7 @@ func jobRows(js []jobs.Job) []newRow {
 	return rows
 }
 
-func skippedRow(r domain.Repository, branch, reason string) newRow {
+func skippedRow(r domain.Repository, branch string, reason Reason) newRow {
 	return newRow{job: jobs.Job{RepositoryID: r.ID, StoreID: r.StoreID}, branch: branch, skip: reason}
 }
 
@@ -462,7 +463,7 @@ func (o *Operations) start(op domain.OperationType, rows []newRow) Notice {
 	var run, skip counts
 	now := o.now()
 	for _, r := range rows {
-		if r.skip != "" {
+		if r.skip != (Reason{}) {
 			continue
 		}
 		js = append(js, r.job)
@@ -472,7 +473,7 @@ func (o *Operations) start(op domain.OperationType, rows []newRow) Notice {
 		}})
 	}
 	for _, r := range rows {
-		if r.skip == "" {
+		if r.skip == (Reason{}) {
 			continue
 		}
 		skip.add(r.branch)
@@ -480,7 +481,7 @@ func (o *Operations) start(op domain.OperationType, rows []newRow) Notice {
 		j.Operation = op
 		b.Rows = append(b.Rows, BatchRow{Job: j, Branch: r.branch, Incoming: r.incoming, Result: domain.OperationResult{
 			RepositoryID: j.RepositoryID, StoreID: j.StoreID, Operation: op, Status: domain.StatusSkipped,
-			FinishedAt: now, Error: errors.New(r.skip),
+			FinishedAt: now, Error: &jobs.SkipError{Label: r.skip.Label, Reason: r.skip.Text},
 		}})
 	}
 	o.batch = b
