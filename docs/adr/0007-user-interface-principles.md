@@ -67,3 +67,7 @@ key input. An unknown background counts as dark.
 - The operations view groups by status and keeps the first visible group's
   title visible while scrolling. Unavailable entries keep their sort
   position and display their state.
+- The version appears only in the bottom border of the help view, not
+  permanently in the header or footer. headquarters does not check for
+  updates ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)),
+  so a permanent version would only add noise; `--version` prints it too.

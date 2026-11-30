@@ -68,7 +68,7 @@ func TestFetchUpdateAndWorklistWithRealRepositories(t *testing.T) {
 	cfg.GitClient.Command = "true" // stands in for lazygit; the handover itself is not executed
 	a := app.New("", cfg, git.New("git"))
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 30})
 	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
 	pump(t, m)
@@ -212,7 +212,7 @@ func TestConfirmedUpdateFetchesFirst(t *testing.T) {
 	}
 	a := app.New("", cfg, git.New("git"))
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 30})
 	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
 	pump(t, m)
@@ -258,7 +258,7 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 	cfg.Repositories = []config.Repository{{Path: repo, Enabled: true}}
 	a := app.New("", cfg, git.New("git"))
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
 	pump(t, m)
@@ -383,7 +383,7 @@ func TestIncomingCommitsWithRealRepositories(t *testing.T) {
 	}
 	a := app.New("", cfg, git.New("git"))
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
 	pump(t, m)
@@ -488,7 +488,7 @@ func TestOutgoingCommitsWithRealRepositories(t *testing.T) {
 	}
 	a := app.New("", cfg, git.New("git"))
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
 	pump(t, m)
@@ -582,7 +582,7 @@ func TestInteractiveFetchRetry(t *testing.T) {
 	cfg.Repositories = []config.Repository{{Path: path, Enabled: true}}
 	a := app.New("", cfg, git.New("git"))
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
 	pump(t, m)
@@ -715,7 +715,7 @@ func TestDeleteMergedBranchesWithRealRepositories(t *testing.T) {
 	mergeTree := version.AtLeast(git.Version{Major: 2, Minor: 38})
 	a := app.New("", cfg, client)
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 30})
 	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
 	pump(t, m)
@@ -809,7 +809,7 @@ func TestCleanupPreviewHintsAtMissingFetch(t *testing.T) {
 	}
 	a := app.New("", cfg, client)
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 30})
 	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
 	pump(t, m)
@@ -855,7 +855,7 @@ func TestUpdateFastForwardsPinnedBranchesWithRealRepositories(t *testing.T) {
 			cfg.Repositories = []config.Repository{{Path: clone, Enabled: true}}
 			a := app.New("", cfg, git.New("git"))
 			t.Cleanup(a.Close)
-			m := New(a)
+			m := New(a, testVersion)
 			m.Update(tea.WindowSizeMsg{Width: 140, Height: 30})
 			m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
 			pump(t, m)

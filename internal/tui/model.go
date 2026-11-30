@@ -199,10 +199,12 @@ type Model struct {
 	spinning bool
 	msgSeq   uint64
 	msgTimer uint64
+	// version is shown in the bottom border of the help view.
+	version string
 }
 
 // New creates the model.
-func New(a *app.Application) *Model {
+func New(a *app.Application, version string) *Model {
 	m := &Model{
 		app:              a,
 		index:            map[domain.RepositoryID]int{},
@@ -223,6 +225,7 @@ func New(a *app.Application) *Model {
 		tree:             a.Config.UI.View == "tree",
 		sortKey:          configuredSort(a.Config.UI),
 		clipboard:        clipboard.System().Copy,
+		version:          version,
 	}
 	m.ops = app.NewOperations(a, func(js []jobs.Job) uint64 { return m.submit(js, m.applyBatchEvent) },
 		func() time.Time { return m.now() })
