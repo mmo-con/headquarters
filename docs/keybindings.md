@@ -248,6 +248,8 @@ is updated until the new update is confirmed.
 
 ## Help view
 
+The bottom border of the help view shows the version of headquarters.
+
 | Key | Action |
 |---|---|
 | `j` / `k` | scroll |

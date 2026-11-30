@@ -42,11 +42,14 @@ func repo(name string, family domain.FamilyID, dirty bool) domain.Repository {
 	}
 }
 
+// testVersion is the version newModel passes to the model.
+const testVersion = "v1.2.3-test"
+
 func newModel(t *testing.T) *Model {
 	t.Helper()
 	a := app.New("/none", config.Default(), git.New("git"))
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{
 		repo("api", "Work", true), repo("frontend", "Work", false), repo("dotfiles", "Personal", false),
@@ -1292,7 +1295,7 @@ func TestLightBackgroundUsesLightThemeVariant(t *testing.T) {
 	}
 	a := app.New("/none", cfg, git.New("git"))
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.SetDarkBackground(false)
 	light := lipgloss.Color(config.ResolveColor(config.ThemePresets["gruvbox-light"].Error))
 	if fg := m.theme.err.GetForeground(); fg != light {
@@ -1436,7 +1439,7 @@ func TestDetailPanelMovesToTheTable(t *testing.T) {
 // Work (api, frontend) and the given [ui].expanded_families.
 func expandedModel(t *testing.T, expanded ...string) *Model {
 	t.Helper()
-	m := New(app.New("/none", expandedConfig(expanded...), git.New("git")))
+	m := New(app.New("/none", expandedConfig(expanded...), git.New("git")), testVersion)
 	t.Cleanup(m.app.Close)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: expandedRepos()}})
@@ -1523,7 +1526,7 @@ func TestUnknownExpandedFamilyIsAWarning(t *testing.T) {
 	cfg.UI.ExpandedFamilies = []string{"Work", "Wrok"}
 	a := app.New("/none", cfg, git.New("git"))
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{repo("api", "Work", false)},
 		Warnings: []string{"missing root"}}})
 	want := []string{"missing root", `[ui].expanded_families: no family "Wrok"`}
@@ -1537,7 +1540,7 @@ func TestConfiguredViewAndTreeMarkers(t *testing.T) {
 	cfg.UI.View, cfg.UI.Icons = "tree", "ascii"
 	a := app.New("/none", cfg, git.New("git"))
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{repo("api", "Work", false)}}})
 	if !m.tree || !strings.Contains(m.View(), "[+] Work (1)") {
@@ -1576,7 +1579,7 @@ func TestStartupTimeIsReportedOnce(t *testing.T) {
 	newStarted := func() *Model {
 		a := app.New("/none", config.Default(), git.New("git"))
 		t.Cleanup(a.Close)
-		m := New(a)
+		m := New(a, testVersion)
 		m.started = start
 		m.now = func() time.Time { return start.Add(1500 * time.Millisecond) }
 		return m
@@ -1639,7 +1642,7 @@ func TestConfiguredSort(t *testing.T) {
 	cfg.UI.Sort = "family"
 	a := app.New("/none", cfg, git.New("git"))
 	t.Cleanup(a.Close)
-	m := New(a)
+	m := New(a, testVersion)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: repos()}})
 	if m.sortKey != app.SortFamily || m.visible[0] != "/r/dotfiles" {
@@ -1661,6 +1664,29 @@ func TestConfiguredSort(t *testing.T) {
 	reload("health")
 	if m.sortKey != app.SortHealth {
 		t.Fatalf("a changed sort setting must take effect, got %s", m.sortKey)
+	}
+}
+
+func TestHelpShowsVersionInBottomBorder(t *testing.T) {
+	m := newModel(t)
+	keys(m, "?")
+	box := m.modal(200)
+	if len(box) < 2 {
+		t.Fatal("no help box")
+	}
+	if bottom := ansi.Strip(box[len(box)-1]); !strings.Contains(bottom, "headquarters "+testVersion) {
+		t.Fatalf("bottom border without version: %q", bottom)
+	}
+}
+
+func TestOtherDialogsShowNoVersion(t *testing.T) {
+	m := newModel(t)
+	keys(m, "s")
+	if m.mode != modeSort {
+		t.Fatalf("mode = %v, want the sort dialog", m.mode)
+	}
+	if out := ansi.Strip(m.View()); strings.Contains(out, testVersion) {
+		t.Fatalf("sort dialog shows the version:\n%s", out)
 	}
 }
 

@@ -35,8 +35,10 @@ func (m *Model) modal(h int) []string {
 	if !ok {
 		return nil
 	}
+	footer := ""
 	if m.mode == modeHelp {
 		s.width = m.helpWidth()
+		footer = "headquarters " + m.version
 	}
 	mw := min(s.width, m.width-4)
 	rows := max(h-4, 3)
@@ -48,7 +50,7 @@ func (m *Model) modal(h int) []string {
 	for i, l := range lines {
 		padded[i] = " " + fitANSI(l, mw-4) + " "
 	}
-	return m.box(title, "", padded, mw, len(padded)+2, true)
+	return m.box(title, footer, padded, mw, len(padded)+2, true)
 }
 
 // window returns at most rows lines around the selected index.

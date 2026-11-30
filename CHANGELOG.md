@@ -21,6 +21,8 @@ not listed.
 - `[ui].expanded_families` lists the families that start expanded in the
   tree; all others start collapsed as before
   ([#83](https://github.com/mmo-con/headquarters/issues/83)).
+- The help view (`?`) shows the version of headquarters in its bottom
+  border.
 
 ### Fixed
 

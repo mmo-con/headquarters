@@ -75,9 +75,10 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 		return 2
 	}
 
+	info, ok := debug.ReadBuildInfo()
+	appVersion := resolveVersion(version, info, ok)
 	if *showVersion {
-		info, ok := debug.ReadBuildInfo()
-		fmt.Fprintln(stdout, "headquarters", resolveVersion(version, info, ok))
+		fmt.Fprintln(stdout, "headquarters", appVersion)
 		return 0
 	}
 
@@ -101,7 +102,7 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 		return check(a, stdout)
 	}
 
-	model := tui.New(a)
+	model := tui.New(a, appVersion)
 	if getenv("NO_COLOR") != "" {
 		lipgloss.SetColorProfile(termenv.Ascii)
 	} else {
