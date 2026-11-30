@@ -6,8 +6,8 @@ require (
 	github.com/bmatcuk/doublestar/v4 v4.10.7
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/lipgloss v1.1.0
-	github.com/charmbracelet/x/ansi v0.11.10
-	github.com/mattn/go-runewidth v0.0.27
+	github.com/charmbracelet/x/ansi v0.12.0
+	github.com/mattn/go-runewidth v0.0.31
 	github.com/muesli/termenv v0.16.0
 	github.com/pelletier/go-toml/v2 v2.4.3
 )
