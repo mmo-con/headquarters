@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -24,6 +25,18 @@ import (
 )
 
 var version = "dev"
+
+// resolveVersion returns the version set by the linker, or, for a build
+// without it such as go install, the module version from the build info.
+func resolveVersion(ldflag string, info *debug.BuildInfo, ok bool) string {
+	if ldflag != "dev" || !ok || info == nil {
+		return ldflag
+	}
+	if v := info.Main.Version; v != "" && v != "(devel)" {
+		return v
+	}
+	return ldflag
+}
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, os.Getenv))
@@ -63,7 +76,8 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 	}
 
 	if *showVersion {
-		fmt.Fprintln(stdout, "headquarters", version)
+		info, ok := debug.ReadBuildInfo()
+		fmt.Fprintln(stdout, "headquarters", resolveVersion(version, info, ok))
 		return 0
 	}
 
