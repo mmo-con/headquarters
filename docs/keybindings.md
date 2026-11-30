@@ -143,8 +143,9 @@ and branch columns are shortened so that the short reason stays complete.
 | `diverged` | the branch has local and incoming commits; merge or rebase manually |
 | `ahead` | the branch has local commits and nothing to fast-forward |
 | `upstream unknown` | the commit of the upstream is unknown; fetch again |
-| `store busy` | a fetch, update, branch cleanup, or Git client session uses the repository; the full reason names it | The update fetches again, so it can bring more
-commits than listed. After confirming, the operations view shows the fetch; once it and the
+| `store busy` | a fetch, update, branch cleanup, or Git client session uses the repository; the full reason names it |
+
+The update fetches again, so it can bring more commits than listed. After confirming, the operations view shows the fetch; once it and the
 following inspection are finished, the update starts on its own with the
 fetched state. Repositories whose fetch failed are skipped with the fetch
 error, even if they looked eligible before. Closing the operations view does
