@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -761,5 +762,24 @@ func TestBranchUpdateSkipsBranchMovedDuringTheUpdate(t *testing.T) {
 				t.Fatalf("fast-forwards = %v", f.ff)
 			}
 		})
+	}
+}
+
+func TestExpandedFamilyWarnings(t *testing.T) {
+	cfg := config.Default()
+	cfg.UI.ExpandedFamilies = []string{"Work", "Ungrouped", "Wrok", "work"}
+	a := New("/none", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	repos := []domain.Repository{{ID: "a", Family: "Work"}, {ID: "b", Family: domain.UngroupedFamily}}
+	got := a.ExpandedFamilyWarnings(repos)
+	want := []string{`[ui].expanded_families: no family "Wrok"`, `[ui].expanded_families: no family "work"`}
+	if !slices.Equal(got, want) {
+		t.Fatalf("warnings = %q, want %q", got, want)
+	}
+
+	// The scan replaces the configured families on purpose.
+	a.SetScanRoot("/scan")
+	if got := a.ExpandedFamilyWarnings(repos); len(got) != 0 {
+		t.Fatalf("scan mode must not warn: %q", got)
 	}
 }

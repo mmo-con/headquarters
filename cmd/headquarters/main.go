@@ -143,6 +143,7 @@ func check(a *app.Application, out io.Writer) int {
 		fmt.Fprintf(out, "scan of %s (replaces the configured repositories)\n", domain.Printable(a.ScanRoot))
 	}
 	res := a.LoadInventory(context.Background())
+	res.Warnings = append(res.Warnings, a.ExpandedFamilyWarnings(res.Repositories)...)
 	for _, w := range res.Warnings {
 		fmt.Fprintln(out, "warning:", domain.Printable(w))
 	}
