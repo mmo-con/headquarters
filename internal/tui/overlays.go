@@ -12,7 +12,6 @@ import (
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/config"
 	"github.com/mmo-con/headquarters/internal/domain"
-	"github.com/mmo-con/headquarters/internal/jobs"
 )
 
 // modal returns the dialog for the current mode, or nil.
@@ -488,9 +487,9 @@ func (m *Model) opReason(iw int) []string {
 // rowReason is the reason of a batch row: the label of a skipped job that
 // has one, otherwise the first line of the error.
 func rowReason(err error) string {
-	var skip *jobs.SkipError
-	if errors.As(err, &skip) && skip.Label != "" {
-		return skip.Label
+	var skip *app.SkipError
+	if errors.As(err, &skip) && skip.Reason.Label != "" {
+		return skip.Reason.Label
 	}
 	return firstLine(err.Error())
 }

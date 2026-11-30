@@ -24,6 +24,50 @@ type Reason struct {
 // MaxLabelWidth is the most characters a label takes.
 const MaxLabelWidth = 16
 
+// The vocabulary of labels. An operation in progress is labeled with its
+// name, such as "rebasing".
+const (
+	labelUnavailable     = "unavailable"
+	labelStateUnknown    = "state unknown"
+	labelSubmodules      = "submodules"
+	labelLocalChanges    = "local changes"
+	labelDetached        = "detached HEAD"
+	labelNoCommits       = "no commits"
+	labelNoUpstream      = "no upstream"
+	labelUpstreamGone    = "upstream gone"
+	labelDiverged        = "diverged"
+	labelAhead           = "ahead"
+	labelUpToDate        = "up to date"
+	labelUpstreamUnknown = "upstream unknown"
+	labelStoreBusy       = "store busy"
+	labelFetchFailed     = "fetch failed"
+	labelLocalUpstream   = "local upstream"
+	labelBranchChanged   = "branch changed"
+	labelHeadMoved       = "HEAD moved"
+	labelUpstreamChanged = "upstream changed"
+	labelUpstreamMoved   = "upstream moved"
+	labelBranchDeleted   = "branch deleted"
+	labelCheckedOut      = "checked out"
+	labelBranchMoved     = "branch moved"
+	labelNotFastForward  = "not fast-forward"
+)
+
+// labels lists the vocabulary, so that a test can check every label.
+var labels = []string{labelUnavailable, labelStateUnknown, labelSubmodules, labelLocalChanges, labelDetached,
+	labelNoCommits, labelNoUpstream, labelUpstreamGone, labelDiverged, labelAhead, labelUpToDate,
+	labelUpstreamUnknown, labelStoreBusy, labelFetchFailed, labelLocalUpstream, labelBranchChanged,
+	labelHeadMoved, labelUpstreamChanged, labelUpstreamMoved, labelBranchDeleted, labelCheckedOut,
+	labelBranchMoved, labelNotFastForward}
+
+// SkipError is the error of an update row that is not run or that its job
+// skipped, with the reason and its label. It unwraps to a jobs.SkipError,
+// so the scheduler reports the job as skipped.
+type SkipError struct{ Reason Reason }
+
+func (e *SkipError) Error() string { return e.Reason.Text }
+
+func (e *SkipError) Unwrap() error { return &jobs.SkipError{Reason: e.Reason.Text} }
+
 // Verdict is the outcome of the safety check of the safe update: the
 // repository is eligible, already up to date, or blocked for a reason.
 type Verdict struct {
@@ -44,7 +88,7 @@ func Blocked(label, text string) Verdict {
 	return Verdict{kind: verdictBlocked, reason: Reason{Label: label, Text: text}}
 }
 
-var upToDate = Verdict{kind: verdictUpToDate, reason: Reason{Label: "up to date", Text: "already up to date"}}
+var upToDate = Verdict{kind: verdictUpToDate, reason: Reason{Label: labelUpToDate, Text: "already up to date"}}
 
 // Eligible reports whether the repository can be fast-forwarded.
 func (v Verdict) Eligible() bool { return v.kind == verdictEligible }
@@ -58,6 +102,9 @@ func (v Verdict) Label() string { return v.reason.Label }
 // Text is the full reason; it is empty for an eligible repository.
 func (v Verdict) Text() string { return v.reason.Text }
 
+// Reason is the label and the text.
+func (v Verdict) Reason() Reason { return v.reason }
+
 // Eligibility checks every safety condition of the safe update. activity
 // names what keeps the store busy, as Operations.StoreActivity does, or is
 // empty.
@@ -69,37 +116,37 @@ func Eligibility(r domain.Repository, activity string) Verdict {
 		if r.EntryError != nil {
 			text += ": " + r.EntryError.Error()
 		}
-		return Blocked("unavailable", text)
+		return Blocked(labelUnavailable, text)
 	case r.Inspected.Err != nil:
-		return Blocked("state unknown", "state is unknown: "+r.Inspected.Err.Error())
+		return Blocked(labelStateUnknown, "state is unknown: "+r.Inspected.Err.Error())
 	case !r.Head.Valid || !r.Worktree.Valid || !r.Upstream.Valid || !r.Operation.Valid:
-		return Blocked("state unknown", "state is not fully known; press r to inspect again")
+		return Blocked(labelStateUnknown, "state is not fully known; press r to inspect again")
 	case r.Operation.Value != domain.NoOperation:
 		return Blocked(r.Operation.Value.String(), operationName(r.Operation.Value)+" in progress; finish or abort it first")
 	case r.Worktree.Value.OnlySubmoduleCommits():
 		n := r.Worktree.Value.SubmoduleCommits
 		if n == 1 {
-			return Blocked("submodules", "1 submodule is not at the commit that HEAD records; run git submodule update")
+			return Blocked(labelSubmodules, "1 submodule is not at the commit that HEAD records; run git submodule update")
 		}
-		return Blocked("submodules", fmt.Sprintf("%d submodules are not at the commits that HEAD records; run git submodule update", n))
+		return Blocked(labelSubmodules, fmt.Sprintf("%d submodules are not at the commits that HEAD records; run git submodule update", n))
 	case r.Worktree.Value.HasTrackedChanges():
-		return Blocked("local changes", "local changes to tracked files: "+changeCounts(r.Worktree.Value)+"; commit or stash them first")
+		return Blocked(labelLocalChanges, "local changes to tracked files: "+changeCounts(r.Worktree.Value)+"; commit or stash them first")
 	case h.Detached:
-		return Blocked("detached HEAD", "HEAD is detached at "+shortCommit(h.CommitID)+"; switch to a branch to update it")
+		return Blocked(labelDetached, "HEAD is detached at "+shortCommit(h.CommitID)+"; switch to a branch to update it")
 	case h.Unborn:
-		return Blocked("no commits", "branch "+h.Branch+" has no commits yet")
+		return Blocked(labelNoCommits, "branch "+h.Branch+" has no commits yet")
 	case !u.Configured:
-		return Blocked("no upstream", "branch "+h.Branch+" has no upstream; set one with git branch --set-upstream-to")
+		return Blocked(labelNoUpstream, "branch "+h.Branch+" has no upstream; set one with git branch --set-upstream-to")
 	case u.Gone:
-		return Blocked("upstream gone", "upstream "+u.Ref+" no longer exists as of the last fetch")
+		return Blocked(labelUpstreamGone, "upstream "+u.Ref+" no longer exists as of the last fetch")
 	case u.Diverged():
-		return Blocked("diverged", divergedText(u.Ref, u.Ahead, u.Behind))
+		return Blocked(labelDiverged, divergedText(u.Ref, u.Ahead, u.Behind))
 	case u.Ahead > 0:
-		return Blocked("ahead", fmt.Sprintf("ahead of %s by %s; nothing to fast-forward", u.Ref, plural(u.Ahead, "commit", "commits")))
+		return Blocked(labelAhead, fmt.Sprintf("ahead of %s by %s; nothing to fast-forward", u.Ref, plural(u.Ahead, "commit", "commits")))
 	case u.Behind == 0:
 		return upToDate
 	case u.CommitID == "":
-		return Blocked("upstream unknown", "the commit of "+u.Ref+" is unknown; fetch again")
+		return Blocked(labelUpstreamUnknown, "the commit of "+u.Ref+" is unknown; fetch again")
 	case activity != "":
 		return busy(activity)
 	}
@@ -109,7 +156,7 @@ func Eligibility(r domain.Repository, activity string) Verdict {
 // busy is the verdict of a store that activity, a phrase such as "a fetch",
 // keeps busy.
 func busy(activity string) Verdict {
-	return Blocked("store busy", activity+" is active for this repository; press u again when it is done")
+	return Blocked(labelStoreBusy, activity+" is active for this repository; press u again when it is done")
 }
 
 // divergedText describes a branch that has local commits besides the
@@ -193,10 +240,10 @@ func UpdateJobs(client git.Interface, all []domain.Repository, eligible []Update
 				fresh := r
 				fresh.ApplyInspection(fresh.Inspected.Generation, in, nil, time.Now())
 				if v := Eligibility(fresh, ""); !v.Eligible() {
-					return nil, &jobs.SkipError{Label: v.Label(), Reason: "update skipped: " + v.Text()}
+					return nil, &SkipError{Reason{v.Label(), "update skipped: " + v.Text()}}
 				}
 				if change := changedSincePreview(r, fresh); change != "" {
-					return nil, &jobs.SkipError{Label: change, Reason: "update skipped: " + change + " since the update was planned; press u to try again"}
+					return nil, &SkipError{Reason{change, "update skipped: " + change + " since the update was planned; press u to try again"}}
 				}
 				return nil, client.MergeFastForwardOnly(ctx, r.Location, r.Upstream.Value.CommitID)
 			},
@@ -206,19 +253,19 @@ func UpdateJobs(client git.Interface, all []domain.Repository, eligible []Update
 }
 
 // changedSincePreview names the part of the state that differs between the
-// confirmed preview and a fresh inspection, or returns "".
+// confirmed preview and a fresh inspection with its label, or returns "".
 func changedSincePreview(preview, fresh domain.Repository) string {
 	ph, fh := preview.Head.Value, fresh.Head.Value
 	pu, fu := preview.Upstream.Value, fresh.Upstream.Value
 	switch {
 	case ph.Branch != fh.Branch:
-		return "branch changed"
+		return labelBranchChanged
 	case ph.CommitID != fh.CommitID:
-		return "HEAD moved"
+		return labelHeadMoved
 	case pu.Ref != fu.Ref:
-		return "upstream changed"
+		return labelUpstreamChanged
 	case pu.CommitID != fu.CommitID:
-		return "upstream moved"
+		return labelUpstreamMoved
 	}
 	return ""
 }
@@ -289,7 +336,7 @@ func PlanBranches(all, targets []domain.Repository, activity func(domain.StoreID
 			continue
 		}
 		planned[r.StoreID] = true
-		activity := activity(r.StoreID)
+		busyWith := activity(r.StoreID)
 		listed := map[string]bool{}
 		for _, b := range st.branches {
 			if b.Behind == 0 || b.Missing || listed[b.Name] || !slices.Contains(st.pinned, b.Name) {
@@ -300,14 +347,14 @@ func PlanBranches(all, targets []domain.Repository, activity func(domain.StoreID
 				UpstreamRef: b.UpstreamRef, Ahead: b.Ahead, Behind: b.Behind}
 			switch {
 			case !strings.HasPrefix(b.UpstreamRef, "refs/remotes/"):
-				u.Reason = Reason{"local upstream", "upstream " + b.Upstream +
+				u.Reason = Reason{labelLocalUpstream, "upstream " + b.Upstream +
 					" is not a remote-tracking branch; only branches that track a remote branch are updated"}
 			case b.Ahead > 0:
-				u.Reason = Reason{"diverged", divergedText(b.Upstream, b.Ahead, b.Behind)}
+				u.Reason = Reason{labelDiverged, divergedText(b.Upstream, b.Ahead, b.Behind)}
 			case st.op != domain.NoOperation:
 				u.Reason = Reason{st.op.String(), operationName(st.op) + " in progress; finish or abort it first"}
-			case activity != "":
-				u.Reason = busy(activity).reason
+			case busyWith != "":
+				u.Reason = busy(busyWith).reason
 			}
 			out = append(out, u)
 		}
@@ -336,33 +383,33 @@ func BranchUpdateJobs(client git.Interface, all []domain.Repository, eligible []
 					return nil, fmt.Errorf("recheck failed: %w", err)
 				}
 				skip := func(label, reason string) error {
-					return &jobs.SkipError{Label: label, Reason: "update skipped: " + reason}
+					return &SkipError{Reason{label, "update skipped: " + reason}}
 				}
 				switch {
 				case tip.CommitID == "":
-					return nil, skip("branch deleted", "branch no longer exists")
+					return nil, skip(labelBranchDeleted, "branch no longer exists")
 				case tip.Worktree != "":
-					return nil, skip("checked out", "checked out in "+tip.Worktree)
+					return nil, skip(labelCheckedOut, "checked out in "+tip.Worktree)
 				case tip.InProgress != domain.NoOperation:
 					// While a rebase or bisect runs, the worktree's HEAD is
 					// detached, so a branch can be in use without being
 					// checked out.
 					return nil, skip(tip.InProgress.String(), operationName(tip.InProgress)+" in progress; finish or abort it first")
 				case tip.CommitID != b.CommitID:
-					return nil, skip("branch moved", "branch moved since the update was planned; press u to try again")
+					return nil, skip(labelBranchMoved, "branch moved since the update was planned; press u to try again")
 				case tip.Upstream != b.UpstreamRef:
-					return nil, skip("upstream changed", "upstream changed since the update was planned; press u to try again")
+					return nil, skip(labelUpstreamChanged, "upstream changed since the update was planned; press u to try again")
 				case tip.UpstreamID == "":
-					return nil, skip("upstream gone", "upstream "+b.Upstream+" gone")
+					return nil, skip(labelUpstreamGone, "upstream "+b.Upstream+" gone")
 				case tip.UpstreamID == tip.CommitID:
-					return nil, skip("up to date", "already up to date")
+					return nil, skip(labelUpToDate, "already up to date")
 				}
 				err = client.FastForwardBranch(ctx, r.Location, b.Branch, tip.CommitID, tip.UpstreamID)
 				switch {
 				case err == nil:
 					return nil, nil
 				case errors.Is(err, git.ErrNotFastForward):
-					return nil, skip("not fast-forward", "not a fast-forward of "+b.Upstream)
+					return nil, skip(labelNotFastForward, "not a fast-forward of "+b.Upstream)
 				case ctx.Err() != nil:
 					return nil, err
 				}
@@ -370,7 +417,7 @@ func BranchUpdateJobs(client git.Interface, all []domain.Repository, eligible []
 				// branch after the recheck; Git reports that only in its
 				// message, so the branch is read again instead.
 				if now, rerr := client.ReadBranchTip(ctx, r.Location, b.Branch, b.UpstreamRef); rerr == nil && now.CommitID != tip.CommitID {
-					return nil, skip("branch moved", "branch moved since the update was planned; press u to try again")
+					return nil, skip(labelBranchMoved, "branch moved since the update was planned; press u to try again")
 				}
 				return nil, err
 			},
