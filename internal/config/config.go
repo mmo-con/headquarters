@@ -84,6 +84,8 @@ type UI struct {
 	Icons string // "unicode", "nerd", or "ascii"
 	View  string // initial repository view: "list" or "tree"
 	Sort  string // initial sort order, one of SortOrders
+	// ExpandedFamilies lists the families that start expanded in the tree.
+	ExpandedFamilies []string
 	// DetailCommits is the number of recent commits in the detail panel.
 	DetailCommits int
 	// IncomingCommits is the number of incoming upstream commits listed in
@@ -193,13 +195,14 @@ type file struct {
 }
 
 type fileUI struct {
-	Icons           string    `toml:"icons"`
-	View            string    `toml:"view"`
-	Sort            string    `toml:"sort"`
-	DetailCommits   *int      `toml:"detail_commits"`
-	IncomingCommits *int      `toml:"incoming_commits"`
-	OutgoingCommits *int      `toml:"outgoing_commits"`
-	Theme           fileTheme `toml:"theme"`
+	Icons            string    `toml:"icons"`
+	View             string    `toml:"view"`
+	Sort             string    `toml:"sort"`
+	DetailCommits    *int      `toml:"detail_commits"`
+	IncomingCommits  *int      `toml:"incoming_commits"`
+	OutgoingCommits  *int      `toml:"outgoing_commits"`
+	ExpandedFamilies []string  `toml:"expanded_families"`
+	Theme            fileTheme `toml:"theme"`
 }
 
 type fileTheme struct {
