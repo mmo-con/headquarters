@@ -72,6 +72,8 @@ func TestEligibility(t *testing.T) {
 		}, "", "local changes", "local changes to tracked files: 1 staged, 1 modified" + stash},
 		{"detached", func(r *domain.Repository) { r.Head.Value.Detached, r.Head.Value.CommitID = true, "0123456789abcdef" }, "",
 			"detached HEAD", "HEAD is detached at 0123456; switch to a branch to update it"},
+		{"detached without a commit", func(r *domain.Repository) { r.Head.Value.Detached, r.Head.Value.CommitID = true, "" }, "",
+			"detached HEAD", "HEAD is detached at an unknown commit; switch to a branch to update it"},
 		{"unborn", func(r *domain.Repository) { r.Head.Value.Unborn = true }, "",
 			"no commits", "branch main has no commits yet"},
 		{"no upstream", func(r *domain.Repository) { r.Upstream.Value.Configured = false }, "",
@@ -246,7 +248,7 @@ func TestUpdateJobRechecksBeforeMerge(t *testing.T) {
 	}}
 	ev := runJobs(t, UpdateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
 	if ev[0].Result.Status != domain.StatusSkipped || f.merged != 0 || skipLabel(ev[0].Result.Error) != "local changes" ||
-		ev[0].Result.Error.Error() != "update skipped: local changes to tracked files: 1 modified; commit or stash them first" {
+		ev[0].Result.Error.Error() != "local changes to tracked files: 1 modified; commit or stash them first" {
 		t.Fatalf("changed repository must be skipped: %+v merged=%d", ev[0].Result, f.merged)
 	}
 
@@ -276,7 +278,7 @@ func TestUpdateJobSkipsStateChangedSincePlanning(t *testing.T) {
 			tc.mutate(&f.inspection)
 			ev := runJobs(t, UpdateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
 			if ev[0].Result.Status != domain.StatusSkipped || f.merged != 0 || skipLabel(ev[0].Result.Error) != tc.want ||
-				!strings.Contains(ev[0].Result.Error.Error(), tc.want+" since the update was planned") {
+				!strings.HasPrefix(ev[0].Result.Error.Error(), tc.want+" since the update was planned") {
 				t.Fatalf("%+v merged=%d", ev[0].Result, f.merged)
 			}
 		})
@@ -785,7 +787,7 @@ func TestBranchUpdateSkipsBranchChangedSincePlanning(t *testing.T) {
 			tc.change(t, clone)
 			before, _ := tu.TryGit(clone, "rev-parse", "--verify", "-q", "refs/heads/main")
 			res := runBranchUpdate(t, c, r, b)
-			if res.Status != domain.StatusSkipped || res.Error == nil || !strings.Contains(res.Error.Error(), tc.want) ||
+			if res.Status != domain.StatusSkipped || res.Error == nil || !strings.HasPrefix(res.Error.Error(), tc.want) ||
 				skipLabel(res.Error) != tc.label {
 				t.Fatalf("result = %v %v (label %q)", res.Status, res.Error, skipLabel(res.Error))
 			}
@@ -805,7 +807,7 @@ func TestBranchUpdateSkipsDivergedBranch(t *testing.T) {
 	clone := r.Location.WorktreeRoot
 	tu.Git(t, clone, "update-ref", "refs/remotes/origin/main", tu.Git(t, clone, "commit-tree", "-m", "rewritten", "HEAD^{tree}"))
 	res := runBranchUpdate(t, c, r, b)
-	if res.Status != domain.StatusSkipped || res.Error == nil || !strings.Contains(res.Error.Error(), "not a fast-forward") ||
+	if res.Status != domain.StatusSkipped || res.Error == nil || !strings.HasPrefix(res.Error.Error(), "not a fast-forward") ||
 		skipLabel(res.Error) != "not fast-forward" {
 		t.Fatalf("result = %v %v", res.Status, res.Error)
 	}

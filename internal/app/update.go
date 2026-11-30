@@ -181,6 +181,9 @@ func changeCounts(w domain.WorktreeState) string {
 
 // shortCommit abbreviates a commit ID to seven characters.
 func shortCommit(id string) string {
+	if id == "" {
+		return "an unknown commit"
+	}
 	if len(id) > 7 {
 		return id[:7]
 	}
@@ -240,10 +243,10 @@ func UpdateJobs(client git.Interface, all []domain.Repository, eligible []Update
 				fresh := r
 				fresh.ApplyInspection(fresh.Inspected.Generation, in, nil, time.Now())
 				if v := Eligibility(fresh, ""); !v.Eligible() {
-					return nil, &SkipError{Reason{v.Label(), "update skipped: " + v.Text()}}
+					return nil, &SkipError{v.Reason()}
 				}
 				if change := changedSincePreview(r, fresh); change != "" {
-					return nil, &SkipError{Reason{change, "update skipped: " + change + " since the update was planned; press u to try again"}}
+					return nil, &SkipError{Reason{change, change + " since the update was planned; press u to try again"}}
 				}
 				return nil, client.MergeFastForwardOnly(ctx, r.Location, r.Upstream.Value.CommitID)
 			},
@@ -383,7 +386,7 @@ func BranchUpdateJobs(client git.Interface, all []domain.Repository, eligible []
 					return nil, fmt.Errorf("recheck failed: %w", err)
 				}
 				skip := func(label, reason string) error {
-					return &SkipError{Reason{label, "update skipped: " + reason}}
+					return &SkipError{Reason{label, reason}}
 				}
 				switch {
 				case tip.CommitID == "":
