@@ -22,6 +22,11 @@ not listed.
   tree; all others start collapsed as before
   ([#83](https://github.com/mmo-con/headquarters/issues/83)).
 
+### Fixed
+
+- `headquarters --version` prints the module version instead of `dev` for
+  a binary installed with `go install`.
+
 ## [1.2.0] – 2026-11-29
 
 ### Added

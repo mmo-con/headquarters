@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -84,6 +85,25 @@ func TestVersionAndUsage(t *testing.T) {
 	}
 	if code, _, errOut := runCLI(t, nil, "-h"); code != 0 || !strings.Contains(errOut, "usage: headquarters [options] [path]") {
 		t.Fatalf("-h: code=%d stderr=%q", code, errOut)
+	}
+}
+
+func TestResolveVersion(t *testing.T) {
+	module := func(v string) *debug.BuildInfo { return &debug.BuildInfo{Main: debug.Module{Version: v}} }
+	for _, tc := range []struct {
+		name, ldflag string
+		info         *debug.BuildInfo
+		ok           bool
+		want         string
+	}{
+		{"linker flag wins over the module version", "v0.7.0-3-gabc1234", module("v0.6.0"), true, "v0.7.0-3-gabc1234"},
+		{"module version replaces dev", "dev", module("v0.7.0"), true, "v0.7.0"},
+		{"development build stays dev", "dev", module("(devel)"), true, "dev"},
+		{"missing build info stays dev", "dev", nil, false, "dev"},
+	} {
+		if got := resolveVersion(tc.ldflag, tc.info, tc.ok); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }
 
