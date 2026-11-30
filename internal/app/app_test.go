@@ -122,11 +122,27 @@ func checkLabel(t *testing.T, label string) {
 
 // skipLabel returns the label of a skipped job, or "" without one.
 func skipLabel(err error) string {
-	var skip *jobs.SkipError
+	var skip *SkipError
 	if !errors.As(err, &skip) {
 		return ""
 	}
-	return skip.Label
+	return skip.Reason.Label
+}
+
+// TestLabelsFitTheLimit checks every label of the vocabulary and every
+// operation in progress, which is its own label.
+func TestLabelsFitTheLimit(t *testing.T) {
+	all := slices.Clone(labels)
+	for _, op := range []domain.OperationInProgress{domain.Merging, domain.Rebasing, domain.CherryPicking,
+		domain.Reverting, domain.Bisecting} {
+		all = append(all, op.String())
+	}
+	for _, l := range all {
+		if l == "" {
+			t.Error("empty label")
+		}
+		checkLabel(t, l)
+	}
 }
 
 // fakeGit is called concurrently by scheduler workers.

@@ -60,8 +60,12 @@ the label: `→ still blocked: local changes`.
 
 ## Consequences
 
-- A test checks every label against the limit; a new reason needs a label
-  that fits.
+- The labels are constants of one vocabulary in the application layer; a
+  test checks each of them and the name of every operation in progress
+  against the limit, so a new reason needs a label that fits.
+- A skipped update row carries its reason in an error type of the
+  application layer that unwraps to the skip error of the scheduler, so
+  the scheduler knows nothing of labels.
 - The application layer keeps texts from Git, such as the error of a failed
   inspection, in full; only the view wraps and shortens them.
 - A busy store names its activity, such as a fetch or an interactive

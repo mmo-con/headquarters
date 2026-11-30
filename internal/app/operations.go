@@ -319,7 +319,7 @@ func (o *Operations) Advance(repos []domain.Repository, inspecting func(batch ui
 			o.update = nil
 			return info("update cancelled during the fetch; press u to try again"), false
 		case domain.StatusFailed:
-			reason := Reason{Label: "fetch failed", Text: "fetch failed"}
+			reason := Reason{Label: labelFetchFailed, Text: "fetch failed"}
 			if row.Result.Error != nil {
 				reason.Text += ": " + row.Result.Error.Error()
 			}
@@ -434,7 +434,7 @@ func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.Stor
 		rows = append(rows, newRow{job: j, branch: branches[i].Branch})
 	}
 	for _, c := range blocked {
-		row := skippedRow(c.Repository, "", c.Verdict.reason)
+		row := skippedRow(c.Repository, "", c.Verdict.Reason())
 		row.incoming, _ = IncomingOf(&c.Repository)
 		skipped = append(skipped, row)
 	}
@@ -450,9 +450,10 @@ type newRow struct {
 	job      jobs.Job
 	branch   string
 	incoming IncomingRange
-	// skip is the reason of a row that does not run; its label may be
-	// empty.
-	skip Reason
+	// skipped marks a row that does not run, for the reason skip, whose
+	// label may be empty.
+	skipped bool
+	skip    Reason
 }
 
 func jobRows(js []jobs.Job) []newRow {
@@ -464,7 +465,7 @@ func jobRows(js []jobs.Job) []newRow {
 }
 
 func skippedRow(r domain.Repository, branch string, reason Reason) newRow {
-	return newRow{job: jobs.Job{RepositoryID: r.ID, StoreID: r.StoreID}, branch: branch, skip: reason}
+	return newRow{job: jobs.Job{RepositoryID: r.ID, StoreID: r.StoreID}, branch: branch, skipped: true, skip: reason}
 }
 
 // start makes rows the current batch and starts the jobs of the rows that
@@ -476,7 +477,7 @@ func (o *Operations) start(op domain.OperationType, rows []newRow) Notice {
 	var run, skip counts
 	now := o.now()
 	for _, r := range rows {
-		if r.skip != (Reason{}) {
+		if r.skipped {
 			continue
 		}
 		js = append(js, r.job)
@@ -486,7 +487,7 @@ func (o *Operations) start(op domain.OperationType, rows []newRow) Notice {
 		}})
 	}
 	for _, r := range rows {
-		if r.skip == (Reason{}) {
+		if !r.skipped {
 			continue
 		}
 		skip.add(r.branch)
@@ -494,7 +495,7 @@ func (o *Operations) start(op domain.OperationType, rows []newRow) Notice {
 		j.Operation = op
 		b.Rows = append(b.Rows, BatchRow{Job: j, Branch: r.branch, Incoming: r.incoming, Result: domain.OperationResult{
 			RepositoryID: j.RepositoryID, StoreID: j.StoreID, Operation: op, Status: domain.StatusSkipped,
-			FinishedAt: now, Error: &jobs.SkipError{Label: r.skip.Label, Reason: r.skip.Text},
+			FinishedAt: now, Error: &SkipError{Reason: r.skip},
 		}})
 	}
 	o.batch = b

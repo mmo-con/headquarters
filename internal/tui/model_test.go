@@ -927,8 +927,8 @@ func TestOperationsAreGroupedByStatus(t *testing.T) {
 func TestOperationsRowShowsTheLabel(t *testing.T) {
 	m := newModel(t)
 	fetchBatch(t, m, "/r/api")
-	setRow(m, 0, domain.StatusSkipped, &jobs.SkipError{Label: "diverged",
-		Reason: "diverged from origin/main: 2 local and 5 incoming commits; merge or rebase manually"})
+	setRow(m, 0, domain.StatusSkipped, &app.SkipError{Reason: app.Reason{Label: "diverged",
+		Text: "diverged from origin/main: 2 local and 5 incoming commits; merge or rebase manually"}})
 	keys(m, "b")
 	v := ansi.Strip(m.View())
 	row := lineWith(t, v, "– api")
@@ -964,7 +964,7 @@ func TestOperationsFailedRowShowsTheFirstLineAndTheFullError(t *testing.T) {
 func TestOperationsKeepsItsHeightWhileTheSelectionMoves(t *testing.T) {
 	m := newModel(t)
 	fetchBatch(t, m, "/r/api", "/r/frontend", "/r/dotfiles")
-	setRow(m, 0, domain.StatusSkipped, &jobs.SkipError{Label: "diverged", Reason: "diverged from origin/main"})
+	setRow(m, 0, domain.StatusSkipped, &app.SkipError{Reason: app.Reason{Label: "diverged", Text: "diverged from origin/main"}})
 	setRow(m, 1, domain.StatusSucceeded, nil)
 	setRow(m, 2, domain.StatusSucceeded, nil)
 	keys(m, "b")
