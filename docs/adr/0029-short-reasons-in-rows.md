@@ -9,9 +9,10 @@ and [ADR 0026](0026-updating-pinned-branches.md) listed every blocked
 repository and kept branch with its full reason in the row. After the fixed
 action and name columns, a repository row had 60 characters left in the
 widest dialog and 36 in an 80-column terminal; a branch row, with its branch
-column, had 35 and 11. Reasons such as
-`another operation or Git client session is active` were cut by the dialog
-border without a mark.
+column, had 35 and 11. Longer reasons, such as
+`another operation or Git client session is active`, were shortened with
+`…` at the dialog border and could not be read in full anywhere in the
+dialog.
 
 The reasons also left out what is needed to act on them: the local and
 incoming commits of a diverged branch, the kinds of local changes, the
@@ -48,6 +49,14 @@ ends with `…`. While the list contains a blocked or kept row, these lines
 are reserved, also for a selected row that is updated, so the dialog keeps
 its height while the selection moves; without such rows nothing is
 reserved. The incoming commits follow below.
+
+The operations view applies the same rule. A skipped or failed row shows
+the label, or the first line of an error without a label, such as a failed
+fetch or a skipped branch cleanup, shortened to 32 characters. The
+selected row shows the full reason after `Skipped:` or `Failed:` below the
+list, before the stderr of a failed row; the lines are reserved while any
+row has a reason. The follow-up of a row after a Git client session names
+the label: `→ still blocked: local changes`.
 
 ## Consequences
 
