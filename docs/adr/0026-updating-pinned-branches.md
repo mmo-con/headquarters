@@ -1,6 +1,6 @@
 # ADR 0026: Updating pinned branches
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0029](0029-short-reasons-in-rows.md)
 
 ## Context
 
@@ -43,7 +43,9 @@ is not read and no branch is offered.
 
 **Preview and plan.** The update confirmation lists the pinned branches
 from the inspected state as of the last fetch, after the repositories, with
-`↓n` or the reason they are kept. It starts no process. As before, the
+`↓n` or the reason they are kept; [ADR 0029](0029-short-reasons-in-rows.md)
+shows a short label in the row and the full reason for the selected row.
+It starts no process. As before, the
 confirmation is for the intent; after it, the stores are fetched and
 inspected again, and the plan uses that state. A failed fetch is the skip
 reason for every repository and branch of the store; a cancelled fetch

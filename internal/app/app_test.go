@@ -621,6 +621,9 @@ func TestPlanBranches(t *testing.T) {
 				t.Fatalf("rows = %+v", rows)
 			}
 			checkLabel(t, rows[0].Reason.Label)
+			if rows[0].Ahead != b.Ahead {
+				t.Fatalf("ahead = %d, want %d", rows[0].Ahead, b.Ahead)
+			}
 			if tc.want == (Reason{}) && (rows[0].CommitID != "m1" || rows[0].UpstreamRef != "refs/remotes/origin/main" || rows[0].Behind != 2) {
 				t.Fatalf("planned state = %+v", rows[0])
 			}

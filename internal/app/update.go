@@ -239,6 +239,7 @@ type BranchUpdate struct {
 	CommitID    string
 	Upstream    string
 	UpstreamRef string
+	Ahead       int
 	Behind      int
 	Reason      Reason
 }
@@ -302,7 +303,7 @@ func PlanBranches(all, targets []domain.Repository, activity func(domain.StoreID
 			}
 			listed[b.Name] = true
 			u := BranchUpdate{Repository: r, Branch: b.Name, CommitID: b.CommitID, Upstream: b.Upstream,
-				UpstreamRef: b.UpstreamRef, Behind: b.Behind}
+				UpstreamRef: b.UpstreamRef, Ahead: b.Ahead, Behind: b.Behind}
 			switch {
 			case !strings.HasPrefix(b.UpstreamRef, "refs/remotes/"):
 				u.Reason = Reason{"local upstream", "upstream " + b.Upstream +

@@ -2235,3 +2235,153 @@ func TestCleanupPreviewDropsTheDetailInAShortTerminal(t *testing.T) {
 		t.Fatalf("the list must keep at least three rows, got %d:\n%s", listed, v)
 	}
 }
+
+// updatable returns an inspected repository on main that is 2 commits
+// behind origin/main.
+func updatable(name string) domain.Repository {
+	fetched := time.Now().Add(-2 * time.Hour)
+	return domain.Repository{
+		ID: domain.RepositoryID("/r/" + name), StoreID: domain.StoreID("/r/" + name + "/.git"), Name: name,
+		Availability: domain.Available, Inspected: domain.InspectionInfo{FinishedAt: time.Now(), Generation: 1},
+		Inspection: domain.Inspection{
+			Head:      domain.KnownValue(domain.HeadState{Branch: "main", CommitID: "abc1234"}),
+			Operation: domain.KnownValue(domain.NoOperation),
+			Worktree:  domain.KnownValue(domain.WorktreeState{UntrackedChecked: true}),
+			Upstream:  domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main", CommitID: "up1", Behind: 2}),
+		},
+		LastFetch: domain.KnownValue(&fetched),
+	}
+}
+
+// keptBranch returns a pinned branch of r that the update keeps.
+func keptBranch(r domain.Repository, name string, ahead, behind int, label, text string) app.BranchUpdate {
+	return app.BranchUpdate{Repository: r, Branch: name, Upstream: "origin/" + name, Ahead: ahead, Behind: behind,
+		Reason: app.Reason{Label: label, Text: text}}
+}
+
+// previewLines opens the update confirmation for repos and branches and
+// returns its body at the content width iw with selected as the selected
+// row.
+func previewLines(m *Model, iw, selected int, branches []app.BranchUpdate, repos ...domain.Repository) []string {
+	ok, skip := app.PlanUpdate(repos, func(domain.StoreID) string { return "" })
+	m.preview = &updatePreview{ok: ok, skip: skip, branches: branches}
+	m.mode, m.overlayIdx = modeUpdatePreview, selected
+	_, lines := m.viewUpdatePreview(iw, 40)
+	for i, l := range lines {
+		lines[i] = ansi.Strip(l)
+	}
+	return lines
+}
+
+func linesWith(lines []string, s string) []string {
+	var out []string
+	for _, l := range lines {
+		if strings.Contains(l, s) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+const divergedText = "diverged from origin/main: 2 local and 5 incoming commits; merge or rebase manually"
+
+func divergedRepo() domain.Repository {
+	r := updatable("billing")
+	r.Upstream.Value.Ahead, r.Upstream.Value.Behind = 2, 5
+	return r
+}
+
+func TestUpdatePreviewRowShowsCountsAndLabel(t *testing.T) {
+	m := newModel(t)
+	lines := previewLines(m, 96, 1, nil, updatable("api"), divergedRepo())
+	row := linesWith(lines, "blocked  billing")
+	if len(row) != 1 || !strings.Contains(row[0], m.icons.ahead+"2 "+m.icons.behind+"5") ||
+		!strings.HasSuffix(strings.TrimRight(row[0], " "), " diverged") {
+		t.Fatalf("row = %q", row)
+	}
+}
+
+func TestUpdatePreviewShowsTheReasonOfTheSelectedRow(t *testing.T) {
+	m := newModel(t)
+	r := updatable("api")
+	r.Upstream.Value.Behind = 0
+	kept := keptBranch(r, "develop", 0, 2, "rebasing", "rebase in progress; finish or abort it first")
+	lines := previewLines(m, 96, 0, []app.BranchUpdate{kept}, divergedRepo(), r)
+	if got := linesWith(lines, "Blocked:"); len(got) != 1 || !strings.Contains(got[0], "Blocked: diverged from origin/main: 2 local") {
+		t.Fatalf("blocked row:\n%s", strings.Join(lines, "\n"))
+	}
+	lines = previewLines(m, 96, 2, []app.BranchUpdate{kept}, divergedRepo(), r)
+	if got := linesWith(lines, "Kept:"); len(got) != 1 || !strings.Contains(got[0], "Kept:    rebase in progress; finish or abort it first") {
+		t.Fatalf("kept branch:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+func TestUpdatePreviewWrapsALongReasonToTwoLines(t *testing.T) {
+	m := newModel(t)
+	r := updatable("api")
+	r.Inspected.Err = errors.New("inspection failed: " + strings.Repeat("very long message ", 20))
+	lines := previewLines(m, 60, 0, nil, r)
+	i := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "Blocked:") })
+	if i < 0 || i+1 >= len(lines) || !strings.HasPrefix(lines[i+1], strings.Repeat(" ", 9)) || lines[i+1][9] == ' ' ||
+		!strings.HasSuffix(lines[i+1], "…") ||
+		(i+2 < len(lines) && strings.TrimSpace(lines[i+2]) != "") {
+		t.Fatalf("the reason must take two lines and end with …:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+func TestUpdatePreviewKeepsItsHeightWhileTheSelectionMoves(t *testing.T) {
+	m := newModel(t)
+	m.app.Config.UI.IncomingCommits = 0
+	current := updatable("current")
+	current.Upstream.Value.Behind = 0
+	n := -1
+	for sel := range 3 {
+		lines := previewLines(m, 96, sel, nil, updatable("api"), divergedRepo(), current)
+		if n >= 0 && len(lines) != n {
+			t.Fatalf("row %d: %d lines, want %d:\n%s", sel, len(lines), n, strings.Join(lines, "\n"))
+		}
+		n = len(lines)
+	}
+}
+
+func TestUpdatePreviewFitsNarrowTerminals(t *testing.T) {
+	m := newModel(t)
+	r := updatable("a-repository-with-a-long-name")
+	r.Head.Value.Branch = "feature/long-branch-name"
+	branches := []app.BranchUpdate{
+		keptBranch(r, "release/2026.11-hotfix-for-the-provider", 1, 2, "diverged", "diverged"),
+		keptBranch(r, "main", 0, 3, "local upstream", "upstream mirror is not a remote-tracking branch"),
+	}
+	lines := previewLines(m, 72, 0, branches, r, divergedRepo())
+	for _, l := range lines {
+		if w := ansi.StringWidth(l); w > 72 {
+			t.Errorf("line is %d wide: %q", w, l)
+		}
+	}
+	for _, want := range [][]string{{"release/", m.icons.ahead + "1 " + m.icons.behind + "2", "diverged"},
+		{"main ", m.icons.behind + "3", "local upstream"}, {"billing", m.icons.ahead + "2 " + m.icons.behind + "5", "diverged"}} {
+		row := linesWith(lines, want[0])
+		if len(row) != 1 || !strings.Contains(row[0], want[1]+" ") || !strings.HasSuffix(row[0], " "+want[2]) {
+			t.Errorf("no row %q with %q and %q:\n%s", want[0], want[1], want[2], strings.Join(lines, "\n"))
+		}
+	}
+}
+
+func TestUpdatePreviewWithoutBlockedRowsReservesNoReason(t *testing.T) {
+	m := newModel(t)
+	m.app.Config.UI.IncomingCommits = 0
+	lines := previewLines(m, 96, 0, nil, updatable("api"))
+	if last := lines[len(lines)-1]; !strings.Contains(last, "api") {
+		t.Fatalf("the list must end the dialog:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+func TestUpdatePreviewShowsIncomingCommitsBelowTheReason(t *testing.T) {
+	m := newModel(t)
+	lines := previewLines(m, 96, 0, nil, divergedRepo())
+	reason := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "Blocked:") })
+	incoming := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "Incoming to billing") })
+	if reason < 0 || incoming < reason {
+		t.Fatalf("reason at %d, incoming commits at %d:\n%s", reason, incoming, strings.Join(lines, "\n"))
+	}
+}

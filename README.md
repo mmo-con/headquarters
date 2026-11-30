@@ -73,7 +73,9 @@ shortcuts.
 - Safe update after one confirmation that lists the incoming commits of each
   repository: the dashboard fetches first, then fast-forwards only branches
   that can be updated safely, without merge commits, rebases, or stashes, and
-  lists every skipped repository with the reason. The operations view then
+  lists every skipped repository with a short reason such as `diverged`;
+  below the list, the selected row shows the full reason with counts, refs,
+  and remedy. The operations view then
   serves as a worklist: open blocked repositories in the Git client, see
   which blockers are resolved, and continue. Pinned branches such as `main`
   are fast-forwarded too while another branch is checked out, also with

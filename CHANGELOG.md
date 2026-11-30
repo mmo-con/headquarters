@@ -29,8 +29,10 @@ not listed.
 - The safe update names its reasons precisely: the kinds of local changes
   with their counts, the local and incoming commits of a diverged branch,
   the upstream, the error of a failed inspection, and what keeps a
-  repository busy. The operations view shows a short label such as
-  `diverged` or `local changes` for a skipped row.
+  repository busy. The update confirmation shows a short label such as
+  `diverged` or `local changes` in the row, the local and incoming commits
+  in their own column (`↑2 ↓5`), and the full reason of the selected row
+  below the list; the operations view shows the label for a skipped row.
 
 ### Fixed
 
