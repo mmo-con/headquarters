@@ -425,8 +425,8 @@ func TestIncomingCommitsWithRealRepositories(t *testing.T) {
 	keys(m, "U")
 	drainIncoming(t, m)
 	v := ansi.Strip(m.View())
-	if !strings.Contains(v, m.icons.behind+"5 · fetched") || !strings.Contains(v, m.icons.behind+"5 · diverged from upstream") ||
-		!strings.Contains(v, m.icons.behind+"? · state is unknown") {
+	if !strings.Contains(v, m.icons.behind+"5 · fetched") || !strings.Contains(v, m.icons.behind+"5 · diverged from origin/main") ||
+		!strings.Contains(v, m.icons.behind+"? · state is not fully known") {
 		t.Fatalf("the confirmation must show the incoming count per repository and an unknown state as unknown:\n%s", v)
 	}
 	if !strings.Contains(v, "upstream 5") || !strings.Contains(v, "… and 2 more") {

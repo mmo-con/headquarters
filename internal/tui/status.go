@@ -414,13 +414,13 @@ func (m *Model) followUp(row app.BatchRow) (text string, resolved bool) {
 	if r == nil || !r.Inspected.FinishedAt.After(row.Result.FinishedAt) {
 		return "", false
 	}
-	switch v := app.Eligibility(*r, m.ops.StoreBusy(r.StoreID)); {
+	switch v := app.Eligibility(*r, m.ops.StoreActivity(r.StoreID)); {
 	case v.Eligible():
 		return "now eligible", true
 	case v.UpToDate():
 		return "now up to date", true
 	case !row.RevisitedAt.IsZero() && r.Inspected.FinishedAt.After(row.RevisitedAt):
-		return "still blocked: " + v.String(), false
+		return "still blocked: " + v.Text(), false
 	}
 	return "", false
 }

@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mmo-con/headquarters/internal/config"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -31,49 +32,101 @@ func behindRepo() domain.Repository {
 }
 
 func TestEligibility(t *testing.T) {
+	const stash = "; commit or stash them first"
 	tests := []struct {
-		name   string
-		mutate func(r *domain.Repository)
-		busy   bool
-		want   string
+		name     string
+		mutate   func(r *domain.Repository)
+		activity string
+		label    string
+		text     string
 	}{
-		{"eligible with untracked files", func(*domain.Repository) {}, false, ""},
-		{"unavailable", func(r *domain.Repository) { r.Availability = domain.Missing }, false, "repository is missing"},
-		{"unknown", func(r *domain.Repository) { r.Upstream = domain.Known[domain.UpstreamState]{} }, false, "state is unknown"},
-		{"inspection error", func(r *domain.Repository) { r.Inspected.Err = errors.New("x") }, false, "state is unknown"},
-		{"rebase", func(r *domain.Repository) { r.Operation.Value = domain.Rebasing }, false, "rebasing in progress"},
-		{"dirty", func(r *domain.Repository) { r.Worktree.Value.Modified = 1 }, false, "worktree contains local changes"},
-		{"staged", func(r *domain.Repository) { r.Worktree.Value.Staged = 1 }, false, "worktree contains local changes"},
-		{"submodules behind", func(r *domain.Repository) { r.Worktree.Value.Modified, r.Worktree.Value.SubmoduleCommits = 2, 2 }, false,
-			"submodules not updated; run git submodule update"},
-		{"submodule and file", func(r *domain.Repository) { r.Worktree.Value.Modified, r.Worktree.Value.SubmoduleCommits = 2, 1 }, false,
-			"worktree contains local changes"},
+		{"eligible with untracked files", func(*domain.Repository) {}, "", "", ""},
+		{"unavailable", func(r *domain.Repository) { r.Availability = domain.Missing }, "",
+			"unavailable", "repository is unavailable: missing"},
+		{"unavailable with an entry error", func(r *domain.Repository) {
+			r.Availability, r.EntryError = domain.ValidationFailed, errors.New("git rev-parse failed")
+		}, "", "unavailable", "repository is unavailable: validation failed: git rev-parse failed"},
+		{"unknown", func(r *domain.Repository) { r.Upstream = domain.Known[domain.UpstreamState]{} }, "",
+			"state unknown", "state is not fully known; press r to inspect again"},
+		{"inspection error", func(r *domain.Repository) { r.Inspected.Err = errors.New("inspection failed: index corrupt") }, "",
+			"state unknown", "state is unknown: inspection failed: index corrupt"},
+		{"rebase", func(r *domain.Repository) { r.Operation.Value = domain.Rebasing }, "",
+			"rebasing", "rebase in progress; finish or abort it first"},
+		{"cherry-pick", func(r *domain.Repository) { r.Operation.Value = domain.CherryPicking }, "",
+			"cherry-picking", "cherry-picking in progress; finish or abort it first"},
+		{"dirty", func(r *domain.Repository) { r.Worktree.Value.Modified = 1 }, "",
+			"local changes", "local changes to tracked files: 1 modified" + stash},
+		{"staged", func(r *domain.Repository) { r.Worktree.Value.Staged = 1 }, "",
+			"local changes", "local changes to tracked files: 1 staged" + stash},
+		{"every kind of change", func(r *domain.Repository) {
+			r.Worktree.Value = domain.WorktreeState{Staged: 3, Modified: 1, Deleted: 1, Renamed: 1, Conflicts: 2}
+		}, "", "local changes", "local changes to tracked files: 3 staged, 1 modified, 1 deleted, 1 renamed, 2 conflicted" + stash},
+		{"submodule behind", func(r *domain.Repository) { r.Worktree.Value.Modified, r.Worktree.Value.SubmoduleCommits = 1, 1 }, "",
+			"submodules", "1 submodule is not at the commit that HEAD records; run git submodule update"},
+		{"submodules behind", func(r *domain.Repository) { r.Worktree.Value.Modified, r.Worktree.Value.SubmoduleCommits = 2, 2 }, "",
+			"submodules", "2 submodules are not at the commits that HEAD records; run git submodule update"},
+		{"submodule and file", func(r *domain.Repository) { r.Worktree.Value.Modified, r.Worktree.Value.SubmoduleCommits = 2, 1 }, "",
+			"local changes", "local changes to tracked files: 2 modified" + stash},
 		{"submodule and staged file", func(r *domain.Repository) {
 			r.Worktree.Value.Modified, r.Worktree.Value.SubmoduleCommits, r.Worktree.Value.Staged = 1, 1, 1
-		}, false, "worktree contains local changes"},
-		{"detached", func(r *domain.Repository) { r.Head.Value.Detached = true }, false, "detached HEAD"},
-		{"unborn", func(r *domain.Repository) { r.Head.Value.Unborn = true }, false, "branch has no commits"},
-		{"no upstream", func(r *domain.Repository) { r.Upstream.Value.Configured = false }, false, "no upstream"},
-		{"gone", func(r *domain.Repository) { r.Upstream.Value.Gone = true }, false, "upstream gone"},
-		{"diverged", func(r *domain.Repository) { r.Upstream.Value.Ahead = 1 }, false, "diverged from upstream"},
-		{"ahead", func(r *domain.Repository) { r.Upstream.Value = domain.UpstreamState{Configured: true, Ahead: 1} }, false, "ahead of upstream"},
-		{"up to date", func(r *domain.Repository) { r.Upstream.Value.Behind = 0 }, false, "already up to date"},
-		{"upstream commit unknown", func(r *domain.Repository) { r.Upstream.Value.CommitID = "" }, false, "upstream commit is unknown"},
-		{"busy", func(*domain.Repository) {}, true, "another operation or Git client session is active"},
+		}, "", "local changes", "local changes to tracked files: 1 staged, 1 modified" + stash},
+		{"detached", func(r *domain.Repository) { r.Head.Value.Detached, r.Head.Value.CommitID = true, "0123456789abcdef" }, "",
+			"detached HEAD", "HEAD is detached at 0123456; switch to a branch to update it"},
+		{"unborn", func(r *domain.Repository) { r.Head.Value.Unborn = true }, "",
+			"no commits", "branch main has no commits yet"},
+		{"no upstream", func(r *domain.Repository) { r.Upstream.Value.Configured = false }, "",
+			"no upstream", "branch main has no upstream; set one with git branch --set-upstream-to"},
+		{"gone", func(r *domain.Repository) { r.Upstream.Value.Gone = true }, "",
+			"upstream gone", "upstream origin/main no longer exists as of the last fetch"},
+		{"diverged", func(r *domain.Repository) { r.Upstream.Value.Ahead = 1 }, "",
+			"diverged", "diverged from origin/main: 1 local and 2 incoming commits; merge or rebase manually"},
+		{"ahead", func(r *domain.Repository) { r.Upstream.Value.Ahead, r.Upstream.Value.Behind = 1, 0 }, "",
+			"ahead", "ahead of origin/main by 1 commit; nothing to fast-forward"},
+		{"ahead by several commits", func(r *domain.Repository) { r.Upstream.Value.Ahead, r.Upstream.Value.Behind = 3, 0 }, "",
+			"ahead", "ahead of origin/main by 3 commits; nothing to fast-forward"},
+		{"up to date", func(r *domain.Repository) { r.Upstream.Value.Behind = 0 }, "",
+			"up to date", "already up to date"},
+		{"upstream commit unknown", func(r *domain.Repository) { r.Upstream.Value.CommitID = "" }, "",
+			"upstream unknown", "the commit of origin/main is unknown; fetch again"},
+		{"fetch running", func(*domain.Repository) {}, "fetch",
+			"store busy", "a fetch is active for this repository; press u again when it is done"},
+		{"update running", func(*domain.Repository) {}, "update",
+			"store busy", "an update is active for this repository; press u again when it is done"},
+		{"interactive session", func(*domain.Repository) {}, "an interactive session",
+			"store busy", "an interactive session is active for this repository; press u again when it is done"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			r := behindRepo()
 			tc.mutate(&r)
-			v := Eligibility(r, tc.busy)
-			if got := v.String(); got != tc.want {
-				t.Fatalf("got %q, want %q", got, tc.want)
+			v := Eligibility(r, tc.activity)
+			if v.Label() != tc.label || v.Text() != tc.text {
+				t.Fatalf("got %q / %q, want %q / %q", v.Label(), v.Text(), tc.label, tc.text)
 			}
-			if v.Eligible() != (tc.want == "") || v.UpToDate() != (tc.name == "up to date") {
+			checkLabel(t, v.Label())
+			if v.Eligible() != (tc.label == "") || v.UpToDate() != (tc.name == "up to date") {
 				t.Fatalf("eligible=%v upToDate=%v", v.Eligible(), v.UpToDate())
 			}
 		})
 	}
+}
+
+// checkLabel fails if label is longer than the rows of the update leave
+// room for.
+func checkLabel(t *testing.T, label string) {
+	t.Helper()
+	if n := utf8.RuneCountInString(label); n > MaxLabelWidth {
+		t.Errorf("label %q has %d characters, at most %d fit", label, n, MaxLabelWidth)
+	}
+}
+
+// skipLabel returns the label of a skipped job, or "" without one.
+func skipLabel(err error) string {
+	var skip *jobs.SkipError
+	if !errors.As(err, &skip) {
+		return ""
+	}
+	return skip.Label
 }
 
 // fakeGit is called concurrently by scheduler workers.
@@ -176,7 +229,8 @@ func TestUpdateJobRechecksBeforeMerge(t *testing.T) {
 		Worktree: domain.KnownValue(domain.WorktreeState{Modified: 1}),
 	}}
 	ev := runJobs(t, UpdateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
-	if ev[0].Result.Status != domain.StatusSkipped || f.merged != 0 {
+	if ev[0].Result.Status != domain.StatusSkipped || f.merged != 0 || skipLabel(ev[0].Result.Error) != "local changes" ||
+		ev[0].Result.Error.Error() != "update skipped: local changes to tracked files: 1 modified; commit or stash them first" {
 		t.Fatalf("changed repository must be skipped: %+v merged=%d", ev[0].Result, f.merged)
 	}
 
@@ -205,7 +259,7 @@ func TestUpdateJobSkipsStateChangedSincePlanning(t *testing.T) {
 			f := &fakeGit{inspection: domain.Inspection{Head: r.Head, Operation: r.Operation, Upstream: r.Upstream, Worktree: r.Worktree}}
 			tc.mutate(&f.inspection)
 			ev := runJobs(t, UpdateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
-			if ev[0].Result.Status != domain.StatusSkipped || f.merged != 0 ||
+			if ev[0].Result.Status != domain.StatusSkipped || f.merged != 0 || skipLabel(ev[0].Result.Error) != tc.want ||
 				!strings.Contains(ev[0].Result.Error.Error(), tc.want+" since the update was planned") {
 				t.Fatalf("%+v merged=%d", ev[0].Result, f.merged)
 			}
@@ -520,35 +574,36 @@ func behindMain() domain.BranchState {
 		UpstreamRef: "refs/remotes/origin/main", Behind: 2, Pinned: true}
 }
 
-func branchReasons(rows []BranchUpdate) map[string]string {
-	got := map[string]string{}
+func branchReasons(rows []BranchUpdate) map[string]Reason {
+	got := map[string]Reason{}
 	for _, b := range rows {
 		got[b.Branch] = b.Reason
 	}
 	return got
 }
 
-func notBusy(domain.StoreID) bool { return false }
+func notBusy(domain.StoreID) string { return "" }
 
 func TestPlanBranches(t *testing.T) {
 	tests := []struct {
 		name   string
 		mutate func(b *domain.BranchState)
-		want   string
+		want   Reason
 		listed bool
 	}{
-		{"behind", func(*domain.BranchState) {}, "", true},
+		{"behind", func(*domain.BranchState) {}, Reason{}, true},
 		{"local upstream", func(b *domain.BranchState) { b.Upstream, b.UpstreamRef = "develop", "refs/heads/develop" },
-			"upstream develop is not a remote-tracking branch", true},
-		{"diverged", func(b *domain.BranchState) { b.Ahead = 1 }, "diverged from origin/main", true},
+			Reason{"local upstream", "upstream develop is not a remote-tracking branch; only branches that track a remote branch are updated"}, true},
+		{"diverged", func(b *domain.BranchState) { b.Ahead = 1 },
+			Reason{"diverged", "diverged from origin/main: 1 local and 2 incoming commits; merge or rebase manually"}, true},
 		// A branch that misses nothing of its upstream is not listed, so
 		// that it does not come back with every update.
-		{"no upstream", func(b *domain.BranchState) { *b = domain.BranchState{Name: "main", CommitID: "m1", Pinned: true} }, "", false},
-		{"gone", func(b *domain.BranchState) { b.Gone, b.Behind = true, 0 }, "", false},
-		{"ahead", func(b *domain.BranchState) { b.Ahead, b.Behind = 1, 0 }, "", false},
-		{"up to date", func(b *domain.BranchState) { b.Behind = 0 }, "", false},
-		{"missing", func(b *domain.BranchState) { *b = domain.BranchState{Name: "main", Pinned: true, Missing: true} }, "", false},
-		{"not pinned", func(b *domain.BranchState) { b.Name, b.Pinned = "old", false }, "", false},
+		{"no upstream", func(b *domain.BranchState) { *b = domain.BranchState{Name: "main", CommitID: "m1", Pinned: true} }, Reason{}, false},
+		{"gone", func(b *domain.BranchState) { b.Gone, b.Behind = true, 0 }, Reason{}, false},
+		{"ahead", func(b *domain.BranchState) { b.Ahead, b.Behind = 1, 0 }, Reason{}, false},
+		{"up to date", func(b *domain.BranchState) { b.Behind = 0 }, Reason{}, false},
+		{"missing", func(b *domain.BranchState) { *b = domain.BranchState{Name: "main", Pinned: true, Missing: true} }, Reason{}, false},
+		{"not pinned", func(b *domain.BranchState) { b.Name, b.Pinned = "old", false }, Reason{}, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -565,7 +620,8 @@ func TestPlanBranches(t *testing.T) {
 			if len(rows) != 1 || rows[0].Branch != b.Name || rows[0].Reason != tc.want || rows[0].Repository.ID != r.ID {
 				t.Fatalf("rows = %+v", rows)
 			}
-			if tc.want == "" && (rows[0].CommitID != "m1" || rows[0].UpstreamRef != "refs/remotes/origin/main" || rows[0].Behind != 2) {
+			checkLabel(t, rows[0].Reason.Label)
+			if tc.want == (Reason{}) && (rows[0].CommitID != "m1" || rows[0].UpstreamRef != "refs/remotes/origin/main" || rows[0].Behind != 2) {
 				t.Fatalf("planned state = %+v", rows[0])
 			}
 		})
@@ -582,7 +638,7 @@ func TestPlanBranchesReadsEachStoreOnce(t *testing.T) {
 	linked.ID, linked.BranchPolicy.Pinned = "linked", []string{"release"}
 	rows := PlanBranches([]domain.Repository{a, linked}, []domain.Repository{linked, a}, notBusy)
 	got := branchReasons(rows)
-	if len(rows) != 2 || got["main"] != "" || got["release"] != "" || rows[0].Repository.ID != "linked" {
+	if len(rows) != 2 || got["main"] != (Reason{}) || got["release"] != (Reason{}) || rows[0].Repository.ID != "linked" {
 		t.Fatalf("rows = %+v", rows)
 	}
 }
@@ -590,13 +646,15 @@ func TestPlanBranchesReadsEachStoreOnce(t *testing.T) {
 func TestPlanBranchesKeepsBranchesOfUnusableStores(t *testing.T) {
 	rebasing := pinnedRepo(behindMain())
 	rebasing.Operation.Value = domain.Rebasing
-	if got := branchReasons(PlanBranches([]domain.Repository{rebasing}, []domain.Repository{rebasing}, notBusy)); got["main"] != "rebase in progress; finish it first" {
-		t.Fatalf("rebasing = %q", got["main"])
+	if got := branchReasons(PlanBranches([]domain.Repository{rebasing}, []domain.Repository{rebasing}, notBusy)); got["main"] !=
+		(Reason{"rebasing", "rebase in progress; finish or abort it first"}) {
+		t.Fatalf("rebasing = %+v", got["main"])
 	}
 	r := pinnedRepo(behindMain())
-	busy := func(domain.StoreID) bool { return true }
-	if got := branchReasons(PlanBranches([]domain.Repository{r}, []domain.Repository{r}, busy)); got["main"] != "another operation or Git client session is active" {
-		t.Fatalf("busy = %q", got["main"])
+	busy := func(domain.StoreID) string { return "fetch" }
+	if got := branchReasons(PlanBranches([]domain.Repository{r}, []domain.Repository{r}, busy)); got["main"] !=
+		(Reason{"store busy", "a fetch is active for this repository; press u again when it is done"}) {
+		t.Fatalf("busy = %+v", got["main"])
 	}
 	missing := pinnedRepo(behindMain())
 	missing.Availability = domain.Missing
@@ -674,31 +732,32 @@ func TestBranchUpdateSkipsBranchChangedSincePlanning(t *testing.T) {
 		name   string
 		change func(t *testing.T, clone string)
 		want   string
+		label  string
 	}{
 		{"checked out in a linked worktree", func(t *testing.T, clone string) {
 			tu.Git(t, clone, "worktree", "add", "-q", filepath.Join(filepath.Dir(clone), "wt"), "main")
-		}, "checked out in "},
+		}, "checked out in ", "checked out"},
 		{"rebase in progress", func(t *testing.T, clone string) {
 			tu.Git(t, clone, "stash", "-q")
 			tu.Commit(t, clone, "f", "f\n", "feature work")
 			if out, err := tu.TryGit(clone, "rebase", "-x", "false", "HEAD~1"); err == nil {
 				t.Fatalf("the rebase must stop: %s", out)
 			}
-		}, "rebase in progress; finish it first"},
+		}, "rebase in progress; finish or abort it first", "rebasing"},
 		{"moved", func(t *testing.T, clone string) {
 			tu.Git(t, clone, "commit", "-q", "--allow-empty", "-m", "x")
 			tu.Git(t, clone, "branch", "-f", "main", "HEAD")
-		}, "branch moved since the update was planned"},
+		}, "branch moved since the update was planned", "branch moved"},
 		{"ahead meanwhile", func(t *testing.T, clone string) {
 			wt := filepath.Join(filepath.Dir(clone), "wt")
 			tu.Git(t, clone, "worktree", "add", "-q", wt, "main")
 			tu.Commit(t, wt, "m", "m\n", "local main work")
 			tu.Git(t, clone, "worktree", "remove", wt)
-		}, "branch moved since the update was planned"},
+		}, "branch moved since the update was planned", "branch moved"},
 		{"upstream changed", func(t *testing.T, clone string) {
 			tu.Git(t, clone, "branch", "--set-upstream-to=feature", "main")
-		}, "upstream changed since the update was planned"},
-		{"deleted", func(t *testing.T, clone string) { tu.Git(t, clone, "branch", "-D", "main") }, "branch no longer exists"},
+		}, "upstream changed since the update was planned", "upstream changed"},
+		{"deleted", func(t *testing.T, clone string) { tu.Git(t, clone, "branch", "-D", "main") }, "branch no longer exists", "branch deleted"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -707,9 +766,11 @@ func TestBranchUpdateSkipsBranchChangedSincePlanning(t *testing.T) {
 			tc.change(t, clone)
 			before, _ := tu.TryGit(clone, "rev-parse", "--verify", "-q", "refs/heads/main")
 			res := runBranchUpdate(t, c, r, b)
-			if res.Status != domain.StatusSkipped || res.Error == nil || !strings.Contains(res.Error.Error(), tc.want) {
-				t.Fatalf("result = %v %v", res.Status, res.Error)
+			if res.Status != domain.StatusSkipped || res.Error == nil || !strings.Contains(res.Error.Error(), tc.want) ||
+				skipLabel(res.Error) != tc.label {
+				t.Fatalf("result = %v %v (label %q)", res.Status, res.Error, skipLabel(res.Error))
 			}
+			checkLabel(t, tc.label)
 			if after, _ := tu.TryGit(clone, "rev-parse", "--verify", "-q", "refs/heads/main"); after != before {
 				t.Fatal("main must not move")
 			}
@@ -725,7 +786,8 @@ func TestBranchUpdateSkipsDivergedBranch(t *testing.T) {
 	clone := r.Location.WorktreeRoot
 	tu.Git(t, clone, "update-ref", "refs/remotes/origin/main", tu.Git(t, clone, "commit-tree", "-m", "rewritten", "HEAD^{tree}"))
 	res := runBranchUpdate(t, c, r, b)
-	if res.Status != domain.StatusSkipped || res.Error == nil || !strings.Contains(res.Error.Error(), "not a fast-forward") {
+	if res.Status != domain.StatusSkipped || res.Error == nil || !strings.Contains(res.Error.Error(), "not a fast-forward") ||
+		skipLabel(res.Error) != "not fast-forward" {
 		t.Fatalf("result = %v %v", res.Status, res.Error)
 	}
 	if got := tu.Git(t, clone, "rev-parse", "main"); got != b.CommitID {

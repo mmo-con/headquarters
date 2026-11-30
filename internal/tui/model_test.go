@@ -922,6 +922,32 @@ func TestOperationsAreGroupedByStatus(t *testing.T) {
 	}
 }
 
+// TestOperationsRowShowsTheLabel checks that a skipped row with a label
+// shows only the label, so that the row stays short.
+func TestOperationsRowShowsTheLabel(t *testing.T) {
+	m := newModel(t)
+	fetchBatch(t, m, "/r/api")
+	setRow(m, 0, domain.StatusSkipped, &jobs.SkipError{Label: "diverged",
+		Reason: "diverged from origin/main: 2 local and 5 incoming commits; merge or rebase manually"})
+	keys(m, "b")
+	row := lineWith(t, ansi.Strip(m.View()), "– api")
+	if !strings.Contains(row, "– api") || !strings.HasSuffix(strings.TrimRight(row, " │"), " diverged") {
+		t.Fatalf("row = %q", row)
+	}
+}
+
+// lineWith returns the first line of v that contains s.
+func lineWith(t *testing.T, v, s string) string {
+	t.Helper()
+	for _, l := range strings.Split(v, "\n") {
+		if strings.Contains(l, s) {
+			return l
+		}
+	}
+	t.Fatalf("no line with %q:\n%s", s, v)
+	return ""
+}
+
 func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 	t.Setenv("HOME", "/home/u")
 	m := newModel(t)
@@ -1076,7 +1102,7 @@ func TestUpdateWorklistAfterLazygit(t *testing.T) {
 	}
 	m.repo(api.ID).Availability = domain.Available
 	inspect(domain.WorktreeState{Modified: 1})
-	if fu, ok := m.followUp(b.Rows[0]); fu != "still blocked: worktree contains local changes" || ok {
+	if fu, ok := m.followUp(b.Rows[0]); fu != "still blocked: local changes to tracked files: 1 modified; commit or stash them first" || ok {
 		t.Fatalf("follow-up = %q", fu)
 	}
 	inspect(domain.WorktreeState{})
