@@ -272,18 +272,18 @@ func CleanupJobs(client git.Interface, all []domain.Repository, deletable []Clea
 				}
 				i := slices.IndexFunc(st.Branches, func(b git.CleanupBranch) bool { return b.Name == name })
 				if i < 0 {
-					return nil, &jobs.SkipError{Reason: "skipped: branch no longer exists"}
+					return nil, &jobs.SkipError{Reason: "branch no longer exists"}
 				}
 				if st.Branches[i].CommitID != commit {
-					return nil, &jobs.SkipError{Reason: "skipped: branch moved since the preview; press d to try again"}
+					return nil, &jobs.SkipError{Reason: "branch moved since the preview; press d to try again"}
 				}
 				fresh := PlanCleanup(r, st)
 				j := slices.IndexFunc(fresh, func(c CleanupCandidate) bool { return c.Branch == name })
 				switch {
 				case j < 0:
-					return nil, &jobs.SkipError{Reason: "skipped: branch is no longer merged"}
+					return nil, &jobs.SkipError{Reason: "branch is no longer merged"}
 				case !fresh[j].Deletable():
-					return nil, &jobs.SkipError{Reason: "skipped: " + fresh[j].Reason}
+					return nil, &jobs.SkipError{Reason: fresh[j].Reason}
 				}
 				if fresh[j].RefDelete {
 					return nil, client.DeleteBranchRef(ctx, r.Location, name, commit)

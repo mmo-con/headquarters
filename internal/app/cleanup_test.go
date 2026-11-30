@@ -342,8 +342,8 @@ func TestCleanupJobRechecksBeforeDeleting(t *testing.T) {
 		reason string
 	}{
 		{"deleted", cleanupState(a), nil, domain.StatusSucceeded, ""},
-		{"gone", cleanupState(), nil, domain.StatusSkipped, "no longer exists"},
-		{"moved", cleanupState(func() git.CleanupBranch { b := a; b.CommitID = "c2"; return b }()), nil, domain.StatusSkipped, "moved since the preview"},
+		{"gone", cleanupState(), nil, domain.StatusSkipped, "branch no longer exists"},
+		{"moved", cleanupState(func() git.CleanupBranch { b := a; b.CommitID = "c2"; return b }()), nil, domain.StatusSkipped, "branch moved since the preview"},
 		{"checked out meanwhile", cleanupState(func() git.CleanupBranch { b := a; b.Worktree = "/w/other"; return b }()), nil, domain.StatusSkipped, "checked out in /w/other"},
 		{"refused by Git", cleanupState(a), errors.New("not fully merged"), domain.StatusFailed, "not fully merged"},
 		{"squash-merged", cleanupState(func() git.CleanupBranch {
@@ -362,6 +362,10 @@ func TestCleanupJobRechecksBeforeDeleting(t *testing.T) {
 			ev := runJobs(t, js)[0].Result
 			if ev.Status != tc.status || (tc.reason != "" && (ev.Error == nil || !strings.Contains(ev.Error.Error(), tc.reason))) {
 				t.Fatalf("result = %v %v", ev.Status, ev.Error)
+			}
+			// The view shows the status, so a skip reason does not repeat it.
+			if tc.status == domain.StatusSkipped && !strings.HasPrefix(ev.Error.Error(), tc.reason) {
+				t.Fatalf("reason = %q, want it to start with %q", ev.Error, tc.reason)
 			}
 			want := "a"
 			if tc.name == "squash-merged" {
