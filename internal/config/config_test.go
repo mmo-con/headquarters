@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -74,6 +75,7 @@ func TestRejectsInvalidConfiguration(t *testing.T) {
 		"bad depth":           "version = 1\n[[discovery]]\nroot = \"/r\"\nmax_depth = 0\n",
 		"bad icons":           "version = 1\n[ui]\nicons = \"emoji\"\n",
 		"bad view":            "version = 1\n[ui]\nview = \"grid\"\n",
+		"empty family":        "version = 1\n[ui]\nexpanded_families = [\"Work\", \"\"]\n",
 		"no detail commits":   "version = 1\n[ui]\ndetail_commits = 0\n",
 		"many detail commits": "version = 1\n[ui]\ndetail_commits = 21\n",
 		"negative incoming":   "version = 1\n[ui]\nincoming_commits = -1\n",
@@ -214,6 +216,17 @@ func TestLocate(t *testing.T) {
 	}
 	if p, _ := Locate("/flag.toml", env(e)); p != "/flag.toml" {
 		t.Errorf("flag: %s", p)
+	}
+}
+
+func TestExpandedFamilies(t *testing.T) {
+	cfg, err := Parse([]byte("version = 1\n"), "/x", env(nil))
+	if err != nil || len(cfg.UI.ExpandedFamilies) != 0 {
+		t.Fatalf("default expanded families = %q, %v; want none", cfg.UI.ExpandedFamilies, err)
+	}
+	cfg, err = Parse([]byte("version = 1\n[ui]\nexpanded_families = [\"Work\", \"Ungrouped\"]\n"), "/x", env(nil))
+	if err != nil || !slices.Equal(cfg.UI.ExpandedFamilies, []string{"Work", "Ungrouped"}) {
+		t.Fatalf("expanded families = %q, %v", cfg.UI.ExpandedFamilies, err)
 	}
 }
 

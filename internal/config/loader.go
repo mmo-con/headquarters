@@ -308,6 +308,12 @@ func (b *builder) ui(u fileUI) {
 			b.errorf("[ui].sort must be one of %s, not %q", strings.Join(SortOrders, ", "), u.Sort)
 		}
 	}
+	for _, f := range u.ExpandedFamilies {
+		if f == "" {
+			b.errorf("[ui].expanded_families must not contain an empty family name")
+		}
+	}
+	cfg.ExpandedFamilies = u.ExpandedFamilies
 	if n := u.DetailCommits; n != nil {
 		if *n < 1 || *n > MaxDetailCommits {
 			b.errorf("[ui].detail_commits must be between 1 and %d, not %d", MaxDetailCommits, *n)
