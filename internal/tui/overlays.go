@@ -481,7 +481,20 @@ func (m *Model) opReason(iw int) []string {
 	if prefix == "" {
 		return out
 	}
-	return append(out[:1], m.reasonLines(prefix, res.Error.Error(), iw, previewReasonLines-1)...)
+	return append(out[:1], m.reasonLines(prefix, opReasonText(res), iw, previewReasonLines-1)...)
+}
+
+// opReasonText is the full reason of a row. The error of a failed Git
+// process contains its stderr, which the stderr block of a failed row
+// lists, so the reason refers to it instead of repeating it.
+func opReasonText(res domain.OperationResult) string {
+	text := res.Error.Error()
+	stderr := strings.TrimSpace(res.Stderr)
+	if res.Status != domain.StatusFailed || stderr == "" || !strings.Contains(text, stderr) {
+		return text
+	}
+	text = strings.TrimRight(strings.Replace(text, stderr, "", 1), ": ")
+	return text + "; see stderr below"
 }
 
 // rowReason is the reason of a batch row: the label of a skipped job that

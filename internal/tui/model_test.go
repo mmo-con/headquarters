@@ -961,6 +961,23 @@ func TestOperationsFailedRowShowsTheFirstLineAndTheFullError(t *testing.T) {
 	}
 }
 
+// TestOperationsFailedRowRefersToItsStderr checks that the reason of a
+// failed row does not repeat the stderr listed below it.
+func TestOperationsFailedRowRefersToItsStderr(t *testing.T) {
+	m := newModel(t)
+	b := fetchBatch(t, m, "/r/api")
+	stderr := "fatal: repository 'https://example.invalid/api.git/' not found"
+	m.ops.Handle(jobs.Event{BatchID: b.ID, JobID: 0, Repositories: []domain.RepositoryID{"/r/api"},
+		Result: domain.OperationResult{RepositoryID: "/r/api", Operation: b.Op, Status: domain.StatusFailed,
+			Error: &git.CommandError{ExitCode: 128, Stderr: stderr + "\n"}, Stderr: stderr + "\n"}})
+	keys(m, "b")
+	_, lines := m.viewOperations(96, 40)
+	v := ansi.Strip(strings.Join(lines, "\n"))
+	if !strings.Contains(v, "Failed:  git exited with status 128; see stderr below") || strings.Count(v, "not found") != 1 {
+		t.Fatalf("the reason must refer to the stderr once:\n%s", v)
+	}
+}
+
 func TestOperationsKeepsItsHeightWhileTheSelectionMoves(t *testing.T) {
 	m := newModel(t)
 	fetchBatch(t, m, "/r/api", "/r/frontend", "/r/dotfiles")

@@ -54,8 +54,9 @@ The operations view applies the same rule. A skipped or failed row shows
 the label, or the first line of an error without a label, such as a failed
 fetch or a skipped branch cleanup, shortened to 32 characters. The
 selected row shows the full reason after `Skipped:` or `Failed:` below the
-list, before the stderr of a failed row; the lines are reserved while any
-row has a reason. The follow-up of a row after a Git client session names
+list, before the stderr of a failed row, which the reason refers to
+instead of repeating it (`git exited with status 128; see stderr below`);
+the lines are reserved while any row has a reason. The follow-up of a row after a Git client session names
 the label: `→ still blocked: local changes`.
 
 ## Consequences
