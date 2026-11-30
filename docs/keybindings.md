@@ -121,9 +121,29 @@ whenever any marks are set, including when all marked rows are hidden.
 
 The confirmation lists the repositories with their state before the fetch,
 including the number of incoming upstream commits as of the last fetch
-(`↓3`, or `↓?` if the upstream state is unknown). Below the list, it shows
-the incoming commits of the selected repository, up to
-`[ui].incoming_commits`. The update fetches again, so it can bring more
+(`↓3`, or `↓?` if the upstream state is unknown) and of local commits not
+in the upstream (`↑2`). A repository that is not updated shows a short
+reason from the table below. Below the list, the selected row shows the
+full reason after `Blocked:` or `Kept:`, with refs, counts, and the remedy,
+in up to two lines, followed by the incoming commits of the selected
+repository, up to `[ui].incoming_commits`. In a narrow terminal, the name
+and branch columns are shortened so that the short reason stays complete.
+
+| Row | Full reason |
+|---|---|
+| `unavailable` | the entry is missing, not a repository, or cannot be used; the full reason names its state and error |
+| `state unknown` | the inspection failed, with the error of Git, or has not finished; press `r` to inspect again |
+| `merging`, `rebasing`, `cherry-picking`, `reverting`, `bisecting` | the operation is in progress; finish or abort it |
+| `submodules` | the only change: submodules are not at the commits that HEAD records; run `git submodule update` |
+| `local changes` | tracked files are staged, modified, deleted, renamed, or conflicted, with their counts; untracked files do not block the update |
+| `detached HEAD` | no branch is checked out |
+| `no commits` | the branch has no commits yet |
+| `no upstream` | the branch has no upstream |
+| `upstream gone` | the upstream no longer exists as of the last fetch |
+| `diverged` | the branch has local and incoming commits; merge or rebase manually |
+| `ahead` | the branch has local commits and nothing to fast-forward |
+| `upstream unknown` | the commit of the upstream is unknown; fetch again |
+| `store busy` | a fetch, update, branch cleanup, or Git client session uses the repository; the full reason names it | The update fetches again, so it can bring more
 commits than listed. After confirming, the operations view shows the fetch; once it and the
 following inspection are finished, the update starts on its own with the
 fetched state. Repositories whose fetch failed are skipped with the fetch
@@ -139,9 +159,9 @@ The update also fast-forwards the pinned branches of `[branches]` that no
 worktree of the repository store has checked out, such as `main` while you
 work on a feature branch. It moves only the branch ref, so local changes in
 the worktree do not block it. The confirmation lists these branches below
-the repositories with `↓n`, or with the reason they are kept: diverged from
-the upstream, an upstream that is a local branch, a rebase or bisect in
-progress, or another operation in the store. Only branches behind their
+the repositories with `↓n`, or with the reason they are kept: `diverged`
+from the upstream, `local upstream` for an upstream that is a local
+branch, `rebasing` or `bisecting`, or `store busy`. Only branches behind their
 upstream are listed; checked-out branches are left to the update of their
 row. Each branch gets its own row in the operations view; it is skipped
 if it changed since the update was planned, and it does not change the
@@ -149,9 +169,8 @@ health of its repository.
 
 A fast-forward does not update submodules: a submodule stays at its old
 commit and the repository counts as modified. If that is its only change,
-the next update is skipped with
-`submodules not updated; run git submodule update` instead of
-`worktree contains local changes`.
+the next update is skipped with `submodules` and
+`… run git submodule update` instead of `local changes`.
 
 ## Branch cleanup confirmation
 

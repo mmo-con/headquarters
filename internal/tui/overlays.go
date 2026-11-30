@@ -488,42 +488,101 @@ func (m *Model) viewConfirmQuit(iw, rows int) (string, []string) {
 	}
 }
 
+// Columns of the update confirmation: the action, the repository, the
+// branch if pinned branches are listed, the counts, and then the label of
+// a row that is not updated or the age of the last fetch. The name and
+// branch columns narrow so that a label still fits.
+const (
+	previewActionWidth = 11
+	previewNameWidth   = 24
+	previewNarrowWidth = 16
+	previewCountsWidth = 9
+)
+
+// previewReasonLines is the height of the reason of the selected row: a
+// blank line and two lines of text.
+const previewReasonLines = 3
+
+// previewReasonIndent is the width of the "Blocked:" and "Kept:" prefix.
+const previewReasonIndent = 9
+
+// previewColumns returns the widths of the name and branch columns for the
+// content width iw; branch is 0 without a branch column.
+func previewColumns(iw int, branches bool) (name, branch int) {
+	name = previewNameWidth
+	if branches {
+		branch = previewNameWidth
+	}
+	full := previewActionWidth + name + 1 + previewCountsWidth + 1 + app.MaxLabelWidth
+	if branches {
+		full += branch + 1
+	}
+	if full > iw {
+		name = previewNarrowWidth
+		if branches {
+			branch = previewNarrowWidth
+		}
+	}
+	return name, branch
+}
+
+// counts joins the ahead and behind counts of a row; behind is the text of
+// the behind count, which may be "?" or empty.
+func (m *Model) counts(ahead int, behind string) string {
+	var parts []string
+	if ahead > 0 {
+		parts = append(parts, fmt.Sprintf("%s%d", m.icons.ahead, ahead))
+	}
+	if behind != "" {
+		parts = append(parts, behind)
+	}
+	return strings.Join(parts, " ")
+}
+
 // viewUpdatePreview confirms an update. The list shows the state before the
 // fetch; which repositories are fast-forwarded is decided after it.
 func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 	t, p := m.theme, m.preview
 	now := m.now()
+	nameW, branchW := previewColumns(iw, len(p.branches) > 0)
+	row := func(action, name, branch, counts, tail string) string {
+		text := runewidth.FillRight(action, previewActionWidth) +
+			runewidth.FillRight(runewidth.Truncate(domain.Printable(name), nameW, "…"), nameW) + " "
+		if branchW > 0 {
+			text += runewidth.FillRight(runewidth.Truncate(domain.Printable(branch), branchW, "…"), branchW) + " "
+		}
+		return strings.TrimRight(text+runewidth.FillRight(counts, previewCountsWidth)+" "+tail, " ")
+	}
 	var list []string
-	idx := 0
+	idx, blocked := 0, false
 	for _, c := range p.ok {
 		r := c.Repository
-		text := fmt.Sprintf("%s behind   %-24s %s%d · %s", m.icons.behind, ansi.Truncate(r.Name, 24, "…"),
-			m.icons.behind, r.Upstream.Value.Behind, m.fetchSeg(now, &r).text)
+		text := row(m.icons.behind+" behind", r.Name, "", fmt.Sprintf("%s%d", m.icons.behind, r.Upstream.Value.Behind),
+			m.fetchSeg(now, &r).text)
 		list = append(list, m.selectable(text, idx == m.overlayIdx, iw, t.behind))
 		idx++
 	}
 	for _, c := range p.skip {
 		r := c.Repository
-		reason := c.Verdict.Text()
-		if count := m.incomingCountText(&r); count != "" {
-			reason = count + " · " + reason
+		ahead := 0
+		if r.Upstream.Valid {
+			ahead = r.Upstream.Value.Ahead
 		}
-		text := fmt.Sprintf("– blocked  %-24s %s", ansi.Truncate(r.Name, 24, "…"), reason)
-		style := t.warn
+		text, style := row("– blocked", r.Name, "", m.counts(ahead, m.incomingCountText(&r)), c.Verdict.Label()), t.warn
 		if c.Verdict.UpToDate() {
-			text = fmt.Sprintf("%s current  %-24s %s", m.icons.upToDate, ansi.Truncate(r.Name, 24, "…"), m.fetchSeg(now, &r).text)
-			style = t.dim
+			text, style = row(m.icons.upToDate+" current", r.Name, "", "", m.fetchSeg(now, &r).text), t.dim
+		} else {
+			blocked = true
 		}
 		list = append(list, m.selectable(text, idx == m.overlayIdx, iw, style))
 		idx++
 	}
 	for _, b := range p.branches {
-		name := ansi.Truncate(domain.Printable(b.Repository.Name), 24, "…")
-		branch := runewidth.FillRight(runewidth.Truncate(domain.Printable(b.Branch), 24, "…"), 24)
-		text := fmt.Sprintf("%s behind   %-24s %s %s%d", m.icons.behind, name, branch, m.icons.behind, b.Behind)
-		style := t.behind
+		behind := fmt.Sprintf("%s%d", m.icons.behind, b.Behind)
+		text, style := row(m.icons.behind+" behind", b.Repository.Name, b.Branch, behind, ""), t.behind
 		if !b.Eligible() {
-			text, style = fmt.Sprintf("– keep     %-24s %s %s", name, branch, b.Reason.Text), t.warn
+			text, style = row("– keep", b.Repository.Name, b.Branch, m.counts(b.Ahead, behind), b.Reason.Label), t.warn
+			blocked = true
 		}
 		list = append(list, m.selectable(text, idx == m.overlayIdx, iw, style))
 		idx++
@@ -533,7 +592,7 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 		t.bold.Render(fmt.Sprintf("Fetch and update %d repositories?", n)),
 		t.dim.Render("Fetches first, then fast-forwards branches that can be updated safely."),
 		t.dim.Render("No merge commits, rebases, or stashes; local changes stay untouched."),
-		t.dim.Render("Repositories that cannot be updated are listed with the reason."),
+		t.dim.Render("Rows that are not updated show a short reason; the selected row in full."),
 	}
 	if len(p.branches) > 0 {
 		head = append(head, t.dim.Render("Pinned branches that are not checked out are fast-forwarded as well."))
@@ -542,8 +601,8 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 		head = append(head, t.warn.Render(m.hiddenMarksNotice(p.hidden)))
 	}
 	head = append(head, "", t.panelTitle.Render("State before the fetch"))
-	// While any row has incoming commits, the list leaves room for them, so
-	// its height does not change while the selection moves.
+	// While any row has incoming commits or a reason, the list leaves room
+	// for them, so its height does not change while the selection moves.
 	reserve := 0
 	if m.incomingCount() > 0 {
 		for _, c := range append(append([]app.UpdateCandidate{}, p.ok...), p.skip...) {
@@ -553,7 +612,14 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 			}
 		}
 	}
-	body := append(head, window(list, m.overlayIdx, min(len(list), max(rows-len(head)-reserve, 3)))...)
+	reasonLines := 0
+	if blocked {
+		reasonLines = previewReasonLines
+	}
+	body := append(head, window(list, m.overlayIdx, min(len(list), max(rows-len(head)-reserve-reasonLines, 3)))...)
+	if reasonLines > 0 {
+		body = append(body, m.previewReason(iw)...)
+	}
 	if c := m.previewSelected(); c != nil && reserve > 0 {
 		r := c.Repository
 		if rng, ok := app.IncomingOf(&r); ok && rng.Behind > 0 {
@@ -564,6 +630,48 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 		}
 	}
 	return "Confirm update", body
+}
+
+// previewReason describes why the selected row of the update confirmation
+// is not updated, in previewReasonLines lines; they stay blank for a row
+// that is updated or up to date.
+func (m *Model) previewReason(iw int) []string {
+	p, i := m.preview, m.overlayIdx
+	prefix, text := "", ""
+	switch c := m.previewSelected(); {
+	case c != nil && !c.Verdict.Eligible() && !c.Verdict.UpToDate():
+		prefix, text = "Blocked:", c.Verdict.Text()
+	case c == nil && i >= len(p.ok)+len(p.skip) && i < len(p.ok)+len(p.skip)+len(p.branches):
+		if b := p.branches[i-len(p.ok)-len(p.skip)]; !b.Eligible() {
+			prefix, text = "Kept:", b.Reason.Text
+		}
+	}
+	out := make([]string, previewReasonLines)
+	if text == "" {
+		return out
+	}
+	return append(out[:1], m.reasonLines(prefix, text, iw, previewReasonLines-1)...)
+}
+
+// reasonLines wraps text behind prefix into at most n lines and ends a
+// shortened text with "…".
+func (m *Model) reasonLines(prefix, text string, iw, n int) []string {
+	w := max(iw-previewReasonIndent, 8)
+	wrapped := strings.Split(ansi.Wrap(domain.Printable(text), w, ""), "\n")
+	if len(wrapped) > n {
+		wrapped = wrapped[:n]
+		wrapped[n-1] = ansi.Truncate(wrapped[n-1]+" …", w, "…")
+	}
+	out := make([]string, n)
+	indent := strings.Repeat(" ", previewReasonIndent)
+	for i, l := range wrapped {
+		lead := indent
+		if i == 0 {
+			lead = m.theme.dim.Render(runewidth.FillRight(prefix, previewReasonIndent))
+		}
+		out[i] = lead + l
+	}
+	return out
 }
 
 // incomingCountText is the number of incoming commits of r for the update

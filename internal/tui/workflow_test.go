@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -425,9 +426,11 @@ func TestIncomingCommitsWithRealRepositories(t *testing.T) {
 	keys(m, "U")
 	drainIncoming(t, m)
 	v := ansi.Strip(m.View())
-	if !strings.Contains(v, m.icons.behind+"5 · fetched") || !strings.Contains(v, m.icons.behind+"5 · diverged from origin/main") ||
-		!strings.Contains(v, m.icons.behind+"? · state is not fully known") {
-		t.Fatalf("the confirmation must show the incoming count per repository and an unknown state as unknown:\n%s", v)
+	for _, want := range [][]string{{"behind   behind", m.icons.behind + "5", "fetched"},
+		{"blocked  diverged", m.icons.behind + "5", "diverged"}, {"blocked  standalone", m.icons.behind + "?", "state unknown"}} {
+		if row := lineWith(t, v, want[0]); !strings.Contains(row, want[1]+" ") || !strings.Contains(row, " "+want[2]) {
+			t.Fatalf("the confirmation must show the incoming count per repository and an unknown state as unknown:\n%s", v)
+		}
 	}
 	if !strings.Contains(v, "upstream 5") || !strings.Contains(v, "… and 2 more") {
 		t.Fatalf("the confirmation must list the incoming commits of the selected repository:\n%s", v)
@@ -894,5 +897,50 @@ func TestUpdateFastForwardsPinnedBranchesWithRealRepositories(t *testing.T) {
 				t.Fatalf("after the update main needs no attention: %+v", m.repo(m.repos[0].ID).Branches.Value)
 			}
 		})
+	}
+}
+
+// TestUpdateReasonsWithRealRepositories checks the labels in the rows of the
+// update confirmation and the full text of the selected row, including the
+// error of a failed inspection.
+func TestUpdateReasonsWithRealRepositories(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	origin := tu.InitRepo(t, filepath.Join(base, "origin"))
+	for _, name := range []string{"corrupt", "detached", "diverged"} {
+		tu.Git(t, base, "clone", "-q", origin, name)
+	}
+	tu.Commit(t, origin, "up.txt", "up\n", "upstream work")
+	for _, name := range []string{"detached", "diverged"} {
+		tu.Git(t, filepath.Join(base, name), "fetch", "-q")
+	}
+	tu.Commit(t, filepath.Join(base, "diverged"), "local.txt", "local\n", "local work")
+	tu.Git(t, filepath.Join(base, "detached"), "switch", "-q", "--detach")
+	tu.WriteFile(t, filepath.Join(base, "corrupt", ".git", "index"), "not an index")
+
+	cfg := config.Default()
+	for _, name := range []string{"corrupt", "detached", "diverged"} {
+		cfg.Repositories = append(cfg.Repositories, config.Repository{Path: filepath.Join(base, name), Enabled: true})
+	}
+	a := app.New("", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	m := New(a, testVersion)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
+	pump(t, m)
+	keys(m, "U")
+	if m.mode != modeUpdatePreview || len(m.preview.skip) != 3 {
+		t.Fatalf("mode = %v, preview = %+v", m.mode, m.preview)
+	}
+	v := ansi.Strip(m.View())
+	for _, want := range [][]string{{"blocked  corrupt", "state unknown"}, {"blocked  detached", "detached HEAD"},
+		{"blocked  diverged", "diverged"}} {
+		if row := lineWith(t, v, want[0]); !strings.HasSuffix(strings.TrimRight(row, " │"), " "+want[1]) {
+			t.Fatalf("row %q must end with %q:\n%s", want[0], want[1], v)
+		}
+	}
+	m.overlayIdx = slices.IndexFunc(m.preview.skip, func(c app.UpdateCandidate) bool { return c.Repository.Name == "corrupt" })
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "Blocked: state is unknown: inspection failed: git exited with status 128") {
+		t.Fatalf("the selected row must show the error of the inspection:\n%s", v)
 	}
 }
