@@ -1432,6 +1432,92 @@ func TestDetailPanelMovesToTheTable(t *testing.T) {
 	}
 }
 
+// expandedModel starts the tree with the families Personal (dotfiles) and
+// Work (api, frontend) and the given [ui].expanded_families.
+func expandedModel(t *testing.T, expanded ...string) *Model {
+	t.Helper()
+	m := New(app.New("/none", expandedConfig(expanded...), git.New("git")))
+	t.Cleanup(m.app.Close)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: expandedRepos()}})
+	return m
+}
+
+func expandedConfig(expanded ...string) *config.Config {
+	cfg := config.Default()
+	cfg.UI.View, cfg.UI.ExpandedFamilies = "tree", expanded
+	return cfg
+}
+
+func expandedRepos(extra ...domain.Repository) []domain.Repository {
+	return append([]domain.Repository{repo("api", "Work", false), repo("frontend", "Work", false),
+		repo("dotfiles", "Personal", false)}, extra...)
+}
+
+// reloadExpanded activates a reloaded configuration with the given
+// [ui].expanded_families and inventory.
+func reloadExpanded(m *Model, repos []domain.Repository, expanded ...string) {
+	m.Update(inventoryMsg{loaded: &app.Loaded{Config: expandedConfig(expanded...), Git: m.app.Git},
+		result: inventory.Result{Repositories: repos}})
+}
+
+func TestConfiguredFamiliesStartExpanded(t *testing.T) {
+	if m := expandedModel(t, "Work"); names(m) != "api frontend" {
+		t.Fatalf("only the listed family must start expanded: %q", names(m))
+	}
+	if m := expandedModel(t, "work"); names(m) != "" {
+		t.Fatalf("family names must match case-sensitively: %q", names(m))
+	}
+}
+
+func TestConfiguredFamiliesCanBeCollapsed(t *testing.T) {
+	m := expandedModel(t, "Work")
+	keys(m, "G", "h")
+	if names(m) != "" {
+		t.Fatalf("h must collapse a configured family: %q", names(m))
+	}
+	m = expandedModel(t, "Work")
+	keys(m, "z")
+	if names(m) != "" {
+		t.Fatalf("z must collapse all when a configured family is expanded: %q", names(m))
+	}
+}
+
+func TestReloadWithUnchangedExpandedFamiliesKeepsExpansion(t *testing.T) {
+	m := expandedModel(t, "Work", "Tools", "Personal")
+	keys(m, "G", "h") // collapse Work
+	tools := repo("hammer", "Tools", false)
+	reloadExpanded(m, expandedRepos(tools), "Personal", "Tools", "Work") // same set, other order
+	if names(m) != "dotfiles hammer" {
+		t.Fatalf("a reload must keep the expansion chosen at runtime and expand new listed families: %q", names(m))
+	}
+}
+
+func TestReloadWithChangedExpandedFamiliesResetsExpansion(t *testing.T) {
+	m := expandedModel(t, "Work")
+	keys(m, "G", "h", "g", "l") // collapse Work, expand Personal
+	reloadExpanded(m, expandedRepos(), "Work")
+	if names(m) != "dotfiles" {
+		t.Fatalf("an unchanged setting must keep the runtime expansion: %q", names(m))
+	}
+	reloadExpanded(m, expandedRepos(), "Work", "Tools")
+	if names(m) != "api frontend" {
+		t.Fatalf("a changed setting must reset the expansion to the configuration: %q", names(m))
+	}
+}
+
+func TestClearingFilterRestoresConfiguredExpansion(t *testing.T) {
+	m := expandedModel(t, "Work")
+	keys(m, "/", "o", "enter")
+	if names(m) != "dotfiles frontend" {
+		t.Fatalf("the filter must open all families with matches: %q", names(m))
+	}
+	keys(m, "esc")
+	if names(m) != "api frontend" {
+		t.Fatalf("clearing the filter must restore the configured expansion: %q", names(m))
+	}
+}
+
 func TestUnknownExpandedFamilyIsAWarning(t *testing.T) {
 	cfg := config.Default()
 	cfg.UI.ExpandedFamilies = []string{"Work", "Wrok"}
