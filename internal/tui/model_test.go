@@ -1432,6 +1432,20 @@ func TestDetailPanelMovesToTheTable(t *testing.T) {
 	}
 }
 
+func TestUnknownExpandedFamilyIsAWarning(t *testing.T) {
+	cfg := config.Default()
+	cfg.UI.ExpandedFamilies = []string{"Work", "Wrok"}
+	a := app.New("/none", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	m := New(a)
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{repo("api", "Work", false)},
+		Warnings: []string{"missing root"}}})
+	want := []string{"missing root", `[ui].expanded_families: no family "Wrok"`}
+	if !slices.Equal(m.warnings, want) {
+		t.Fatalf("warnings = %q, want %q", m.warnings, want)
+	}
+}
+
 func TestConfiguredViewAndTreeMarkers(t *testing.T) {
 	cfg := config.Default()
 	cfg.UI.View, cfg.UI.Icons = "tree", "ascii"

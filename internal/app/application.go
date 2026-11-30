@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"sync/atomic"
@@ -126,3 +127,25 @@ func (a *Application) InteractiveFetchCommand(r domain.Repository) *exec.Cmd {
 
 // Close cancels all running work.
 func (a *Application) Close() { a.Scheduler.CancelAll() }
+
+// ExpandedFamilyWarnings reports the families of [ui].expanded_families
+// that no repository of repos belongs to. A scan replaces the configured
+// families on purpose, so it reports nothing then. The status command does
+// not call it because it has no tree.
+func (a *Application) ExpandedFamilyWarnings(repos []domain.Repository) []string {
+	if a.ScanRoot != "" {
+		return nil
+	}
+	present := make(map[domain.FamilyID]bool)
+	for _, r := range repos {
+		present[r.Family] = true
+	}
+	var warnings []string
+	for _, f := range a.Config.UI.ExpandedFamilies {
+		if !present[domain.FamilyID(f)] {
+			warnings = append(warnings, fmt.Sprintf("[ui].expanded_families: no family %q", f))
+			present[domain.FamilyID(f)] = true // report a repeated name once
+		}
+	}
+	return warnings
+}

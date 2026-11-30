@@ -108,6 +108,9 @@ func TestCheckPrintsInventoryAndWarnings(t *testing.T) {
 	repo := tu.InitRepo(t, filepath.Join(base, "api"))
 	missing := filepath.Join(base, "missing")
 	path := writeConfig(t, `
+[ui]
+expanded_families = ["Work", "Wrok"]
+
 [[repositories]]
 path = "`+repo+`"
 family = "Work"
@@ -135,11 +138,15 @@ command = ["/nonexistent/editor"]
 		missing,
 		"warning: cannot start the Git client",
 		"warning: launcher Broken",
+		`warning: [ui].expanded_families: no family "Wrok"`,
 		"2 repositories",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
+	}
+	if strings.Contains(out, `no family "Work"`) {
+		t.Errorf("a configured family must not be reported:\n%s", out)
 	}
 }
 
@@ -159,8 +166,12 @@ func TestScanPathReplacesConfiguredRepositories(t *testing.T) {
 	configured := tu.InitRepo(t, filepath.Join(base, "configured"))
 	scanned := tu.InitRepo(t, filepath.Join(base, "scan", "team", "api"))
 	path := writeConfig(t, `
+[ui]
+expanded_families = ["Work"]
+
 [[repositories]]
 path = "`+configured+`"
+family = "Work"
 `)
 	code, out, errOut := runCLI(t, nil, "--config", path, "--check", filepath.Join(base, "scan"))
 	if code != 0 {
@@ -173,6 +184,9 @@ path = "`+configured+`"
 	}
 	if strings.Contains(out, configured) {
 		t.Errorf("configured repository must be replaced:\n%s", out)
+	}
+	if strings.Contains(out, "expanded_families") {
+		t.Errorf("the scan must not report the configured families as missing:\n%s", out)
 	}
 
 	t.Chdir(scanned)
@@ -365,6 +379,23 @@ func field(r map[string]any, path string) any {
 		v = m[k]
 	}
 	return v
+}
+
+func TestStatusIgnoresExpandedFamilies(t *testing.T) {
+	tu.IsolateGit(t)
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "api"))
+	config := writeConfig(t, `
+[ui]
+expanded_families = ["Wrok"]
+
+[[repositories]]
+path = "`+repo+`"
+family = "Work"
+`)
+	code, _, errOut := runCLI(t, nil, "status", "--config", config)
+	if code != 0 || strings.Contains(errOut, "expanded_families") {
+		t.Fatalf("status must ignore the tree setting: code=%d stderr=%q", code, errOut)
+	}
 }
 
 func TestStatusReportsEveryRepository(t *testing.T) {
