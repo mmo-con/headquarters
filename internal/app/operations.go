@@ -139,7 +139,8 @@ func (o *Operations) ForgetResults(ids []domain.RepositoryID) {
 func (o *Operations) StoreBusy(id domain.StoreID) bool { return o.StoreActivity(id) != "" }
 
 // StoreActivity names the mutating job or handover that is active or queued
-// for the store, or returns "".
+// for the store with its article, such as "a fetch" or "an interactive
+// session", or returns "".
 func (o *Operations) StoreActivity(id domain.StoreID) string {
 	if o.handovers[id] {
 		return "an interactive session"
@@ -147,11 +148,23 @@ func (o *Operations) StoreActivity(id domain.StoreID) string {
 	if o.batch != nil {
 		for _, row := range o.batch.Rows {
 			if row.Job.StoreID == id && !row.Result.Status.Final() {
-				return string(row.Job.Operation)
+				return activityPhrase(row.Job.Operation)
 			}
 		}
 	}
 	return ""
+}
+
+// activityPhrase names an operation with its article, as StoreActivity
+// does.
+func activityPhrase(op domain.OperationType) string {
+	switch op {
+	case domain.OperationUpdate:
+		return "an update"
+	case "":
+		return "an operation"
+	}
+	return "a " + string(op)
 }
 
 // BeginHandover locks the store for an interactive session. If the store is

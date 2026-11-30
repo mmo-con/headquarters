@@ -528,7 +528,7 @@ func TestBatchEventsAreApplied(t *testing.T) {
 	m := newModel(t)
 	r := m.repos[0]
 	b := fetchBatch(t, m, r.ID)
-	if m.ops.StoreActivity(r.StoreID) != "fetch" {
+	if m.ops.StoreActivity(r.StoreID) != "a fetch" {
 		t.Fatal("queued fetch must mark the store busy")
 	}
 	m.Update(eventsMsg{events: []jobs.Event{{BatchID: b.ID, JobID: 0, Repositories: []domain.RepositoryID{r.ID},

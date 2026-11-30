@@ -760,7 +760,7 @@ func (m *Model) interactiveFetch(r domain.Repository) tea.Cmd {
 // for it while the child process owns the terminal.
 func (m *Model) handover(r domain.Repository, label string, cmd *exec.Cmd) tea.Cmd {
 	if busy, ok := m.ops.BeginHandover(r.StoreID); !ok {
-		m.setError(fmt.Sprintf("%s in progress for %s", busy, r.Name))
+		m.setError(fmt.Sprintf("%s is in progress for %s", busy, r.Name))
 		return nil
 	}
 	repo, store := r.ID, r.StoreID

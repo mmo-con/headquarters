@@ -371,6 +371,15 @@ func TestBlockedUpdateRowsCarryTheLabel(t *testing.T) {
 	}
 }
 
+func TestActivityPhraseNamesEveryOperation(t *testing.T) {
+	for op, want := range map[domain.OperationType]string{domain.OperationFetch: "a fetch",
+		domain.OperationUpdate: "an update", domain.OperationCleanup: "a branch cleanup"} {
+		if got := activityPhrase(op); got != want {
+			t.Errorf("%s: got %q, want %q", op, got, want)
+		}
+	}
+}
+
 // TestPlanNamesTheStoreActivity checks that a busy store names what keeps
 // it busy.
 func TestPlanNamesTheStoreActivity(t *testing.T) {

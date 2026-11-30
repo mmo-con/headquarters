@@ -88,9 +88,9 @@ func TestEligibility(t *testing.T) {
 			"up to date", "already up to date"},
 		{"upstream commit unknown", func(r *domain.Repository) { r.Upstream.Value.CommitID = "" }, "",
 			"upstream unknown", "the commit of origin/main is unknown; fetch again"},
-		{"fetch running", func(*domain.Repository) {}, "fetch",
+		{"fetch running", func(*domain.Repository) {}, "a fetch",
 			"store busy", "a fetch is active for this repository; press u again when it is done"},
-		{"update running", func(*domain.Repository) {}, "update",
+		{"update running", func(*domain.Repository) {}, "an update",
 			"store busy", "an update is active for this repository; press u again when it is done"},
 		{"interactive session", func(*domain.Repository) {}, "an interactive session",
 			"store busy", "an interactive session is active for this repository; press u again when it is done"},
@@ -654,7 +654,7 @@ func TestPlanBranchesKeepsBranchesOfUnusableStores(t *testing.T) {
 		t.Fatalf("rebasing = %+v", got["main"])
 	}
 	r := pinnedRepo(behindMain())
-	busy := func(domain.StoreID) string { return "fetch" }
+	busy := func(domain.StoreID) string { return "a fetch" }
 	if got := branchReasons(PlanBranches([]domain.Repository{r}, []domain.Repository{r}, busy)); got["main"] !=
 		(Reason{"store busy", "a fetch is active for this repository; press u again when it is done"}) {
 		t.Fatalf("busy = %+v", got["main"])
