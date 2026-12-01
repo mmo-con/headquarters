@@ -82,10 +82,14 @@ repository configuration defines
 ([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)):
 
 ```text
-git --no-pager -C <root> config -z --show-scope --get-regexp '^(remote\..+\.url|filter\..+\.(clean|process))$'
-git --no-pager -C <root> [-c filter.<driver>.clean= -c filter.<driver>.process= -c filter.<driver>.required=false]... status --porcelain=v2 --branch --show-stash -z --untracked-files=<normal|no>
+git --no-pager -C <root> config -z --show-scope --get-regexp '^(remote\..+\.url|filter\..+\.(clean|process)|submodule\..+\.ignore|diff\.ignoresubmodules)$'
+git --no-pager -C <root> [-c filter.<driver>.clean= -c filter.<driver>.process= -c filter.<driver>.required=false]... status --porcelain=v2 --branch --show-stash -z --untracked-files=<normal|no> --ignore-submodules=dirty
 git --no-pager -C <root> for-each-ref --format=<branch format> refs/heads [<upstream patterns>]
 ```
+
+A repository with `.gitmodules` needs one more process to read it and one
+`status` per checked-out submodule, plus the configuration of a submodule
+that can define a filter.
 
 The branch format is:
 

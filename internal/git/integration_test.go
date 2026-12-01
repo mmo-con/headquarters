@@ -801,6 +801,126 @@ func TestFastForwardLeavesSubmodulesBehind(t *testing.T) {
 	}
 }
 
+// submoduleFixture returns a repository with the submodule lib, whose
+// file l.txt is committed. Its paths, which the configuration of the
+// submodule contains, avoid the words of the test names, such as filter.
+func submoduleFixture(t *testing.T) (repo, sub string) {
+	t.Helper()
+	tu.IsolateGit(t)
+	base, err := os.MkdirTemp("", "hq")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(base) })
+	base = tu.Canonical(t, base)
+	lib := tu.InitRepo(t, filepath.Join(base, "lib"))
+	tu.Commit(t, lib, "l.txt", "l\n", "lib")
+	repo = tu.InitRepo(t, filepath.Join(base, "repo"))
+	tu.Git(t, repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "lib")
+	tu.Git(t, repo, "commit", "-q", "-m", "add lib")
+	return repo, filepath.Join(repo, "lib")
+}
+
+// TestInspectionIgnoresSubmoduleFilters checks that git status does not run
+// a clean filter that the configuration of a submodule defines, also for a
+// submodule that .gitmodules does not list.
+func TestInspectionIgnoresSubmoduleFilters(t *testing.T) {
+	for _, listed := range []bool{true, false} {
+		t.Run(fmt.Sprintf("listed=%v", listed), func(t *testing.T) {
+			repo, sub := submoduleFixture(t)
+			if !listed {
+				tu.Git(t, repo, "rm", "-q", "--cached", ".gitmodules")
+				tu.Git(t, repo, "commit", "-q", "-m", "unlist lib")
+				if err := os.Remove(filepath.Join(repo, ".gitmodules")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			filter, ran := filterProgram(t)
+			// The filter is defined in a file that the configuration of the
+			// submodule includes; its path contains no word of a filter
+			// setting.
+			extra, err := os.MkdirTemp("", "hq")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.RemoveAll(extra) })
+			included := filepath.Join(extra, "extra")
+			tu.Git(t, "", "config", "--file", included, "filter.sub.clean", filter)
+			tu.Git(t, "", "config", "--file", included, "filter.sub.required", "true")
+			tu.Git(t, sub, "config", "include.path", included)
+			tu.WriteFile(t, filepath.Join(tu.Git(t, sub, "rev-parse", "--absolute-git-dir"), "info", "attributes"), "* filter=sub\n")
+			touchOld(t, filepath.Join(sub, "l.txt"))
+			c := git.New("git")
+
+			in := inspect(t, c, validate(t, c, repo))
+			assertNotRun(t, ran, "the inspection")
+			if !in.Worktree.Value.Clean() {
+				t.Errorf("worktree = %+v, want clean", in.Worktree.Value)
+			}
+		})
+	}
+}
+
+// TestInspectionReportsChangedSubmodules checks that a submodule with
+// changes still counts as modified, as git status reports it, and that the
+// ignore settings of the submodule apply.
+func TestInspectionReportsChangedSubmodules(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(t *testing.T, repo, sub string)
+		opts   git.InspectOptions
+		want   domain.WorktreeState
+	}{
+		{"modified file", func(t *testing.T, repo, sub string) {
+			tu.WriteFile(t, filepath.Join(sub, "l.txt"), "changed\n")
+		}, git.InspectOptions{}, domain.WorktreeState{Modified: 1}},
+		{"untracked file", func(t *testing.T, repo, sub string) {
+			tu.WriteFile(t, filepath.Join(sub, "new"), "new\n")
+		}, git.InspectOptions{}, domain.WorktreeState{Modified: 1}},
+		{"untracked file, untracked files not read", func(t *testing.T, repo, sub string) {
+			tu.WriteFile(t, filepath.Join(sub, "new"), "new\n")
+		}, git.InspectOptions{Untracked: domain.UntrackedNo}, domain.WorktreeState{}},
+		{"moved and modified", func(t *testing.T, repo, sub string) {
+			tu.Commit(t, sub, "m.txt", "m\n", "move")
+			tu.WriteFile(t, filepath.Join(sub, "l.txt"), "changed\n")
+		}, git.InspectOptions{}, domain.WorktreeState{Modified: 1}},
+		{"moved only", func(t *testing.T, repo, sub string) {
+			tu.Commit(t, sub, "m.txt", "m\n", "move")
+		}, git.InspectOptions{}, domain.WorktreeState{Modified: 1, SubmoduleCommits: 1}},
+		{"modified, ignore=dirty in .gitmodules", func(t *testing.T, repo, sub string) {
+			tu.Git(t, repo, "config", "--file", ".gitmodules", "submodule.lib.ignore", "dirty")
+			tu.Git(t, repo, "commit", "-q", "-am", "ignore dirty")
+			tu.WriteFile(t, filepath.Join(sub, "l.txt"), "changed\n")
+		}, git.InspectOptions{}, domain.WorktreeState{}},
+		{"untracked file, ignore=untracked in the configuration", func(t *testing.T, repo, sub string) {
+			tu.Git(t, repo, "config", "submodule.lib.ignore", "untracked")
+			tu.WriteFile(t, filepath.Join(sub, "new"), "new\n")
+		}, git.InspectOptions{}, domain.WorktreeState{}},
+		{"moved and modified, ignore=all", func(t *testing.T, repo, sub string) {
+			tu.Git(t, repo, "config", "submodule.lib.ignore", "all")
+			tu.Commit(t, sub, "m.txt", "m\n", "move")
+			tu.WriteFile(t, filepath.Join(sub, "l.txt"), "changed\n")
+		}, git.InspectOptions{}, domain.WorktreeState{}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, sub := submoduleFixture(t)
+			tc.change(t, repo, sub)
+			c := git.New("git")
+			in, err := c.Inspect(context.Background(), validate(t, c, repo), tc.opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := in.Worktree.Value
+			got.UntrackedChecked = false
+			if got != tc.want {
+				t.Errorf("worktree = %+v, want %+v (git status: %s)", got, tc.want,
+					tu.Git(t, repo, "status", "--porcelain=v2"))
+			}
+		})
+	}
+}
+
 // countingGit returns a client whose Git executable logs one line per process
 // and then runs the real Git, and a function that returns and resets the count.
 func countingGit(t *testing.T) (*git.Client, func() int) {
@@ -827,7 +947,7 @@ func countingGit(t *testing.T) (*git.Client, func() int) {
 // docs/adr/0008-compatibility-performance-and-testing.md: one validation
 // process per candidate, and three processes per inspection, four
 // for a detached HEAD, and one more for the stash count if the Git version is
-// older than 2.35 or unknown. Startup time grows with the number of
+// older than 2.35 or unknown; a submodule adds the costs of ADR 0031. Startup time grows with the number of
 // processes, so this replaces a wall-clock measurement that depends on the
 // machine.
 func TestProcessBudget(t *testing.T) {
@@ -872,6 +992,25 @@ func TestProcessBudget(t *testing.T) {
 	}
 	if n := processes(); n != want+1 {
 		t.Fatalf("inspection of a detached HEAD with Git %s started %d processes, want %d", version, n, want+1)
+	}
+
+	// A submodule costs one process for .gitmodules and one for its status;
+	// its configuration is read with Git only if it can define a filter.
+	repo, sub := submoduleFixture(t)
+	loc = validate(t, c, repo)
+	processes()
+	if _, err := c.Inspect(context.Background(), loc, git.InspectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if n := processes(); n != want+2 {
+		t.Fatalf("inspection of a repository with a submodule with Git %s started %d processes, want %d", version, n, want+2)
+	}
+	tu.Git(t, sub, "config", "filter.sub.clean", "cat")
+	if _, err := c.Inspect(context.Background(), loc, git.InspectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if n := processes(); n != want+3 {
+		t.Fatalf("inspection of a repository with a submodule with a filter with Git %s started %d processes, want %d", version, n, want+3)
 	}
 }
 

@@ -9,8 +9,9 @@ import (
 )
 
 // inspectConfigPattern selects the configuration that the inspection reads
-// with one process: the remote URLs and the clean filters.
-const inspectConfigPattern = `^(remote\..+\.url|filter\..+\.(clean|process))$`
+// with one process: the remote URLs, the clean filters, and which changes of
+// submodules git status ignores.
+const inspectConfigPattern = `^(remote\..+\.url|filter\..+\.(clean|process)|submodule\..+\.ignore|diff\.ignoresubmodules)$`
 
 // repositoryConfig is the configuration that the inspection reads.
 type repositoryConfig struct {
@@ -19,6 +20,10 @@ type repositoryConfig struct {
 	// that the configuration of the repository defines, as opposed to the
 	// user's or the system's configuration (ADR 0021).
 	filters []string
+	// ignore is submodule.<name>.ignore by name, and ignoreDefault
+	// diff.ignoreSubmodules.
+	ignore        map[string]string
+	ignoreDefault string
 }
 
 // parseInspectConfig parses the output of
@@ -36,9 +41,20 @@ func parseInspectConfig(out []byte) (repositoryConfig, error) {
 	var remotes []string
 	for i := 0; i < len(fields); i += 2 {
 		scope, entry := fields[i], fields[i+1]
-		key, _, _ := strings.Cut(entry, "\n")
+		key, value, _ := strings.Cut(entry, "\n")
 		lower := strings.ToLower(key)
-		if !strings.HasPrefix(lower, "filter.") {
+		switch {
+		case lower == "diff.ignoresubmodules":
+			cfg.ignoreDefault = value
+			continue
+		case strings.HasPrefix(lower, "submodule."):
+			if cfg.ignore == nil {
+				cfg.ignore = map[string]string{}
+			}
+			// A later scope overrides an earlier one.
+			cfg.ignore[key[len("submodule."):strings.LastIndexByte(key, '.')]] = value
+			continue
+		case !strings.HasPrefix(lower, "filter."):
 			remotes = append(remotes, entry)
 			continue
 		}
