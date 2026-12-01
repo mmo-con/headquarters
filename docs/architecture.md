@@ -67,6 +67,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Clean filters of the repository configuration | [ADR 0031](adr/0031-clean-filters-of-the-repository-configuration.md) |
 | Finishing started local changes | [ADR 0032](adr/0032-finishing-started-local-changes.md) |
 | Branches that were only created | [ADR 0033](adr/0033-branches-that-were-only-created.md) |
+| Containment check in partial clones | [ADR 0034](adr/0034-containment-check-in-partial-clones.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

@@ -1,7 +1,8 @@
 # ADR 0019: Deleting squash- and rebase-merged branches
 
-Status: Accepted, amended by [ADR 0020](0020-branches-of-rebases-and-bisects.md)
-and [ADR 0030](0030-containment-at-the-merge-point.md)
+Status: Accepted, amended by [ADR 0020](0020-branches-of-rebases-and-bisects.md),
+[ADR 0030](0030-containment-at-the-merge-point.md), and
+[ADR 0034](0034-containment-check-in-partial-clones.md)
 
 ## Context
 
@@ -46,7 +47,9 @@ writes them to a temporary object directory instead.
 
 `merge-tree --write-tree` needs Git 2.38. With older Git down to the minimum
 of [ADR 0008](0008-compatibility-performance-and-testing.md), such branches
-are kept with a reason that names Git 2.38.
+are kept with a reason that names Git 2.38. In a partial clone, the check
+fetches nothing and keeps branches it cannot decide
+([ADR 0034](0034-containment-check-in-partial-clones.md)).
 
 These branches, and gone branches merged into the default branch but not
 into HEAD, are deleted with a compare-and-delete of the checked commit,

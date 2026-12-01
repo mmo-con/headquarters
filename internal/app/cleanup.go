@@ -59,6 +59,7 @@ const (
 	KeepNoOwnCommits
 	KeepUpdateFirst
 	KeepSearchLimit
+	KeepPartialClone
 )
 
 // CleanupServer is the state of the upstream of a branch on the server, as
@@ -152,8 +153,12 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 			c.Reason, c.Keep = "checked out in "+b.Worktree, KeepCheckedOut
 		case slices.Contains(r.BranchPolicy.Pinned, b.Name):
 			c.Reason, c.Keep = "pinned", KeepPinned
+		case !b.MergedDefault && !st.ContainmentChecked && st.PartialClone:
+			c.Reason, c.Keep = "upstream gone; squash check in a partial clone needs Git 2.44", KeepPartialClone
 		case !b.MergedDefault && !st.ContainmentChecked:
 			c.Reason, c.Keep = "upstream gone; squash check needs Git 2.38", KeepUnchecked
+		case !b.MergedDefault && b.MissingObjects:
+			c.Reason, c.Keep = "upstream gone; squash check needs objects missing from this partial clone", KeepPartialClone
 		case !b.MergedDefault && b.SearchLimited:
 			c.Reason, c.Keep = "upstream gone, changes not in the first "+strconv.Itoa(st.SearchLimit)+
 				" commits of "+def+" since the branch", KeepSearchLimit
@@ -207,7 +212,7 @@ func cleanupMerge(b git.CleanupBranch, containmentChecked bool) CleanupMerge {
 	switch {
 	case b.MergedDefault:
 		return MergedByAncestry
-	case !containmentChecked:
+	case !containmentChecked || b.MissingObjects:
 		return MergeUnchecked
 	case b.ContainedIn != "":
 		return MergedByContent

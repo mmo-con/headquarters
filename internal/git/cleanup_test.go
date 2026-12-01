@@ -394,6 +394,88 @@ func TestReadBranchCleanupInAPathWithAColon(t *testing.T) {
 	})
 }
 
+// TestReadBranchCleanupFetchesNothingInAPartialClone checks that the
+// containment check of a partial clone does not fetch the blobs it lacks
+// from the promisor remote: with Git 2.44 the branch is reported as
+// unchecked, with older Git the check does not run.
+func TestReadBranchCleanupFetchesNothingInAPartialClone(t *testing.T) {
+	t.Run("Git 2.44", func(t *testing.T) {
+		c, v := openMergeTree(t), gitVersion(t)
+		if !v.AtLeast(git.Version{Major: 2, Minor: 44}) {
+			t.Skipf("git %s ignores GIT_NO_LAZY_FETCH", v.Raw)
+		}
+		testPartialClone(t, c, true)
+	})
+	t.Run("older Git", func(t *testing.T) {
+		c := openMergeTree(t)
+		git.DisableNoLazyFetch(c)
+		testPartialClone(t, c, false)
+	})
+}
+
+func gitVersion(t *testing.T) git.Version {
+	t.Helper()
+	v, err := git.New("git").Version(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func testPartialClone(t *testing.T, c *git.Client, noLazyFetch bool) {
+	tu.IsolateGit(t)
+	dir := tu.Canonical(t, t.TempDir())
+	up := filepath.Join(dir, "up.git")
+	tu.Git(t, "", "init", "-q", "--bare", up)
+	tu.Git(t, up, "config", "uploadpack.allowFilter", "true")
+	work := filepath.Join(dir, "work")
+	tu.Git(t, "", "clone", "-q", up, work)
+	tu.Commit(t, work, "g", "1\n2\n3\n4\n5\n6\n7\n8\n", "init")
+	tu.Git(t, work, "push", "-q", "origin", "main")
+	tu.Git(t, work, "switch", "-q", "-c", "feat")
+	tu.Commit(t, work, "g", "1\ntwo\n3\n4\n5\n6\n7\n8\n", "feat")
+	tu.Git(t, work, "push", "-q", "origin", "feat")
+	tu.Git(t, work, "switch", "-q", "main")
+	// Merging feat into the first commit after the merge base needs the
+	// blobs of g at the base and at feat, which the partial clone lacks.
+	tu.Commit(t, work, "g", "1\n2\n3\n4\n5\n6\nseven\n8\n", "m1")
+	tu.Commit(t, work, "g", "1\ntwo\n3\n4\n5\n6\nseven\n8\n", "squash feat")
+	tu.Commit(t, work, "g", "one\ntwo\n3\n4\n5\n6\nseven\n8\n", "m3")
+	tu.Git(t, work, "push", "-q", "origin", "main")
+
+	clone := filepath.Join(dir, "clone")
+	tu.Git(t, "", "clone", "-q", "--filter=blob:none", "file://"+up, clone)
+	tu.Git(t, clone, "remote", "set-head", "origin", "--auto")
+	tu.Git(t, clone, "branch", "-q", "--track", "feat", "origin/feat")
+	tu.Git(t, work, "push", "-q", "origin", ":feat")
+	tu.Git(t, clone, "fetch", "-q", "--prune")
+	// A lazy fetch would write to the temporary object directory, which is
+	// removed; a transport that leaves a marker shows it.
+	ssh, marker := markerProgram(t)
+	tu.Git(t, clone, "remote", "set-url", "origin", "ssh://example.invalid/up.git")
+	tu.Git(t, clone, "config", "core.sshCommand", ssh)
+
+	st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", nil)
+	assertNotRun(t, marker, "the containment check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.PartialClone {
+		t.Fatal("the partial clone must be reported")
+	}
+	i := slices.IndexFunc(st.Branches, func(b git.CleanupBranch) bool { return b.Name == "feat" })
+	if i < 0 || !st.Branches[i].Gone {
+		t.Fatalf("feat must have a gone upstream: %+v", st.Branches)
+	}
+	if noLazyFetch {
+		if !st.ContainmentChecked || !st.Branches[i].MissingObjects {
+			t.Fatalf("feat must be unchecked for missing objects: %+v", st.Branches[i])
+		}
+	} else if st.ContainmentChecked {
+		t.Fatal("without GIT_NO_LAZY_FETCH, the check must not run in a partial clone")
+	}
+}
+
 func TestReadBranchCleanupStopsAtTheLimit(t *testing.T) {
 	containmentModes(t, func(t *testing.T, c *git.Client) {
 		clone := serverMergedFixture(t)

@@ -18,6 +18,9 @@ type Client struct {
 	// mergeTreeStdin is set by CheckVersion if merge-tree --stdin (Git 2.40)
 	// is available.
 	mergeTreeStdin bool
+	// noLazyFetch is set by CheckVersion if Git honors GIT_NO_LAZY_FETCH
+	// (Git 2.44).
+	noLazyFetch bool
 	// containmentLimit is the number of commits that the containment check
 	// searches.
 	containmentLimit int

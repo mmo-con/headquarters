@@ -204,6 +204,7 @@ with the reason:
 | `upstream gone, changes not in …` | `changes left` | merging it into any commit of the default branch since the branch would change something, for example because it was never merged or applied with different whitespace; check it in the Git client |
 | `upstream gone, changes not in the first 200 commits of … since the branch` | `search limit` | no commit within the first 200 commits of the default branch since the branch had all its changes; it may have been merged later; check it in the Git client |
 | `upstream gone; squash check needs Git 2.38` | `needs Git 2.38` | not merged by ancestry; detecting squash and rebase merges needs Git 2.38 |
+| `upstream gone; squash check needs objects missing from this partial clone`, `upstream gone; squash check in a partial clone needs Git 2.44` | `partial clone` | not merged by ancestry; in a partial clone, the squash check fetches no missing objects and needs Git 2.44 to avoid it |
 | `rebase in progress; finish it first`, `bisect in progress; finish it first` | `rebase running`, `bisect running` | upstream gone and deleted without `git branch -d`, while a rebase or bisect runs in a worktree of the repository; finish or abort it and press `d` again |
 | `has commits not pushed to …` | `unpushed` | ahead of its upstream |
 | `upstream … still exists` | `on server` | merged, but its upstream still exists on the server, for example `develop` or a release branch; it is deleted once its upstream is gone |
@@ -220,7 +221,7 @@ truncated to the width of the dialog:
 | Column | Values |
 |---|---|
 | Server | `none`: no upstream; `exists`: the upstream exists on the server; `gone`: the upstream was deleted on the server, each as of the last fetch |
-| Merge | `merged`: the default branch contains the branch; `by content`: merging it would change nothing, after a squash or rebase merge; `not merged`; `unchecked`: the squash check needs Git 2.38 |
+| Merge | `merged`: the default branch contains the branch; `by content`: merging it would change nothing, after a squash or rebase merge; `not merged`; `unchecked`: the squash check needs Git 2.38 or could not run in a partial clone |
 | Age | age of the last commit of the branch |
 
 Below the list, a detail block describes the selected row: for a branch,

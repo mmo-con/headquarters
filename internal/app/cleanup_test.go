@@ -252,6 +252,27 @@ func TestPlanCleanupWithoutContainmentCheck(t *testing.T) {
 	}
 }
 
+func TestPlanCleanupInAPartialClone(t *testing.T) {
+	gone := git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true}
+	st := cleanupState(gone)
+	st.ContainmentChecked, st.PartialClone = false, true
+	if got := planned(PlanCleanup(cleanupRepo(), st))["a"]; !strings.Contains(got, "partial clone needs Git 2.44") {
+		t.Errorf("without the check: a = %q", got)
+	}
+	gone.MissingObjects = true
+	st = cleanupState(gone)
+	st.PartialClone = true
+	rows := PlanCleanup(cleanupRepo(), st)
+	if got := planned(rows)["a"]; !strings.Contains(got, "missing from this partial clone") {
+		t.Errorf("with missing objects: a = %q", got)
+	}
+	for _, c := range rows {
+		if c.Branch == "a" && (c.Keep != KeepPartialClone || c.Merge != MergeUnchecked) {
+			t.Errorf("with missing objects: keep %v, merge %v", c.Keep, c.Merge)
+		}
+	}
+}
+
 func TestPlanCleanupKeepsCommitAndRepository(t *testing.T) {
 	r := cleanupRepo()
 	rows := PlanCleanup(r, cleanupState(git.CleanupBranch{Name: "a", CommitID: "c1", MergedDefault: true, MergedHead: true}))
