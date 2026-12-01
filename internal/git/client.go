@@ -15,6 +15,9 @@ type Client struct {
 	// mergeTree is set by CheckVersion if merge-tree --write-tree (Git 2.38)
 	// is available.
 	mergeTree bool
+	// mergeTreeStdin is set by CheckVersion if merge-tree --stdin (Git 2.40)
+	// is available.
+	mergeTreeStdin bool
 }
 
 // New returns a client that runs the given Git executable without checking
@@ -48,7 +51,7 @@ type Interface interface {
 	RecentCommits(ctx context.Context, loc domain.Location, n int) ([]domain.CommitSummary, error)
 	IncomingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error)
 	OutgoingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error)
-	ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string) (BranchCleanup, error)
+	ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string, recheck *Recheck) (BranchCleanup, error)
 	DeleteBranch(ctx context.Context, loc domain.Location, name string) error
 	DeleteBranchRef(ctx context.Context, loc domain.Location, name, commit string) error
 	ReadBranchTip(ctx context.Context, loc domain.Location, name, upstream string) (BranchTip, error)

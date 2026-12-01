@@ -182,7 +182,7 @@ func (f *fakeGit) FastForwardBranch(_ context.Context, _ domain.Location, name, 
 	return f.ffErr
 }
 
-func (f *fakeGit) ReadBranchCleanup(context.Context, domain.Location, string) (git.BranchCleanup, error) {
+func (f *fakeGit) ReadBranchCleanup(context.Context, domain.Location, string, *git.Recheck) (git.BranchCleanup, error) {
 	return f.cleanup, nil
 }
 

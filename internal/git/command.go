@@ -65,6 +65,12 @@ type result struct {
 // configuration of a repository can name (ADR 0021); an empty value disables
 // it in every supported Git version.
 func (r runner) run(ctx context.Context, dir string, readOnly bool, args ...string) (result, error) {
+	return r.runInput(ctx, dir, readOnly, nil, args...)
+}
+
+// runInput is run with input as standard input instead of the null device
+// if input is not nil.
+func (r runner) runInput(ctx context.Context, dir string, readOnly bool, input []byte, args ...string) (result, error) {
 	full := append([]string{"-c", "core.fsmonitor=", "--no-pager"}, args...)
 	if dir != "" {
 		full = append([]string{"-C", dir}, full...)
@@ -72,6 +78,9 @@ func (r runner) run(ctx context.Context, dir string, readOnly bool, args ...stri
 	cmd := exec.Command(r.executable, full...)
 	cmd.Env = backgroundEnvironment(readOnly)
 	cmd.Stdin = nil
+	if input != nil {
+		cmd.Stdin = bytes.NewReader(input)
+	}
 	var stdout bytes.Buffer
 	stderr := &tailBuffer{limit: maxStderr}
 	cmd.Stdout = &stdout
