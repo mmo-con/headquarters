@@ -1,6 +1,6 @@
 # ADR 0035: A pool for the reads of the selection
 
-Status: Accepted
+Status: Superseded by [ADR 0037](0037-commit-lists-of-the-selection.md)
 
 ## Context
 

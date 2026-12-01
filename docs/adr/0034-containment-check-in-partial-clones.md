@@ -1,6 +1,6 @@
 # ADR 0034: Containment check in partial clones
 
-Status: Accepted
+Status: Superseded by [ADR 0039](0039-branch-cleanup.md)
 
 ## Context
 

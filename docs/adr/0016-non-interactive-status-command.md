@@ -24,7 +24,7 @@ afterward ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)).
 the inspection jobs of [ADR 0003](0003-git-cli-and-process-isolation.md). It
 never updates, never changes a repository, and never fetches unless `--fetch`
 is given. `--fetch` runs the fetch batch of
-[ADR 0004](0004-batch-fetch-and-safe-update.md) with its parallelism,
+[ADR 0038](0038-batch-fetch-and-safe-update.md) with its parallelism,
 timeout, and store deduplication, like `F` in the dashboard: the filter
 evaluated before the fetch selects the targets, the fetched stores are
 inspected again, and the output applies the filter to the state after the

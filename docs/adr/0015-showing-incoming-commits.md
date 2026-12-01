@@ -1,8 +1,6 @@
 # ADR 0015: Showing incoming commits
 
-Status: Accepted, amended by [ADR 0017](0017-detail-panel-order-and-commit-lines.md),
-[ADR 0025](0025-showing-outgoing-commits.md), and
-[ADR 0035](0035-a-pool-for-the-reads-of-the-selection.md)
+Status: Superseded by [ADR 0037](0037-commit-lists-of-the-selection.md)
 
 ## Context
 

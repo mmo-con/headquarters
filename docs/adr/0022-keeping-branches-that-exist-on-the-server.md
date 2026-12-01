@@ -1,6 +1,6 @@
 # ADR 0022: Keeping branches that exist on the server
 
-Status: Accepted
+Status: Superseded by [ADR 0039](0039-branch-cleanup.md)
 
 ## Context
 

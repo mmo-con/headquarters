@@ -1,7 +1,6 @@
 # ADR 0007: User interface principles
 
-Status: Accepted, amended by [ADR 0013](0013-calmer-table-and-detail-panel.md)
-and [ADR 0017](0017-detail-panel-order-and-commit-lines.md)
+Status: Superseded by [ADR 0036](0036-user-interface.md)
 
 ## Context
 
