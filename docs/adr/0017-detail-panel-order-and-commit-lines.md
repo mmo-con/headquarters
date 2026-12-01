@@ -1,6 +1,6 @@
 # ADR 0017: Detail panel order and commit lines
 
-Status: Accepted, amended by [ADR 0025](0025-showing-outgoing-commits.md)
+Status: Superseded by [ADR 0036](0036-user-interface.md)
 
 ## Context
 

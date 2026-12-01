@@ -1,6 +1,6 @@
 # ADR 0025: Showing outgoing commits
 
-Status: Accepted, amended by [ADR 0035](0035-a-pool-for-the-reads-of-the-selection.md)
+Status: Superseded by [ADR 0037](0037-commit-lists-of-the-selection.md)
 
 ## Context
 

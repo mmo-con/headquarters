@@ -1,8 +1,6 @@
 # ADR 0019: Deleting squash- and rebase-merged branches
 
-Status: Accepted, amended by [ADR 0020](0020-branches-of-rebases-and-bisects.md),
-[ADR 0030](0030-containment-at-the-merge-point.md), and
-[ADR 0034](0034-containment-check-in-partial-clones.md)
+Status: Superseded by [ADR 0039](0039-branch-cleanup.md)
 
 ## Context
 

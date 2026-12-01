@@ -1,6 +1,6 @@
 # ADR 0020: Branches of rebases and bisects
 
-Status: Accepted
+Status: Superseded by [ADR 0039](0039-branch-cleanup.md)
 
 ## Context
 

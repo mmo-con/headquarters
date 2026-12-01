@@ -32,4 +32,4 @@ other internal packages. Only `internal/git` builds and starts Git
 commands; `internal/tui` does not import it and works through application
 services, jobs, and domain models. Unknown, unavailable, and zero states
 remain distinguishable through presentation; see
-[ADR 0007](0007-user-interface-principles.md).
+[ADR 0036](0036-user-interface.md).

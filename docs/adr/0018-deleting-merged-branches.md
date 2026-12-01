@@ -1,10 +1,6 @@
 # ADR 0018: Deleting merged branches
 
-Status: Accepted, amended by [ADR 0019](0019-deleting-squash-and-rebase-merged-branches.md),
-[ADR 0022](0022-keeping-branches-that-exist-on-the-server.md),
-[ADR 0023](0023-fetch-hint-in-the-branch-cleanup.md),
-[ADR 0027](0027-remote-situation-in-the-branch-cleanup.md), and
-[ADR 0033](0033-branches-that-were-only-created.md)
+Status: Superseded by [ADR 0039](0039-branch-cleanup.md)
 
 ## Context
 

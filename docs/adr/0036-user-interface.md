@@ -1,0 +1,164 @@
+# ADR 0036: User interface
+
+Status: Accepted
+
+## Context
+
+A dense overview of many repositories must remain readable, comparable,
+and usable without color or a particular font. Concrete keys, symbols,
+columns, and filters are specified in
+[the key binding reference](../keybindings.md).
+
+This record states the whole decision on the table, the header, the family
+rows, the detail panel, and the common layout. It supersedes
+[ADR 0007](0007-user-interface-principles.md), which defined the first
+layout, [ADR 0013](0013-calmer-table-and-detail-panel.md), which calmed the
+table and reordered the detail panel after use, and
+[ADR 0017](0017-detail-panel-order-and-commit-lines.md), which moved the
+incoming commits next to the status and unified the commit lines; it also
+takes over the section order and drop order that
+[ADR 0025](0025-showing-outgoing-commits.md) defined for the outgoing
+commits. Their context sections record why each step was taken.
+
+## Decision
+
+### Principles
+
+Color is never the only carrier of information. Every state has a symbol
+with a count or text in each icon set; the help view has a legend.
+`NO_COLOR` is honored. Known zero is `–`, unknown is `?`, and an
+inapplicable count is empty
+([ADR 0006](0006-domain-state-and-errors.md)).
+
+Use lazygit-style panels with rounded borders and titles; dialogs are
+centered over a dimmed main view. The footer shows only actions applicable
+to the current mode, row, and selection; `?` shows all keys. The version
+appears only in the bottom border of the help view: headquarters does not
+check for updates
+([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)), so a
+permanent version would only add noise; `--version` prints it too.
+
+Fixed-color themes that come in a dark and a light variant can be chosen as
+a family. The variant follows the terminal background as Lip Gloss
+determines it once at startup, before Bubble Tea owns the input; the result
+is kept for the whole run, including reloads. The background is not queried
+again while the interface runs, because the answer would interleave with
+key input. An unknown background counts as dark.
+
+Emphasis is reserved for errors, critical states, and the active filter.
+
+### Table
+
+A health symbol stands in a separate left column, ordered by priority:
+errors, critical states, dirty, behind, ahead, and other attention. Only
+the names of repositories with errors or critical states are bold.
+
+Each count has its own column: staged, modified, untracked, stashed, ahead,
+and behind. Local work comes first, relation to upstream last. Findings
+without counts share a textual State column. Colors apply per cell; success
+has its own color, distinct from ahead. The State column does not name
+divergence; the ahead and behind counts in the error color and the critical
+health symbol show it.
+
+The Commit column shows the age of the latest commit: `now`, minutes, hours
+up to two days, days up to two months, then months and years, such as
+`15 h` or `21 d`. It compares the latest activity across repositories and
+backs sorting by commit time. Fetch and branch ages are relative as well.
+
+The Family column is hidden under a family filter and in the tree, where
+it would repeat the same family in every row.
+
+Column widths use all visible rows, avoiding shifts while scrolling. State
+reserves room for transient states and shrinks last. Count titles become
+symbols if full titles do not fit.
+
+A repository with remotes that was never fetched, or not fetched for more
+than seven days, has a stale fetch. It shows `never fetched` or
+`stale fetch` in the State column, counts as other attention highlighted as
+a warning, and has a header counter and the quick filter `is:stale`, so the
+table does not show outdated ahead and behind counts without a hint. An
+unknown fetch time is not reported.
+
+### Header
+
+The header has its own colors. Header counters with matches are text in
+their state color; counters without matches are dim. Only the active quick
+filter has a background, and it is bracketed, so it is recognizable without
+color.
+
+### Family rows
+
+The behavior of family rows in the tree is defined by
+[ADR 0011](0011-families-in-the-tree.md). A family row puts its toggle in
+the mark column, directly after the cursor, so the family name starts left
+of the tree guides. The name uses the title color. Only collapsed families
+show a health summary; it starts in the State column, or after the name if
+the name reaches into that column. A healthy family shows only the healthy
+symbol.
+
+### Detail panel
+
+The detail panel consists of labeled lines in sections with titled rules.
+A section is shown only when it has content. The sections run from what
+needs action to what is static:
+
+1. **Status**: the branch with its upstream and relation, the fetch age, an
+   operation in progress, the worktree, and stash entries. A remote
+   mismatch is a line of the status in the warning color. The result of a
+   successful fetch or update is not repeated; the fetch age shows it, and
+   failures appear in the error section.
+2. **Error**.
+3. **Incoming commits**.
+4. **Outgoing commits**.
+5. **Recent commits**, or the last commit.
+6. **Other branches**.
+7. **Repository**: the path and workspace with the home directory
+   shortened to `~`, the family, the source (configured or discovered), the
+   remotes with their names in the label column, and the linked worktrees,
+   labeled `linked` and shortened to `~`.
+
+Which commits the three commit sections list is defined by
+[ADR 0037](0037-commit-lists-of-the-selection.md).
+
+When the panel is small, lines are dropped in this order: older recent
+commits, then outgoing commits down to the newest, then incoming commits
+down to the newest, then blank lines, then other branches, whose list is
+shortened before section titles are dropped. Static values at the bottom
+are cut off first.
+
+Commit lines are the same in the detail panel, the update confirmation, and
+the operations view: short ID, age as in the Commit column, author
+truncated to a fixed width, and subject. Subjects that do not fit are cut
+off at the panel edge. The absolute commit time is not shown; an
+interactive commit list
+([#55](https://github.com/mmo-con/headquarters/issues/55)) may show it.
+
+### Layout
+
+Table and detail panel sit side by side from 130 columns, otherwise
+stacked. Beside the table, the detail panel takes 40% of the width and at
+most 70 columns; when the table needs less, the detail panel moves left and
+takes the remaining width. Row highlighting ends at the table edge.
+
+The operations view groups by status and keeps the first visible group's
+title visible while scrolling. Unavailable entries keep their sort position
+and display their state. Rows of dialogs and the operations view show short
+reasons and the selected row its full reason
+([ADR 0038](0038-batch-fetch-and-safe-update.md)).
+
+## Consequences
+
+- The detail panel reads as label–value pairs; status changes are at the
+  top and static values at the bottom, where a small panel cuts off first.
+  The incoming and outgoing commits stay next to the status they explain.
+- Family rows differ from repository rows by position, color, and toggle,
+  and their summaries line up with the repositories' State column. An
+  expanded family has no summary; its rows show the health.
+- Bold names, colored header text, and short ages leave emphasis to errors,
+  critical states, and the active filter.
+- All commit lists line up and leave room for subjects.
+- Relative ages change over time; the periodic redraw of
+  [ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md) keeps
+  them current without starting a process.
+- A freshly cloned repository has a stale fetch until its first fetch,
+  because Git writes `FETCH_HEAD` only when fetching.

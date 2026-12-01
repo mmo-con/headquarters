@@ -1,6 +1,6 @@
 # ADR 0023: Fetch hint in the branch cleanup
 
-Status: Accepted
+Status: Superseded by [ADR 0039](0039-branch-cleanup.md)
 
 ## Context
 

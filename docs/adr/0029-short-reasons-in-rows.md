@@ -1,6 +1,6 @@
 # ADR 0029: Short reasons in rows, full text for the selection
 
-Status: Accepted
+Status: Superseded by [ADR 0038](0038-batch-fetch-and-safe-update.md)
 
 ## Context
 

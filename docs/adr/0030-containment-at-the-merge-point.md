@@ -1,6 +1,6 @@
 # ADR 0030: Containment at the merge point
 
-Status: Accepted
+Status: Superseded by [ADR 0039](0039-branch-cleanup.md)
 
 ## Context
 

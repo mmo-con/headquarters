@@ -37,38 +37,45 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Product boundaries, technology, and configuration | [ADR 0001](adr/0001-product-boundaries-and-technology.md) |
 | Inventory, identity, and repository stores | [ADR 0002](adr/0002-inventory-and-repository-identity.md) |
 | Git commands, parsing, and process isolation | [ADR 0003](adr/0003-git-cli-and-process-isolation.md) |
-| Fetch and safe updates | [ADR 0004](adr/0004-batch-fetch-and-safe-update.md) |
 | Terminal handover and job coordination | [ADR 0005](adr/0005-terminal-handover-and-job-coordination.md) |
 | Domain state and error handling | [ADR 0006](adr/0006-domain-state-and-errors.md) |
-| User interface principles | [ADR 0007](adr/0007-user-interface-principles.md) |
 | Compatibility, performance, and testing | [ADR 0008](adr/0008-compatibility-performance-and-testing.md) |
 | Generating a starting configuration | [ADR 0009](adr/0009-starting-configuration-generation.md) |
 | Copying values to the clipboard | [ADR 0010](adr/0010-copying-to-the-clipboard.md) |
 | Families in the tree | [ADR 0011](adr/0011-families-in-the-tree.md) |
 | No persistent state and no automatic activity | [ADR 0012](adr/0012-no-persistent-state-and-no-automatic-activity.md) |
-| Calmer table and detail panel | [ADR 0013](adr/0013-calmer-table-and-detail-panel.md) |
 | Dependency security and Go toolchain | [ADR 0014](adr/0014-dependency-security-and-go-toolchain.md) |
-| Showing incoming commits | [ADR 0015](adr/0015-showing-incoming-commits.md) |
 | Non-interactive status command | [ADR 0016](adr/0016-non-interactive-status-command.md) |
-| Detail panel order and commit lines | [ADR 0017](adr/0017-detail-panel-order-and-commit-lines.md) |
-| Deleting merged branches | [ADR 0018](adr/0018-deleting-merged-branches.md) |
-| Deleting squash- and rebase-merged branches | [ADR 0019](adr/0019-deleting-squash-and-rebase-merged-branches.md) |
-| Branches of rebases and bisects | [ADR 0020](adr/0020-branches-of-rebases-and-bisects.md) |
 | Untrusted repository configuration | [ADR 0021](adr/0021-untrusted-repository-configuration.md) |
-| Keeping branches that exist on the server | [ADR 0022](adr/0022-keeping-branches-that-exist-on-the-server.md) |
-| Fetch hint in the branch cleanup | [ADR 0023](adr/0023-fetch-hint-in-the-branch-cleanup.md) |
 | Configurable Git client | [ADR 0024](adr/0024-configurable-git-client.md) |
-| Showing outgoing commits | [ADR 0025](adr/0025-showing-outgoing-commits.md) |
-| Updating pinned branches | [ADR 0026](adr/0026-updating-pinned-branches.md) |
-| Remote situation in the branch cleanup | [ADR 0027](adr/0027-remote-situation-in-the-branch-cleanup.md) |
 | Configured expanded families | [ADR 0028](adr/0028-configured-expanded-families.md) |
-| Short reasons in rows, full text for the selection | [ADR 0029](adr/0029-short-reasons-in-rows.md) |
-| Containment at the merge point | [ADR 0030](adr/0030-containment-at-the-merge-point.md) |
 | Clean filters of the repository configuration | [ADR 0031](adr/0031-clean-filters-of-the-repository-configuration.md) |
 | Finishing started local changes | [ADR 0032](adr/0032-finishing-started-local-changes.md) |
-| Branches that were only created | [ADR 0033](adr/0033-branches-that-were-only-created.md) |
-| Containment check in partial clones | [ADR 0034](adr/0034-containment-check-in-partial-clones.md) |
-| A pool for the reads of the selection | [ADR 0035](adr/0035-a-pool-for-the-reads-of-the-selection.md) |
+| User interface | [ADR 0036](adr/0036-user-interface.md) |
+| Commit lists of the selection | [ADR 0037](adr/0037-commit-lists-of-the-selection.md) |
+| Batch fetch, safe update, and operations view | [ADR 0038](adr/0038-batch-fetch-and-safe-update.md) |
+| Branch cleanup | [ADR 0039](adr/0039-branch-cleanup.md) |
+
+Superseded records remain as history; each names the record that replaced
+it:
+[ADR 0004](adr/0004-batch-fetch-and-safe-update.md),
+[ADR 0007](adr/0007-user-interface-principles.md),
+[ADR 0013](adr/0013-calmer-table-and-detail-panel.md),
+[ADR 0015](adr/0015-showing-incoming-commits.md),
+[ADR 0017](adr/0017-detail-panel-order-and-commit-lines.md),
+[ADR 0018](adr/0018-deleting-merged-branches.md),
+[ADR 0019](adr/0019-deleting-squash-and-rebase-merged-branches.md),
+[ADR 0020](adr/0020-branches-of-rebases-and-bisects.md),
+[ADR 0022](adr/0022-keeping-branches-that-exist-on-the-server.md),
+[ADR 0023](adr/0023-fetch-hint-in-the-branch-cleanup.md),
+[ADR 0025](adr/0025-showing-outgoing-commits.md),
+[ADR 0026](adr/0026-updating-pinned-branches.md),
+[ADR 0027](adr/0027-remote-situation-in-the-branch-cleanup.md),
+[ADR 0029](adr/0029-short-reasons-in-rows.md),
+[ADR 0030](adr/0030-containment-at-the-merge-point.md),
+[ADR 0033](adr/0033-branches-that-were-only-created.md),
+[ADR 0034](adr/0034-containment-check-in-partial-clones.md),
+[ADR 0035](adr/0035-a-pool-for-the-reads-of-the-selection.md).
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

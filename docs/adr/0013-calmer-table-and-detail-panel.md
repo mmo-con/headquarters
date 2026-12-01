@@ -1,6 +1,6 @@
 # ADR 0013: Calmer table and detail panel
 
-Status: Accepted, amended by [ADR 0017](0017-detail-panel-order-and-commit-lines.md)
+Status: Superseded by [ADR 0036](0036-user-interface.md)
 
 ## Context
 

@@ -5,7 +5,7 @@ Status: Accepted, amended by [ADR 0028](0028-configured-expanded-families.md)
 ## Context
 
 The tree view groups repositories by family under collapsible family rows.
-[ADR 0004](0004-batch-fetch-and-safe-update.md) defined batch targets for a
+[ADR 0038](0038-batch-fetch-and-safe-update.md) defines batch targets for a
 flat list: marked repositories, the cursor row, or all visible rows. In the
 tree, the cursor can rest on a family row, and repositories of collapsed
 families are not displayed. Users want to act on a whole family without
@@ -17,7 +17,7 @@ did not choose. Families themselves are defined by
 
 A family row stands for its **matching repositories**: the repositories of
 the family that pass the active filters, whether or not the family is
-expanded. This amends the targets of ADR 0004:
+expanded. This extends the targets of ADR 0038 to the tree:
 
 - Without marks, `f` and `u` on a family row target its matching
   repositories, also when the family is collapsed. The user selected the
@@ -30,7 +30,7 @@ expanded. This amends the targets of ADR 0004:
   outside the viewport still count.
 - Marks survive filter changes and collapsing. Marked targets in collapsed
   families count as hidden in the fetch message and update confirmation, as
-  ADR 0004 requires for marks hidden by filters.
+  ADR 0038 requires for marks hidden by filters.
 
 Families are listed alphabetically, with the current sort order applied
 within each family, and start collapsed unless `[ui].expanded_families`

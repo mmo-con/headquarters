@@ -1,10 +1,6 @@
 # ADR 0004: Batch fetch and safe update
 
-Status: Accepted, amended by [ADR 0011](0011-families-in-the-tree.md),
-[ADR 0015](0015-showing-incoming-commits.md),
-[ADR 0018](0018-deleting-merged-branches.md),
-[ADR 0026](0026-updating-pinned-branches.md), and
-[ADR 0029](0029-short-reasons-in-rows.md)
+Status: Superseded by [ADR 0038](0038-batch-fetch-and-safe-update.md)
 
 ## Context
 

@@ -44,4 +44,4 @@ The configuration version stays 1, because the change only adds a name.
   this role; lazygit is named only where the text is about lazygit itself,
   such as the default, the manual handover test of
   [ADR 0008](0008-compatibility-performance-and-testing.md), and the panel
-  style of [ADR 0007](0007-user-interface-principles.md).
+  style of [ADR 0036](0036-user-interface.md).

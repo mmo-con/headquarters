@@ -1,6 +1,6 @@
 # ADR 0026: Updating pinned branches
 
-Status: Accepted, amended by [ADR 0029](0029-short-reasons-in-rows.md)
+Status: Superseded by [ADR 0038](0038-batch-fetch-and-safe-update.md)
 
 ## Context
 
