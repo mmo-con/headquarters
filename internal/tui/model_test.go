@@ -1420,6 +1420,32 @@ func TestNewInventoryCancelsInspections(t *testing.T) {
 	}
 }
 
+// TestRowsNameTheOperationOfTheirStore checks the state column of a row
+// whose store has a queued or running job, for every kind of batch.
+func TestRowsNameTheOperationOfTheirStore(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
+	m.repos[0].Availability = domain.Available
+	r := m.repos[0]
+	// The row of api is the first line with its family.
+	fetchBatch(t, m, r.ID)
+	if !strings.Contains(cleanupLine(t, m, "Work"), "queued") {
+		t.Fatalf("a queued fetch must be shown:\n%s", ansi.Strip(m.View()))
+	}
+	setRow(m, 0, domain.StatusRunning, nil)
+	if !strings.Contains(cleanupLine(t, m, "Work"), "fetching") {
+		t.Fatalf("a running fetch must be shown:\n%s", ansi.Strip(m.View()))
+	}
+	setRow(m, 0, domain.StatusSucceeded, nil)
+	if n, ok := m.ops.ConfirmCleanup(m.repos, []app.CleanupCandidate{{Repository: r, Branch: "old", CommitID: "c1"}}); !ok {
+		t.Fatal(n.Text)
+	}
+	setRow(m, 0, domain.StatusRunning, nil)
+	if !strings.Contains(cleanupLine(t, m, "Work"), "deleting") {
+		t.Fatalf("a running branch deletion must be shown:\n%s", ansi.Strip(m.View()))
+	}
+}
+
 // TestCleanupWaitsForTheInventory checks that d plans no deletion while a
 // new inventory loads, whose pinned branches the plan could miss.
 func TestCleanupWaitsForTheInventory(t *testing.T) {

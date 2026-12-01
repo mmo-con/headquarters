@@ -40,7 +40,7 @@ func (m *Model) stateSegs(r *domain.Repository) []seg {
 	}
 	if op, status := m.runningOp(r); op != "" {
 		if status == domain.StatusRunning {
-			verb := map[domain.OperationType]string{domain.OperationFetch: "fetching", domain.OperationUpdate: "updating"}[op]
+			verb := runningVerbs[op]
 			add(seg{m.spinnerFrame() + " " + verb, t.key})
 		} else {
 			add(seg{ic.queued + " queued", t.dim})
@@ -135,25 +135,54 @@ func (m *Model) countSegs(r *domain.Repository) [][]seg {
 	return out
 }
 
-// runningOp returns the operation that is queued or running for r's store.
-func (m *Model) runningOp(r *domain.Repository) (domain.OperationType, domain.OperationStatus) {
-	b := m.ops.Batch()
-	if b == nil || r.StoreID == "" {
-		return "", ""
-	}
-	for _, row := range b.Rows {
-		if row.Job.StoreID == r.StoreID && !row.Result.Status.Final() {
-			return row.Job.Operation, row.Result.Status
+// runningVerbs names a running operation in the state of a row.
+var runningVerbs = map[domain.OperationType]string{
+	domain.OperationFetch:   "fetching",
+	domain.OperationUpdate:  "updating",
+	domain.OperationCleanup: "deleting",
+}
+
+// storeOp is the first queued or running row of a store in the current
+// batch.
+type storeOp struct {
+	op     domain.OperationType
+	status domain.OperationStatus
+}
+
+// storeOps returns the first queued or running row of every store in the
+// current batch.
+func (m *Model) storeOps() map[domain.StoreID]storeOp {
+	out := map[domain.StoreID]storeOp{}
+	if b := m.ops.Batch(); b != nil {
+		for _, row := range b.Rows {
+			if _, ok := out[row.Job.StoreID]; !ok && row.Job.StoreID != "" && !row.Result.Status.Final() {
+				out[row.Job.StoreID] = storeOp{row.Job.Operation, row.Result.Status}
+			}
 		}
 	}
-	return "", ""
+	return out
+}
+
+// runningOp returns the operation that is queued or running for r's store.
+// While the table is measured, it uses the rows collected once for all
+// repositories instead of searching the batch for each of them.
+func (m *Model) runningOp(r *domain.Repository) (domain.OperationType, domain.OperationStatus) {
+	if r.StoreID == "" {
+		return "", ""
+	}
+	ops := m.tableOps
+	if ops == nil {
+		ops = m.storeOps()
+	}
+	o := ops[r.StoreID]
+	return o.op, o.status
 }
 
 func (m *Model) upstreamSegs(r *domain.Repository) []seg {
 	t, ic := m.theme, m.icons
 	if op, status := m.runningOp(r); op != "" {
 		if status == domain.StatusRunning {
-			verb := map[domain.OperationType]string{domain.OperationFetch: "fetching", domain.OperationUpdate: "updating"}[op]
+			verb := runningVerbs[op]
 			return []seg{{m.spinnerFrame() + " " + verb, t.key}}
 		}
 		return []seg{{ic.queued + " queued", t.dim}}

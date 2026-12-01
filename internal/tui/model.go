@@ -167,6 +167,9 @@ type Model struct {
 
 	// ops runs the fetch and update batches.
 	ops *app.Operations
+	// tableOps holds the queued or running operation of every store while
+	// the table is measured; it is nil otherwise.
+	tableOps map[domain.StoreID]storeOp
 
 	// clipboard copies text and returns the name of the tool used.
 	clipboard func(ctx context.Context, text string) (string, error)
