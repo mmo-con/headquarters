@@ -28,6 +28,11 @@ type BranchCleanup struct {
 	// ContainmentChecked reports whether ContainedIn was determined; it needs
 	// git merge-tree --write-tree of Git 2.38.
 	ContainmentChecked bool
+	// PartialClone reports a store with a promisor remote, from which Git
+	// would fetch missing objects on demand. It is read only when it
+	// matters: with Git older than 2.44 before the containment check, which
+	// then does not run, and otherwise after a check failed.
+	PartialClone bool
 	// SearchLimit is the number of commits of the default branch that the
 	// containment check searches for each branch.
 	SearchLimit int
@@ -60,6 +65,9 @@ type CleanupBranch struct {
 	// SearchLimited reports that ContainedIn is empty because the search
 	// reached the search limit of the store.
 	SearchLimited bool
+	// MissingObjects reports that the containment check needed objects
+	// that the partial clone lacks; ContainedIn is unknown.
+	MissingObjects bool
 	// OnlyCreated reports that the reflog of the branch records only its
 	// creation. It is read for a branch without upstream that is merged
 	// into the default branch.
@@ -196,17 +204,66 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 				at = recheck.ContainedIn
 			}
 			if scratch == nil {
+				// Without GIT_NO_LAZY_FETCH, the merges would fetch the
+				// objects that a partial clone lacks.
+				if !c.noLazyFetch {
+					if st.PartialClone, err = c.partialClone(ctx, dir); err != nil {
+						return BranchCleanup{}, err
+					}
+					if st.PartialClone {
+						st.ContainmentChecked, st.SearchLimit = false, 0
+						break
+					}
+				}
 				if scratch, err = newScratchObjects(loc.CommonDir); err != nil {
 					return BranchCleanup{}, err
 				}
 			}
 			b.ContainedIn, b.SearchLimited, err = c.containedIn(ctx, dir, scratch, st.DefaultID, b.CommitID, at)
+			if err != nil && ctx.Err() == nil && c.noLazyFetch {
+				// A merge that needs an object the partial clone lacks
+				// fails instead of fetching it.
+				if !st.PartialClone {
+					if st.PartialClone, _ = c.partialClone(ctx, dir); !st.PartialClone {
+						return BranchCleanup{}, err
+					}
+				}
+				b.ContainedIn, b.SearchLimited, b.MissingObjects = "", false, true
+				continue
+			}
 			if err != nil {
 				return BranchCleanup{}, err
 			}
 		}
 	}
 	return st, nil
+}
+
+// partialClone reports whether the repository has a promisor remote, from
+// which Git fetches missing objects on demand.
+func (c *Client) partialClone(ctx context.Context, dir string) (bool, error) {
+	res, err := c.run.run(ctx, dir, true, "config", "-z", "--get-regexp", `^(extensions\.partialclone|remote\..+\.promisor)$`)
+	switch {
+	case err == nil:
+	case res.exitCode == 1:
+		return false, nil
+	default:
+		return false, fmt.Errorf("reading the configuration failed: %w", err)
+	}
+	for _, entry := range strings.Split(string(res.stdout), "\x00") {
+		key, value, _ := strings.Cut(entry, "\n")
+		if key == "extensions.partialclone" {
+			return true, nil
+		}
+		if key != "" {
+			switch strings.ToLower(value) {
+			case "false", "no", "off", "0":
+			default:
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // scratchObjects is a temporary object directory for the merges of the
@@ -230,6 +287,9 @@ func newScratchObjects(commonDir string) (*scratchObjects, error) {
 	return &scratchObjects{dir: dir, env: map[string]string{
 		"GIT_OBJECT_DIRECTORY":             dir,
 		"GIT_ALTERNATE_OBJECT_DIRECTORIES": quoteAlternate(filepath.Join(commonDir, "objects")),
+		// The preview never fetches; a merge that needs an object that a
+		// partial clone lacks fails instead.
+		"GIT_NO_LAZY_FETCH": "1",
 	}}, nil
 }
 

@@ -72,6 +72,10 @@ not listed.
   never moved since, also after the default branch moved on. Before, a
   branch created for work about to start was deleted as merged after a
   pull of the default branch.
+- The branch cleanup preview no longer fetches missing objects in a
+  partial clone. A branch whose squash check needs such objects is kept
+  with the reason `partial clone`; with Git older than 2.44, the squash
+  check does not run in a partial clone.
 - A file added with `git add -N` counts as modified. Before, the worktree
   counted as clean, and the safe update did not block it.
 

@@ -200,6 +200,8 @@ func cleanupKeepLabel(k app.CleanupKeep) string {
 		return "update first"
 	case app.KeepSearchLimit:
 		return "search limit"
+	case app.KeepPartialClone:
+		return "partial clone"
 	}
 	return ""
 }
@@ -389,6 +391,9 @@ func cleanupDefaultText(c app.CleanupCandidate) string {
 	case app.MergedByContent:
 		return def + " had all its changes at " + shortID(c.ContainedIn) + ", by content (squash or rebase merge)"
 	case app.MergeUnchecked:
+		if c.Keep == app.KeepPartialClone {
+			return def + " does not contain it by ancestry; the squash check could not run in this partial clone"
+		}
 		return def + " does not contain it by ancestry; the squash check needs Git 2.38"
 	}
 	return def + " lacks changes of the branch"
