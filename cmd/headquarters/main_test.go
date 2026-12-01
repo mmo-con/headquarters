@@ -773,7 +773,7 @@ func commitAt(t *testing.T, repo, file, message string, at time.Time) {
 //	ahead     ahead of origin/a, latest commit three days ago
 //	wt        checked out in a linked worktree, not reported
 //	tmp/x     ignored, not reported
-func branchRepo(t *testing.T, extra string) (config, repo string) {
+func branchRepo(t *testing.T, extra string) string {
 	t.Helper()
 	tu.IsolateGit(t)
 	base := tu.Canonical(t, t.TempDir())
@@ -782,7 +782,7 @@ func branchRepo(t *testing.T, extra string) (config, repo string) {
 	for _, b := range []string{"a", "d", "g"} {
 		tu.Git(t, upstream, "branch", b)
 	}
-	repo = filepath.Join(base, "branches")
+	repo := filepath.Join(base, "branches")
 	tu.Git(t, "", "clone", "-q", upstream, repo)
 	tu.Git(t, repo, "switch", "-q", "-c", "work")
 	for _, b := range []string{"local", "tmp/x"} {
@@ -803,7 +803,7 @@ func branchRepo(t *testing.T, extra string) (config, repo string) {
 	tu.Commit(t, upstream, "m", "m\n", "upstream main commit")
 	tu.Git(t, upstream, "branch", "-q", "-D", "g")
 	tu.Git(t, repo, "fetch", "-q", "--prune")
-	config = writeConfig(t, `
+	return writeConfig(t, `
 [branches]
 ignore = ["tmp/**"]
 `+extra+`
@@ -812,7 +812,6 @@ ignore = ["tmp/**"]
 path = "`+repo+`"
 pinned_branches = ["main", "release"]
 `)
-	return config, repo
 }
 
 func branchEntries(t *testing.T, r map[string]any) []map[string]any {
@@ -829,7 +828,7 @@ func branchEntries(t *testing.T, r map[string]any) []map[string]any {
 }
 
 func TestStatusReportsBranchReasons(t *testing.T) {
-	config, _ := branchRepo(t, "")
+	config := branchRepo(t, "")
 	r := entry(t, statusJSON(t, 0, "--config", config), "branches")
 	byName := map[string]map[string]any{}
 	for _, b := range branchEntries(t, r) {
@@ -864,7 +863,7 @@ func TestStatusReportsBranchReasons(t *testing.T) {
 }
 
 func TestStatusBranchesFollowDetailPanelOrder(t *testing.T) {
-	config, _ := branchRepo(t, "")
+	config := branchRepo(t, "")
 	r := entry(t, statusJSON(t, 0, "--config", config), "branches")
 	var got []string
 	for _, b := range branchEntries(t, r) {
@@ -878,7 +877,7 @@ func TestStatusBranchesFollowDetailPanelOrder(t *testing.T) {
 }
 
 func TestStatusBranchesExcludeWorktreeAndIgnoredBranches(t *testing.T) {
-	config, _ := branchRepo(t, "")
+	config := branchRepo(t, "")
 	r := entry(t, statusJSON(t, 0, "--config", config), "branches")
 	for _, b := range branchEntries(t, r) {
 		switch b["name"] {
@@ -897,7 +896,7 @@ func TestStatusReportsEmptyBranchList(t *testing.T) {
 }
 
 func TestStatusBranchesNullWhenBranchesDisabled(t *testing.T) {
-	config, _ := branchRepo(t, "enabled = false")
+	config := branchRepo(t, "enabled = false")
 	r := entry(t, statusJSON(t, 0, "--config", config), "branches")
 	if v, ok := r["branches"]; !ok || v != nil {
 		t.Errorf("branches = %#v, want null", v)
