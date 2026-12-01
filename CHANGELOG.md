@@ -37,6 +37,16 @@ not listed.
   row below the list, also for a failed fetch or a skipped branch cleanup.
   Skip reasons no longer start with `update skipped:` or `skipped:`, which
   repeated the status of the row.
+- The branch cleanup deletes a squash- or rebase-merged branch also when
+  the default branch changed its lines or the lines next to them after the
+  merge, such as the next changelog entry; before, usually only the most
+  recently merged branch was deleted. It searches the first 200 commits of
+  the default branch since the branch for one that has all its changes,
+  names that commit in the detail block, and keeps a branch beyond the
+  search with the reason `search limit`. A branch whose changes were merged
+  and later reverted is now deleted. With Git 2.40 or newer, the search
+  runs in one Git process per branch
+  ([#89](https://github.com/mmo-con/headquarters/issues/89)).
 
 ### Fixed
 

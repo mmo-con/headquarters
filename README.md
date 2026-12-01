@@ -108,8 +108,9 @@ write into the user interface.
 ## Requirements
 
 - Linux or macOS
-- Git 2.34 or newer; detecting squash and rebase merges in the branch
-  cleanup needs Git 2.38
+- Git 2.34 or newer; 2.40 or newer recommended: the branch cleanup detects
+  squash and rebase merges from Git 2.38 and checks them in one process per
+  branch from Git 2.40
 - a terminal Git client such as lazygit, gitui, or tig (optional, for
   `Enter`)
 - `pbcopy` on macOS, or `wl-copy`, `xclip`, or `xsel` on Linux (optional,

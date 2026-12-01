@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -756,7 +757,7 @@ func TestDeleteMergedBranchesWithRealRepositories(t *testing.T) {
 		// describes the selected row from the real repository.
 		keys(m, "j")
 		v := ansi.Strip(m.View())
-		if !strings.Contains(v, "origin/main has all its changes, by content") || !strings.Contains(v, "rebased work") ||
+		if !regexp.MustCompile(`origin/main has all its changes since [0-9a-f]{7}, by content`).MatchString(v) || !strings.Contains(v, "rebased work") ||
 			!strings.Contains(v, "delete: compare-and-delete at") {
 			t.Fatalf("detail of rebased:\n%s", v)
 		}

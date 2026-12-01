@@ -2146,7 +2146,7 @@ func TestCleanupPreviewShowsTheShortReason(t *testing.T) {
 		app.KeepCheckedOut: "checked out", app.KeepPinned: "pinned", app.KeepUnchecked: "needs Git 2.38",
 		app.KeepChangesLeft: "changes left", app.KeepRebase: "rebase running", app.KeepBisect: "bisect running",
 		app.KeepUnpushed: "unpushed", app.KeepOnServer: "on server", app.KeepNoOwnCommits: "no own commits",
-		app.KeepUpdateFirst: "update first",
+		app.KeepUpdateFirst: "update first", app.KeepSearchLimit: "search limit",
 	}
 	var rows []app.CleanupCandidate
 	for keep := range labels {
@@ -2179,7 +2179,7 @@ func TestCleanupPreviewLeavesOutColumnsWhenNarrow(t *testing.T) {
 func cleanupDetailRows() []app.CleanupCandidate {
 	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 	return []app.CleanupCandidate{
-		{Branch: "feature/tier-badges", CommitID: "3f2a91c0ffee", RefDelete: true, Server: app.ServerGone,
+		{Branch: "feature/tier-badges", CommitID: "3f2a91c0ffee", ContainedIn: "9b1e2d4abcdef", RefDelete: true, Server: app.ServerGone,
 			Merge: app.MergedByContent, Upstream: "origin/feature/tier-badges", Default: "origin/main",
 			CommitTime: now.Add(-5 * 24 * time.Hour), Subject: "Show badges in the header"},
 		{Branch: "chore/old-script", CommitID: "a1b2c3d4", Server: app.ServerNone, Merge: app.MergedByAncestry,
@@ -2207,7 +2207,7 @@ func TestCleanupPreviewDetailDescribesTheSelectedBranch(t *testing.T) {
 	wantDetail(t, m, map[string]string{
 		"feature/tier-badges in loyalty": "feature/tier-badges in loyalty",
 		"Upstream":                       "gone as of the last fetch (2 h ago): origin/feature/tier-badges",
-		"Default":                        "origin/main has all its changes, by content (squash or rebase merge)",
+		"Default":                        "origin/main has all its changes since 9b1e2d4, by content (squash or rebase merge)",
 		"Last commit":                    "5 d · 3f2a91c Show badges in the header",
 		"Decision":                       "delete: compare-and-delete at 3f2a91c",
 	})
