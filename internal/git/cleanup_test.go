@@ -2,7 +2,9 @@ package git_test
 
 import (
 	"context"
+	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -320,12 +322,21 @@ func TestReadBranchCleanupDetectsSquashAndRebaseMerges(t *testing.T) {
 func TestReadBranchCleanupStopsAtTheLimit(t *testing.T) {
 	containmentModes(t, func(t *testing.T, c *git.Client) {
 		clone := serverMergedFixture(t)
-		// origin/main starts with "unrelated work on main" and "rebased r1";
-		// "rebased r2" is beyond a limit of two commits.
-		git.SetContainmentLimit(t, 2)
+		// The limit ends right before "rebased r2", the merge point of
+		// rebased, wherever the fixture puts it.
+		r2 := onMain(t, clone, "rebased r2")
+		history := strings.Split(tu.Git(t, clone, "rev-list", "--first-parent", "--reverse", "main..origin/main"), "\n")
+		limit := slices.Index(history, r2)
+		if limit < 1 {
+			t.Fatalf("rebased r2 is not in the history since main: %v", history)
+		}
+		git.SetContainmentLimit(c, limit)
 		st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", nil)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if st.SearchLimit != limit {
+			t.Errorf("search limit = %d, want %d", st.SearchLimit, limit)
 		}
 		for _, b := range st.Branches {
 			if b.Name != "rebased" && b.Name != "dropped" {
@@ -334,6 +345,44 @@ func TestReadBranchCleanupStopsAtTheLimit(t *testing.T) {
 			if b.ContainedIn != "" || !b.SearchLimited {
 				t.Errorf("%s: contained in %q, limited %v; want not found within the limit", b.Name, b.ContainedIn, b.SearchLimited)
 			}
+		}
+	})
+}
+
+func TestReadBranchCleanupReportsTheDefaultSearchLimit(t *testing.T) {
+	c := openMergeTree(t)
+	clone, _ := mergedBranchFixture(t)
+	st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.SearchLimit != 200 {
+		t.Fatalf("search limit = %d, want 200", st.SearchLimit)
+	}
+}
+
+// TestReadBranchCleanupWritesNoObjects checks that the merges of the
+// containment check leave neither objects in the repository nor temporary
+// directories behind.
+func TestReadBranchCleanupWritesNoObjects(t *testing.T) {
+	containmentModes(t, func(t *testing.T, c *git.Client) {
+		clone := serverMergedFixture(t)
+		tmp := t.TempDir()
+		t.Setenv("TMPDIR", tmp)
+		objects := func() string { return tu.Git(t, clone, "count-objects", "-v") }
+		before := objects()
+		st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i := slices.IndexFunc(st.Branches, func(b git.CleanupBranch) bool { return b.Name == "reworked" }); i < 0 || st.Branches[i].ContainedIn == "" {
+			t.Fatal("reworked must be found contained with the objects of the repository")
+		}
+		if after := objects(); after != before {
+			t.Errorf("objects before:\n%s\nafter:\n%s", before, after)
+		}
+		if left, _ := os.ReadDir(tmp); len(left) != 0 {
+			t.Errorf("temporary files left: %v", left)
 		}
 	})
 }
@@ -350,7 +399,8 @@ func TestReadBranchCleanupRechecksOneBranchAtItsCommit(t *testing.T) {
 			{"tip of the default branch, where merging changes something", tu.Git(t, clone, "rev-parse", "origin/main"), ""},
 			{"commit outside the default branch", tu.Git(t, clone, "rev-parse", "reworked"), ""},
 		} {
-			st, err := c.ReadBranchCleanup(context.Background(), loc, "origin", &git.Recheck{Branch: "reworked", ContainedIn: tc.at})
+			st, err := c.ReadBranchCleanup(context.Background(), loc, "origin",
+				&git.Recheck{Branch: "reworked", CommitID: tu.Git(t, clone, "rev-parse", "reworked"), ContainedIn: tc.at})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -362,6 +412,23 @@ func TestReadBranchCleanupRechecksOneBranchAtItsCommit(t *testing.T) {
 				if b.ContainedIn != want {
 					t.Errorf("%s: %s: contained in %q, want %q", tc.name, b.Name, b.ContainedIn, want)
 				}
+			}
+		}
+	})
+}
+
+func TestReadBranchCleanupRecheckSkipsAMovedBranch(t *testing.T) {
+	containmentModes(t, func(t *testing.T, c *git.Client) {
+		clone := serverMergedFixture(t)
+		recheck := &git.Recheck{Branch: "reworked", CommitID: tu.Git(t, clone, "rev-parse", "main"),
+			ContainedIn: onMain(t, clone, "squash reworked")}
+		st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", recheck)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range st.Branches {
+			if b.ContainedIn != "" {
+				t.Errorf("%s: contained in %q; a branch that moved since the preview is not checked", b.Name, b.ContainedIn)
 			}
 		}
 	})

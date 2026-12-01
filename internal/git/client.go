@@ -18,6 +18,9 @@ type Client struct {
 	// mergeTreeStdin is set by CheckVersion if merge-tree --stdin (Git 2.40)
 	// is available.
 	mergeTreeStdin bool
+	// containmentLimit is the number of commits that the containment check
+	// searches.
+	containmentLimit int
 }
 
 // New returns a client that runs the given Git executable without checking
@@ -26,7 +29,7 @@ func New(executable string) *Client {
 	if executable == "" {
 		executable = "git"
 	}
-	return &Client{run: runner{executable: executable}}
+	return &Client{run: runner{executable: executable}, containmentLimit: defaultContainmentLimit}
 }
 
 // Executable returns the configured Git executable.

@@ -27,6 +27,9 @@ type BranchCleanup struct {
 	// ContainmentChecked reports whether ContainedIn was determined; it needs
 	// git merge-tree --write-tree of Git 2.38.
 	ContainmentChecked bool
+	// SearchLimit is the number of commits of the default branch that the
+	// containment check searches for each branch.
+	SearchLimit int
 	// InProgress is a rebase or bisect in any worktree of the store, or
 	// NoOperation. While it runs, a branch can be in use without being
 	// checked out, because the worktree's HEAD is detached.
@@ -54,33 +57,33 @@ type CleanupBranch struct {
 	// squash or rebase merge (ADR 0030). It is empty if there is none.
 	ContainedIn string
 	// SearchLimited reports that ContainedIn is empty because the search
-	// reached containmentLimit.
+	// reached the search limit of the store.
 	SearchLimited bool
 	// CommitTime and Subject describe the commit the branch points to.
 	CommitTime time.Time
 	Subject    string
 }
 
-// containmentLimit is the number of commits of the default branch since the
-// merge base that the containment check searches (ADR 0030).
-var containmentLimit = 200
+// defaultContainmentLimit is the number of commits of the default branch
+// since the merge base that the containment check searches (ADR 0030).
+const defaultContainmentLimit = 200
 
-// ContainmentLimit returns the number of commits that the containment check
-// searches.
-func ContainmentLimit() int { return containmentLimit }
-
-// Recheck restricts the containment check of ReadBranchCleanup to Branch and
-// to the commit ContainedIn that an earlier read found; other branches are
-// not checked.
+// Recheck restricts the containment check of ReadBranchCleanup to Branch at
+// CommitID, the commit an earlier read planned, and to the commit
+// ContainedIn of the default branch that this read found.
 type Recheck struct {
 	Branch      string
+	CommitID    string
 	ContainedIn string
 }
 
 // ReadBranchCleanup reads the local branches of the store of loc and whether
 // they are merged into the default branch of remote and into HEAD. It reads
 // local refs only and never fetches. With recheck nil, it searches the
-// containment of every gone branch.
+// containment of every gone branch, for a preview. With recheck set, it
+// checks only recheck.Branch, for the recheck before deleting it: every
+// other gone branch is left with an empty ContainedIn, which is not a
+// result, so only the row of recheck.Branch may be planned from it.
 func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string, recheck *Recheck) (BranchCleanup, error) {
 	st := BranchCleanup{Remote: remote}
 	dir := loc.WorktreeRoot
@@ -159,7 +162,9 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 		}
 	}
 	if st.Default != "" && c.mergeTree {
-		st.ContainmentChecked = true
+		st.ContainmentChecked, st.SearchLimit = true, c.containmentLimit
+		var scratch *scratchObjects
+		defer func() { scratch.remove() }()
 		for i := range st.Branches {
 			b := &st.Branches[i]
 			if !b.Gone || b.MergedDefault {
@@ -167,12 +172,19 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			}
 			at := ""
 			if recheck != nil {
-				if b.Name != recheck.Branch || recheck.ContainedIn == "" {
+				// A branch that moved since the preview is skipped by the
+				// caller, so it is not checked.
+				if b.Name != recheck.Branch || b.CommitID != recheck.CommitID || recheck.ContainedIn == "" {
 					continue
 				}
 				at = recheck.ContainedIn
 			}
-			b.ContainedIn, b.SearchLimited, err = c.containedIn(ctx, dir, st.DefaultID, b.CommitID, at)
+			if scratch == nil {
+				if scratch, err = newScratchObjects(loc.CommonDir); err != nil {
+					return BranchCleanup{}, err
+				}
+			}
+			b.ContainedIn, b.SearchLimited, err = c.containedIn(ctx, dir, scratch, st.DefaultID, b.CommitID, at)
 			if err != nil {
 				return BranchCleanup{}, err
 			}
@@ -181,12 +193,44 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 	return st, nil
 }
 
+// scratchObjects is a temporary object directory for the merges of the
+// containment check. The objects of the store are its alternate, so the
+// merges read them, but write the objects of their results, which are
+// mostly new, only to the temporary directory instead of the store
+// (ADR 0030).
+type scratchObjects struct {
+	dir string
+	env map[string]string
+}
+
+func newScratchObjects(commonDir string) (*scratchObjects, error) {
+	if commonDir == "" {
+		return nil, errors.New("the common Git directory is unknown")
+	}
+	dir, err := os.MkdirTemp("", "headquarters-merge-")
+	if err != nil {
+		return nil, fmt.Errorf("creating a temporary object directory failed: %w", err)
+	}
+	return &scratchObjects{dir: dir, env: map[string]string{
+		"GIT_OBJECT_DIRECTORY":             dir,
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES": filepath.Join(commonDir, "objects"),
+	}}, nil
+}
+
+// remove deletes the directory; s may be nil.
+func (s *scratchObjects) remove() {
+	if s != nil {
+		_ = os.RemoveAll(s.dir)
+	}
+}
+
 // containedIn returns the first commit of the first-parent history of def
 // since its merge base with commit, oldest first, into which merging commit
-// would change nothing (ADR 0030). It searches at most containmentLimit
+// would change nothing (ADR 0030). It searches at most c.containmentLimit
 // commits and reports limited if it stopped there without a hit. If at is
-// set, it checks only at, which must be in that history.
-func (c *Client) containedIn(ctx context.Context, dir, def, commit, at string) (found string, limited bool, err error) {
+// set, it checks only at, which must be in that history. The merges write
+// to scratch.
+func (c *Client) containedIn(ctx context.Context, dir string, scratch *scratchObjects, def, commit, at string) (found string, limited bool, err error) {
 	res, err := c.run.run(ctx, dir, true, "merge-base", def, commit)
 	var ce *CommandError
 	switch {
@@ -207,6 +251,10 @@ func (c *Client) containedIn(ctx context.Context, dir, def, commit, at string) (
 		if line == "" {
 			continue
 		}
+		if len(history) == c.containmentLimit {
+			limited = true
+			break
+		}
 		id, tree, ok := strings.Cut(line, " ")
 		if !ok {
 			return "", false, fmt.Errorf("unexpected git rev-list output %q", line)
@@ -215,13 +263,10 @@ func (c *Client) containedIn(ctx context.Context, dir, def, commit, at string) (
 			history = append(history, mergePoint{id, tree})
 		}
 	}
-	if len(history) > containmentLimit {
-		history, limited = history[:containmentLimit], true
-	}
 	if c.mergeTreeStdin {
-		found, err = c.firstContainedStdin(ctx, dir, history, commit)
+		found, err = c.firstContainedStdin(ctx, dir, scratch, history, commit)
 	} else {
-		found, err = c.firstContained(ctx, dir, history, commit)
+		found, err = c.firstContained(ctx, dir, scratch, history, commit)
 	}
 	if err != nil || found != "" {
 		return found, false, err
@@ -233,9 +278,9 @@ func (c *Client) containedIn(ctx context.Context, dir, def, commit, at string) (
 type mergePoint struct{ id, tree string }
 
 // firstContained checks the points with one merge-tree process each.
-func (c *Client) firstContained(ctx context.Context, dir string, points []mergePoint, commit string) (string, error) {
+func (c *Client) firstContained(ctx context.Context, dir string, scratch *scratchObjects, points []mergePoint, commit string) (string, error) {
 	for _, p := range points {
-		ok, err := c.contained(ctx, dir, p.id, commit, p.tree)
+		ok, err := c.contained(ctx, dir, scratch, p.id, commit, p.tree)
 		switch {
 		case err != nil:
 			return "", err
@@ -247,11 +292,10 @@ func (c *Client) firstContained(ctx context.Context, dir string, points []mergeP
 }
 
 // contained reports whether merging commit into base would change nothing:
-// the merge is free of conflicts and its tree is the tree of base. The merge
-// writes the objects of its result to the object database; if the result is
-// base's tree, they already exist.
-func (c *Client) contained(ctx context.Context, dir, base, commit, baseTree string) (bool, error) {
-	res, err := c.run.run(ctx, dir, true, "merge-tree", "--write-tree", "--no-messages", base, commit)
+// the merge is free of conflicts and its tree is the tree of base.
+func (c *Client) contained(ctx context.Context, dir string, scratch *scratchObjects, base, commit, baseTree string) (bool, error) {
+	res, err := c.run.runWith(ctx, dir, true, runOptions{env: scratch.env},
+		"merge-tree", "--write-tree", "--no-messages", base, commit)
 	var ce *CommandError
 	switch {
 	case err == nil:
@@ -268,10 +312,10 @@ func (c *Client) contained(ctx context.Context, dir, base, commit, baseTree stri
 }
 
 // firstContainedStdin checks all points in one merge-tree --stdin process.
-// Each merge prints its status, 1 if it is free of conflicts, its tree, and
-// one entry per conflicted file, each terminated by NUL, and a NUL after the
-// last.
-func (c *Client) firstContainedStdin(ctx context.Context, dir string, points []mergePoint, commit string) (string, error) {
+// Conflicts do not fail the process; a merge Git refuses ends it, which
+// cannot happen for points with a common merge base and is an error unless
+// the output already has a hit.
+func (c *Client) firstContainedStdin(ctx context.Context, dir string, scratch *scratchObjects, points []mergePoint, commit string) (string, error) {
 	if len(points) == 0 {
 		return "", nil
 	}
@@ -279,31 +323,37 @@ func (c *Client) firstContainedStdin(ctx context.Context, dir string, points []m
 	for _, p := range points {
 		in.WriteString(p.id + " " + commit + "\n")
 	}
-	res, err := c.run.runInput(ctx, dir, true, []byte(in.String()),
+	res, err := c.run.runWith(ctx, dir, true, runOptions{input: []byte(in.String()), env: scratch.env},
 		"merge-tree", "--write-tree", "--stdin", "-z", "--no-messages")
-	var ce *CommandError
+	found, parseErr := firstContainedMerge(res.stdout, points)
 	switch {
-	case err == nil:
-	case ctx.Err() != nil:
-		return "", err
-	case errors.As(err, &ce) && ce.ExitCode > 0:
-		// A merge Git refuses ends the whole process; as for a single
-		// merge, nothing counts as contained.
-		return "", nil
-	default:
+	case found != "" && ctx.Err() == nil:
+		return found, nil
+	case err != nil:
 		return "", fmt.Errorf("checking merged changes failed: %w", err)
 	}
-	fields := strings.Split(string(res.stdout), "\x00")
+	return "", parseErr
+}
+
+// firstContainedMerge returns the first point whose merge in the output of
+// merge-tree --stdin -z --no-messages is free of conflicts and has the tree
+// of the point. Each merge prints its status, 1 if it is free of conflicts,
+// its tree, and one entry per conflicted file, each terminated by NUL, and a
+// NUL after the last. Output that ends before a hit is an error.
+func firstContainedMerge(out []byte, points []mergePoint) (string, error) {
+	fields := strings.Split(string(out), "\x00")
 	i := 0
 	for _, p := range points {
 		if i+2 > len(fields) {
-			return "", fmt.Errorf("unexpected git merge-tree output %q", res.stdout)
+			return "", fmt.Errorf("unexpected git merge-tree output %q", out)
 		}
 		status, tree := fields[i], fields[i+1]
-		for i += 2; i < len(fields) && fields[i] != ""; i++ {
+		i += 2
+		for i < len(fields) && fields[i] != "" {
+			i++
 		}
 		if i == len(fields) {
-			return "", fmt.Errorf("unexpected git merge-tree output %q", res.stdout)
+			return "", fmt.Errorf("unexpected git merge-tree output %q", out)
 		}
 		i++
 		if status == "1" && tree == p.tree {

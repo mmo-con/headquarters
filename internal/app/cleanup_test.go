@@ -5,7 +5,6 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -234,9 +233,10 @@ func TestPlanCleanupCarriesTheMergePoint(t *testing.T) {
 }
 
 func TestPlanCleanupNamesTheSearchLimit(t *testing.T) {
-	rows := PlanCleanup(cleanupRepo(), cleanupState(
-		git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true, SearchLimited: true}))
-	want := "upstream gone, changes not in the first " + strconv.Itoa(git.ContainmentLimit()) + " commits of origin/main since the branch"
+	st := cleanupState(git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true, SearchLimited: true})
+	st.SearchLimit = 150
+	rows := PlanCleanup(cleanupRepo(), st)
+	want := "upstream gone, changes not in the first 150 commits of origin/main since the branch"
 	if len(rows) != 1 || rows[0].Reason != want {
 		t.Fatalf("rows = %+v, want reason %q", rows, want)
 	}
@@ -402,7 +402,7 @@ func TestCleanupJobRechecksAtTheMergePoint(t *testing.T) {
 	f := &fakeGit{cleanup: cleanupState()}
 	planned := []CleanupCandidate{{Repository: r, Branch: "a", CommitID: "c1", ContainedIn: "m1"}}
 	runJobs(t, CleanupJobs(f, []domain.Repository{r}, planned, time.Second))
-	if want := []git.Recheck{{Branch: "a", ContainedIn: "m1"}}; !slices.Equal(f.rechecks, want) {
+	if want := []git.Recheck{{Branch: "a", CommitID: "c1", ContainedIn: "m1"}}; !slices.Equal(f.rechecks, want) {
 		t.Fatalf("rechecks = %+v, want %+v", f.rechecks, want)
 	}
 }

@@ -50,15 +50,32 @@ a merge base, such as one of unrelated histories, is kept.
   `upstream gone, changes not in the first 200 commits of <default> since
   the branch`, so that a long search is never mistaken for missing changes.
 - **Batching.** With Git 2.40 or newer, the checks of a branch run in one
-  `git merge-tree --stdin` process. Git 2.38 and 2.39 run one process per
-  commit, up to the same limit. Older Git keeps the reason of ADR 0019.
-- **Recheck.** The preview remembers `C`. The recheck under the store lock
-  of [ADR 0018](0018-deleting-merged-branches.md) checks only the branch it
-  deletes, and only against `C`: `C` must still be in the first-parent
-  history of the default branch since the merge base, and merging the
-  branch into `C` must still change nothing. Otherwise the branch is
-  skipped. It is deleted with the compare-and-delete of ADR 0019.
-- **Display.** The detail block of a branch merged by content names `C`.
+  `git merge-tree --stdin` process. Conflicts do not end it; if Git ends it
+  for another reason before a hit, the read fails instead of keeping the
+  branch, because all merges share the merge base and none can be refused.
+  Git 2.38 and 2.39 run one process per commit, up to the same limit. Older
+  Git keeps the reason of ADR 0019.
+- **Objects.** `merge-tree --write-tree` writes the objects of every merge
+  result, also of a conflict, to the object database. Most results of a
+  search differ from `C` and would be new, unreferenced objects, several
+  hundred for a branch searched to the limit; across many branches and
+  repositories they can start Git's automatic garbage collection in the
+  next command of the user. The merges
+  therefore write to a temporary object directory, `GIT_OBJECT_DIRECTORY`,
+  that reads the objects of the store through
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES`; it is deleted after the read, so the
+  preview leaves the store unchanged.
+- **Recheck.** The preview remembers the commit of the branch and `C`. The
+  recheck under the store lock of
+  [ADR 0018](0018-deleting-merged-branches.md) checks only the branch it
+  deletes, and only if it still points to the remembered commit; a branch
+  that moved is skipped without a merge. `C` must still be in the
+  first-parent history of the default branch since the merge base, and
+  merging the branch into `C` must still change nothing. Otherwise the
+  branch is skipped. It is deleted with the compare-and-delete of ADR 0019.
+- **Display.** The detail block of a branch merged by content names `C` as
+  the commit at which the default branch had all its changes; later
+  commits may have changed or reverted them.
 
 ## Consequences
 
