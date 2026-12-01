@@ -103,6 +103,21 @@ func (m *Model) closeCleanup() {
 	m.cleanup = nil
 }
 
+// dropCleanup closes an open confirmation because a new inventory arrived:
+// its plan holds the repositories of the previous one, such as their pinned
+// branches. A quit confirmation in front of it stays open.
+func (m *Model) dropCleanup() {
+	if m.cleanup == nil {
+		return
+	}
+	mode := m.mode
+	m.closeCleanup()
+	if mode == modeConfirmQuit {
+		m.mode, m.quitReturn = modeConfirmQuit, modeNormal
+	}
+	m.setMessage("branch cleanup closed because the inventory changed; press d again")
+}
+
 func (m *Model) keyCleanupPreview(key string) tea.Cmd {
 	if m.moveOverlay(key, len(m.cleanup.rows())) {
 		return nil

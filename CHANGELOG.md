@@ -82,6 +82,11 @@ not listed.
   it was recorded for every worktree of the repository store: a failed
   update of one worktree could be hidden by the success of another, and a
   worktree that was not updated showed the error of its neighbor.
+- The branch cleanup plans with the current inventory. Before, `d` pressed
+  while `R` rebuilt the inventory, or a preview left open meanwhile, used
+  the previous configuration, so a branch pinned just before could be
+  deleted. Now `d` waits for the inventory, and a new inventory closes an
+  open preview.
 
 ### Security
 

@@ -1365,6 +1365,34 @@ func TestCancelDuringFetchCancelsUpdate(t *testing.T) {
 	}
 }
 
+// TestCleanupWaitsForTheInventory checks that d plans no deletion while a
+// new inventory loads, whose pinned branches the plan could miss.
+func TestCleanupWaitsForTheInventory(t *testing.T) {
+	m := newModel(t)
+	m.repos[0].Availability = domain.Available
+	keys(m, "R", "d")
+	if m.mode != modeNormal || m.cleanup != nil || !strings.Contains(m.message, "inventory is still loading") {
+		t.Fatalf("d must wait for the inventory: mode=%v message=%q", m.mode, m.message)
+	}
+}
+
+// TestNewInventoryClosesCleanupPreview checks that an inventory that
+// arrives while the branch cleanup preview is open closes it, because its
+// plan belongs to the previous inventory.
+func TestNewInventoryClosesCleanupPreview(t *testing.T) {
+	m := newModel(t)
+	m.repos[0].Availability = domain.Available
+	keys(m, "d")
+	if m.mode != modeCleanupPreview || !m.cleanupLoading() {
+		t.Fatalf("d must open the preview and read the branches: mode=%v", m.mode)
+	}
+	batch := m.cleanup.batch
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: slices.Clone(m.repos)}})
+	if m.mode != modeNormal || m.cleanup != nil || m.routes[batch] != nil {
+		t.Fatalf("a new inventory must close the preview and stop reading: mode=%v", m.mode)
+	}
+}
+
 func TestMonochromeSelectionKeepsDefaultColorsReadable(t *testing.T) {
 	th := newTheme(config.ThemePresets["monochrome"])
 	for _, s := range []lipgloss.Style{th.err, th.key, th.branch, th.dim} {
