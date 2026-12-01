@@ -56,7 +56,8 @@ up to a depth of eight.
 - The ignore settings apply as in Git, because the command-line option
   overrides them: `submodule.<name>.ignore` of the configuration, else of
   `.gitmodules`, else `diff.ignoreSubmodules`. With `all`, the submodule
-  does not count; with `dirty`, only its commit counts; with `untracked`,
+  does not count, except for a staged change; with `dirty`, only its commit
+  counts; with `untracked`,
   its untracked files do not count. Untracked files of a submodule count
   only if the inspection reads untracked files.
 - The configuration of a submodule is read with Git only if its

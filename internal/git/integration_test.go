@@ -896,6 +896,11 @@ func TestInspectionReportsChangedSubmodules(t *testing.T) {
 			tu.Git(t, repo, "config", "submodule.lib.ignore", "untracked")
 			tu.WriteFile(t, filepath.Join(sub, "new"), "new\n")
 		}, git.InspectOptions{}, domain.WorktreeState{}},
+		{"moved and staged, ignore=all", func(t *testing.T, repo, sub string) {
+			tu.Git(t, repo, "config", "submodule.lib.ignore", "all")
+			tu.Commit(t, sub, "m.txt", "m\n", "move")
+			tu.Git(t, repo, "add", "lib")
+		}, git.InspectOptions{}, domain.WorktreeState{Staged: 1}},
 		{"moved and modified, ignore=all", func(t *testing.T, repo, sub string) {
 			tu.Git(t, repo, "config", "submodule.lib.ignore", "all")
 			tu.Commit(t, sub, "m.txt", "m\n", "move")
