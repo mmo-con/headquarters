@@ -16,6 +16,8 @@ not listed.
 
 ## [Unreleased]
 
+## [1.3.0] – 2026-12-01
+
 ### Added
 
 - `[ui].expanded_families` lists the families that start expanded in the
@@ -53,7 +55,6 @@ not listed.
   and later reverted is now deleted. With Git 2.40 or newer, the search
   runs in one Git process per branch
   ([#89](https://github.com/mmo-con/headquarters/issues/89)).
-
 - The recent, incoming, and outgoing commits of the detail panel and the
   branch cleanup preview are read in a pool of their own, with the limit of
   `[git].inspection_parallelism`. Before, they waited until every
@@ -334,7 +335,8 @@ status overview, families, list and tree views, filters and sorting,
 concurrent fetch, safe fast-forward updates after one confirmation, and
 handover to lazygit.
 
-[Unreleased]: https://github.com/mmo-con/headquarters/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/mmo-con/headquarters/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/mmo-con/headquarters/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/mmo-con/headquarters/compare/v1.0.10...v1.1.0
 [1.0.10]: https://github.com/mmo-con/headquarters/compare/v1.0.9...v1.0.10
