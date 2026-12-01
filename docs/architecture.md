@@ -56,27 +56,6 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Batch fetch, safe update, and operations view | [ADR 0038](adr/0038-batch-fetch-and-safe-update.md) |
 | Branch cleanup | [ADR 0039](adr/0039-branch-cleanup.md) |
 
-Superseded records remain as history; each names the record that replaced
-it:
-[ADR 0004](adr/0004-batch-fetch-and-safe-update.md),
-[ADR 0007](adr/0007-user-interface-principles.md),
-[ADR 0013](adr/0013-calmer-table-and-detail-panel.md),
-[ADR 0015](adr/0015-showing-incoming-commits.md),
-[ADR 0017](adr/0017-detail-panel-order-and-commit-lines.md),
-[ADR 0018](adr/0018-deleting-merged-branches.md),
-[ADR 0019](adr/0019-deleting-squash-and-rebase-merged-branches.md),
-[ADR 0020](adr/0020-branches-of-rebases-and-bisects.md),
-[ADR 0022](adr/0022-keeping-branches-that-exist-on-the-server.md),
-[ADR 0023](adr/0023-fetch-hint-in-the-branch-cleanup.md),
-[ADR 0025](adr/0025-showing-outgoing-commits.md),
-[ADR 0026](adr/0026-updating-pinned-branches.md),
-[ADR 0027](adr/0027-remote-situation-in-the-branch-cleanup.md),
-[ADR 0029](adr/0029-short-reasons-in-rows.md),
-[ADR 0030](adr/0030-containment-at-the-merge-point.md),
-[ADR 0033](adr/0033-branches-that-were-only-created.md),
-[ADR 0034](adr/0034-containment-check-in-partial-clones.md),
-[ADR 0035](adr/0035-a-pool-for-the-reads-of-the-selection.md).
-
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
 [status.md](status.md).

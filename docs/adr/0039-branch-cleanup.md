@@ -7,33 +7,17 @@ Status: Accepted
 Local branches accumulate after their work was merged. headquarters reports
 other local branches that need attention, including those whose upstream is
 gone, but removing them meant opening every repository in the Git client
-([#45](https://github.com/mmo-con/headquarters/issues/45)).
+([#45](https://github.com/mmo-con/headquarters/issues/45)). Many hosting
+services merge pull requests with a squash or rebase merge, which puts new
+commits on the default branch, so ancestry alone finds few merged
+branches ([#89](https://github.com/mmo-con/headquarters/issues/89)).
+Reviews found that early versions deleted a branch in the middle of a
+rebase, deleted long-lived branches such as `develop`, deleted a branch
+that was only created, and contacted the server in partial clones; the
+rules below exclude each case.
 
-This record states the whole decision on the branch cleanup. It supersedes
-the records that built it up step by step; their context sections record
-the reviews and observations behind each step:
-
-- [ADR 0018](0018-deleting-merged-branches.md) introduced the cleanup for
-  branches merged by ancestry, with `git branch -d`.
-- [ADR 0019](0019-deleting-squash-and-rebase-merged-branches.md) added
-  branches of squash and rebase merges, detected by their content, and the
-  compare-and-delete.
-- [ADR 0020](0020-branches-of-rebases-and-bisects.md) kept them while a
-  rebase or bisect runs, after a branch in the middle of a rebase was
-  deleted.
-- [ADR 0022](0022-keeping-branches-that-exist-on-the-server.md) kept every
-  branch whose upstream still exists, such as `develop`.
-- [ADR 0023](0023-fetch-hint-in-the-branch-cleanup.md) added the fetch
-  hint.
-- [ADR 0027](0027-remote-situation-in-the-branch-cleanup.md) added the
-  columns and the detail block of the preview.
-- [ADR 0030](0030-containment-at-the-merge-point.md) moved the containment
-  check to the merge point
-  ([#89](https://github.com/mmo-con/headquarters/issues/89)).
-- [ADR 0033](0033-branches-that-were-only-created.md) kept branches that
-  were only created.
-- [ADR 0034](0034-containment-check-in-partial-clones.md) kept the check
-  from fetching in partial clones.
+This record replaces ADR 0018, 0019, 0020, 0022, 0023, 0027, 0030, 0033,
+and 0034; their text is in the tree of tag `v1.3.0`.
 
 ## Decision
 
@@ -199,7 +183,9 @@ entry, would make the check fail for every older branch.
   `GIT_ALTERNATE_OBJECT_DIRECTORIES`; it is deleted after the read, so the
   preview leaves the store unchanged.
 - **Partial clones.** Every merge runs with `GIT_NO_LAZY_FETCH=1`, so that a
-  missing blob is an error instead of a fetch from the promisor remote. With
+  missing blob is an error instead of a fetch from the promisor remote,
+  which would start the transport and credential helpers of the repository
+  and could stall the preview until its timeout. With
   Git 2.44 or newer, a check that fails in a partial clone keeps the branch;
   whether the store is a partial clone, that is, has
   `extensions.partialClone` or a promisor remote, is read only after a

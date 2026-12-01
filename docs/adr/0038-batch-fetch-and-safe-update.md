@@ -10,22 +10,17 @@ remote-tracking refs. Developers often work on a feature branch while
 `main` or `master` falls behind its upstream
 ([#24](https://github.com/mmo-con/headquarters/issues/24)).
 
-This record states the whole decision on fetch, the safe update, and the
-operations view. It supersedes
-[ADR 0004](0004-batch-fetch-and-safe-update.md), which defined fetch and
-the fast-forward of the checked-out branch,
-[ADR 0026](0026-updating-pinned-branches.md), which added the fast-forward
-of pinned branches that are not checked out, and
-[ADR 0029](0029-short-reasons-in-rows.md), which split reasons into short
-labels and full texts. After the fixed action and name columns, a
-repository row had 60 characters left for its reason in the widest
-dialog and 36 in an 80-column terminal, a branch row 35 and 11, so longer
-reasons could not be read in full anywhere in the dialog.
-
-The update needs no detail block of facts like the branch cleanup
+Blocked and skipped targets need a reason that can be read in full. After
+the fixed action and name columns, a repository row had 60 characters left
+for its reason in the widest dialog and 36 in an 80-column terminal, a
+branch row 35 and 11, and the reasons left out what is needed to act on
+them. The update needs no detail block of facts like the branch cleanup
 ([ADR 0039](0039-branch-cleanup.md)): it is blocked by a single condition
 of the checked-out branch, whose state the table and the detail panel
 already show, and the space below the list shows the incoming commits.
+
+This record replaces ADR 0004, 0026, and 0029; their text is in the tree
+of tag `v1.3.0`.
 
 ## Decision
 

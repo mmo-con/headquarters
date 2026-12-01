@@ -12,18 +12,14 @@ commits its upstream lacks
 ([#58](https://github.com/mmo-con/headquarters/issues/58)), and the
 branches of the branch cleanup preview. Without these lists, users had to
 open the Git client to review what an update applies, which work is not
-pushed yet, or both sides of a diverged branch.
+pushed yet, or both sides of a diverged branch. While these reads ran in
+the inspection pool, the detail panel showed `loading…`, and the cleanup
+preview could not be confirmed, until every queued inspection had
+finished.
 
-This record states the whole decision on these reads. It supersedes
-[ADR 0015](0015-showing-incoming-commits.md),
-[ADR 0025](0025-showing-outgoing-commits.md), and
-[ADR 0035](0035-a-pool-for-the-reads-of-the-selection.md), and takes over
-the recent commits from
-[ADR 0003](0003-git-cli-and-process-isolation.md). The reads had been
-defined in each of them with the same rules; ADR 0035 moved them out of the
-inspection pool after a review found that the detail panel showed
-`loading…`, and the cleanup preview could not be confirmed, until every
-queued inspection had finished.
+This record replaces ADR 0015, 0025, and 0035 and the recent commits
+passage of [ADR 0003](0003-git-cli-and-process-isolation.md); their text
+is in the tree of tag `v1.3.0`.
 
 ## Decision
 
