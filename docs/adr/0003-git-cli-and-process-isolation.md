@@ -1,8 +1,8 @@
 # ADR 0003: Git CLI and process isolation
 
-Status: Accepted, amended by [ADR 0015](0015-showing-incoming-commits.md),
-[ADR 0021](0021-untrusted-repository-configuration.md), and
-[ADR 0031](0031-clean-filters-of-the-repository-configuration.md)
+Status: Accepted, amended by [ADR 0021](0021-untrusted-repository-configuration.md),
+[ADR 0031](0031-clean-filters-of-the-repository-configuration.md), and
+[ADR 0037](0037-commit-lists-of-the-selection.md)
 
 ## Context
 
@@ -23,7 +23,22 @@ explicit formats. Do not parse localized or human-oriented output, colors,
 column spacing, or stderr. Unknown state must remain unknown, as described
 in [ADR 0006](0006-domain-state-and-errors.md).
 
-Every Git process started while the TUI owns the terminal:
+Read files of the Git directory only where Git documents their location
+and format: the layout of gitrepository-layout(5), such as operation
+markers, `FETCH_HEAD`, and the `worktrees` directory, and the reflog lines
+of git-update-ref(1). Markers and `FETCH_HEAD` are checked for existence
+and modification time only; the branch cleanup reads the reflog of a
+branch ([ADR 0039](0039-branch-cleanup.md)). The contents of the state
+directories of an operation in progress, such as `rebase-merge`, are not
+documented and are not parsed. A file read saves a process per entry or
+branch; reading undocumented files would tie headquarters to Git internals
+that can change in any release.
+
+Every Git process that the client in `internal/git` starts, in the
+dashboard and in `headquarters status`, is a background process. Only the
+interactive children of the terminal handover
+([ADR 0005](0005-terminal-handover-and-job-coordination.md)) are not. Every
+background Git process:
 
 - gets `GIT_TERMINAL_PROMPT=0`, `GIT_PAGER=cat`, `PAGER=cat`, `--no-pager`,
   `GIT_EDITOR=true`, and `GIT_SEQUENCE_EDITOR=true`; read-only commands also
@@ -37,7 +52,10 @@ Every Git process started while the TUI owns the terminal:
   drained for at most 2 seconds;
 - runs without `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`,
   `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY`, and `GIT_NAMESPACE`. Everything
-  else, including locale, is inherited.
+  else, including locale, is inherited. Only the containment check of the
+  branch cleanup sets `GIT_OBJECT_DIRECTORY`,
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES`, and `GIT_NO_LAZY_FETCH` itself
+  ([ADR 0039](0039-branch-cleanup.md));
 - gets `-c core.fsmonitor=`, and `git log` gets `--no-show-signature`, so
   that no program named by the configuration of a repository runs
   ([ADR 0021](0021-untrusted-repository-configuration.md)).
@@ -128,18 +146,9 @@ Operation markers and last fetch time come from `stat` on cached paths. An
 entry's last fetch time is the newest `FETCH_HEAD` among its store's
 entries, so fetches by other tools count.
 
-Recent commits are loaded only for the selected detail panel, when
-`[ui].detail_commits` exceeds 1:
-
-```text
-git log --max-count=<n> --no-color --no-show-signature --format=%H%x00%h%x00%an%x00%ct%x00%s HEAD --
-```
-
-Cache the result by repository and HEAD; reload after HEAD moves or after
-failure and refresh. Cancel a request when selection moves on, so scrolling
-runs at most one such process at a time. Incoming upstream commits are read
-the same way; [ADR 0015](0015-showing-incoming-commits.md) specifies their
-command.
+The recent, incoming, and outgoing commits of the selected repository are
+not part of the inspection; their commands and reads are specified in
+[ADR 0037](0037-commit-lists-of-the-selection.md).
 
 ### Parsing
 
@@ -155,4 +164,5 @@ command.
   staged; conflicts count type `u`; untracked counts type `?`.
 
 Fetch and update commands and their safety constraints are specified in
-[ADR 0004](0004-batch-fetch-and-safe-update.md).
+[ADR 0038](0038-batch-fetch-and-safe-update.md), the commands of the branch
+cleanup in [ADR 0039](0039-branch-cleanup.md).

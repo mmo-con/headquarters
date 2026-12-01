@@ -51,9 +51,9 @@ because it can add or remove discovered repositories.
 
 Launchers use argument arrays without a shell. They start in the worktree
 root; `{path}` and `{workspace}` must be complete arguments. Opening a
-remote in a browser derives an HTTPS URL from the primary remote: configured
-`remote_name`, else `origin`, else the alphabetically first remote. For SSH
-remotes, assume the web interface uses the same host and path.
+remote in a browser derives an HTTPS URL from the primary remote of
+[ADR 0002](0002-inventory-and-repository-identity.md). For SSH remotes,
+assume the web interface uses the same host and path.
 
 The built-in browser entry of the launcher menu is not a handover: the
 browser runs outside the terminal and headquarters does not wait for it.
