@@ -29,14 +29,15 @@ type submoduleRecord struct {
 	commitOnly bool
 }
 
-// forgetSubmodule removes the counts of the submodule at path, for a
-// submodule whose changes are ignored.
+// forgetSubmodule removes the worktree counts of the submodule at path, for
+// a submodule whose changes are ignored. Like git status, it keeps a staged
+// change, which the ignore settings do not hide.
 func (st *Status) forgetSubmodule(path string) {
 	rec, ok := st.submodules[path]
-	if !ok {
+	if !ok || len(rec.xy) != 2 {
 		return
 	}
-	countChangeBy(&st.Worktree, rec.xy, -1)
+	countChangeBy(&st.Worktree, "."+rec.xy[1:], -1)
 	if rec.commitOnly {
 		st.Worktree.SubmoduleCommits--
 	}
