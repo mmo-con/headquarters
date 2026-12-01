@@ -9,10 +9,14 @@ import (
 	"github.com/mmo-con/headquarters/internal/domain"
 )
 
-// RecentCommits returns up to n commits reachable from HEAD, newest first,
-// with one Git process. A repository without commits must not be asked.
-func (c *Client) RecentCommits(ctx context.Context, loc domain.Location, n int) ([]domain.CommitSummary, error) {
-	commits, err := c.log(ctx, loc, n, "HEAD")
+// RecentCommits returns up to n commits reachable from head, newest first,
+// with one Git process. head is the commit ID that the inspection read, so
+// that the commits match it even if HEAD moved since.
+func (c *Client) RecentCommits(ctx context.Context, loc domain.Location, head string, n int) ([]domain.CommitSummary, error) {
+	if !isObjectID(head) {
+		return nil, fmt.Errorf("reading recent commits failed: invalid commit ID")
+	}
+	commits, err := c.log(ctx, loc, n, head)
 	if err != nil {
 		return nil, fmt.Errorf("reading recent commits failed: %w", err)
 	}

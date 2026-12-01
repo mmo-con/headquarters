@@ -101,8 +101,11 @@ func TestRecentCommits(t *testing.T) {
 	tu.Git(t, repo, "commit", "-q", "-m", "add c", "-m", "body line\nwith a newline")
 	tu.WriteFile(t, filepath.Join(repo, "HEAD"), "a file named like the ref\n")
 	loc := validate(t, c, repo)
+	head := tu.Git(t, repo, "rev-parse", "HEAD")
+	// A commit made after the inspection is not listed for its HEAD.
+	tu.Commit(t, repo, "d.txt", "d\n", "add d")
 
-	commits, err := c.RecentCommits(context.Background(), loc, 3)
+	commits, err := c.RecentCommits(context.Background(), loc, head, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,10 +119,13 @@ func TestRecentCommits(t *testing.T) {
 	if got := strings.Join(subjects, "|"); got != "add c|add b|add a" {
 		t.Fatalf("subjects = %q, want the newest three without bodies", got)
 	}
-	if commits[0].ID != tu.Git(t, repo, "rev-parse", "HEAD") {
-		t.Fatal("the history must start at HEAD")
+	if commits[0].ID != head {
+		t.Fatal("the history must start at the inspected HEAD")
 	}
-	if all, err := c.RecentCommits(context.Background(), loc, 10); err != nil || len(all) != 4 {
+	if _, err := c.RecentCommits(context.Background(), loc, "HEAD", 3); err == nil {
+		t.Fatal("a commit that is not an object ID must be refused")
+	}
+	if all, err := c.RecentCommits(context.Background(), loc, head, 10); err != nil || len(all) != 4 {
 		t.Fatalf("a short history returns every commit: %d %v", len(all), err)
 	}
 }
