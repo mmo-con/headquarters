@@ -54,6 +54,12 @@ not listed.
   runs in one Git process per branch
   ([#89](https://github.com/mmo-con/headquarters/issues/89)).
 
+- The recent, incoming, and outgoing commits of the detail panel and the
+  branch cleanup preview are read in a pool of their own, with the limit of
+  `[git].inspection_parallelism`. Before, they waited until every
+  inspection queued before them had finished, such as at the start or
+  after `r`.
+
 ### Fixed
 
 - `headquarters --version` prints the module version instead of `dev` for

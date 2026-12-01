@@ -155,7 +155,7 @@ path components as needed to tell them apart, for example `hsm1/src` and
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `executable` | string | `git` | Git executable; version 2.34 or newer is required |
-| `inspection_parallelism` | integer | `8` | concurrent inspections |
+| `inspection_parallelism` | integer | `8` | concurrent inspections; also limits the reads for the selected repository and the branch cleanup preview, which have a pool of their own |
 | `inspection_timeout` | duration | `"10s"` | timeout per inspection |
 | `fetch_parallelism` | integer | `4` | concurrent fetches and updates |
 | `fetch_timeout` | duration | `"120s"` | timeout per fetch or update |

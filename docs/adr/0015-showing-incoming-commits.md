@@ -1,7 +1,8 @@
 # ADR 0015: Showing incoming commits
 
-Status: Accepted, amended by [ADR 0017](0017-detail-panel-order-and-commit-lines.md)
-and [ADR 0025](0025-showing-outgoing-commits.md)
+Status: Accepted, amended by [ADR 0017](0017-detail-panel-order-and-commit-lines.md),
+[ADR 0025](0025-showing-outgoing-commits.md), and
+[ADR 0035](0035-a-pool-for-the-reads-of-the-selection.md)
 
 ## Context
 
@@ -30,7 +31,9 @@ are summarized as `… and n more`. With `0`, only the counts are shown and no
 process runs.
 
 Like the recent commits of [ADR 0003](0003-git-cli-and-process-isolation.md),
-a read-only job in the inspection pool, with the inspection timeout and no
+a read-only job in the inspection pool (amended by
+[ADR 0035](0035-a-pool-for-the-reads-of-the-selection.md): a pool of its
+own), with the inspection timeout and no
 lock, reads them only for the selected item: one request at a time,
 cancelled when the selection moves on, and cached by repository, HEAD
 commit, upstream commit, and limit. A failed request is read again after a

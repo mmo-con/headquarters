@@ -45,12 +45,12 @@ type IncomingPayload struct {
 }
 
 // IncomingJob creates a read-only job that reads up to n commits of rng in
-// r from local objects; it never fetches. It runs in the inspection pool and
+// r from local objects; it never fetches. It runs in the detail pool and
 // takes no lock.
 func IncomingJob(client git.Interface, r domain.Repository, rng IncomingRange, n int, timeout time.Duration) jobs.Job {
 	loc := r.Location
 	return jobs.Job{
-		Kind:         jobs.KindInspect,
+		Kind:         jobs.KindDetail,
 		RepositoryID: r.ID,
 		StoreID:      r.StoreID,
 		Timeout:      timeout,

@@ -47,11 +47,16 @@ func New(configPath string, cfg *config.Config, client *git.Client) *Application
 	}
 }
 
+// limits returns the parallelism per kind of job. The reads for the
+// selected repository and the branch cleanup preview have a pool of their
+// own with the limit of the inspections, so that they never wait for bulk
+// inspections.
 func limits(cfg *config.Config) map[jobs.Kind]int {
 	return map[jobs.Kind]int{
 		jobs.KindInspect: cfg.Git.InspectionParallelism,
 		jobs.KindFetch:   cfg.Git.FetchParallelism,
 		jobs.KindUpdate:  cfg.Git.FetchParallelism,
+		jobs.KindDetail:  cfg.Git.InspectionParallelism,
 	}
 }
 

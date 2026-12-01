@@ -17,11 +17,11 @@ type HistoryPayload struct {
 }
 
 // HistoryJob creates a read-only job that reads the n most recent commits of
-// r for the detail panel. It runs in the inspection pool and takes no lock.
+// r for the detail panel. It runs in the detail pool and takes no lock.
 func HistoryJob(client git.Interface, r domain.Repository, n int, timeout time.Duration) jobs.Job {
 	loc, head := r.Location, r.Head.Value.CommitID
 	return jobs.Job{
-		Kind:         jobs.KindInspect,
+		Kind:         jobs.KindDetail,
 		RepositoryID: r.ID,
 		StoreID:      r.StoreID,
 		Timeout:      timeout,

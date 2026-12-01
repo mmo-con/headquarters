@@ -18,6 +18,10 @@ const (
 	KindInspect Kind = iota
 	KindFetch
 	KindUpdate
+	// KindDetail reads the details of the selected repository, such as its
+	// recent commits, and the branches of the cleanup preview, so that they
+	// do not wait for bulk inspections.
+	KindDetail
 )
 
 // Job describes one unit of work.
