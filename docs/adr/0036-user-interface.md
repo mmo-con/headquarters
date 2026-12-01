@@ -9,16 +9,21 @@ and usable without color or a particular font. Concrete keys, symbols,
 columns, and filters are specified in
 [the key binding reference](../keybindings.md).
 
-This record states the whole decision on the table, the header, the family
-rows, the detail panel, and the common layout. It supersedes
-[ADR 0007](0007-user-interface-principles.md), which defined the first
-layout, [ADR 0013](0013-calmer-table-and-detail-panel.md), which calmed the
-table and reordered the detail panel after use, and
-[ADR 0017](0017-detail-panel-order-and-commit-lines.md), which moved the
-incoming commits next to the status and unified the commit lines; it also
-takes over the section order and drop order that
-[ADR 0025](0025-showing-outgoing-commits.md) defined for the outgoing
-commits. Their context sections record why each step was taken.
+The first layout proved restless in use. Path and family stood untitled at
+the top of the detail panel, while the source of the repository sat far
+away in its bottom border. The fetch age stood below the recent commits and
+looked like another commit. Family names were bold like the names of all
+repositories needing attention, and their health summaries started at a
+different position in every row. Header counters with matches were colored
+boxes that formed a bright bar. The Commit column repeated a full date and
+time in every row, the State column repeated `diverged` next to red ahead
+and behind counts, and a stale fetch was visible only in the detail panel.
+Later, the incoming commits stood below the repository's own history,
+recent commits lacked the author that incoming commits showed, and the
+absolute commit time took up to 17 cells of a narrow panel.
+
+This record replaces ADR 0007, 0013, and 0017 and the detail panel
+passages of ADR 0025; their text is in the tree of tag `v1.3.0`.
 
 ## Decision
 
