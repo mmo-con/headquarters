@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -567,9 +566,4 @@ func lookup(repos []domain.Repository, ids []domain.RepositoryID) []domain.Repos
 		}
 	}
 	return out
-}
-
-func firstLine(s string) string {
-	line, _, _ := strings.Cut(s, "\n")
-	return line
 }

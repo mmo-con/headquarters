@@ -2343,8 +2343,6 @@ func linesWith(lines []string, s string) []string {
 	return out
 }
 
-const divergedText = "diverged from origin/main: 2 local and 5 incoming commits; merge or rebase manually"
-
 func divergedRepo() domain.Repository {
 	r := updatable("billing")
 	r.Upstream.Value.Ahead, r.Upstream.Value.Behind = 2, 5

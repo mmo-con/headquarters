@@ -1119,28 +1119,28 @@ func running(pid int) bool {
 }
 
 // pinnedBehindFixture returns a clone that has feature checked out while
-// main is behind origin/main, and a second clone that pushes to the server.
-func pinnedBehindFixture(t *testing.T) (clone, other string) {
+// main is behind origin/main because a second clone pushed to the server.
+func pinnedBehindFixture(t *testing.T) string {
 	t.Helper()
 	tu.IsolateGit(t)
 	dir := tu.Canonical(t, t.TempDir())
 	up := filepath.Join(dir, "up.git")
 	tu.Git(t, "", "init", "-q", "--bare", up)
-	clone = filepath.Join(dir, "clone")
+	clone := filepath.Join(dir, "clone")
 	tu.Git(t, "", "clone", "-q", up, clone)
 	tu.Commit(t, clone, "a", "a\n", "init")
 	tu.Git(t, clone, "push", "-q", "-u", "origin", "main")
 	tu.Git(t, clone, "switch", "-q", "-c", "feature")
-	other = filepath.Join(dir, "other")
+	other := filepath.Join(dir, "other")
 	tu.Git(t, "", "clone", "-q", up, other)
 	tu.Commit(t, other, "b", "b\n", "upstream change")
 	tu.Git(t, other, "push", "-q", "origin", "main")
 	tu.Git(t, clone, "fetch", "-q")
-	return clone, other
+	return clone
 }
 
 func TestReadBranchTip(t *testing.T) {
-	clone, _ := pinnedBehindFixture(t)
+	clone := pinnedBehindFixture(t)
 	c := git.New("git")
 	loc := validate(t, c, clone)
 	ctx := context.Background()
@@ -1179,7 +1179,7 @@ func TestReadBranchTip(t *testing.T) {
 }
 
 func TestReadBranchTipReportsRebaseInLinkedWorktree(t *testing.T) {
-	clone, _ := pinnedBehindFixture(t)
+	clone := pinnedBehindFixture(t)
 	c := git.New("git")
 	loc := validate(t, c, clone)
 	wt := filepath.Join(filepath.Dir(clone), "wt")
@@ -1195,7 +1195,7 @@ func TestReadBranchTipReportsRebaseInLinkedWorktree(t *testing.T) {
 }
 
 func TestFastForwardBranchLeavesWorktreeAlone(t *testing.T) {
-	clone, _ := pinnedBehindFixture(t)
+	clone := pinnedBehindFixture(t)
 	c := git.New("git")
 	loc := validate(t, c, clone)
 	tu.WriteFile(t, filepath.Join(clone, "a"), "changed\n")
@@ -1222,7 +1222,7 @@ func TestFastForwardBranchLeavesWorktreeAlone(t *testing.T) {
 }
 
 func TestFastForwardBranchRefusesDivergedBranch(t *testing.T) {
-	clone, _ := pinnedBehindFixture(t)
+	clone := pinnedBehindFixture(t)
 	c := git.New("git")
 	loc := validate(t, c, clone)
 	tu.Git(t, clone, "switch", "-q", "main")
@@ -1240,7 +1240,7 @@ func TestFastForwardBranchRefusesDivergedBranch(t *testing.T) {
 }
 
 func TestFastForwardBranchChecksTheCommit(t *testing.T) {
-	clone, _ := pinnedBehindFixture(t)
+	clone := pinnedBehindFixture(t)
 	c := git.New("git")
 	loc := validate(t, c, clone)
 	from, to := tu.Git(t, clone, "rev-parse", "main"), tu.Git(t, clone, "rev-parse", "origin/main")
@@ -1256,7 +1256,7 @@ func TestFastForwardBranchChecksTheCommit(t *testing.T) {
 }
 
 func TestFastForwardBranchRejectsInvalidArguments(t *testing.T) {
-	clone, _ := pinnedBehindFixture(t)
+	clone := pinnedBehindFixture(t)
 	c := git.New("git")
 	loc := validate(t, c, clone)
 	from, to := tu.Git(t, clone, "rev-parse", "main"), tu.Git(t, clone, "rev-parse", "origin/main")
