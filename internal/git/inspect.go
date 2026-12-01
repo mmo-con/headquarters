@@ -15,7 +15,9 @@ import (
 // detached HEAD needs a fourth one for the latest commit, and Git older than
 // 2.35 another one for the stash count.
 // Fields that could not be determined stay invalid; the returned error
-// describes the first failure.
+// describes the first failure. The configuration is read before git status,
+// which runs no clean filter that the repository configuration defines
+// (ADR 0021); if it cannot be read, nothing else is.
 func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectOptions) (domain.Inspection, error) {
 	var in domain.Inspection
 	root := loc.WorktreeRoot
@@ -23,12 +25,23 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 	in.Operation = domain.KnownValue(operationInProgress(loc.Markers))
 	in.FetchHead = fetchHeadTime(loc.Markers.FetchHead)
 
+	cfg, err := c.readInspectConfig(ctx, root)
+	if err != nil {
+		return in, fmt.Errorf("inspection failed: %w", err)
+	}
+	in.Remotes = domain.KnownValue(cfg.remotes)
+	statusArgs, err := disableFilters(cfg.filters)
+	if err != nil {
+		return in, fmt.Errorf("inspection failed: %w", err)
+	}
+
 	untracked := opts.Untracked
 	if untracked == "" {
 		untracked = domain.UntrackedNormal
 	}
-	res, err := c.run.run(ctx, root, true, "status", "--porcelain=v2", "--branch", "--show-stash", "-z",
+	statusArgs = append(statusArgs, "status", "--porcelain=v2", "--branch", "--show-stash", "-z",
 		"--untracked-files="+string(untracked))
+	res, err := c.run.run(ctx, root, true, statusArgs...)
 	if err != nil {
 		return in, fmt.Errorf("inspection failed: %w", err)
 	}
@@ -102,18 +115,21 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 		}
 	}
 
-	res, err = c.run.run(ctx, root, true, "config", "-z", "--get-regexp", `^remote\..*\.url$`)
+	return in, firstErr
+}
+
+// readInspectConfig reads the remotes and the clean filters of the
+// repository configuration.
+func (c *Client) readInspectConfig(ctx context.Context, root string) (repositoryConfig, error) {
+	res, err := c.run.run(ctx, root, true, "config", "-z", "--show-scope", "--get-regexp", inspectConfigPattern)
 	switch {
 	case err == nil:
-		in.Remotes = domain.KnownValue(parseRemotes(res.stdout))
+		return parseInspectConfig(res.stdout)
 	case res.exitCode == 1:
-		in.Remotes = domain.KnownValue[[]domain.Remote](nil)
-	default:
-		if firstErr == nil {
-			firstErr = fmt.Errorf("reading remotes failed: %w", err)
-		}
+		// No key matches.
+		return repositoryConfig{}, nil
 	}
-	return in, firstErr
+	return repositoryConfig{}, fmt.Errorf("reading the configuration failed: %w", err)
 }
 
 func parseCommit(out []byte) (*domain.CommitSummary, error) {

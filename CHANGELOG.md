@@ -53,6 +53,12 @@ not listed.
 - `headquarters --version` prints the module version instead of `dev` for
   a binary installed with `go install`.
 
+### Security
+
+- Inspecting a repository no longer runs a clean filter that the
+  repository's configuration defines; filters of the user's configuration,
+  such as Git LFS, still run.
+
 ## [1.2.0] – 2026-11-29
 
 ### Added

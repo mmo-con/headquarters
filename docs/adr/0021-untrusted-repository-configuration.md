@@ -1,6 +1,7 @@
 # ADR 0021: Untrusted repository configuration
 
 Status: Accepted, amended by [ADR 0026](0026-updating-pinned-branches.md)
+and [ADR 0031](0031-clean-filters-of-the-repository-configuration.md)
 
 ## Context
 
@@ -47,6 +48,8 @@ changed.
 ## Consequences
 
 - Inspecting a repository runs no program that its configuration names.
+  A third such setting, a clean filter, is disabled by
+  [ADR 0031](0031-clean-filters-of-the-repository-configuration.md).
 - A user's own fsmonitor, such as the built-in daemon for a very large
   repository, does not speed up headquarters' `git status`. Inspection
   stays within the time budget of
@@ -58,9 +61,11 @@ changed.
 - Other programs named by repository configuration still run, but only after
   an explicit key for that repository: transports, `core.sshCommand`, and
   credential helpers during a fetch (`f`, `F`, `u`, `U`, `status --fetch`),
-  and merge drivers named in the configuration and in `.gitattributes`
+  merge drivers named in the configuration and in `.gitattributes`
   during the containment check of the branch cleanup preview (`d`, `D`,
-  [ADR 0019](0019-deleting-squash-and-rebase-merged-branches.md)).
+  [ADR 0019](0019-deleting-squash-and-rebase-merged-branches.md)), and
+  clean and smudge filters during the fast-forward of the safe update
+  ([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)).
   Hooks run after an explicit key as well: the safe update (`u`, `U`)
   starts `reference-transaction` and, for the checked-out branch,
   `post-merge`; the branch cleanup (`d`, `D`) starts
