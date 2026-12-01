@@ -540,8 +540,9 @@ func (m *Model) viewConfirmQuit(iw, rows int) (string, []string) {
 	return "Quit", []string{
 		t.bold.Render(head),
 		"",
-		"Quitting cancels them. Running Git processes are asked to stop,",
-		"so that they can remove their lock files.",
+		"Quitting cancels them. Running fetches are asked to stop, so that",
+		"they can remove their lock files; a fast-forward or branch deletion",
+		"that has started finishes first.",
 		"",
 		m.hints("Enter/y", "quit", "Esc/n", "keep running"),
 	}

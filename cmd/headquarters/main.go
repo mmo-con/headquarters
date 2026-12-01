@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -96,7 +97,7 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 	if a == nil {
 		return code
 	}
-	defer a.Close()
+	defer closeWithNotice(a.Close, stderr)
 
 	if *checkConfig {
 		return check(a, stdout)
@@ -209,4 +210,25 @@ func directoryArg(arg string) (string, error) {
 		return "", fmt.Errorf("%s is not a directory", root)
 	}
 	return root, nil
+}
+
+// closeNotice is how long closing waits before it says why it waits.
+var closeNotice = time.Second
+
+// closeWithNotice runs closeApp, which cancels the jobs and waits for them, and
+// explains the wait if it takes longer than closeNotice: a fast-forward or
+// branch deletion that has started finishes first, and a cancelled process
+// has a grace period to remove its lock files.
+func closeWithNotice(closeApp func(), stderr io.Writer) {
+	done := make(chan struct{})
+	go func() {
+		closeApp()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(closeNotice):
+		fmt.Fprintln(stderr, "headquarters: waiting for running Git processes to finish")
+		<-done
+	}
 }

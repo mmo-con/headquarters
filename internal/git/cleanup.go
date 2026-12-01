@@ -437,7 +437,7 @@ func (c *Client) DeleteBranchRef(ctx context.Context, loc domain.Location, name,
 	if !isObjectName(commit) {
 		return fmt.Errorf("invalid commit %q", commit)
 	}
-	_, err := c.run.run(ctx, loc.WorktreeRoot, false, "update-ref", "-d", "refs/heads/"+name, commit)
+	_, err := c.run.change(ctx, loc.WorktreeRoot, "update-ref", "-d", "refs/heads/"+name, commit)
 	return err
 }
 
@@ -447,6 +447,6 @@ func (c *Client) DeleteBranch(ctx context.Context, loc domain.Location, name str
 	if name == "" || strings.HasPrefix(name, "-") {
 		return fmt.Errorf("invalid branch name %q", name)
 	}
-	_, err := c.run.run(ctx, loc.WorktreeRoot, false, "branch", "-d", "--", name)
+	_, err := c.run.change(ctx, loc.WorktreeRoot, "branch", "-d", "--", name)
 	return err
 }

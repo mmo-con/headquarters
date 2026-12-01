@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,6 +67,45 @@ func TestSuccessWinsOverCancellation(t *testing.T) {
 	go cancelWhenStarted(out, cancel)
 	if _, err := r.run(ctx, "", false, "update-ref"); err != nil {
 		t.Fatalf("a command that exited successfully failed: %v", err)
+	}
+}
+
+// TestLocalChangeFinishesDespiteCancellation checks that a local change
+// that has started is not interrupted by cancellation, so that it does not
+// leave a half-written worktree behind.
+func TestLocalChangeFinishesDespiteCancellation(t *testing.T) {
+	r, out := fakeGit(t, "echo started > $OUT\nsleep 0.3\necho finished >> $OUT\n")
+	ctx, cancel := context.WithCancel(context.Background())
+	go cancelWhenStarted(out, cancel)
+	if _, err := r.change(ctx, "", "merge"); err != nil {
+		t.Fatalf("change failed: %v", err)
+	}
+	if data, _ := os.ReadFile(out); !strings.Contains(string(data), "finished") {
+		t.Fatalf("change was interrupted: %q", data)
+	}
+}
+
+func TestCancelledLocalChangeDoesNotStart(t *testing.T) {
+	r, out := fakeGit(t, "echo started > $OUT\n")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := r.change(ctx, "", "merge"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Fatal("a cancelled change started")
+	}
+}
+
+func TestLocalChangeStopsAtItsLimit(t *testing.T) {
+	old := localChangeLimit
+	localChangeLimit = 100 * time.Millisecond
+	t.Cleanup(func() { localChangeLimit = old })
+	r, _ := fakeGit(t, "while :; do sleep 0.05; done\n")
+	_, err := r.change(context.Background(), "", "merge")
+	var stopped *StoppedError
+	if !errors.As(err, &stopped) {
+		t.Fatalf("err = %v, want a StoppedError", err)
 	}
 }
 

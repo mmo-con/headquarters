@@ -1,6 +1,6 @@
 # ADR 0005: Terminal handover and job coordination
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0032](0032-finishing-started-local-changes.md)
 
 ## Context
 
@@ -28,7 +28,8 @@ Locks are keyed by common Git directory, not worktree. At most one mutating
 operation runs per store; different stores can fetch concurrently within
 `fetch_parallelism`. An interactive session locks its store against new
 dashboard operations. Cancellation prevents new jobs and terminates
-running process groups.
+running process groups, except local changes that have started
+([ADR 0032](0032-finishing-started-local-changes.md)).
 
 After handover, restore terminal mode and size and inspect all entries of
 the store regardless of child exit status; retain filter and selection.

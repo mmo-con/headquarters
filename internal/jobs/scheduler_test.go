@@ -174,6 +174,23 @@ func TestCancelTimeoutSkipAndFailure(t *testing.T) {
 	}
 }
 
+// TestErrorAfterTimeoutKeepsItsMessage checks that a job that fails for
+// another reason after its timeout, such as a local change that ran on
+// until it was stopped, reports that error instead of the timeout.
+func TestErrorAfterTimeoutKeepsItsMessage(t *testing.T) {
+	s := NewScheduler(map[Kind]int{KindUpdate: 1})
+	stopped := errors.New("stopped; the repository may be partly changed")
+	job := Job{Kind: KindUpdate, Timeout: 10 * time.Millisecond, Run: func(ctx context.Context) (any, error) {
+		<-ctx.Done()
+		return nil, stopped
+	}}
+	s.Submit([]Job{job})
+	e := collect(t, s, 1)[0]
+	if e.Result.Status != domain.StatusFailed || !errors.Is(e.Result.Error, stopped) || e.Result.Error.Error() != stopped.Error() {
+		t.Fatalf("result = %s %v, want failed with %v", e.Result.Status, e.Result.Error, stopped)
+	}
+}
+
 func TestQueueNeverBlocksProducers(t *testing.T) {
 	q := NewQueue()
 	done := make(chan struct{})

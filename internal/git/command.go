@@ -74,6 +74,30 @@ type runOptions struct {
 	input []byte
 	// env overrides variables of the environment.
 	env map[string]string
+	// finish lets a started process run to completion: cancellation of ctx
+	// stops it only before it starts, and localChangeLimit bounds it.
+	finish bool
+}
+
+// localChangeLimit stops a local change that runs this long. It is an
+// emergency brake, far beyond the time any fast-forward or ref change
+// takes.
+var localChangeLimit = 30 * time.Minute
+
+// StoppedError reports a local change that was stopped at its limit; it may
+// have left the worktree or the refs partly changed.
+type StoppedError struct{ After time.Duration }
+
+func (e *StoppedError) Error() string {
+	return "stopped after " + e.After.String() + "; the repository may be partly changed, check it with git status"
+}
+
+// change runs a local change, such as a fast-forward or a ref update, that
+// must not be interrupted once it has started: stopping git merge while it
+// writes files would leave a worktree that differs from its index and HEAD
+// (ADR 0032).
+func (r runner) change(ctx context.Context, dir string, args ...string) (result, error) {
+	return r.runWith(ctx, dir, false, runOptions{finish: true}, args...)
 }
 
 // runWith is run with the options o.
@@ -104,11 +128,17 @@ func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOpt
 	if err := cmd.Start(); err != nil {
 		return result{exitCode: -1}, &CommandError{Args: args, ExitCode: -1, Err: err}
 	}
+	stop := ctx
+	if o.finish {
+		var cancel context.CancelFunc
+		stop, cancel = context.WithTimeout(context.WithoutCancel(ctx), localChangeLimit)
+		defer cancel()
+	}
 	done := make(chan struct{})
 	grace := terminationGrace
 	go func() {
 		select {
-		case <-ctx.Done():
+		case <-stop.Done():
 		case <-done:
 			return
 		}
@@ -134,7 +164,11 @@ func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOpt
 		// meanwhile.
 		return res, nil
 	}
-	if ctxErr := ctx.Err(); ctxErr != nil {
+	if o.finish && stop.Err() != nil {
+		res.exitCode = -1
+		return res, &CommandError{Args: args, ExitCode: -1, Stderr: res.stderr, Err: &StoppedError{After: localChangeLimit}}
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil && !o.finish {
 		res.exitCode = -1
 		return res, &CommandError{Args: args, ExitCode: -1, Stderr: res.stderr, Err: ctxErr}
 	}
