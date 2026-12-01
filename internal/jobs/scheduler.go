@@ -195,7 +195,8 @@ func (s *Scheduler) execute(ctx context.Context, batch uint64, i int, j Job) {
 		status = domain.StatusSkipped
 	case err != nil && ctx.Err() != nil:
 		status = domain.StatusCancelled
-	case err != nil && errors.Is(jctx.Err(), context.DeadlineExceeded):
+	case err != nil && errors.Is(jctx.Err(), context.DeadlineExceeded) && errors.Is(err, context.DeadlineExceeded):
+		// Only an error that the timeout caused is reported as a timeout.
 		status = domain.StatusFailed
 		err = &timeoutError{after: j.Timeout, cause: err}
 	case err != nil:

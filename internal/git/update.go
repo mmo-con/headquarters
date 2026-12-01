@@ -17,7 +17,7 @@ func (c *Client) MergeFastForwardOnly(ctx context.Context, loc domain.Location, 
 	if !isObjectName(target) {
 		return fmt.Errorf("invalid merge target %q", target)
 	}
-	_, err := c.run.run(ctx, loc.WorktreeRoot, false, "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", target)
+	_, err := c.run.change(ctx, loc.WorktreeRoot, "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", target)
 	return err
 }
 
@@ -126,7 +126,7 @@ func (c *Client) FastForwardBranch(ctx context.Context, loc domain.Location, nam
 		return fmt.Errorf("checking the ancestry failed: %w", err)
 	}
 	// Git moves the ref only if it still points to from.
-	_, err = c.run.run(ctx, loc.WorktreeRoot, false, "update-ref", "-m", "headquarters: fast-forward",
+	_, err = c.run.change(ctx, loc.WorktreeRoot, "update-ref", "-m", "headquarters: fast-forward",
 		"refs/heads/"+name, to, from)
 	return err
 }

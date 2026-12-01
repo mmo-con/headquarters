@@ -65,6 +65,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Short reasons in rows, full text for the selection | [ADR 0029](adr/0029-short-reasons-in-rows.md) |
 | Containment at the merge point | [ADR 0030](adr/0030-containment-at-the-merge-point.md) |
 | Clean filters of the repository configuration | [ADR 0031](adr/0031-clean-filters-of-the-repository-configuration.md) |
+| Finishing started local changes | [ADR 0032](adr/0032-finishing-started-local-changes.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

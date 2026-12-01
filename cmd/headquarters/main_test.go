@@ -919,3 +919,22 @@ func TestStatusGoneUpstreamHasNoCounts(t *testing.T) {
 	wantFields(t, "gone", r, map[string]any{"head.upstream.name": "origin/g", "head.upstream.gone": true,
 		"head.upstream.ahead": nil, "head.upstream.behind": nil})
 }
+
+// TestCloseExplainsAWait checks that closing says why it waits when running
+// Git processes take long to finish, and says nothing otherwise.
+func TestCloseExplainsAWait(t *testing.T) {
+	old := closeNotice
+	closeNotice = 10 * time.Millisecond
+	t.Cleanup(func() { closeNotice = old })
+
+	var quick bytes.Buffer
+	closeWithNotice(func() {}, &quick)
+	if quick.Len() != 0 {
+		t.Errorf("quick close printed %q", quick.String())
+	}
+	var slow bytes.Buffer
+	closeWithNotice(func() { time.Sleep(100 * time.Millisecond) }, &slow)
+	if !strings.Contains(slow.String(), "waiting for running Git processes") {
+		t.Errorf("slow close printed %q", slow.String())
+	}
+}

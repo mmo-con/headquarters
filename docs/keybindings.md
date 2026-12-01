@@ -36,7 +36,7 @@ cursor moves within the current view before the list scrolls again.
 | `e` | show error details and warnings |
 | `b` | show the operations view |
 | `?` | help |
-| `q` / `Ctrl+C` | quit; while a fetch, update, or branch cleanup batch runs, asks first, because quitting cancels it |
+| `q` / `Ctrl+C` | quit; while a fetch, update, or branch cleanup batch runs, asks first, because quitting cancels it; a fast-forward or branch deletion that has started finishes first |
 
 The header shows the quick filters with their key and the number of
 matching repositories in the current family. A counter with matches is
@@ -248,7 +248,7 @@ branch that changed since the preview is skipped.
 |---|---|
 | `j` / `k` | select a row; skipped and failed rows show their full reason, failed rows also their stderr, rows with incoming commits list them |
 | `Enter` | open the repository of the selected row in the Git client; the view stays open |
-| `c` | cancel the running batch, or the update that waits for its fetch |
+| `c` | cancel the running batch, or the update that waits for its fetch; a fast-forward or branch deletion that has started finishes |
 | `x` | retry failed and cancelled operations |
 | `u` | update batch: confirm a new update of every repository that was not updated |
 | `t` | retry the selected failed fetch in the terminal |

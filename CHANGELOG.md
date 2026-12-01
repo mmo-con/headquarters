@@ -26,6 +26,12 @@ not listed.
 
 ### Changed
 
+- Cancelling a batch or quitting no longer interrupts a fast-forward or
+  branch deletion that has started, which could leave files of the new
+  commit in a worktree whose HEAD and index stayed at the old one. Such a
+  change runs to completion, or is stopped after 30 minutes with an error
+  that the repository may be partly changed. Quitting says when it waits
+  for running Git processes.
 - The safe update names its reasons precisely: the kinds of local changes
   with their counts, the local and incoming commits of a diverged branch,
   the upstream, the error of a failed inspection, and what keeps a
