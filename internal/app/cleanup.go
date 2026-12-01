@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,6 +25,9 @@ type CleanupCandidate struct {
 	// RefDelete deletes the branch with update-ref at CommitID instead of
 	// git branch -d, whose merge check would refuse it.
 	RefDelete bool
+	// ContainedIn is the commit of the default branch that has all changes
+	// of a branch merged by content; the recheck checks only this commit.
+	ContainedIn string
 	// Server, Merge, Upstream, CommitTime, and Subject describe the branch;
 	// they are zero for a repository row without Branch. Default is the
 	// short name of the default branch, such as origin/main, or "" if it is
@@ -54,6 +58,7 @@ const (
 	KeepOnServer
 	KeepNoOwnCommits
 	KeepUpdateFirst
+	KeepSearchLimit
 )
 
 // CleanupServer is the state of the upstream of a branch on the server, as
@@ -138,7 +143,7 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 			continue
 		}
 		c := CleanupCandidate{Repository: r, Branch: b.Name, CommitID: b.CommitID,
-			Server: cleanupServer(b), Merge: cleanupMerge(b, st.ContainmentChecked),
+			ContainedIn: b.ContainedIn, Server: cleanupServer(b), Merge: cleanupMerge(b, st.ContainmentChecked),
 			Upstream: b.Upstream, Default: def, CommitTime: b.CommitTime, Subject: b.Subject}
 		switch {
 		case b.Worktree == r.Location.WorktreeRoot:
@@ -149,6 +154,9 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 			c.Reason, c.Keep = "pinned", KeepPinned
 		case !b.MergedDefault && !st.ContainmentChecked:
 			c.Reason, c.Keep = "upstream gone; squash check needs Git 2.38", KeepUnchecked
+		case !b.MergedDefault && b.SearchLimited:
+			c.Reason, c.Keep = "upstream gone, changes not in the first "+strconv.Itoa(git.ContainmentLimit())+
+				" commits of "+def+" since the branch", KeepSearchLimit
 		case !b.MergedDefault && b.ContainedIn == "":
 			c.Reason, c.Keep = "upstream gone, changes not in "+def, KeepChangesLeft
 		case b.Gone && (!b.MergedDefault || !b.MergedHead) && st.InProgress != domain.NoOperation:
@@ -252,11 +260,13 @@ func operationName(op domain.OperationInProgress) string {
 
 // CleanupJobs creates one job per deletable branch. Each job reads the
 // branches again while holding the store lock and skips the branch if it is
-// gone, moved since the preview, or no longer deletable.
+// gone, moved since the preview, or no longer deletable. The recheck checks
+// the containment of this branch only, at the commit the preview found.
 func CleanupJobs(client git.Interface, all []domain.Repository, deletable []CleanupCandidate, timeout time.Duration) []jobs.Job {
 	var out []jobs.Job
 	for _, c := range deletable {
 		r, name, commit := c.Repository, c.Branch, c.CommitID
+		recheck := &git.Recheck{Branch: name, ContainedIn: c.ContainedIn}
 		out = append(out, jobs.Job{
 			Kind:         jobs.KindUpdate,
 			Operation:    domain.OperationCleanup,
@@ -266,7 +276,7 @@ func CleanupJobs(client git.Interface, all []domain.Repository, deletable []Clea
 			Mutating:     true,
 			Timeout:      timeout,
 			Run: func(ctx context.Context) (any, error) {
-				st, err := client.ReadBranchCleanup(ctx, r.Location, primaryRemoteName(r), nil)
+				st, err := client.ReadBranchCleanup(ctx, r.Location, primaryRemoteName(r), recheck)
 				if err != nil {
 					return nil, fmt.Errorf("recheck failed: %w", err)
 				}
