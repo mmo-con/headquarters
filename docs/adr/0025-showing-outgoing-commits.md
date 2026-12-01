@@ -1,6 +1,6 @@
 # ADR 0025: Showing outgoing commits
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0035](0035-a-pool-for-the-reads-of-the-selection.md)
 
 ## Context
 
@@ -32,7 +32,9 @@ are shown and no process runs. A separate option keeps the name of
 `[ui].incoming_commits` accurate and lets either list be turned off on its
 own.
 
-Like the incoming commits, a read-only job in the inspection pool, with the
+Like the incoming commits, a read-only job in the inspection pool (amended
+by [ADR 0035](0035-a-pool-for-the-reads-of-the-selection.md): a pool of
+its own), with the
 inspection timeout and no lock, reads them only for the selected repository:
 one request at a time, cancelled when the selection moves on, and cached by
 repository, HEAD commit, upstream commit, and limit. A failed request is read

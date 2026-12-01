@@ -222,10 +222,10 @@ func cleanupMerge(b git.CleanupBranch, containmentChecked bool) CleanupMerge {
 
 // CleanupReadJob reads the branches of the store of r for the preview and
 // plans them; its payload is the []CleanupCandidate of PlanCleanup. It is
-// read-only, runs in the inspection pool, and takes no lock.
+// read-only, runs in the detail pool, and takes no lock.
 func CleanupReadJob(client git.Interface, r domain.Repository, timeout time.Duration) jobs.Job {
 	return jobs.Job{
-		Kind:         jobs.KindInspect,
+		Kind:         jobs.KindDetail,
 		RepositoryID: r.ID,
 		StoreID:      r.StoreID,
 		Timeout:      timeout,

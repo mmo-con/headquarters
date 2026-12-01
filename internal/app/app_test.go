@@ -231,6 +231,75 @@ func (f *fakeGit) Fetch(_ context.Context, loc domain.Location, _ git.FetchOptio
 	return nil
 }
 
+func (f *fakeGit) RecentCommits(context.Context, domain.Location, string, int) ([]domain.CommitSummary, error) {
+	return nil, nil
+}
+
+func (f *fakeGit) IncomingCommits(context.Context, domain.Location, string, string, int) ([]domain.CommitSummary, error) {
+	return nil, nil
+}
+
+func (f *fakeGit) OutgoingCommits(context.Context, domain.Location, string, string, int) ([]domain.CommitSummary, error) {
+	return nil, nil
+}
+
+// TestDetailJobsDoNotWaitForInspections checks that the reads for the
+// selected repository run while inspections fill their pool, as they do
+// after the start or a refresh of many repositories.
+func TestDetailJobsDoNotWaitForInspections(t *testing.T) {
+	cfg := config.Default()
+	cfg.Git.InspectionParallelism = 1
+	a := New("", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	t.Cleanup(a.Scheduler.Events.Close)
+	release := make(chan struct{})
+	defer close(release)
+	a.Scheduler.Submit([]jobs.Job{{Kind: jobs.KindInspect, Run: func(ctx context.Context) (any, error) {
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		return nil, nil
+	}}})
+	for running := false; !running; {
+		for _, e := range a.Scheduler.Events.Next() {
+			running = running || e.Result.Status == domain.StatusRunning
+		}
+	}
+
+	r, f := behindRepo(), &fakeGit{}
+	rng := IncomingRange{Head: "abc", Upstream: "up1", Behind: 2}
+	for name, job := range map[string]jobs.Job{
+		"history":  HistoryJob(f, r, 3, time.Second),
+		"incoming": IncomingJob(f, r, rng, 3, time.Second),
+		"outgoing": OutgoingJob(f, r, OutgoingRange{Head: "abc", Upstream: "up1", Ahead: 1}, 3, time.Second),
+		"cleanup":  CleanupReadJob(f, r, time.Second),
+	} {
+		id := a.Scheduler.Submit([]jobs.Job{job})
+		deadline := time.After(2 * time.Second)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for {
+				evs := a.Scheduler.Events.Next()
+				if evs == nil {
+					return
+				}
+				for _, e := range evs {
+					if e.BatchID == id && e.Result.Status.Final() {
+						return
+					}
+				}
+			}
+		}()
+		select {
+		case <-done:
+		case <-deadline:
+			t.Fatalf("the %s job waits for the inspections", name)
+		}
+	}
+}
+
 func runJobs(t *testing.T, js []jobs.Job) []jobs.Event {
 	t.Helper()
 	s := jobs.NewScheduler(map[jobs.Kind]int{jobs.KindFetch: 2, jobs.KindUpdate: 2})

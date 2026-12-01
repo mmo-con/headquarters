@@ -68,6 +68,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Finishing started local changes | [ADR 0032](adr/0032-finishing-started-local-changes.md) |
 | Branches that were only created | [ADR 0033](adr/0033-branches-that-were-only-created.md) |
 | Containment check in partial clones | [ADR 0034](adr/0034-containment-check-in-partial-clones.md) |
+| A pool for the reads of the selection | [ADR 0035](adr/0035-a-pool-for-the-reads-of-the-selection.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
