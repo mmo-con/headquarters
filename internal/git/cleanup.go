@@ -213,8 +213,29 @@ func newScratchObjects(commonDir string) (*scratchObjects, error) {
 	}
 	return &scratchObjects{dir: dir, env: map[string]string{
 		"GIT_OBJECT_DIRECTORY":             dir,
-		"GIT_ALTERNATE_OBJECT_DIRECTORIES": filepath.Join(commonDir, "objects"),
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES": quoteAlternate(filepath.Join(commonDir, "objects")),
 	}}, nil
+}
+
+// quoteAlternate quotes path as one entry of GIT_ALTERNATE_OBJECT_DIRECTORIES,
+// which separates entries with a colon and unquotes an entry that starts
+// with a double quote like a C string.
+func quoteAlternate(path string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for i := 0; i < len(path); i++ {
+		switch c := path[i]; {
+		case c == '"' || c == '\\':
+			b.WriteByte('\\')
+			b.WriteByte(c)
+		case c < 0x20 || c == 0x7f:
+			fmt.Fprintf(&b, "\\%03o", c)
+		default:
+			b.WriteByte(c)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
 }
 
 // remove deletes the directory; s may be nil.

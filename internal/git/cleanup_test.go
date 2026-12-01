@@ -319,6 +319,30 @@ func TestReadBranchCleanupDetectsSquashAndRebaseMerges(t *testing.T) {
 	})
 }
 
+// TestReadBranchCleanupInAPathWithAColon checks the containment check of a
+// store whose path contains the separator of
+// GIT_ALTERNATE_OBJECT_DIRECTORIES.
+func TestReadBranchCleanupInAPathWithAColon(t *testing.T) {
+	containmentModes(t, func(t *testing.T, c *git.Client) {
+		clone := serverMergedFixture(t)
+		moved := filepath.Join(filepath.Dir(clone), "a:b", "clone")
+		if err := os.MkdirAll(filepath.Dir(moved), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(clone, moved); err != nil {
+			t.Fatal(err)
+		}
+		st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, moved), "origin", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(st.Branches, func(b git.CleanupBranch) bool { return b.Name == "squashed" })
+		if i < 0 || st.Branches[i].ContainedIn != onMain(t, moved, "squash squashed") {
+			t.Fatalf("squashed was not found merged: %+v", st.Branches)
+		}
+	})
+}
+
 func TestReadBranchCleanupStopsAtTheLimit(t *testing.T) {
 	containmentModes(t, func(t *testing.T, c *git.Client) {
 		clone := serverMergedFixture(t)

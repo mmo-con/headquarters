@@ -61,6 +61,9 @@ not listed.
 - A Git command that finishes while its batch is cancelled or times out is
   reported as succeeded instead of cancelled or timed out, such as a branch
   that was deleted or fast-forwarded.
+- The branch cleanup preview works for a repository whose path contains a
+  colon. Before, it failed, or with Git 2.38 and 2.39 kept squash-merged
+  branches as not merged.
 - A file added with `git add -N` counts as modified. Before, the worktree
   counted as clean, and the safe update did not block it.
 
