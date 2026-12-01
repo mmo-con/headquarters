@@ -64,6 +64,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Configured expanded families | [ADR 0028](adr/0028-configured-expanded-families.md) |
 | Short reasons in rows, full text for the selection | [ADR 0029](adr/0029-short-reasons-in-rows.md) |
 | Containment at the merge point | [ADR 0030](adr/0030-containment-at-the-merge-point.md) |
+| Clean filters of the repository configuration | [ADR 0031](adr/0031-clean-filters-of-the-repository-configuration.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

@@ -3,6 +3,7 @@ package git
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -157,11 +158,22 @@ func TestParseVersion(t *testing.T) {
 	}
 }
 
-func TestParseRemotes(t *testing.T) {
-	out := "remote.origin.url\ngit@github.com:example/api.git\x00" +
-		"remote.my.fork.url\nhttps://example.com/fork.git\x00" +
-		"remote.origin.url\nsecond-url\x00"
-	got := parseRemotes([]byte(out))
+func TestParseInspectConfig(t *testing.T) {
+	out := "local\x00remote.origin.url\ngit@github.com:example/api.git\x00" +
+		"local\x00filter.Repo.x.clean\nprogram\x00" +
+		"global\x00filter.lfs.process\ngit-lfs filter-process\x00" +
+		"worktree\x00filter.tree.process\nprogram\x00" +
+		"local\x00remote.my.fork.url\nhttps://example.com/fork.git\x00" +
+		"local\x00filter.Repo.x.process\nprogram\x00" +
+		"local\x00remote.origin.url\nsecond-url\x00"
+	cfg, err := parseInspectConfig([]byte(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(cfg.filters, []string{"Repo.x", "tree"}) {
+		t.Errorf("filters = %q", cfg.filters)
+	}
+	got := cfg.remotes
 	if len(got) != 2 || got[0].Name != "origin" || got[0].URL != "git@github.com:example/api.git" ||
 		got[1].Name != "my.fork" || got[1].URL != "https://example.com/fork.git" {
 		t.Errorf("%+v", got)

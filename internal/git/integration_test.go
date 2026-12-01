@@ -564,6 +564,58 @@ func TestBackgroundGitIgnoresRepositoryFsmonitor(t *testing.T) {
 	assertNotRun(t, marker, "the fast-forward")
 }
 
+// filterProgram returns a clean filter that creates the file marker when it
+// runs and passes its input through.
+func filterProgram(t *testing.T) (program, marker string) {
+	t.Helper()
+	dir := t.TempDir()
+	marker = filepath.Join(dir, "ran")
+	program = filepath.Join(dir, "filter")
+	if err := os.WriteFile(program, []byte("#!/bin/sh\ntouch '"+marker+"'\nexec cat\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return program, marker
+}
+
+// touchOld gives the files an old modification time, so that their stat
+// data no longer matches the index and git status hashes them again.
+func touchOld(t *testing.T, paths ...string) {
+	t.Helper()
+	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, p := range paths {
+		if err := os.Chtimes(p, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestInspectionIgnoresRepositoryFilters(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "a", "a\n", "a")
+	tu.Commit(t, repo, "b", "b\n", "b")
+	repoFilter, repoRan := filterProgram(t)
+	userFilter, userRan := filterProgram(t)
+	tu.Git(t, repo, "config", "filter.repo.clean", repoFilter)
+	tu.Git(t, repo, "config", "filter.repo.required", "true")
+	tu.Git(t, "", "config", "--global", "filter.user.clean", userFilter)
+	tu.WriteFile(t, filepath.Join(repo, ".git", "info", "attributes"), "a filter=repo\nb filter=user\n")
+	touchOld(t, filepath.Join(repo, "a"), filepath.Join(repo, "b"))
+
+	in := inspect(t, c, validate(t, c, repo))
+	assertNotRun(t, repoRan, "the inspection")
+	if _, err := os.Stat(userRan); err != nil {
+		t.Error("the inspection did not run the clean filter of the user's configuration")
+	}
+	if !in.Worktree.Value.Clean() {
+		t.Errorf("worktree = %+v, want clean", in.Worktree.Value)
+	}
+	if !in.Remotes.Valid || len(in.Remotes.Value) != 0 {
+		t.Errorf("remotes = %+v, want none", in.Remotes)
+	}
+}
+
 func TestDetachedInspectionIgnoresShowSignature(t *testing.T) {
 	tu.IsolateGit(t)
 	c := git.New("git")

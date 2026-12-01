@@ -1,21 +1,81 @@
 package git
 
 import (
-	"bytes"
+	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/mmo-con/headquarters/internal/domain"
 )
 
-// parseRemotes parses "git config -z --get-regexp '^remote\..*\.url$'"
-// output. Records are "key\nvalue" terminated by NUL.
-func parseRemotes(out []byte) []domain.Remote {
-	var remotes []domain.Remote
-	for _, rec := range bytes.Split(out, []byte{0}) {
-		if len(rec) == 0 {
+// inspectConfigPattern selects the configuration that the inspection reads
+// with one process: the remote URLs and the clean filters.
+const inspectConfigPattern = `^(remote\..+\.url|filter\..+\.(clean|process))$`
+
+// repositoryConfig is the configuration that the inspection reads.
+type repositoryConfig struct {
+	remotes []domain.Remote
+	// filters are the filter drivers with a clean command or a process
+	// that the configuration of the repository defines, as opposed to the
+	// user's or the system's configuration (ADR 0021).
+	filters []string
+}
+
+// parseInspectConfig parses the output of
+// "git config -z --show-scope --get-regexp <inspectConfigPattern>". Each
+// entry is the scope and "key\nvalue", both terminated by NUL.
+func parseInspectConfig(out []byte) (repositoryConfig, error) {
+	var cfg repositoryConfig
+	fields := strings.Split(string(out), "\x00")
+	if len(fields) > 0 && fields[len(fields)-1] == "" {
+		fields = fields[:len(fields)-1]
+	}
+	if len(fields)%2 != 0 {
+		return repositoryConfig{}, fmt.Errorf("unexpected git config output %q", out)
+	}
+	var remotes []string
+	for i := 0; i < len(fields); i += 2 {
+		scope, entry := fields[i], fields[i+1]
+		key, _, _ := strings.Cut(entry, "\n")
+		lower := strings.ToLower(key)
+		if !strings.HasPrefix(lower, "filter.") {
+			remotes = append(remotes, entry)
 			continue
 		}
-		key, value, _ := strings.Cut(string(rec), "\n")
+		switch scope {
+		case "system", "global", "command":
+			continue
+		}
+		name := key[len("filter."):strings.LastIndexByte(key, '.')]
+		if !slices.Contains(cfg.filters, name) {
+			cfg.filters = append(cfg.filters, name)
+		}
+	}
+	cfg.remotes = parseRemotes(remotes)
+	return cfg, nil
+}
+
+// disableFilters returns the options that disable the filter drivers of
+// the repository configuration: an empty command is no filter, and a filter
+// that is not required lets Git use the file as it is.
+func disableFilters(filters []string) ([]string, error) {
+	var args []string
+	for _, name := range filters {
+		if strings.Contains(name, "=") {
+			return nil, fmt.Errorf("filter %q of the repository configuration cannot be disabled", name)
+		}
+		p := "filter." + name + "."
+		args = append(args, "-c", p+"clean=", "-c", p+"process=", "-c", p+"required=false")
+	}
+	return args, nil
+}
+
+// parseRemotes parses "key\nvalue" entries of remote URLs in the order of
+// the configuration.
+func parseRemotes(entries []string) []domain.Remote {
+	var remotes []domain.Remote
+	for _, entry := range entries {
+		key, value, _ := strings.Cut(entry, "\n")
 		lower := strings.ToLower(key)
 		if !strings.HasPrefix(lower, "remote.") || !strings.HasSuffix(lower, ".url") {
 			continue
