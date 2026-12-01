@@ -1,7 +1,8 @@
 # ADR 0003: Git CLI and process isolation
 
-Status: Accepted, amended by [ADR 0015](0015-showing-incoming-commits.md)
-and [ADR 0021](0021-untrusted-repository-configuration.md)
+Status: Accepted, amended by [ADR 0015](0015-showing-incoming-commits.md),
+[ADR 0021](0021-untrusted-repository-configuration.md), and
+[ADR 0031](0031-clean-filters-of-the-repository-configuration.md)
 
 ## Context
 
@@ -75,12 +76,15 @@ containing newlines.
 
 ### Inspection
 
-The normal inspection uses three processes per entry:
+The normal inspection uses three processes per entry. The configuration
+is read first, so that `status` runs without the clean filters that the
+repository configuration defines
+([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)):
 
 ```text
-git --no-pager -C <root> status --porcelain=v2 --branch --show-stash -z --untracked-files=<normal|no>
+git --no-pager -C <root> config -z --show-scope --get-regexp '^(remote\..+\.url|filter\..+\.(clean|process))$'
+git --no-pager -C <root> [-c filter.<driver>.clean= -c filter.<driver>.process= -c filter.<driver>.required=false]... status --porcelain=v2 --branch --show-stash -z --untracked-files=<normal|no>
 git --no-pager -C <root> for-each-ref --format=<branch format> refs/heads [<upstream patterns>]
-git --no-pager -C <root> config -z --get-regexp '^remote\..*\.url$'
 ```
 
 The branch format is:
