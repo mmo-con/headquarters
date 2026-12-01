@@ -275,3 +275,24 @@ func TestQuoteAlternate(t *testing.T) {
 		t.Errorf("quoteAlternate = %s, want %s", got, want)
 	}
 }
+
+func TestSubmoduleWorktreeStaysBelowTheRoot(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	for _, dir := range []string{filepath.Join(root, "sub", ".git"), filepath.Join(outside, ".git"), filepath.Join(root, ".git")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if dir, ok := submoduleWorktree(root, "sub"); !ok || dir != filepath.Join(root, "sub") {
+		t.Errorf("sub = %q %v", dir, ok)
+	}
+	for _, path := range []string{"", ".", "..", "../x", outside, "link", "missing"} {
+		if dir, ok := submoduleWorktree(root, path); ok {
+			t.Errorf("%q must not be followed, got %q", path, dir)
+		}
+	}
+}

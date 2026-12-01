@@ -82,8 +82,10 @@ not listed.
 ### Security
 
 - Inspecting a repository no longer runs a clean filter that the
-  repository's configuration defines; filters of the user's configuration,
-  such as Git LFS, still run.
+  configuration of the repository or of one of its submodules defines;
+  filters of the user's configuration, such as Git LFS, still run. A
+  submodule that `.gitmodules` does not list counts as modified only if it
+  is at another commit, not for changes in its worktree.
 
 ## [1.2.0] – 2026-11-29
 

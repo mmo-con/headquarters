@@ -23,7 +23,7 @@ The inspection reads the remotes and the clean filters with one process
 before `git status`:
 
 ```text
-git config -z --show-scope --get-regexp '^(remote\..+\.url|filter\..+\.(clean|process))$'
+git config -z --show-scope --get-regexp '^(remote\..+\.url|filter\..+\.(clean|process)|submodule\..+\.ignore|diff\.ignoresubmodules)$'
 ```
 
 For every driver defined in a scope other than `system`, `global`, or
@@ -39,6 +39,32 @@ the missing filter and makes it hash the file as it is. A driver whose name
 contains `=` cannot be passed with `-c`; the inspection fails instead of
 running it. If the configuration cannot be read, `git status` does not run.
 
+**Submodules.** `git status` runs `git status` in every checked-out
+submodule, also one that `.gitmodules` does not list, with the
+configuration of the submodule and thus its clean filters, whose names the
+inspection does not know. It therefore runs with
+`--ignore-submodules=dirty`: Git still reports a submodule at another
+commit, but does not look into its worktree. Every checked-out submodule
+that `.gitmodules` lists is then inspected the same way on its own, with the
+clean filters of its own configuration disabled, and counts as modified if
+it has changes, as `git status` would count it. Nested submodules follow,
+up to a depth of eight.
+
+- `.gitmodules` is read with `git config --file .gitmodules` only if the
+  file exists and is not a symbolic link, like Git does. A path that leaves
+  the worktree, also through a symbolic link, is not followed.
+- The ignore settings apply as in Git, because the command-line option
+  overrides them: `submodule.<name>.ignore` of the configuration, else of
+  `.gitmodules`, else `diff.ignoreSubmodules`. With `all`, the submodule
+  does not count; with `dirty`, only its commit counts; with `untracked`,
+  its untracked files do not count. Untracked files of a submodule count
+  only if the inspection reads untracked files.
+- The configuration of a submodule is read with Git only if its
+  configuration file contains `filter`, `include`, `submodule`, or `diff`
+  in any case; without these words, a file cannot define a filter, include
+  another file, or set an ignore setting. A file that cannot be found is
+  read with Git.
+
 ## Consequences
 
 - Inspecting a repository runs no clean filter that its configuration
@@ -48,14 +74,21 @@ running it. If the configuration cannot be read, `git status` does not run.
   `git lfs install --local`, is not run: a file whose stat data changed can
   show as modified until the user's next `git status`, which runs the
   filter and refreshes the index.
-- The inspection starts no additional process; reading the remotes moved
-  before `git status`.
-- `git status` still runs the filters of submodules, whose names are in the
-  configuration of each submodule.
+- The inspection of a repository without `.gitmodules` starts no
+  additional process; reading the remotes moved before `git status`.
+- A repository with submodules costs one process for `.gitmodules` and one
+  `git status` per checked-out submodule, plus one for the configuration
+  of a submodule that can define a filter. With ten submodules, the
+  inspection of that repository took about 50 ms instead of 15 to 45 ms.
+- A submodule that `.gitmodules` does not list counts only if it is at
+  another commit, not for changes in its worktree.
 - Filters still run after an explicit key: the fast-forward of the safe
   update runs clean and smudge filters for the files it changes, like
   merge drivers and hooks
   ([ADR 0021](0021-untrusted-repository-configuration.md)).
 - An integration test defines a required clean filter in the repository
   configuration and one in the global configuration, and checks that
-  inspection runs only the global one.
+  inspection runs only the global one. Others check that the filter of a
+  submodule, listed in `.gitmodules` or not, does not run, that a changed
+  submodule counts as `git status` counts it, and the process budget of a
+  submodule.

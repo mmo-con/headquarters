@@ -30,22 +30,12 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 		return in, fmt.Errorf("inspection failed: %w", err)
 	}
 	in.Remotes = domain.KnownValue(cfg.remotes)
-	statusArgs, err := disableFilters(cfg.filters)
-	if err != nil {
-		return in, fmt.Errorf("inspection failed: %w", err)
-	}
 
 	untracked := opts.Untracked
 	if untracked == "" {
 		untracked = domain.UntrackedNormal
 	}
-	statusArgs = append(statusArgs, "status", "--porcelain=v2", "--branch", "--show-stash", "-z",
-		"--untracked-files="+string(untracked))
-	res, err := c.run.run(ctx, root, true, statusArgs...)
-	if err != nil {
-		return in, fmt.Errorf("inspection failed: %w", err)
-	}
-	st, err := ParseStatus(res.stdout, untracked != domain.UntrackedNo)
+	st, err := c.status(ctx, root, cfg, untracked, 0)
 	if err != nil {
 		return in, fmt.Errorf("inspection failed: %w", err)
 	}

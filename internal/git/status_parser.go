@@ -17,6 +17,43 @@ type Status struct {
 	// Stashes is the "# stash" header, which Git prints with --show-stash
 	// only if there are stash entries.
 	Stashes int
+	// submodules are the records of submodules by path, so that the
+	// inspection can apply what it reads about each submodule.
+	submodules map[string]submoduleRecord
+}
+
+// submoduleRecord is the change of a submodule that git status reported.
+type submoduleRecord struct {
+	xy string
+	// commitOnly is set if the only change is the checked-out commit.
+	commitOnly bool
+}
+
+// forgetSubmodule removes the counts of the submodule at path, for a
+// submodule whose changes are ignored.
+func (st *Status) forgetSubmodule(path string) {
+	rec, ok := st.submodules[path]
+	if !ok {
+		return
+	}
+	countChangeBy(&st.Worktree, rec.xy, -1)
+	if rec.commitOnly {
+		st.Worktree.SubmoduleCommits--
+	}
+	delete(st.submodules, path)
+}
+
+// changedSubmodule counts the submodule at path as modified, for a
+// submodule with changes in its worktree, as git status does without
+// --ignore-submodules=dirty.
+func (st *Status) changedSubmodule(path string) {
+	rec, ok := st.submodules[path]
+	switch {
+	case !ok || len(rec.xy) != 2 || rec.xy[1] != 'M':
+		st.Worktree.Modified++
+	case rec.commitOnly:
+		st.Worktree.SubmoduleCommits--
+	}
 }
 
 // ParseStatus parses NUL-delimited porcelain v2 output. Unknown header lines
@@ -48,8 +85,19 @@ func ParseStatus(out []byte, untrackedChecked bool) (Status, error) {
 			}
 			countChange(&st.Worktree, xy)
 			// A submodule whose only change is its checked-out commit.
-			if xy == ".M" && sub == "SC.." {
+			commitOnly := xy == ".M" && sub == "SC.."
+			if commitOnly {
 				st.Worktree.SubmoduleCommits++
+			}
+			if strings.HasPrefix(sub, "S") {
+				path, err := rest(rec, 8)
+				if err != nil {
+					return Status{}, err
+				}
+				if st.submodules == nil {
+					st.submodules = map[string]submoduleRecord{}
+				}
+				st.submodules[path] = submoduleRecord{xy: xy, commitOnly: commitOnly}
 			}
 		case '2':
 			xy, err := field(rec, 1)
@@ -125,19 +173,31 @@ func field(rec string, n int) (string, error) {
 	return parts[n], nil
 }
 
-func countChange(w *domain.WorktreeState, xy string) {
+// rest returns the record after its first n fields, such as a path,
+// which may contain spaces.
+func rest(rec string, n int) (string, error) {
+	parts := strings.SplitN(rec, " ", n+1)
+	if len(parts) <= n {
+		return "", fmt.Errorf("malformed git status record %q", rec)
+	}
+	return parts[n], nil
+}
+
+func countChange(w *domain.WorktreeState, xy string) { countChangeBy(w, xy, 1) }
+
+func countChangeBy(w *domain.WorktreeState, xy string, n int) {
 	if len(xy) != 2 {
 		return
 	}
 	x, y := xy[0], xy[1]
 	if x != '.' {
-		w.Staged++
+		w.Staged += n
 	}
 	switch y {
 	case 'M', 'T', 'A':
 		// A is a file added with git add -N: in the index, without content.
-		w.Modified++
+		w.Modified += n
 	case 'D':
-		w.Deleted++
+		w.Deleted += n
 	}
 }

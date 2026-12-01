@@ -1,6 +1,7 @@
 # ADR 0008: Compatibility, performance, and testing
 
 Status: Accepted, amended by [ADR 0014](0014-dependency-security-and-go-toolchain.md)
+and [ADR 0031](0031-clean-filters-of-the-repository-configuration.md)
 
 ## Context
 
@@ -15,7 +16,9 @@ the version at startup. Inspect 200 repositories on a local SSD within two
 seconds of cold start, excluding network activity.
 
 The process budget is three Git processes per entry and refresh, four for
-detached HEAD, and one additional process with Git 2.34. Validation uses
+detached HEAD, and one additional process with Git 2.34. A repository with
+submodules needs more
+([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)). Validation uses
 one process per candidate on startup and rebuild. Recent commits for the
 selected repository use one process when HEAD changes. The specific
 commands are in [ADR 0003](0003-git-cli-and-process-isolation.md).
