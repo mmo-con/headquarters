@@ -41,7 +41,8 @@ changes not in <default>`. The check runs only for branches with a gone
 upstream, the sign that the branch was removed on the server, and only when
 the preview opens: one process per such branch. It can write the objects of
 a differing merge result; they are unreferenced and removed by Git's
-garbage collection.
+garbage collection. [ADR 0030](0030-containment-at-the-merge-point.md)
+writes them to a temporary object directory instead.
 
 `merge-tree --write-tree` needs Git 2.38. With older Git down to the minimum
 of [ADR 0008](0008-compatibility-performance-and-testing.md), such branches

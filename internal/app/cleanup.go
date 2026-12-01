@@ -155,7 +155,7 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 		case !b.MergedDefault && !st.ContainmentChecked:
 			c.Reason, c.Keep = "upstream gone; squash check needs Git 2.38", KeepUnchecked
 		case !b.MergedDefault && b.SearchLimited:
-			c.Reason, c.Keep = "upstream gone, changes not in the first "+strconv.Itoa(git.ContainmentLimit())+
+			c.Reason, c.Keep = "upstream gone, changes not in the first "+strconv.Itoa(st.SearchLimit)+
 				" commits of "+def+" since the branch", KeepSearchLimit
 		case !b.MergedDefault && b.ContainedIn == "":
 			c.Reason, c.Keep = "upstream gone, changes not in "+def, KeepChangesLeft
@@ -266,7 +266,7 @@ func CleanupJobs(client git.Interface, all []domain.Repository, deletable []Clea
 	var out []jobs.Job
 	for _, c := range deletable {
 		r, name, commit := c.Repository, c.Branch, c.CommitID
-		recheck := &git.Recheck{Branch: name, ContainedIn: c.ContainedIn}
+		recheck := &git.Recheck{Branch: name, CommitID: commit, ContainedIn: c.ContainedIn}
 		out = append(out, jobs.Job{
 			Kind:         jobs.KindUpdate,
 			Operation:    domain.OperationCleanup,

@@ -1,14 +1,8 @@
 package git
 
-import "testing"
-
 // SetContainmentLimit sets the number of commits that the containment check
-// searches for the duration of the test.
-func SetContainmentLimit(t testing.TB, n int) {
-	old := containmentLimit
-	containmentLimit = n
-	t.Cleanup(func() { containmentLimit = old })
-}
+// of c searches.
+func SetContainmentLimit(c *Client, n int) { c.containmentLimit = n }
 
 // MergeTreeStdin reports whether c checks containment with merge-tree --stdin.
 func MergeTreeStdin(c *Client) bool { return c.mergeTreeStdin }

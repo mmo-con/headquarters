@@ -65,21 +65,31 @@ type result struct {
 // configuration of a repository can name (ADR 0021); an empty value disables
 // it in every supported Git version.
 func (r runner) run(ctx context.Context, dir string, readOnly bool, args ...string) (result, error) {
-	return r.runInput(ctx, dir, readOnly, nil, args...)
+	return r.runWith(ctx, dir, readOnly, runOptions{}, args...)
 }
 
-// runInput is run with input as standard input instead of the null device
-// if input is not nil.
-func (r runner) runInput(ctx context.Context, dir string, readOnly bool, input []byte, args ...string) (result, error) {
+// runOptions extend run.
+type runOptions struct {
+	// input is standard input instead of the null device if it is not nil.
+	input []byte
+	// env overrides variables of the environment.
+	env map[string]string
+}
+
+// runWith is run with the options o.
+func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOptions, args ...string) (result, error) {
 	full := append([]string{"-c", "core.fsmonitor=", "--no-pager"}, args...)
 	if dir != "" {
 		full = append([]string{"-C", dir}, full...)
 	}
 	cmd := exec.Command(r.executable, full...)
 	cmd.Env = backgroundEnvironment(readOnly)
+	if o.env != nil {
+		cmd.Env = withOverrides(cmd.Env, o.env)
+	}
 	cmd.Stdin = nil
-	if input != nil {
-		cmd.Stdin = bytes.NewReader(input)
+	if o.input != nil {
+		cmd.Stdin = bytes.NewReader(o.input)
 	}
 	var stdout bytes.Buffer
 	stderr := &tailBuffer{limit: maxStderr}
