@@ -32,13 +32,16 @@ naming the actual root; it is not normalized silently.
 Linked worktrees are separate entries. Entries with the same common Git
 directory form a **repository store**. The store is the unit of locking and
 fetching; see [ADR 0005](0005-terminal-handover-and-job-coordination.md)
-and [ADR 0004](0004-batch-fetch-and-safe-update.md). Bare repositories are
+and [ADR 0038](0038-batch-fetch-and-safe-update.md). Bare repositories are
 not supported as entries.
 
 The local path, not a URL, identifies an existing checkout. A configured
 remote is an assertion: report a mismatch, never fix it. Repositories can
 have several remotes, different URLs can name the same repository, and host
-aliases depend on the environment. Automatic cloning is not implemented; a
+aliases depend on the environment. Where one remote has to be chosen, as
+for the browser, the clipboard, and the default branch of the branch
+cleanup, the **primary remote** is the configured `remote_name`, else
+`origin`, else the alphabetically first remote. Automatic cloning is not implemented; a
 future clone would require an explicit user action through the Git CLI.
 
 Families are assigned explicitly or default to `Ungrouped`; they are not

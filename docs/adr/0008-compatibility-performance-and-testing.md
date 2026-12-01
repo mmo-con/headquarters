@@ -15,12 +15,28 @@ Support Linux and macOS, not Windows. Require Git 2.34 or newer and check
 the version at startup. Inspect 200 repositories on a local SSD within two
 seconds of cold start, excluding network activity.
 
+Git 2.34 is the version of Ubuntu 22.04 LTS. Newer Git versions are used
+where they help, and every difference is listed here:
+
+| Git | Difference |
+|---|---|
+| 2.34 | the stash count needs one additional process per entry ([ADR 0003](0003-git-cli-and-process-isolation.md)) |
+| 2.38 | the branch cleanup detects squash and rebase merges; older Git keeps such branches with a reason ([ADR 0039](0039-branch-cleanup.md)) |
+| 2.40 | the containment check of a branch runs in one process instead of one per commit ([ADR 0039](0039-branch-cleanup.md)) |
+| 2.44 | the containment check in a partial clone fails on missing objects instead of fetching them; older Git skips it in partial clones ([ADR 0039](0039-branch-cleanup.md)) |
+
+Raising the minimum would remove the first two rows, but Ubuntu 22.04 is
+still in standard support; the minimum is reconsidered when that support
+ends in 2027.
+
 The process budget is three Git processes per entry and refresh, four for
 detached HEAD, and one additional process with Git 2.34. A repository with
 submodules needs more
 ([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)). Validation uses
-one process per candidate on startup and rebuild. Recent commits for the
-selected repository use one process when HEAD changes. The specific
+one process per candidate on startup and rebuild. Selecting a repository
+starts up to three read-only processes for its recent, incoming, and
+outgoing commits, each only when its cache does not match
+([ADR 0037](0037-commit-lists-of-the-selection.md)). The specific
 commands are in [ADR 0003](0003-git-cli-and-process-isolation.md).
 
 Use unit tests for configuration, inventory, parsing, eligibility, fetch
