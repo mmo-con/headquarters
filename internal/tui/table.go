@@ -163,6 +163,8 @@ type repoTable struct {
 func (m *Model) measureTable() repoTable {
 	t := repoTable{now: m.now(), cells: make([][][]seg, len(m.rows)), family: make([][]seg, len(m.rows)),
 		summary: make([][]seg, len(m.rows)), natural: make([]int, len(colSpecs))}
+	m.tableOps = m.storeOps()
+	defer func() { m.tableOps = nil }()
 	var health map[domain.FamilyID][]healthLevel
 	if m.tree {
 		health = m.familyHealth()

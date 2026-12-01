@@ -98,6 +98,8 @@ not listed.
 - `R` cancels the inspections of the previous inventory. Before, they ran
   to completion or to their timeout and delayed the inspections of the new
   inventory, whose results they could not change.
+- While its branches are deleted, a repository row shows `deleting`.
+  Before, it showed only the spinner.
 
 ### Security
 
