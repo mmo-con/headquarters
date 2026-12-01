@@ -297,7 +297,7 @@ The bottom border of the help view shows the version of headquarters.
 | Branch | checked-out branch, or the commit of a detached HEAD |
 | State | what the counts do not show: an unavailable entry, a queued, running, or failed fetch or update, unknown state, an operation in progress, conflicts, no commits, a detached HEAD, no or a gone upstream, a remote mismatch, a repository with remotes that was never fetched or not within seven days (`never fetched`, `stale fetch`), and other branches; empty when there is nothing to report |
 | Staged | staged entries |
-| Modified | entries modified or deleted in the worktree and not staged |
+| Modified | entries modified or deleted in the worktree and not staged, and files added with `git add -N` |
 | Untracked | untracked entries |
 | Stashed | number of stash entries of the repository; linked worktrees share them |
 | Ahead / Behind | commits ahead of / behind the upstream as of the last fetch; both in the error color if the branch diverged |

@@ -134,7 +134,8 @@ func countChange(w *domain.WorktreeState, xy string) {
 		w.Staged++
 	}
 	switch y {
-	case 'M', 'T':
+	case 'M', 'T', 'A':
+		// A is a file added with git add -N: in the index, without content.
 		w.Modified++
 	case 'D':
 		w.Deleted++
