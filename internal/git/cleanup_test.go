@@ -102,6 +102,57 @@ func TestReadBranchCleanup(t *testing.T) {
 	}
 }
 
+// TestReadBranchCleanupReportsOnlyCreatedBranches checks that a branch
+// without upstream that was created and never moved is told apart from a
+// branch that had commits of its own, after the default branch moved past
+// both.
+func TestReadBranchCleanupReportsOnlyCreatedBranches(t *testing.T) {
+	for _, format := range []string{"files", "reftable"} {
+		t.Run(format, func(t *testing.T) { testOnlyCreatedBranches(t, format) })
+	}
+}
+
+func testOnlyCreatedBranches(t *testing.T, format string) {
+	tu.IsolateGit(t)
+	dir := tu.Canonical(t, t.TempDir())
+	up := filepath.Join(dir, "up.git")
+	tu.Git(t, "", "init", "-q", "--bare", up)
+	clone := filepath.Join(dir, "clone")
+	if format != "files" {
+		if out, err := tu.TryGit("", "clone", "-q", "--ref-format="+format, up, clone); err != nil {
+			t.Skipf("git cannot create a %s repository: %s", format, out)
+		}
+	} else {
+		tu.Git(t, "", "clone", "-q", up, clone)
+	}
+	tu.Commit(t, clone, "a", "a\n", "init")
+	tu.Git(t, clone, "push", "-q", "origin", "main")
+	tu.Git(t, clone, "remote", "set-head", "origin", "--auto")
+	tu.Git(t, clone, "branch", "fresh")
+	tu.Git(t, clone, "switch", "-q", "-c", "worked")
+	tu.Commit(t, clone, "b", "b\n", "work")
+	tu.Git(t, clone, "switch", "-q", "main")
+	tu.Git(t, clone, "merge", "-q", "--ff-only", "worked")
+	tu.Commit(t, clone, "c", "c\n", "more")
+	tu.Git(t, clone, "push", "-q", "origin", "main")
+	c := git.New("git")
+
+	st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, b := range st.Branches {
+		if !b.MergedDefault || b.Upstream != "" && b.Name != "main" {
+			t.Fatalf("unexpected branch state %+v", b)
+		}
+		got[b.Name] = b.OnlyCreated
+	}
+	if !got["fresh"] || got["worked"] {
+		t.Fatalf("only created = %v, want fresh only", got)
+	}
+}
+
 func TestReadBranchCleanupWithoutDefaultBranch(t *testing.T) {
 	clone, _ := mergedBranchFixture(t)
 	c := git.New("git")

@@ -102,6 +102,8 @@ func TestPlanCleanup(t *testing.T) {
 			return b
 		}(), "not pushed to origin/a"},
 		{"no commits of its own", func() git.CleanupBranch { b := merged("a"); b.CommitID = "d0"; return b }(), "no commits of its own"},
+		{"only created, behind the default branch", func() git.CleanupBranch { b := merged("a"); b.OnlyCreated = true; return b }(),
+			"no commits of its own"},
 		{"not merged and active", git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a"}, ""},
 		{"not merged without upstream", git.CleanupBranch{Name: "a", CommitID: "x"}, ""},
 	}

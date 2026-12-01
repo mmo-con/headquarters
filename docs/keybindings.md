@@ -208,7 +208,7 @@ with the reason:
 | `has commits not pushed to …` | `unpushed` | ahead of its upstream |
 | `upstream … still exists` | `on server` | merged, but its upstream still exists on the server, for example `develop` or a release branch; it is deleted once its upstream is gone |
 | `… update <branch> first` | `update first` | without upstream, merged into the default branch, but not yet into HEAD, which `git branch -d` requires; a safe update fixes it |
-| `no commits of its own` | `no own commits` | without upstream and at the commit of the default branch, for example just created |
+| `no commits of its own` | `no own commits` | without upstream and at the commit of the default branch, for example just created, or created and never moved since, also if the default branch moved on |
 
 The default branch itself and branches that are not merged are not listed.
 
