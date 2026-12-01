@@ -269,3 +269,9 @@ func TestParseBranches(t *testing.T) {
 		}
 	}
 }
+
+func TestQuoteAlternate(t *testing.T) {
+	if got, want := quoteAlternate(`/a:b/"q"\x`+"\n"), `"/a:b/\"q\"\\x\012"`; got != want {
+		t.Errorf("quoteAlternate = %s, want %s", got, want)
+	}
+}
