@@ -163,6 +163,7 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 	m.history = map[domain.RepositoryID]historyEntry{}
 	m.dropIncoming()
 	m.dropOutgoing()
+	m.dropCleanup()
 	m.refresh(m.allIDs())
 	if len(m.warnings) > 0 {
 		m.setError(fmt.Sprintf("%d configuration warning(s); press e for details", len(m.warnings)))
@@ -427,6 +428,10 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 		targets, hidden := m.targets(key == "U")
 		m.openUpdatePreview(targets, hidden, modeNormal)
 	case "d", "D":
+		if m.loadingInventory {
+			m.setMessage("the inventory is still loading")
+			return nil
+		}
 		targets, hidden := m.targets(key == "D")
 		m.openCleanupPreview(targets, hidden)
 	}
