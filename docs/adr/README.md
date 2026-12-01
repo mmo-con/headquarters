@@ -18,11 +18,18 @@ the two. If the new record replaces the whole decision, mark the old one
 superseded; a superseded record remains as history, not current guidance. If
 it changes only part of the decision, mark the old one amended and point to
 the new record at each changed passage; the rest of the old record remains
-current. Update the index and affected documentation when adding,
-amending, or superseding a record.
+current. A record that only adds to a decision, without changing what the
+old record states, links to the old record in its context; the old record
+is not marked amended. Update the index and affected documentation when
+adding, amending, or superseding a record.
+
+When the current state of a topic can only be understood by reading a chain
+of amending records, replace the chain with one record that states the
+whole decision and supersedes the records of the chain. Current records
+link to the consolidated record, not to the superseded ones.
 
 | Status | Meaning |
 |---|---|
 | Accepted | The decision is current. |
 | Accepted, amended by ADR NNNN | The decision is current except for the passages that the linked ADR changes. |
-| Superseded | A later, linked ADR replaces the decision. |
+| Superseded by ADR NNNN | The linked ADR replaces the decision. |
