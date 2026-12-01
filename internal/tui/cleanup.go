@@ -387,7 +387,7 @@ func cleanupDefaultText(c app.CleanupCandidate) string {
 	case app.MergedByAncestry:
 		return def + " contains the branch"
 	case app.MergedByContent:
-		return def + " has all its changes since " + shortID(c.ContainedIn) + ", by content (squash or rebase merge)"
+		return def + " had all its changes at " + shortID(c.ContainedIn) + ", by content (squash or rebase merge)"
 	case app.MergeUnchecked:
 		return def + " does not contain it by ancestry; the squash check needs Git 2.38"
 	}

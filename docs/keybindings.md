@@ -202,7 +202,7 @@ with the reason:
 | `checked out` | `checked out` | checked out in this or another worktree |
 | `pinned` | `pinned` | a pinned branch of `[branches]` or of any entry of the repository store |
 | `upstream gone, changes not in …` | `changes left` | merging it into any commit of the default branch since the branch would change something, for example because it was never merged or applied with different whitespace; check it in the Git client |
-| `upstream gone, changes not in the first 200 commits of … since the branch` | `search limit` | no commit within the first 200 commits of the default branch since the branch has all its changes; it may have been merged later; check it in the Git client |
+| `upstream gone, changes not in the first 200 commits of … since the branch` | `search limit` | no commit within the first 200 commits of the default branch since the branch had all its changes; it may have been merged later; check it in the Git client |
 | `upstream gone; squash check needs Git 2.38` | `needs Git 2.38` | not merged by ancestry; detecting squash and rebase merges needs Git 2.38 |
 | `rebase in progress; finish it first`, `bisect in progress; finish it first` | `rebase running`, `bisect running` | upstream gone and deleted without `git branch -d`, while a rebase or bisect runs in a worktree of the repository; finish or abort it and press `d` again |
 | `has commits not pushed to …` | `unpushed` | ahead of its upstream |
@@ -225,8 +225,8 @@ truncated to the width of the dialog:
 
 Below the list, a detail block describes the selected row: for a branch,
 its upstream with the age of the last fetch, how the default branch
-contains it, after a squash or rebase merge with the first commit that has
-all its changes, its last commit, and the decision, which names the deletion
+contains it, after a squash or rebase merge with the first commit at which
+it had all its changes, its last commit, and the decision, which names the deletion
 method (`git branch -d`, or a compare-and-delete at the checked commit) or
 the full reason to keep it; for a repository that cannot be planned, its
 primary remote, the age of the last fetch, and the reason with its remedy.

@@ -2207,7 +2207,7 @@ func TestCleanupPreviewDetailDescribesTheSelectedBranch(t *testing.T) {
 	wantDetail(t, m, map[string]string{
 		"feature/tier-badges in loyalty": "feature/tier-badges in loyalty",
 		"Upstream":                       "gone as of the last fetch (2 h ago): origin/feature/tier-badges",
-		"Default":                        "origin/main has all its changes since 9b1e2d4, by content (squash or rebase merge)",
+		"Default":                        "origin/main had all its changes at 9b1e2d4, by content (squash or rebase merge)",
 		"Last commit":                    "5 d · 3f2a91c Show badges in the header",
 		"Decision":                       "delete: compare-and-delete at 3f2a91c",
 	})
