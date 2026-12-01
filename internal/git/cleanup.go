@@ -24,7 +24,7 @@ type BranchCleanup struct {
 	// commit.
 	Default   string
 	DefaultID string
-	// ContainmentChecked reports whether Contained was determined; it needs
+	// ContainmentChecked reports whether ContainedIn was determined; it needs
 	// git merge-tree --write-tree of Git 2.38.
 	ContainmentChecked bool
 	// InProgress is a rebase or bisect in any worktree of the store, or
@@ -47,19 +47,37 @@ type CleanupBranch struct {
 	// from the default branch and from HEAD of the worktree that was read.
 	MergedDefault bool
 	MergedHead    bool
-	// Contained is set for a branch with a gone upstream that is not merged
-	// into the default branch, if merging it into the default branch would
-	// change nothing, for example after a squash or rebase merge.
-	Contained bool
+	// ContainedIn is set for a branch with a gone upstream that is not
+	// merged into the default branch: it is the first commit of the
+	// first-parent history of the default branch since the merge base into
+	// which merging the branch would change nothing, for example after a
+	// squash or rebase merge (ADR 0030). It is empty if there is none.
+	ContainedIn string
+	// SearchLimited reports that ContainedIn is empty because the search
+	// reached containmentLimit.
+	SearchLimited bool
 	// CommitTime and Subject describe the commit the branch points to.
 	CommitTime time.Time
 	Subject    string
 }
 
+// containmentLimit is the number of commits of the default branch since the
+// merge base that the containment check searches (ADR 0030).
+var containmentLimit = 200
+
+// Recheck restricts the containment check of ReadBranchCleanup to Branch and
+// to the commit ContainedIn that an earlier read found; other branches are
+// not checked.
+type Recheck struct {
+	Branch      string
+	ContainedIn string
+}
+
 // ReadBranchCleanup reads the local branches of the store of loc and whether
 // they are merged into the default branch of remote and into HEAD. It reads
-// local refs only and never fetches.
-func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string) (BranchCleanup, error) {
+// local refs only and never fetches. With recheck nil, it searches the
+// containment of every gone branch.
+func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string, recheck *Recheck) (BranchCleanup, error) {
 	st := BranchCleanup{Remote: remote}
 	dir := loc.WorktreeRoot
 	if remote != "" {
@@ -85,7 +103,6 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 		return BranchCleanup{}, fmt.Errorf("reading branches failed: %w", err)
 	}
 	attached := false
-	var defaultTree string
 	for _, line := range strings.Split(string(res.stdout), "\n") {
 		if line == "" {
 			continue
@@ -97,7 +114,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 		name, local := strings.CutPrefix(f[1], "refs/heads/")
 		if !local {
 			if f[1] == st.Default {
-				st.DefaultID, defaultTree = f[2], f[6]
+				st.DefaultID = f[2]
 			}
 			continue
 		}
@@ -144,14 +161,85 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			if !b.Gone || b.MergedDefault {
 				continue
 			}
-			contained, err := c.contained(ctx, dir, st.DefaultID, b.CommitID, defaultTree)
+			at := ""
+			if recheck != nil {
+				if b.Name != recheck.Branch || recheck.ContainedIn == "" {
+					continue
+				}
+				at = recheck.ContainedIn
+			}
+			b.ContainedIn, b.SearchLimited, err = c.containedIn(ctx, dir, st.DefaultID, b.CommitID, at)
 			if err != nil {
 				return BranchCleanup{}, err
 			}
-			b.Contained = contained
 		}
 	}
 	return st, nil
+}
+
+// containedIn returns the first commit of the first-parent history of def
+// since its merge base with commit, oldest first, into which merging commit
+// would change nothing (ADR 0030). It searches at most containmentLimit
+// commits and reports limited if it stopped there without a hit. If at is
+// set, it checks only at, which must be in that history.
+func (c *Client) containedIn(ctx context.Context, dir, def, commit, at string) (found string, limited bool, err error) {
+	res, err := c.run.run(ctx, dir, true, "merge-base", def, commit)
+	var ce *CommandError
+	switch {
+	case errors.As(err, &ce) && ce.ExitCode == 1:
+		// No merge base, such as for unrelated histories.
+		return "", false, nil
+	case err != nil:
+		return "", false, fmt.Errorf("reading the merge base failed: %w", err)
+	}
+	base := strings.TrimSpace(string(res.stdout))
+	res, err = c.run.run(ctx, dir, true, "rev-list", "--first-parent", "--reverse", "--no-commit-header",
+		"--format=%H %T", base+".."+def)
+	if err != nil {
+		return "", false, fmt.Errorf("reading the default branch failed: %w", err)
+	}
+	var history []mergePoint
+	for _, line := range strings.Split(string(res.stdout), "\n") {
+		if line == "" {
+			continue
+		}
+		id, tree, ok := strings.Cut(line, " ")
+		if !ok {
+			return "", false, fmt.Errorf("unexpected git rev-list output %q", line)
+		}
+		if at == "" || id == at {
+			history = append(history, mergePoint{id, tree})
+		}
+	}
+	if len(history) > containmentLimit {
+		history, limited = history[:containmentLimit], true
+	}
+	if c.mergeTreeStdin {
+		found, err = c.firstContainedStdin(ctx, dir, history, commit)
+	} else {
+		found, err = c.firstContained(ctx, dir, history, commit)
+	}
+	if err != nil || found != "" {
+		return found, false, err
+	}
+	return "", limited, nil
+}
+
+// mergePoint is a commit of the default branch and its tree.
+type mergePoint struct{ id, tree string }
+
+// firstContained checks the points with one merge-tree process each.
+func (c *Client) firstContained(ctx context.Context, dir string, points []mergePoint, commit string) (string, error) {
+	for _, p := range points {
+		ok, err := c.contained(ctx, dir, p.id, commit, p.tree)
+		switch {
+		case err != nil:
+			return "", err
+		case ok:
+			return p.id, nil
+		}
+	}
+	return "", nil
 }
 
 // contained reports whether merging commit into base would change nothing:
@@ -173,6 +261,52 @@ func (c *Client) contained(ctx context.Context, dir, base, commit, baseTree stri
 		return false, nil
 	}
 	return false, fmt.Errorf("checking merged changes failed: %w", err)
+}
+
+// firstContainedStdin checks all points in one merge-tree --stdin process.
+// Each merge prints its status, 1 if it is free of conflicts, its tree, and
+// one entry per conflicted file, each terminated by NUL, and a NUL after the
+// last.
+func (c *Client) firstContainedStdin(ctx context.Context, dir string, points []mergePoint, commit string) (string, error) {
+	if len(points) == 0 {
+		return "", nil
+	}
+	var in strings.Builder
+	for _, p := range points {
+		in.WriteString(p.id + " " + commit + "\n")
+	}
+	res, err := c.run.runInput(ctx, dir, true, []byte(in.String()),
+		"merge-tree", "--write-tree", "--stdin", "-z", "--no-messages")
+	var ce *CommandError
+	switch {
+	case err == nil:
+	case ctx.Err() != nil:
+		return "", err
+	case errors.As(err, &ce) && ce.ExitCode > 0:
+		// A merge Git refuses ends the whole process; as for a single
+		// merge, nothing counts as contained.
+		return "", nil
+	default:
+		return "", fmt.Errorf("checking merged changes failed: %w", err)
+	}
+	fields := strings.Split(string(res.stdout), "\x00")
+	i := 0
+	for _, p := range points {
+		if i+2 > len(fields) {
+			return "", fmt.Errorf("unexpected git merge-tree output %q", res.stdout)
+		}
+		status, tree := fields[i], fields[i+1]
+		for i += 2; i < len(fields) && fields[i] != ""; i++ {
+		}
+		if i == len(fields) {
+			return "", fmt.Errorf("unexpected git merge-tree output %q", res.stdout)
+		}
+		i++
+		if status == "1" && tree == p.tree {
+			return p.id, nil
+		}
+	}
+	return "", nil
 }
 
 // cleanupFormat lists one ref per line with NUL-separated fields.

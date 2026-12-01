@@ -18,6 +18,9 @@ var stashHeaderVersion = Version{Major: 2, Minor: 35}
 // mergeTreeVersion is the first release with "merge-tree --write-tree".
 var mergeTreeVersion = Version{Major: 2, Minor: 38}
 
+// mergeTreeStdinVersion is the first release with "merge-tree --stdin".
+var mergeTreeStdinVersion = Version{Major: 2, Minor: 40}
+
 type Version struct {
 	Major, Minor, Patch int
 	Raw                 string
@@ -101,5 +104,6 @@ func (c *Client) CheckVersion(ctx context.Context) (Version, error) {
 	}
 	c.stashHeader = v.AtLeast(stashHeaderVersion)
 	c.mergeTree = v.AtLeast(mergeTreeVersion)
+	c.mergeTreeStdin = v.AtLeast(mergeTreeStdinVersion)
 	return v, nil
 }

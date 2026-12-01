@@ -50,7 +50,7 @@ func TestReadBranchCleanup(t *testing.T) {
 	c := git.New("git")
 	loc := validate(t, c, clone)
 
-	st, err := c.ReadBranchCleanup(context.Background(), loc, "origin")
+	st, err := c.ReadBranchCleanup(context.Background(), loc, "origin", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestReadBranchCleanup(t *testing.T) {
 	}
 
 	tu.Git(t, clone, "merge", "-q", "--ff-only", "origin/main")
-	st, err = c.ReadBranchCleanup(context.Background(), loc, "origin")
+	st, err = c.ReadBranchCleanup(context.Background(), loc, "origin", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestReadBranchCleanupWithoutDefaultBranch(t *testing.T) {
 	tu.Git(t, clone, "remote", "set-head", "origin", "--delete")
 
 	for _, remote := range []string{"origin", ""} {
-		st, err := c.ReadBranchCleanup(context.Background(), loc, remote)
+		st, err := c.ReadBranchCleanup(context.Background(), loc, remote, nil)
 		if err != nil {
 			t.Fatalf("remote %q: %v", remote, err)
 		}
@@ -128,7 +128,7 @@ func TestReadBranchCleanupReportsRebaseAndBisect(t *testing.T) {
 	loc := validate(t, c, clone)
 	read := func() domain.OperationInProgress {
 		t.Helper()
-		st, err := c.ReadBranchCleanup(context.Background(), loc, "origin")
+		st, err := c.ReadBranchCleanup(context.Background(), loc, "origin", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -185,7 +185,10 @@ func TestDeleteBranch(t *testing.T) {
 //   - squashed: squash-merged;
 //   - reworked: squash-merged, then the same line was changed again on main;
 //   - spaced: applied on main with different whitespace;
-//   - dropped: deleted on the server without a merge.
+//   - dropped: deleted on the server without a merge;
+//   - adjacent: rebase-merged, then a line was added next to its line on
+//     main, as by the next changelog entry;
+//   - reverted: rebase-merged, then reverted on main.
 func serverMergedFixture(t *testing.T) string {
 	t.Helper()
 	tu.IsolateGit(t)
@@ -211,6 +214,10 @@ func serverMergedFixture(t *testing.T) string {
 	tu.Commit(t, clone, "code", "x = 1\n", "spaced")
 	tu.Git(t, clone, "push", "-q", "-u", "origin", "spaced")
 	branch("dropped", "d1")
+	tu.Git(t, clone, "switch", "-q", "-c", "adjacent", "main")
+	tu.Commit(t, clone, "base", "base\nadjacent\n", "adjacent")
+	tu.Git(t, clone, "push", "-q", "-u", "origin", "adjacent")
+	branch("reverted", "v1")
 	tu.Git(t, clone, "switch", "-q", "main")
 
 	srv := filepath.Join(dir, "server")
@@ -226,13 +233,20 @@ func serverMergedFixture(t *testing.T) string {
 	}
 	tu.Commit(t, srv, "w1", "reworked again\n", "rework w1")
 	tu.Commit(t, srv, "code", "x  =  1\n", "spaced differently")
-	tu.Git(t, srv, "push", "-q", "origin", "main", ":rebased", ":squashed", ":reworked", ":spaced", ":dropped")
+	for _, b := range []string{"adjacent", "reverted"} {
+		tu.Git(t, srv, "cherry-pick", "origin/"+b)
+	}
+	tu.Commit(t, srv, "base", "base\nadjacent\nnext\n", "next entry")
+	tu.Git(t, srv, "revert", "--no-edit", "HEAD^")
+	tu.Git(t, srv, "push", "-q", "origin", "main", ":rebased", ":squashed", ":reworked", ":spaced", ":dropped",
+		":adjacent", ":reverted")
 	tu.Git(t, clone, "fetch", "-q", "--prune")
 	return clone
 }
 
-func TestReadBranchCleanupDetectsSquashAndRebaseMerges(t *testing.T) {
-	clone := serverMergedFixture(t)
+// openMergeTree opens a client with merge-tree --write-tree or skips the test.
+func openMergeTree(t *testing.T) *git.Client {
+	t.Helper()
 	c, v, err := git.Open(context.Background(), "git")
 	if err != nil {
 		t.Fatal(err)
@@ -240,28 +254,123 @@ func TestReadBranchCleanupDetectsSquashAndRebaseMerges(t *testing.T) {
 	if !v.AtLeast(git.Version{Major: 2, Minor: 38}) {
 		t.Skipf("git %s has no merge-tree --write-tree", v.Raw)
 	}
-	st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !st.ContainmentChecked {
-		t.Fatal("containment must be checked with Git 2.38 or newer")
-	}
-	want := map[string]bool{"rebased": true, "squashed": true, "reworked": false, "spaced": false, "dropped": false, "main": false}
-	for _, b := range st.Branches {
-		if b.MergedDefault && b.Name != "main" {
-			t.Fatalf("%s must not be merged by ancestry: %+v", b.Name, b)
+	return c
+}
+
+// containmentModes runs f with merge-tree --stdin (Git 2.40) and with one
+// merge-tree process per commit (Git 2.38 and 2.39).
+func containmentModes(t *testing.T, f func(t *testing.T, c *git.Client)) {
+	t.Run("stdin", func(t *testing.T) {
+		c := openMergeTree(t)
+		if !git.MergeTreeStdin(c) {
+			t.Skip("git has no merge-tree --stdin")
 		}
-		if b.Contained != want[b.Name] {
-			t.Errorf("%s: contained = %v, want %v", b.Name, b.Contained, want[b.Name])
+		f(t, c)
+	})
+	t.Run("per commit", func(t *testing.T) {
+		c := openMergeTree(t)
+		git.DisableMergeTreeStdin(c)
+		f(t, c)
+	})
+}
+
+// onMain returns the commit of origin/main with the given subject.
+func onMain(t *testing.T, clone, subject string) string {
+	t.Helper()
+	for _, line := range strings.Split(tu.Git(t, clone, "log", "--format=%H %s", "origin/main"), "\n") {
+		if id, s, _ := strings.Cut(line, " "); s == subject {
+			return id
 		}
 	}
+	t.Fatalf("no commit %q on origin/main", subject)
+	return ""
+}
+
+func TestReadBranchCleanupDetectsSquashAndRebaseMerges(t *testing.T) {
+	containmentModes(t, func(t *testing.T, c *git.Client) {
+		clone := serverMergedFixture(t)
+		st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !st.ContainmentChecked {
+			t.Fatal("containment must be checked with Git 2.38 or newer")
+		}
+		want := map[string]string{
+			"rebased":  onMain(t, clone, "rebased r2"),
+			"squashed": onMain(t, clone, "squash squashed"),
+			"reworked": onMain(t, clone, "squash reworked"),
+			"adjacent": onMain(t, clone, "adjacent"),
+			"reverted": onMain(t, clone, "reverted v1"),
+		}
+		for _, b := range st.Branches {
+			if b.MergedDefault && b.Name != "main" {
+				t.Fatalf("%s must not be merged by ancestry: %+v", b.Name, b)
+			}
+			if b.ContainedIn != want[b.Name] {
+				t.Errorf("%s: contained in %q, want %q", b.Name, b.ContainedIn, want[b.Name])
+			}
+			if b.SearchLimited {
+				t.Errorf("%s: the search must not reach the limit", b.Name)
+			}
+		}
+	})
+}
+
+func TestReadBranchCleanupStopsAtTheLimit(t *testing.T) {
+	containmentModes(t, func(t *testing.T, c *git.Client) {
+		clone := serverMergedFixture(t)
+		// origin/main starts with "unrelated work on main" and "rebased r1";
+		// "rebased r2" is beyond a limit of two commits.
+		git.SetContainmentLimit(t, 2)
+		st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range st.Branches {
+			if b.Name != "rebased" && b.Name != "dropped" {
+				continue
+			}
+			if b.ContainedIn != "" || !b.SearchLimited {
+				t.Errorf("%s: contained in %q, limited %v; want not found within the limit", b.Name, b.ContainedIn, b.SearchLimited)
+			}
+		}
+	})
+}
+
+func TestReadBranchCleanupRechecksOneBranchAtItsCommit(t *testing.T) {
+	containmentModes(t, func(t *testing.T, c *git.Client) {
+		clone := serverMergedFixture(t)
+		loc := validate(t, c, clone)
+		squash := onMain(t, clone, "squash reworked")
+		for _, tc := range []struct {
+			name, at, want string
+		}{
+			{"commit of the preview", squash, squash},
+			{"tip of the default branch, where merging changes something", tu.Git(t, clone, "rev-parse", "origin/main"), ""},
+			{"commit outside the default branch", tu.Git(t, clone, "rev-parse", "reworked"), ""},
+		} {
+			st, err := c.ReadBranchCleanup(context.Background(), loc, "origin", &git.Recheck{Branch: "reworked", ContainedIn: tc.at})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, b := range st.Branches {
+				want := ""
+				if b.Name == "reworked" {
+					want = tc.want
+				}
+				if b.ContainedIn != want {
+					t.Errorf("%s: %s: contained in %q, want %q", tc.name, b.Name, b.ContainedIn, want)
+				}
+			}
+		}
+	})
 }
 
 func TestReadBranchCleanupWithoutMergeTree(t *testing.T) {
 	clone := serverMergedFixture(t)
 	c := git.New("git") // assumes the minimum version, Git 2.34
-	st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin")
+	st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +378,7 @@ func TestReadBranchCleanupWithoutMergeTree(t *testing.T) {
 		t.Fatal("containment needs Git 2.38")
 	}
 	for _, b := range st.Branches {
-		if b.Contained {
+		if b.ContainedIn != "" {
 			t.Fatalf("%s must not be contained without a check", b.Name)
 		}
 	}

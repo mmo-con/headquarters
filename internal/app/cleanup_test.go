@@ -84,7 +84,7 @@ func TestPlanCleanup(t *testing.T) {
 		{"pinned", merged("release"), "pinned"},
 		{"gone, changes not in the default branch", git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true},
 			"upstream gone, changes not in origin/main"},
-		{"gone, squash- or rebase-merged", git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true, Contained: true},
+		{"gone, squash- or rebase-merged", git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true, ContainedIn: "m1"},
 			"delete-ref"},
 		{"gone, merged into the default branch but not into HEAD", func() git.CleanupBranch {
 			b := merged("a")
@@ -142,7 +142,7 @@ func TestPlanCleanupReportsServerState(t *testing.T) {
 func TestPlanCleanupReportsMergeKind(t *testing.T) {
 	branches := []git.CleanupBranch{
 		{Name: "ancestry", CommitID: "a", MergedDefault: true, MergedHead: true},
-		{Name: "content", CommitID: "c", Upstream: "origin/content", Gone: true, Contained: true},
+		{Name: "content", CommitID: "c", Upstream: "origin/content", Gone: true, ContainedIn: "m1"},
 		{Name: "unmerged", CommitID: "u", Upstream: "origin/unmerged", Gone: true},
 	}
 	want := map[string]CleanupMerge{"ancestry": MergedByAncestry, "content": MergedByContent, "unmerged": NotMerged}
@@ -215,7 +215,7 @@ func TestPlanCleanupNamesTheKindOfReason(t *testing.T) {
 		t.Fatalf("without the squash check: %+v", rows)
 	}
 	for op, want := range map[domain.OperationInProgress]CleanupKeep{domain.Rebasing: KeepRebase, domain.Bisecting: KeepBisect} {
-		st := cleanupState(git.CleanupBranch{Name: "s", CommitID: "s1", Upstream: "origin/s", Gone: true, Contained: true})
+		st := cleanupState(git.CleanupBranch{Name: "s", CommitID: "s1", Upstream: "origin/s", Gone: true, ContainedIn: "m1"})
 		st.InProgress = op
 		if rows := PlanCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Keep != want {
 			t.Errorf("%v: %+v", op, rows)
@@ -257,7 +257,7 @@ func TestPlanCleanupWithoutDefaultBranch(t *testing.T) {
 }
 
 func TestPlanCleanupKeepsRefDeletesDuringRebaseOrBisect(t *testing.T) {
-	squashed := git.CleanupBranch{Name: "squashed", CommitID: "s1", Upstream: "origin/squashed", Gone: true, Contained: true}
+	squashed := git.CleanupBranch{Name: "squashed", CommitID: "s1", Upstream: "origin/squashed", Gone: true, ContainedIn: "m1"}
 	merged := git.CleanupBranch{Name: "merged", CommitID: "m1", MergedDefault: true, MergedHead: true}
 	for op, word := range map[domain.OperationInProgress]string{domain.Rebasing: "rebase", domain.Bisecting: "bisect"} {
 		st := cleanupState(squashed, merged)
@@ -304,7 +304,7 @@ func TestCleanupKeepsBranchOfStoppedRebase(t *testing.T) {
 	v := c.Validate(context.Background(), clone)
 	r := domain.Repository{ID: domain.RepositoryID(clone), StoreID: domain.StoreID(v.Location.CommonDir),
 		Availability: v.Availability, Location: v.Location, PrimaryRemote: &domain.Remote{Name: "origin"}}
-	st, err := c.ReadBranchCleanup(context.Background(), r.Location, "origin")
+	st, err := c.ReadBranchCleanup(context.Background(), r.Location, "origin", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +348,7 @@ func TestCleanupJobRechecksBeforeDeleting(t *testing.T) {
 		{"refused by Git", cleanupState(a), errors.New("not fully merged"), domain.StatusFailed, "not fully merged"},
 		{"squash-merged", cleanupState(func() git.CleanupBranch {
 			b := a
-			b.Upstream, b.Gone, b.MergedDefault, b.MergedHead, b.Contained = "origin/a", true, false, false, true
+			b.Upstream, b.Gone, b.MergedDefault, b.MergedHead, b.ContainedIn = "origin/a", true, false, false, "m1"
 			return b
 		}()), nil, domain.StatusSucceeded, ""},
 	}

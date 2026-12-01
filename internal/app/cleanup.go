@@ -149,7 +149,7 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 			c.Reason, c.Keep = "pinned", KeepPinned
 		case !b.MergedDefault && !st.ContainmentChecked:
 			c.Reason, c.Keep = "upstream gone; squash check needs Git 2.38", KeepUnchecked
-		case !b.MergedDefault && !b.Contained:
+		case !b.MergedDefault && b.ContainedIn == "":
 			c.Reason, c.Keep = "upstream gone, changes not in "+def, KeepChangesLeft
 		case b.Gone && (!b.MergedDefault || !b.MergedHead) && st.InProgress != domain.NoOperation:
 			// The checked ref would be deleted without Git's check of the
@@ -198,7 +198,7 @@ func cleanupMerge(b git.CleanupBranch, containmentChecked bool) CleanupMerge {
 		return MergedByAncestry
 	case !containmentChecked:
 		return MergeUnchecked
-	case b.Contained:
+	case b.ContainedIn != "":
 		return MergedByContent
 	}
 	return NotMerged
@@ -214,7 +214,7 @@ func CleanupReadJob(client git.Interface, r domain.Repository, timeout time.Dura
 		StoreID:      r.StoreID,
 		Timeout:      timeout,
 		Run: func(ctx context.Context) (any, error) {
-			st, err := client.ReadBranchCleanup(ctx, r.Location, primaryRemoteName(r))
+			st, err := client.ReadBranchCleanup(ctx, r.Location, primaryRemoteName(r), nil)
 			if err != nil {
 				return nil, err
 			}
@@ -266,7 +266,7 @@ func CleanupJobs(client git.Interface, all []domain.Repository, deletable []Clea
 			Mutating:     true,
 			Timeout:      timeout,
 			Run: func(ctx context.Context) (any, error) {
-				st, err := client.ReadBranchCleanup(ctx, r.Location, primaryRemoteName(r))
+				st, err := client.ReadBranchCleanup(ctx, r.Location, primaryRemoteName(r), nil)
 				if err != nil {
 					return nil, fmt.Errorf("recheck failed: %w", err)
 				}
