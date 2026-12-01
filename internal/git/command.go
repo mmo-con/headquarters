@@ -129,20 +129,22 @@ func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOpt
 	}
 
 	res := result{stdout: stdout.Bytes(), stderr: stderr.String(), exitCode: 0}
+	if err == nil {
+		// Git finished, so what it did is done, even if ctx was cancelled
+		// meanwhile.
+		return res, nil
+	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		res.exitCode = -1
 		return res, &CommandError{Args: args, ExitCode: -1, Stderr: res.stderr, Err: ctxErr}
 	}
-	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			res.exitCode = exitErr.ExitCode()
-			return res, &CommandError{Args: args, ExitCode: res.exitCode, Stderr: res.stderr, Err: err}
-		}
-		res.exitCode = -1
-		return res, &CommandError{Args: args, ExitCode: -1, Stderr: res.stderr, Err: err}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		res.exitCode = exitErr.ExitCode()
+		return res, &CommandError{Args: args, ExitCode: res.exitCode, Stderr: res.stderr, Err: err}
 	}
-	return res, nil
+	res.exitCode = -1
+	return res, &CommandError{Args: args, ExitCode: -1, Stderr: res.stderr, Err: err}
 }
 
 // tailBuffer keeps the last limit bytes written to it.

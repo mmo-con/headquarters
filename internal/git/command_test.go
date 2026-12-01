@@ -46,6 +46,29 @@ func TestCancelTerminatesBeforeKilling(t *testing.T) {
 	}
 }
 
+// cancelWhenStarted cancels when the fake Git has written "started".
+func cancelWhenStarted(out string, cancel context.CancelFunc) {
+	for {
+		if data, _ := os.ReadFile(out); strings.Contains(string(data), "started") {
+			cancel()
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// TestSuccessWinsOverCancellation checks that a command that exits
+// successfully is reported as successful although ctx was cancelled
+// meanwhile: what it did is done.
+func TestSuccessWinsOverCancellation(t *testing.T) {
+	r, out := fakeGit(t, "trap 'exit 0' TERM\necho started > $OUT\nwhile :; do sleep 0.05; done\n")
+	ctx, cancel := context.WithCancel(context.Background())
+	go cancelWhenStarted(out, cancel)
+	if _, err := r.run(ctx, "", false, "update-ref"); err != nil {
+		t.Fatalf("a command that exited successfully failed: %v", err)
+	}
+}
+
 func TestCancelKillsAfterGrace(t *testing.T) {
 	old := terminationGrace
 	terminationGrace = 200 * time.Millisecond
