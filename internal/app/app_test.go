@@ -156,6 +156,7 @@ type fakeGit struct {
 	target     string
 	fetched    []string
 	cleanup    git.BranchCleanup
+	rechecks   []git.Recheck
 	deleted    []string
 	deleteErr  error
 	// tips are returned by ReadBranchTip one after another; the last one
@@ -182,7 +183,12 @@ func (f *fakeGit) FastForwardBranch(_ context.Context, _ domain.Location, name, 
 	return f.ffErr
 }
 
-func (f *fakeGit) ReadBranchCleanup(context.Context, domain.Location, string, *git.Recheck) (git.BranchCleanup, error) {
+func (f *fakeGit) ReadBranchCleanup(_ context.Context, _ domain.Location, _ string, recheck *git.Recheck) (git.BranchCleanup, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if recheck != nil {
+		f.rechecks = append(f.rechecks, *recheck)
+	}
 	return f.cleanup, nil
 }
 

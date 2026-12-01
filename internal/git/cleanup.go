@@ -65,6 +65,10 @@ type CleanupBranch struct {
 // merge base that the containment check searches (ADR 0030).
 var containmentLimit = 200
 
+// ContainmentLimit returns the number of commits that the containment check
+// searches.
+func ContainmentLimit() int { return containmentLimit }
+
 // Recheck restricts the containment check of ReadBranchCleanup to Branch and
 // to the commit ContainedIn that an earlier read found; other branches are
 // not checked.

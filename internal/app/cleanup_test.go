@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -193,6 +194,7 @@ func TestPlanCleanupNamesTheKindOfReason(t *testing.T) {
 		{with(merged("there"), func(b *git.CleanupBranch) { b.Worktree = "/w/other" }), KeepCheckedOut},
 		{merged("release"), KeepPinned},
 		{git.CleanupBranch{Name: "left", CommitID: "x", Upstream: "origin/left", Gone: true}, KeepChangesLeft},
+		{git.CleanupBranch{Name: "far", CommitID: "x", Upstream: "origin/far", Gone: true, SearchLimited: true}, KeepSearchLimit},
 		{with(merged("unpushed"), func(b *git.CleanupBranch) { b.Upstream, b.Ahead = "origin/unpushed", 1 }), KeepUnpushed},
 		{with(merged("server"), func(b *git.CleanupBranch) { b.Upstream = "origin/server" }), KeepOnServer},
 		{with(merged("fresh"), func(b *git.CleanupBranch) { b.CommitID = "d0" }), KeepNoOwnCommits},
@@ -220,6 +222,23 @@ func TestPlanCleanupNamesTheKindOfReason(t *testing.T) {
 		if rows := PlanCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Keep != want {
 			t.Errorf("%v: %+v", op, rows)
 		}
+	}
+}
+
+func TestPlanCleanupCarriesTheMergePoint(t *testing.T) {
+	rows := PlanCleanup(cleanupRepo(), cleanupState(
+		git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true, ContainedIn: "m1"}))
+	if len(rows) != 1 || !rows[0].Deletable() || rows[0].Merge != MergedByContent || rows[0].ContainedIn != "m1" {
+		t.Fatalf("rows = %+v", rows)
+	}
+}
+
+func TestPlanCleanupNamesTheSearchLimit(t *testing.T) {
+	rows := PlanCleanup(cleanupRepo(), cleanupState(
+		git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true, SearchLimited: true}))
+	want := "upstream gone, changes not in the first " + strconv.Itoa(git.ContainmentLimit()) + " commits of origin/main since the branch"
+	if len(rows) != 1 || rows[0].Reason != want {
+		t.Fatalf("rows = %+v, want reason %q", rows, want)
 	}
 }
 
@@ -375,6 +394,66 @@ func TestCleanupJobRechecksBeforeDeleting(t *testing.T) {
 				t.Fatalf("deleted = %v", f.deleted)
 			}
 		})
+	}
+}
+
+func TestCleanupJobRechecksAtTheMergePoint(t *testing.T) {
+	r := cleanupRepo()
+	f := &fakeGit{cleanup: cleanupState()}
+	planned := []CleanupCandidate{{Repository: r, Branch: "a", CommitID: "c1", ContainedIn: "m1"}}
+	runJobs(t, CleanupJobs(f, []domain.Repository{r}, planned, time.Second))
+	if want := []git.Recheck{{Branch: "a", ContainedIn: "m1"}}; !slices.Equal(f.rechecks, want) {
+		t.Fatalf("rechecks = %+v, want %+v", f.rechecks, want)
+	}
+}
+
+// TestCleanupDeletesBranchChangedAgainAfterItsMerge deletes a rebase-merged
+// branch whose line the default branch changed after the merge, from the
+// preview to the job.
+func TestCleanupDeletesBranchChangedAgainAfterItsMerge(t *testing.T) {
+	tu.IsolateGit(t)
+	c, v, err := git.Open(context.Background(), "git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !v.AtLeast(git.Version{Major: 2, Minor: 38}) {
+		t.Skipf("git %s has no merge-tree --write-tree", v.Raw)
+	}
+	dir := tu.Canonical(t, t.TempDir())
+	up := filepath.Join(dir, "up.git")
+	tu.Git(t, "", "init", "-q", "--bare", up)
+	clone := filepath.Join(dir, "clone")
+	tu.Git(t, "", "clone", "-q", up, clone)
+	tu.Commit(t, clone, "CHANGELOG.md", "# Changes\n", "init")
+	tu.Git(t, clone, "push", "-q", "origin", "main")
+	tu.Git(t, clone, "remote", "set-head", "origin", "--auto")
+	tu.Git(t, clone, "switch", "-q", "-c", "feature")
+	tu.Commit(t, clone, "CHANGELOG.md", "# Changes\n- feature\n", "add feature")
+	tu.Git(t, clone, "push", "-q", "-u", "origin", "feature")
+	tu.Git(t, clone, "switch", "-q", "main")
+	other := filepath.Join(dir, "other")
+	tu.Git(t, "", "clone", "-q", up, other)
+	tu.Git(t, other, "cherry-pick", "origin/feature")
+	tu.Commit(t, other, "CHANGELOG.md", "# Changes\n- feature\n- next\n", "add next")
+	tu.Git(t, other, "push", "-q", "origin", "main", ":feature")
+	tu.Git(t, clone, "fetch", "-q", "--prune")
+
+	val := c.Validate(context.Background(), clone)
+	r := domain.Repository{ID: domain.RepositoryID(clone), StoreID: domain.StoreID(val.Location.CommonDir),
+		Availability: val.Availability, Location: val.Location, PrimaryRemote: &domain.Remote{Name: "origin"}}
+	st, err := c.ReadBranchCleanup(context.Background(), r.Location, "origin", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := PlanCleanup(r, st)
+	if got := planned(rows)["feature"]; got != "delete-ref" {
+		t.Fatalf("feature = %q", got)
+	}
+	if ev := runJobs(t, CleanupJobs(c, []domain.Repository{r}, rows, 10*time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
+		t.Fatalf("result = %v %v", ev.Status, ev.Error)
+	}
+	if out, _ := tu.TryGit(clone, "rev-parse", "--verify", "-q", "refs/heads/feature"); out != "" {
+		t.Fatal("feature must be deleted")
 	}
 }
 
