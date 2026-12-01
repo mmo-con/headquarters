@@ -65,6 +65,21 @@ func TestParseStatusCountsSubmoduleCommits(t *testing.T) {
 	}
 }
 
+// TestParseStatusCountsIntentToAdd checks that a file added with git add -N,
+// which is in the index without content, counts as modified.
+func TestParseStatusCountsIntentToAdd(t *testing.T) {
+	out := "# branch.oid 1234567890abcdef\x00" +
+		"# branch.head main\x00" +
+		"1 .A N... 000000 000000 100644 0000000000000000000000000000000000000000 0000000000000000000000000000000000000000 new\x00"
+	st, err := ParseStatus([]byte(out), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := st.Worktree; w.Modified != 1 || w.Clean() {
+		t.Errorf("worktree = %+v, want 1 modified", w)
+	}
+}
+
 func TestParseStatusSpecialHeads(t *testing.T) {
 	tests := []struct {
 		name  string
