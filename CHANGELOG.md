@@ -41,7 +41,7 @@ not listed.
   the default branch changed its lines or the lines next to them after the
   merge, such as the next changelog entry; before, usually only the most
   recently merged branch was deleted. It searches the first 200 commits of
-  the default branch since the branch for one that has all its changes,
+  the default branch since the branch for one that had all its changes,
   names that commit in the detail block, and keeps a branch beyond the
   search with the reason `search limit`. A branch whose changes were merged
   and later reverted is now deleted. With Git 2.40 or newer, the search
