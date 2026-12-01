@@ -153,7 +153,7 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 	m.rebuildFamilies()
 	m.recompute()
 	for _, id := range m.inspections.Forget() {
-		delete(m.routes, id)
+		m.forget(id)
 	}
 	m.ops.DropUpdate()
 	if p := m.historyPending; p != nil {

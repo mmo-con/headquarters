@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1362,6 +1363,60 @@ func TestCancelDuringFetchCancelsUpdate(t *testing.T) {
 	m.advanceUpdate()
 	if m.ops.UpdatePending() || m.ops.Batch().Op != domain.OperationFetch || m.message != "update cancelled" {
 		t.Fatalf("the update must not start after c: op=%s message=%q", m.ops.Batch().Op, m.message)
+	}
+}
+
+// TestNewInventoryCancelsInspections checks that the inspections of a
+// replaced inventory are cancelled instead of running to their timeout in
+// the pool that the new inspections need.
+func TestNewInventoryCancelsInspections(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "git")
+	if err := os.WriteFile(exe, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Git.InspectionTimeout = time.Minute
+	a := app.New("/none", cfg, git.New(exe))
+	t.Cleanup(a.Close)
+	t.Cleanup(a.Scheduler.Events.Close)
+	events := make(chan jobs.Event, 64)
+	go func() {
+		for {
+			evs := a.Scheduler.Events.Next()
+			if evs == nil {
+				return
+			}
+			for _, ev := range evs {
+				select {
+				case events <- ev:
+				default:
+				}
+			}
+		}
+	}()
+	m := New(a, testVersion)
+	r := domain.Repository{ID: domain.RepositoryID(dir), StoreID: domain.StoreID(dir + "/.git"), Name: "slow",
+		Path: dir, Availability: domain.Available, Location: domain.Location{WorktreeRoot: dir}}
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{r}}})
+	old := slices.Collect(maps.Keys(m.routes))
+	if len(old) != 1 {
+		t.Fatalf("routes = %v, want the inspection batch", old)
+	}
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{r}}})
+	timeout := time.After(5 * time.Second)
+	for {
+		select {
+		case ev := <-events:
+			if ev.BatchID == old[0] && ev.Result.Status.Final() {
+				if ev.Result.Status != domain.StatusCancelled {
+					t.Fatalf("old inspection ended as %v", ev.Result.Status)
+				}
+				return
+			}
+		case <-timeout:
+			t.Fatal("the inspection of the replaced inventory still runs")
+		}
 	}
 }
 

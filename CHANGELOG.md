@@ -87,6 +87,9 @@ not listed.
   the previous configuration, so a branch pinned just before could be
   deleted. Now `d` waits for the inventory, and a new inventory closes an
   open preview.
+- `R` cancels the inspections of the previous inventory. Before, they ran
+  to completion or to their timeout and delayed the inspections of the new
+  inventory, whose results they could not change.
 
 ### Security
 
