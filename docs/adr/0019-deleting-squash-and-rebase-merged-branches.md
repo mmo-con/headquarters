@@ -1,6 +1,7 @@
 # ADR 0019: Deleting squash- and rebase-merged branches
 
 Status: Accepted, amended by [ADR 0020](0020-branches-of-rebases-and-bisects.md)
+and [ADR 0030](0030-containment-at-the-merge-point.md)
 
 ## Context
 
@@ -29,6 +30,10 @@ in the default branch:
 
   succeeds without conflicts, and the resulting tree is the tree of the
   default branch, byte for byte.
+
+  [ADR 0030](0030-containment-at-the-merge-point.md) runs this check
+  against the commits of the default branch since the merge base instead
+  of its tip.
 
 A conflict, another tree, or a merge that Git refuses, such as one of
 unrelated histories, keeps the branch with the reason `upstream gone,
@@ -65,6 +70,6 @@ without an upstream keep the reason `update <branch> first`.
 - The guarantee is no longer Git's own merge check but the containment
   check above, which compares exact content. A squash merge whose lines
   were changed again on the default branch is kept and stays with the Git
-  client.
+  client; [ADR 0030](0030-containment-at-the-merge-point.md) deletes it.
 - The ref and its reflog are removed; the content stays in the default
   branch.
