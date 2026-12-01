@@ -58,7 +58,9 @@ not listed.
   branch cleanup preview are read in a pool of their own, with the limit of
   `[git].inspection_parallelism`. Before, they waited until every
   inspection queued before them had finished, such as at the start or
-  after `r`.
+  after `r`. The cleanup preview has the time of `[git].fetch_timeout`,
+  like the deletion, instead of `[git].inspection_timeout`, which a large
+  store could exceed.
 
 ### Fixed
 

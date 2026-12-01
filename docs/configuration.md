@@ -158,7 +158,7 @@ path components as needed to tell them apart, for example `hsm1/src` and
 | `inspection_parallelism` | integer | `8` | concurrent inspections; also limits the reads for the selected repository and the branch cleanup preview, which have a pool of their own |
 | `inspection_timeout` | duration | `"10s"` | timeout per inspection |
 | `fetch_parallelism` | integer | `4` | concurrent fetches and updates |
-| `fetch_timeout` | duration | `"120s"` | timeout per fetch or update |
+| `fetch_timeout` | duration | `"120s"` | timeout per fetch, update, or deleted branch, and per store of the branch cleanup preview |
 | `fetch_prune` | boolean | `true` | add `--prune` to `git fetch --all` |
 | `untracked` | `"normal"` or `"no"` | `"normal"` | default untracked-file detection |
 

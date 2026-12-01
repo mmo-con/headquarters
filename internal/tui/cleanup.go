@@ -62,8 +62,11 @@ func (m *Model) openCleanupPreview(targets []domain.Repository, hidden int) {
 		plans: make([][]app.CleanupCandidate, len(read)), done: make([]bool, len(read)), pending: len(read)}
 	if len(read) > 0 {
 		js := make([]jobs.Job, len(read))
+		// The containment check runs a merge per commit it searches, which
+		// can take longer than an inspection in a large store; the preview
+		// gets the time the deletion has.
 		for i, r := range read {
-			js[i] = app.CleanupReadJob(m.app.Git, r, m.app.Config.Git.InspectionTimeout)
+			js[i] = app.CleanupReadJob(m.app.Git, r, m.app.Config.Git.FetchTimeout)
 		}
 		p.batch = m.submit(js, m.applyCleanupRead)
 	}
