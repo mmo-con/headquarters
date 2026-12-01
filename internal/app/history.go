@@ -26,7 +26,7 @@ func HistoryJob(client git.Interface, r domain.Repository, n int, timeout time.D
 		StoreID:      r.StoreID,
 		Timeout:      timeout,
 		Run: func(ctx context.Context) (any, error) {
-			commits, err := client.RecentCommits(ctx, loc, n)
+			commits, err := client.RecentCommits(ctx, loc, head, n)
 			return HistoryPayload{Head: head, Commits: commits}, err
 		},
 	}

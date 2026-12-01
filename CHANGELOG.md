@@ -64,6 +64,10 @@ not listed.
 - The branch cleanup preview works for a repository whose path contains a
   colon. Before, it failed, or with Git 2.38 and 2.39 kept squash-merged
   branches as not merged.
+- The recent commits of the detail panel start at the commit the row
+  shows. Before, a commit made in another terminal since the last
+  inspection appeared in them, next to a row that still showed the old
+  HEAD.
 - A file added with `git add -N` counts as modified. Before, the worktree
   counted as clean, and the safe update did not block it.
 

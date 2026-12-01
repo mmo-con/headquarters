@@ -51,7 +51,7 @@ type Interface interface {
 	Inspect(ctx context.Context, loc domain.Location, opts InspectOptions) (domain.Inspection, error)
 	Fetch(ctx context.Context, loc domain.Location, opts FetchOptions) error
 	MergeFastForwardOnly(ctx context.Context, loc domain.Location, target string) error
-	RecentCommits(ctx context.Context, loc domain.Location, n int) ([]domain.CommitSummary, error)
+	RecentCommits(ctx context.Context, loc domain.Location, head string, n int) ([]domain.CommitSummary, error)
 	IncomingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error)
 	OutgoingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error)
 	ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string, recheck *Recheck) (BranchCleanup, error)

@@ -14,24 +14,11 @@ import (
 // contacts the network, never creates a merge commit, never stashes, and never
 // overwrites untracked or ignored files.
 func (c *Client) MergeFastForwardOnly(ctx context.Context, loc domain.Location, target string) error {
-	if !isObjectName(target) {
+	if !isObjectID(target) {
 		return fmt.Errorf("invalid merge target %q", target)
 	}
 	_, err := c.run.change(ctx, loc.WorktreeRoot, "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", target)
 	return err
-}
-
-// isObjectName reports whether s is a full SHA-1 or SHA-256 object name.
-func isObjectName(s string) bool {
-	if len(s) != 40 && len(s) != 64 {
-		return false
-	}
-	for _, r := range s {
-		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
-			return false
-		}
-	}
-	return true
 }
 
 // ErrNotFastForward reports that a branch is not an ancestor of the commit
@@ -114,7 +101,7 @@ func (c *Client) FastForwardBranch(ctx context.Context, loc domain.Location, nam
 	if name == "" || strings.HasPrefix(name, "-") {
 		return fmt.Errorf("invalid branch name %q", name)
 	}
-	if !isObjectName(from) || !isObjectName(to) {
+	if !isObjectID(from) || !isObjectID(to) {
 		return fmt.Errorf("invalid commits %q and %q", from, to)
 	}
 	_, err := c.run.run(ctx, loc.WorktreeRoot, true, "merge-base", "--is-ancestor", from, to)
