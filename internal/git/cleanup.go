@@ -1,6 +1,7 @@
 package git
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -59,6 +60,10 @@ type CleanupBranch struct {
 	// SearchLimited reports that ContainedIn is empty because the search
 	// reached the search limit of the store.
 	SearchLimited bool
+	// OnlyCreated reports that the reflog of the branch records only its
+	// creation. It is read for a branch without upstream that is merged
+	// into the default branch.
+	OnlyCreated bool
 	// CommitTime and Subject describe the commit the branch points to.
 	CommitTime time.Time
 	Subject    string
@@ -151,6 +156,17 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 	st.InProgress = op
 	if st.Default != "" {
 		if err := c.markMerged(ctx, dir, st.Default, st.Branches, func(b *CleanupBranch) { b.MergedDefault = true }); err != nil {
+			return BranchCleanup{}, err
+		}
+	}
+	for i := range st.Branches {
+		b := &st.Branches[i]
+		// A branch at the commit of the default branch has no commits of
+		// its own anyway.
+		if b.Upstream != "" || !b.MergedDefault || b.CommitID == st.DefaultID {
+			continue
+		}
+		if b.OnlyCreated, err = c.onlyCreated(ctx, dir, loc.CommonDir, b.Name); err != nil {
 			return BranchCleanup{}, err
 		}
 	}
@@ -426,6 +442,46 @@ func storeOperation(commonDir string) (domain.OperationInProgress, error) {
 		}
 	}
 	return domain.NoOperation, nil
+}
+
+// createdPrefix starts the reflog message of every command that creates a
+// branch: git branch, git switch -c, git checkout -b, and git worktree add
+// -b.
+const createdPrefix = "branch: Created from "
+
+// onlyCreated reports whether the reflog of the branch name records only
+// its creation (ADR 0033). The files backend keeps the reflog in a file of
+// the common Git directory, which is read without a process; the reftable
+// backend needs git reflog. A branch without reflog, for example with
+// core.logAllRefUpdates=false, is not reported.
+func (c *Client) onlyCreated(ctx context.Context, dir, commonDir, name string) (bool, error) {
+	if fi, err := os.Stat(filepath.Join(commonDir, "reftable")); err == nil && fi.IsDir() {
+		res, err := c.run.run(ctx, dir, true, "reflog", "show", "-n", "2", "--format=%gs", "refs/heads/"+name, "--")
+		if err != nil {
+			return false, fmt.Errorf("reading the reflog of %s failed: %w", name, err)
+		}
+		lines := strings.Split(strings.TrimSuffix(string(res.stdout), "\n"), "\n")
+		return len(lines) == 1 && strings.HasPrefix(lines[0], createdPrefix), nil
+	}
+	f, err := os.Open(filepath.Join(commonDir, "logs", "refs", "heads", filepath.FromSlash(name)))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("reading the reflog of %s failed: %w", name, err)
+	}
+	defer f.Close()
+	// Each entry is "<old> <new> <identity> <time> <zone>\t<message>\n".
+	r := bufio.NewReader(f)
+	first, err := r.ReadString('\n')
+	if err != nil {
+		return false, nil
+	}
+	if next, _ := r.ReadString('\n'); next != "" {
+		return false, nil
+	}
+	_, message, _ := strings.Cut(strings.TrimSuffix(first, "\n"), "\t")
+	return strings.HasPrefix(message, createdPrefix), nil
 }
 
 // markMerged calls mark for every branch reachable from rev.

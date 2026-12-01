@@ -176,7 +176,10 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 			// A branch that still exists on the server, such as develop or
 			// a release branch, is in use even if it is merged.
 			c.Reason, c.Keep = "upstream "+b.Upstream+" still exists", KeepOnServer
-		case b.CommitID == st.DefaultID:
+		case b.CommitID == st.DefaultID || b.OnlyCreated:
+			// A branch that was only created, perhaps for work about to
+			// start, is merged into the default branch as soon as that
+			// moves on (ADR 0033).
 			c.Reason, c.Keep = "no commits of its own", KeepNoOwnCommits
 		case !b.MergedHead:
 			c.Reason, c.Keep = "merged into "+def+" but not into "+head+"; update "+head+" first", KeepUpdateFirst

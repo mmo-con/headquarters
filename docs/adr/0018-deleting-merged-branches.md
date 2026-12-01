@@ -2,8 +2,9 @@
 
 Status: Accepted, amended by [ADR 0019](0019-deleting-squash-and-rebase-merged-branches.md),
 [ADR 0022](0022-keeping-branches-that-exist-on-the-server.md),
-[ADR 0023](0023-fetch-hint-in-the-branch-cleanup.md), and
-[ADR 0027](0027-remote-situation-in-the-branch-cleanup.md)
+[ADR 0023](0023-fetch-hint-in-the-branch-cleanup.md),
+[ADR 0027](0027-remote-situation-in-the-branch-cleanup.md), and
+[ADR 0033](0033-branches-that-were-only-created.md)
 
 ## Context
 
@@ -70,7 +71,7 @@ deleted:
 | unpushed commits | ahead of its existing upstream |
 | upstream still exists | merged, upstream exists ([ADR 0022](0022-keeping-branches-that-exist-on-the-server.md)) |
 | update first | without a usable upstream and not merged into HEAD |
-| no commits of its own | without upstream and at the commit of the default branch, for example just created |
+| no commits of its own | without upstream and at the commit of the default branch, for example just created, or only created since ([ADR 0033](0033-branches-that-were-only-created.md)) |
 
 The local branch named like the default branch and branches that are
 neither merged nor without upstream are not listed.

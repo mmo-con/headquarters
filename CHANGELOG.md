@@ -68,6 +68,10 @@ not listed.
   shows. Before, a commit made in another terminal since the last
   inspection appeared in them, next to a row that still showed the old
   HEAD.
+- The branch cleanup keeps a branch without upstream that was created and
+  never moved since, also after the default branch moved on. Before, a
+  branch created for work about to start was deleted as merged after a
+  pull of the default branch.
 - A file added with `git add -N` counts as modified. Before, the worktree
   counted as clean, and the safe update did not block it.
 
