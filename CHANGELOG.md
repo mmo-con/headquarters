@@ -52,6 +52,9 @@ not listed.
 
 - `headquarters --version` prints the module version instead of `dev` for
   a binary installed with `go install`.
+- A Git command that finishes while its batch is cancelled or times out is
+  reported as succeeded instead of cancelled or timed out, such as a branch
+  that was deleted or fast-forwarded.
 - A file added with `git add -N` counts as modified. Before, the worktree
   counted as clean, and the safe update did not block it.
 
