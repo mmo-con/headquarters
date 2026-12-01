@@ -127,6 +127,39 @@ func TestFetchOutcomeDecidesUpdate(t *testing.T) {
 	}
 }
 
+// TestUpdateResultBelongsToItsWorktree checks that the result of updating
+// one worktree is not recorded for the other worktrees of its store, which
+// are still inspected again.
+func TestUpdateResultBelongsToItsWorktree(t *testing.T) {
+	o := offlineOperations(t)
+	a, b, c := behindRepo(), behindRepo(), behindRepo()
+	a.ID, b.ID, c.ID = "a", "b", "c"
+	repos := []domain.Repository{a, b, c}
+	o.ConfirmUpdate(repos, []domain.RepositoryID{"a", "b"})
+	finish(o, 0, domain.StatusSucceeded, nil)
+	if _, ok := o.Advance(repos, func(uint64) bool { return false }); !ok {
+		t.Fatal("the update must start")
+	}
+	batch := o.Batch()
+	members := []domain.RepositoryID{"a", "b", "c"}
+	for i, s := range []domain.OperationStatus{domain.StatusFailed, domain.StatusSucceeded} {
+		id := batch.Rows[i].Job.RepositoryID
+		reinspect, _ := o.Handle(jobs.Event{BatchID: batch.ID, JobID: i, Repositories: members,
+			Result: domain.OperationResult{RepositoryID: id, StoreID: "s", Operation: domain.OperationUpdate, Status: s}})
+		if len(reinspect) != len(members) {
+			t.Fatalf("reinspect = %v, want every member of the store", reinspect)
+		}
+	}
+	for id, want := range map[domain.RepositoryID]domain.OperationStatus{"a": domain.StatusFailed, "b": domain.StatusSucceeded} {
+		if got, ok := o.LastResult(id); !ok || got.Status != want {
+			t.Errorf("%s: last = %v, want %v", id, got.Status, want)
+		}
+	}
+	if got, ok := o.LastResult("c"); ok {
+		t.Errorf("c was not updated, but its last result is %v", got.Status)
+	}
+}
+
 // drain hands the events of the scheduler to o until its batch is finished.
 func drain(o *Operations) {
 	for !o.Batch().Done() {

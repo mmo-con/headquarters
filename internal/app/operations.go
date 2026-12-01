@@ -269,8 +269,14 @@ func (o *Operations) Handle(ev jobs.Event) (reinspect []domain.RepositoryID, sum
 		return nil, Notice{}
 	}
 	// A branch deletion or the update of a branch that is not checked out
-	// does not describe the state of the repository.
-	if b.Op != domain.OperationCleanup && b.Rows[ev.JobID].Branch == "" {
+	// does not describe the state of the repository. A fetch describes every
+	// worktree of its store, an update only the worktree it fast-forwarded;
+	// all of them are inspected again.
+	switch {
+	case b.Op == domain.OperationCleanup || b.Rows[ev.JobID].Branch != "":
+	case b.Op == domain.OperationUpdate:
+		o.last[b.Rows[ev.JobID].Job.RepositoryID] = res
+	default:
 		for _, id := range ev.Repositories {
 			o.last[id] = res
 		}

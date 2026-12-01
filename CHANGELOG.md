@@ -78,6 +78,10 @@ not listed.
   check does not run in a partial clone.
 - A file added with `git add -N` counts as modified. Before, the worktree
   counted as clean, and the safe update did not block it.
+- The result of an update belongs only to the worktree it updated. Before,
+  it was recorded for every worktree of the repository store: a failed
+  update of one worktree could be hidden by the success of another, and a
+  worktree that was not updated showed the error of its neighbor.
 
 ### Security
 
