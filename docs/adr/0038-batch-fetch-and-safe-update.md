@@ -1,6 +1,6 @@
 # ADR 0038: Batch fetch and safe update
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0040](0040-unpublished-checked-out-branch-and-local-only-repositories.md)
 
 ## Context
 
@@ -218,7 +218,8 @@ updated, including repositories with a branch row that did not succeed.
 
 Rows, state filters, and sorting describe the checked-out branch. Other
 local branches are reported only when they need attention: no upstream,
-upstream gone, ahead, or behind. `[branches].max_age` and `ignore` apply;
+upstream gone, ahead, or behind; in a repository without any remote, no
+upstream is not reported ([ADR 0040](0040-unpublished-checked-out-branch-and-local-only-repositories.md)). `[branches].max_age` and `ignore` apply;
 pinned branches bypass these filters. A missing pinned branch is reported
 only for per-repository lists. Branches checked out in another worktree of
 the store are excluded. Only `refs/heads` are considered; remote-only

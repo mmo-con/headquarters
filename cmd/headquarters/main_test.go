@@ -527,6 +527,8 @@ func TestStatusFlagsBranchWithoutUpstreamOnlyWithRemote(t *testing.T) {
 	tu.Git(t, topic, "fetch", "-q")
 	tu.Git(t, topic, "switch", "-q", "-c", "topic")
 	local := tu.InitRepo(t, filepath.Join(base, "local"))
+	// Without a remote, a branch without upstream has nowhere to go.
+	tu.Git(t, local, "branch", "wip")
 	config := writeConfig(t, `
 [[repositories]]
 path = "`+topic+`"
@@ -539,6 +541,9 @@ family = "Local"
 	doc := statusJSON(t, 0, "--config", config)
 	wantFields(t, "topic", entry(t, doc, "topic"), map[string]any{"health": "attention", "head.upstream.name": nil})
 	wantFields(t, "local", entry(t, doc, "local"), map[string]any{"health": "ok", "head.upstream.name": nil})
+	if b, ok := entry(t, doc, "local")["branches"].([]any); !ok || len(b) != 0 {
+		t.Errorf("local.branches = %#v, want []", entry(t, doc, "local")["branches"])
+	}
 	if field(doc.Summary, "states.noremote") != 1.0 {
 		t.Errorf("summary: %v", doc.Summary)
 	}

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -148,6 +149,39 @@ func TestBranchPolicySelect(t *testing.T) {
 	p.Enabled = false
 	if sel := p.Select(all, now); sel != nil {
 		t.Fatalf("disabled policy selected %+v", sel)
+	}
+}
+
+func TestBranchesWithoutUpstreamNeedARemote(t *testing.T) {
+	now := time.Unix(1_000_000_000, 0)
+	branches := []BranchState{
+		{Name: "wip", CommitTime: now},
+		// A local upstream is another branch of the repository.
+		{Name: "topic", Upstream: "main", Behind: 1, CommitTime: now},
+	}
+	origin := KnownValue([]Remote{{Name: "origin", URL: "git@a:b.git"}})
+	for _, tc := range []struct {
+		name    string
+		remotes Known[[]Remote]
+		want    string
+	}{
+		{"without a remote", KnownValue([]Remote{}), "topic release"},
+		{"with a remote", origin, "topic wip release"},
+		{"with unknown remotes", Known[[]Remote]{}, "topic wip release"},
+	} {
+		r := Repository{BranchPolicy: BranchPolicy{Enabled: true, Pinned: []string{"release"}, ReportMissing: true}}
+		r.ApplyInspection(1, Inspection{Branches: KnownValue(branches), Remotes: tc.remotes}, nil, now)
+		var got []string
+		for _, b := range r.Branches.Value {
+			got = append(got, b.Name)
+		}
+		// Sorted by name to ignore the order of pinned branches.
+		slices.Sort(got)
+		want := strings.Fields(tc.want)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: branches %v, want %v", tc.name, got, want)
+		}
 	}
 }
 
