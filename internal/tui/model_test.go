@@ -2552,3 +2552,37 @@ func TestUpdatePreviewShowsIncomingCommitsBelowTheReason(t *testing.T) {
 		t.Fatalf("reason at %d, incoming commits at %d:\n%s", reason, incoming, strings.Join(lines, "\n"))
 	}
 }
+
+func TestCleanupPreviewOffersDeletionOnlyForDeletableBranches(t *testing.T) {
+	footer := func(m *Model) string {
+		v := strings.Split(ansi.Strip(m.View()), "\n")
+		return v[len(v)-1]
+	}
+	kept := app.CleanupCandidate{Branch: "release/1", CommitID: "c1", Server: app.ServerExists, Merge: app.MergedByAncestry,
+		Reason: "upstream origin/release/1 still exists", Keep: app.KeepOnServer}
+	deletable := app.CleanupCandidate{Branch: "feature/done", CommitID: "c2", Server: app.ServerNone, Merge: app.MergedByAncestry}
+	for _, tc := range []struct {
+		name    string
+		rows    []app.CleanupCandidate
+		loading bool
+		offer   bool
+	}{
+		{"no rows", nil, false, false},
+		{"only kept rows", []app.CleanupCandidate{kept}, false, false},
+		{"a deletable row", []app.CleanupCandidate{kept, deletable}, false, true},
+		// While reading, the rows are not known yet.
+		{"reading", nil, true, true},
+	} {
+		m := cleanupModel(t, 120, 30, tc.rows...)
+		if tc.loading {
+			m.cleanup.pending = 1
+		}
+		f := footer(m)
+		if strings.Contains(f, "Enter/y delete") != tc.offer {
+			t.Errorf("%s: footer %q, want Enter/y delete offered: %v", tc.name, f, tc.offer)
+		}
+		if !strings.Contains(f, "Esc") {
+			t.Errorf("%s: footer %q must offer Esc", tc.name, f)
+		}
+	}
+}

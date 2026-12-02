@@ -35,6 +35,11 @@ not listed.
   need attention for them
   ([#100](https://github.com/mmo-con/headquarters/issues/100)).
 
+### Fixed
+
+- The branch cleanup preview no longer offers `Enter/y delete` in its
+  footer when it lists no branch that can be deleted.
+
 ## [1.3.0] – 2026-12-01
 
 ### Added

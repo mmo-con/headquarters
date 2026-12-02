@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -162,7 +163,11 @@ func (m *Model) footerLine() string {
 	case modeUpdatePreview:
 		left = " " + m.hints("Enter/y", "fetch and update", "j/k", "move", "Esc/n", "cancel")
 	case modeCleanupPreview:
-		left = " " + m.hints("Enter/y", "delete", "j/k", "move", "Esc/n", "cancel")
+		if m.cleanupLoading() || slices.ContainsFunc(m.cleanup.rows(), app.CleanupCandidate.Deletable) {
+			left = " " + m.hints("Enter/y", "delete", "j/k", "move", "Esc/n", "cancel")
+		} else {
+			left = " " + m.hints("j/k", "move", "Esc/n", "close")
+		}
 	case modeConfirmQuit:
 		left = " " + m.hints("Enter/y", "quit", "Esc/n", "keep running")
 	case modeSort:
