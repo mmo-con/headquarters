@@ -39,6 +39,27 @@ excellent but more costly for this scope; Python and Node.js complicate
 distribution. TOML supplies explicit types, comments, and repeated tables
 without YAML's additional features.
 
+headquarters runs no user-defined commands across repositories, such as
+tests, builds, or `git pull` with a chosen strategy:
+
+- Its operations are safe because their effect is known in advance: the
+  confirmation lists what will change, eligibility is checked again under
+  the store lock, and every skipped repository has a reason. headquarters
+  cannot tell whether an arbitrary command only reads or also writes, so it
+  could offer neither a preview nor these guarantees.
+- Build and test commands execute code from the repositories, which
+  contradicts the cautious treatment of repository configuration in
+  [ADR 0021](0021-untrusted-repository-configuration.md).
+- Interleaved output, logs, cancellation, and resource limits of many
+  parallel commands would make headquarters a general task runner, a role
+  that dedicated multi-repository tools already fill.
+
+Launchers start one user-defined command in one repository after an
+explicit choice, in the terminal like the Git client. To run a command
+across repositories, `headquarters status` selects them with a filter and
+another tool runs the command on the reported paths
+([ADR 0016](0016-non-interactive-status-command.md)).
+
 The supported platforms and minimum Git version are defined by
 [ADR 0008](0008-compatibility-performance-and-testing.md). Git integration
 and process ownership are defined by
