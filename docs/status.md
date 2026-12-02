@@ -5,6 +5,11 @@ without starting the user interface. It never changes a repository and
 accesses the network only with `--fetch`
 ([ADR 0016](adr/0016-non-interactive-status-command.md)).
 
+The command is the machine interface of headquarters. Scripts, status bars,
+and AI agents read its versioned JSON report, so headquarters needs no
+plugins, hooks, or MCP server; the [recipes](#recipes) show complete
+examples.
+
 ```sh
 headquarters status [--config FILE] [--format json|ndjson]
                     [--filter EXPR] [--fetch] [--fail-on STATES] [PATH]
@@ -158,3 +163,135 @@ own `schema` field; there is no `generated_at` and no `summary`.
   adds `error` to `states`.
 - Text from repositories is stripped of control characters, and user
   information in URLs is redacted.
+
+## Recipes
+
+These examples run in a POSIX shell such as `sh`, `bash`, or `zsh`; most
+need [`jq`](https://jqlang.org/). They select repositories by `states` and
+`health` rather than by display text, so they keep working when the
+dashboard changes.
+
+### Check for work left behind
+
+Before shutting down or switching machines, stop if any repository has
+uncommitted or unpushed work, stash entries, or a state that cannot be
+read, and list those repositories:
+
+```sh
+#!/bin/sh
+report=$(headquarters status --fail-on dirty,ahead,unpublished,stashed,unknown)
+case $? in
+0) echo "Nothing left behind." ;;
+3)
+    echo "Work left behind:" >&2
+    printf '%s\n' "$report" | jq -r '.repositories[]
+        | select(any(.states[]; IN("dirty", "ahead", "unpublished", "stashed", "unknown")))
+        | "  \(.path): \(.states | join(" "))"' >&2
+    exit 1 ;;
+*) exit 2 ;;
+esac
+```
+
+Exit status 3 means that the report was written and a repository matches;
+any other status than 0 or 3 is an error of the check itself.
+
+### List the paths of repositories in some states
+
+`--filter` combines its tokens with AND. To select repositories in any of
+several states, filter the report with `jq`, for example to feed the dirty
+or diverged repositories to another tool:
+
+```sh
+headquarters status | jq -r '.repositories[] | select(.states | index("dirty") or index("diverged")) | .path'
+```
+
+### Process repositories one by one
+
+`--format ndjson` writes one repository per line, so a shell loop can
+process each one as it is read:
+
+```sh
+headquarters status --format ndjson --filter is:behind |
+while IFS= read -r repo; do
+    dir=$(printf '%s\n' "$repo" | jq -r .path)
+    behind=$(printf '%s\n' "$repo" | jq -r .head.upstream.behind)
+    echo "$dir: $behind incoming"
+done
+```
+
+The variable is called `dir` rather than `path`, which in zsh is tied to
+`PATH`.
+
+### Show a counter in a status bar
+
+Print a compact line from the summary, such as `●2 ↓1 ↑3 ✘0` for dirty,
+behind, ahead, and critical or failed repositories:
+
+```sh
+headquarters status | jq -r '.summary.health | "●\(.dirty) ↓\(.behind) ↑\(.ahead) ✘\(.critical + .error)"'
+```
+
+Use it as the command of a custom module in waybar or i3status, or as
+`#(…)` in the tmux status line. Every call inspects all repositories, so
+an interval of a minute or more is enough; without `--fetch` the call
+never accesses the network.
+
+### Check periodically
+
+A cron entry that checks every hour without network access and appends a
+line to a log when work is left behind:
+
+```text
+0 * * * * headquarters status --fail-on dirty,ahead,unpublished >/dev/null || date >> "$HOME/headquarters-check.log"
+```
+
+With `--fetch`, the check also fetches the matching repositories first,
+for example once a day as a systemd user service started by a timer:
+
+```ini
+# ~/.config/systemd/user/headquarters-check.service
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'headquarters status --fetch --fail-on behind,diverged >/dev/null'
+
+# ~/.config/systemd/user/headquarters-check.timer
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+`systemctl --user enable --now headquarters-check.timer` starts the timer;
+`systemctl --user status headquarters-check.service` shows the result of
+the last run. A scheduled fetch has no terminal, so remotes that need a
+passphrase fail with `fetch_result.status` `failed`, unless a credential
+helper or an SSH agent is available to the job. cron and systemd run with a
+minimal `PATH`; give the full path of `headquarters` if it is not found.
+
+### Summarize the health per family
+
+Print one line per family, such as `backend: ahead 1, dirty 1, ok 3`:
+
+```sh
+headquarters status | jq -r '.repositories | group_by(.family) | .[]
+    | "\(.[0].family // "Ungrouped"): " + (group_by(.health) | map("\(.[0].health) \(length)") | join(", "))'
+```
+
+### Run a command in the matching repositories
+
+headquarters runs no commands across repositories
+([ADR 0001](adr/0001-product-boundaries-and-technology.md)). Select the
+repositories with a filter and let another tool run the command, for
+example the tests of the clean repositories of a family, four at a time:
+
+```sh
+headquarters status --filter "family:backend is:clean" |
+    jq -j '.repositories[] | .path + "\u0000"' |
+    xargs -0 -n1 -P4 sh -c 'cd "$1" && go test ./...' _
+```
+
+The paths are separated by NUL characters, so that spaces or quotes in a
+path cannot split it. `xargs -P` interleaves the output of commands that run
+in parallel; leave out `-P4` to run them one after another.
