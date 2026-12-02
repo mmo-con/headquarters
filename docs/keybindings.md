@@ -194,8 +194,9 @@ the search covers the first 200 commits of the default branch since the
 branch, and they are deleted only if they still point to the checked
 commit. Remote branches are not
 changed.
-Branches that are merged or whose upstream is gone, but are kept, are listed
-with the reason:
+Branches that are merged or whose upstream is gone, but are kept, and every
+other branch that the detail panel reports under "Other branches" are
+listed with the reason:
 
 | Reason | Row | Meaning |
 |---|---|---|
@@ -206,12 +207,15 @@ with the reason:
 | `upstream gone; squash check needs Git 2.38` | `needs Git 2.38` | not merged by ancestry; detecting squash and rebase merges needs Git 2.38 |
 | `upstream gone; squash check needs objects missing from this partial clone`, `upstream gone; squash check in a partial clone needs Git 2.44` | `partial clone` | not merged by ancestry; in a partial clone, the squash check fetches no missing objects and needs Git 2.44 to avoid it |
 | `rebase in progress; finish it first`, `bisect in progress; finish it first` | `rebase running`, `bisect running` | upstream gone and deleted without `git branch -d`, while a rebase or bisect runs in a worktree of the repository; finish or abort it and press `d` again |
-| `has commits not pushed to …` | `unpushed` | ahead of its upstream |
-| `upstream … still exists` | `on server` | merged, but its upstream still exists on the server, for example `develop` or a release branch; it is deleted once its upstream is gone |
+| `has commits not pushed to …` | `unpushed` | ahead of its upstream, merged or not |
+| `upstream … still exists` | `on server` | its upstream still exists on the server, for example `develop`, a release branch, or a branch behind its upstream; a merged one is deleted once its upstream is gone |
+| `has no upstream and is not merged into …; push it or delete it in the Git client` | `not merged` | without upstream and not merged into the default branch, for example work in progress that was never pushed |
 | `… update <branch> first` | `update first` | without upstream, merged into the default branch, but not yet into HEAD, which `git branch -d` requires; a safe update fixes it |
 | `no commits of its own` | `no own commits` | without upstream and at the commit of the default branch, for example just created, or created and never moved since, also if the default branch moved on |
 
-The default branch itself and branches that are not merged are not listed.
+The default branch itself is not listed, nor are branches that are not
+merged and that the detail panel does not report, for example because of
+`[branches].max_age` or `ignore`.
 
 Every branch row shows three columns and the short form of the reason from
 the column Row above; the detail block below shows the full reason. In a

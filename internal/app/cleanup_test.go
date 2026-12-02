@@ -124,6 +124,75 @@ func TestPlanCleanup(t *testing.T) {
 	}
 }
 
+// TestPlanCleanupListsEveryReportedBranch checks that every branch that the
+// detail panel reports appears in the preview, also when it is not merged
+// (ADR 0042).
+func TestPlanCleanupListsEveryReportedBranch(t *testing.T) {
+	recent := time.Now().Add(-time.Hour)
+	r := cleanupRepo()
+	r.BranchPolicy = domain.BranchPolicy{Enabled: true, Pinned: []string{"release"}, Ignore: []string{"archive/**"},
+		MaxAge: 30 * 24 * time.Hour}
+	b := func(name string, f func(*git.CleanupBranch)) git.CleanupBranch {
+		c := git.CleanupBranch{Name: name, CommitID: "c-" + name, CommitTime: recent}
+		f(&c)
+		return c
+	}
+	tests := []struct {
+		branch git.CleanupBranch
+		keep   CleanupKeep
+		reason string // "" for not listed
+		server CleanupServer
+	}{
+		{b("wip", func(*git.CleanupBranch) {}), KeepNotMerged,
+			"has no upstream and is not merged into origin/main; push it or delete it in the Git client", ServerNone},
+		{b("ahead", func(c *git.CleanupBranch) { c.Upstream, c.Ahead = "origin/ahead", 2 }), KeepUnpushed,
+			"has commits not pushed to origin/ahead", ServerExists},
+		{b("diverged", func(c *git.CleanupBranch) { c.Upstream, c.Ahead, c.Behind = "origin/diverged", 1, 3 }), KeepUnpushed,
+			"has commits not pushed to origin/diverged", ServerExists},
+		{b("behind", func(c *git.CleanupBranch) { c.Upstream, c.Behind = "origin/behind", 3 }), KeepOnServer,
+			"upstream origin/behind still exists", ServerExists},
+		{b("release", func(*git.CleanupBranch) {}), KeepPinned, "pinned", ServerNone},
+		// Not reported: up to date, too old, or ignored.
+		{b("current", func(c *git.CleanupBranch) { c.Upstream = "origin/current" }), KeepNone, "", ServerExists},
+		{b("old", func(c *git.CleanupBranch) { c.CommitTime = time.Now().AddDate(0, -3, 0) }), KeepNone, "", ServerNone},
+		{b("archive/x", func(*git.CleanupBranch) {}), KeepNone, "", ServerNone},
+	}
+	for _, tc := range tests {
+		rows := PlanCleanup(r, cleanupState(tc.branch))
+		i := slices.IndexFunc(rows, func(c CleanupCandidate) bool { return c.Branch == tc.branch.Name })
+		switch {
+		case tc.reason == "" && i >= 0:
+			t.Errorf("%s must not be listed: %q", tc.branch.Name, rows[i].Reason)
+		case tc.reason == "":
+		case i < 0:
+			t.Errorf("%s is not listed", tc.branch.Name)
+		case rows[i].Keep != tc.keep || rows[i].Reason != tc.reason || rows[i].Server != tc.server || rows[i].Merge != NotMerged:
+			t.Errorf("%s: keep %v %q server %v merge %v, want %v %q %v not merged", tc.branch.Name,
+				rows[i].Keep, rows[i].Reason, rows[i].Server, rows[i].Merge, tc.keep, tc.reason, tc.server)
+		}
+	}
+}
+
+// TestPlanCleanupChecksSquashMergesOnlyForGoneBranches checks that a reported
+// branch whose upstream exists never gets a reason of the squash check,
+// which applies only to a gone upstream.
+func TestPlanCleanupChecksSquashMergesOnlyForGoneBranches(t *testing.T) {
+	r := cleanupRepo()
+	r.BranchPolicy.Enabled = true
+	ahead := git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Ahead: 1, CommitTime: time.Now()}
+	for name, mutate := range map[string]func(*git.BranchCleanup){
+		"without the squash check": func(st *git.BranchCleanup) { st.ContainmentChecked = false },
+		"in a partial clone":       func(st *git.BranchCleanup) { st.ContainmentChecked, st.PartialClone = false, true },
+	} {
+		st := cleanupState(ahead)
+		mutate(&st)
+		rows := PlanCleanup(r, st)
+		if len(rows) != 1 || rows[0].Keep != KeepUnpushed || rows[0].Merge != NotMerged {
+			t.Errorf("%s: %+v", name, rows)
+		}
+	}
+}
+
 func TestPlanCleanupReportsServerState(t *testing.T) {
 	rows := PlanCleanup(cleanupRepo(), cleanupState(
 		git.CleanupBranch{Name: "none", CommitID: "n", MergedDefault: true, MergedHead: true},

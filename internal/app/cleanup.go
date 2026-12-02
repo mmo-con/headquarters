@@ -60,6 +60,7 @@ const (
 	KeepUpdateFirst
 	KeepSearchLimit
 	KeepPartialClone
+	KeepNotMerged
 )
 
 // CleanupServer is the state of the upstream of a branch on the server, as
@@ -138,9 +139,11 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 			head = b.Name
 		}
 	}
+	reported := reportedBranches(r, st)
 	var deletable, skipped []CleanupCandidate
 	for _, b := range st.Branches {
-		if b.Name == local || !(b.MergedDefault || (b.Upstream != "" && b.Gone)) {
+		gone := b.Upstream != "" && b.Gone
+		if b.Name == local || !(b.MergedDefault || gone || reported[b.Name]) {
 			continue
 		}
 		c := CleanupCandidate{Repository: r, Branch: b.Name, CommitID: b.CommitID,
@@ -153,6 +156,17 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 			c.Reason, c.Keep = "checked out in "+b.Worktree, KeepCheckedOut
 		case slices.Contains(r.BranchPolicy.Pinned, b.Name):
 			c.Reason, c.Keep = "pinned", KeepPinned
+		case !b.MergedDefault && !gone:
+			// A reported branch that is not merged is kept, so that the
+			// preview names every branch the detail panel reports.
+			switch {
+			case b.Upstream == "":
+				c.Reason, c.Keep = "has no upstream and is not merged into "+def+"; push it or delete it in the Git client", KeepNotMerged
+			case b.Ahead > 0:
+				c.Reason, c.Keep = "has commits not pushed to "+b.Upstream, KeepUnpushed
+			default:
+				c.Reason, c.Keep = "upstream "+b.Upstream+" still exists", KeepOnServer
+			}
 		case !b.MergedDefault && !st.ContainmentChecked && st.PartialClone:
 			c.Reason, c.Keep = "upstream gone; squash check in a partial clone needs Git 2.44", KeepPartialClone
 		case !b.MergedDefault && !st.ContainmentChecked:
@@ -198,6 +212,24 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 	return append(deletable, skipped...)
 }
 
+// reportedBranches returns the names of the branches of st that the detail
+// panel reports as needing attention, selected by the branch policy of r
+// from this read rather than from the last inspection (ADR 0042).
+func reportedBranches(r domain.Repository, st git.BranchCleanup) map[string]bool {
+	all := make([]domain.BranchState, 0, len(st.Branches))
+	for _, b := range st.Branches {
+		all = append(all, domain.BranchState{Name: b.Name, Upstream: b.Upstream, Gone: b.Gone, Ahead: b.Ahead,
+			Behind: b.Behind, Worktree: b.Worktree, CommitTime: b.CommitTime})
+	}
+	policy := r.BranchPolicy
+	policy.ReportMissing = false
+	out := map[string]bool{}
+	for _, b := range policy.Select(all, time.Now()) {
+		out[b.Name] = true
+	}
+	return out
+}
+
 func cleanupServer(b git.CleanupBranch) CleanupServer {
 	switch {
 	case b.Upstream == "":
@@ -212,6 +244,9 @@ func cleanupMerge(b git.CleanupBranch, containmentChecked bool) CleanupMerge {
 	switch {
 	case b.MergedDefault:
 		return MergedByAncestry
+	case !b.Gone:
+		// The content is compared only for a gone upstream.
+		return NotMerged
 	case !containmentChecked || b.MissingObjects:
 		return MergeUnchecked
 	case b.ContainedIn != "":
