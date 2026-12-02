@@ -133,3 +133,35 @@ command = ["nvim", "."]
 [[launchers]]
 name = "VS Code"
 command = ["code", "--new-window", "{workspace}"]
+
+# Pull requests and CI with a forge CLI. headquarters does not integrate
+# forges itself; these launchers start in the worktree root, where the CLI
+# detects the repository and the checked-out branch, and use the CLI's own
+# credentials. Uncomment the ones for the CLI you have installed.
+#
+# Pull request of the current branch in the browser (GitHub CLI).
+# [[launchers]]
+# name = "Pull request in browser"
+# command = ["gh", "pr", "view", "--web"]
+#
+# Pull requests and CI runs of the repository. A command that only prints
+# and exits needs a pause, since launchers take over the terminal and
+# headquarters returns when the command ends.
+# [[launchers]]
+# name = "Pull requests and CI"
+# command = ["sh", "-c", "export GH_PAGER=cat; gh pr status; gh run list --limit 5; printf 'Press Enter to return'; read -r _"]
+#
+# Interactive dashboard of pull requests and issues (gh-dash extension).
+# [[launchers]]
+# name = "gh-dash"
+# command = ["gh", "dash"]
+#
+# Merge request of the current branch in the browser (GitLab CLI).
+# [[launchers]]
+# name = "Merge request in browser"
+# command = ["glab", "mr", "view", "--web"]
+#
+# Merge requests and the pipeline of the current branch (GitLab CLI).
+# [[launchers]]
+# name = "Merge requests and CI"
+# command = ["sh", "-c", "glab mr list; glab ci status; printf 'Press Enter to return'; read -r _"]
