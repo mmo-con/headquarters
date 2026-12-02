@@ -47,7 +47,9 @@ shortcuts.
 ## Features
 
 - Explicit repositories plus bounded discovery below root directories, with
-  include and exclude patterns and clear precedence rules.
+  include and exclude patterns and clear precedence rules. Linked worktrees
+  are entries of their own; an expected remote URL per repository flags a
+  clone of the wrong remote.
 - Status per repository: branch, detached or unborn HEAD, operations in
   progress, staged/modified/deleted/renamed/conflicting/untracked entries,
   upstream state, stash entries, remotes, latest commit, and last fetch time;
@@ -60,10 +62,18 @@ shortcuts.
   branch with unpushed work, shown as a count with details in the detail
   panel;
   old and ignored branches are filtered out, pinned branches always count.
+- A health level per repository, most urgent first: error, critical
+  (conflicts, an operation in progress, divergence), dirty, behind, ahead,
+  attention (such as other branches, stash entries, or a stale fetch), and
+  healthy. The health column shows it, sorting by health puts the most
+  urgent repositories on top, collapsed family rows summarize the health of
+  their repositories, quick and state filters select the states behind it,
+  and `headquarters status` reports it as `health`, while `--fail-on`
+  checks the states behind it.
 - Families as a filter or as a collapsible tree, with chosen families
   expanded at startup; text, family, and state filters (`family:work`,
-  `is:dirty`, `is:behind`, …); sorting, also by health with the most urgent
-  repositories on top.
+  `is:dirty`, `is:behind`, …); sorting by name, family, latest commit,
+  worktree state, upstream state, or health.
 - `Enter` opens the selected repository in the terminal Git client
   configured in `[git_client]`, lazygit by default; the dashboard refreshes
   the repository afterward.
@@ -86,10 +96,12 @@ shortcuts.
   branch is listed with the reason. Each row shows whether the branch still
   exists on the server, how it was merged, and its age; a detail block
   explains the selected branch.
-- [`headquarters status`](#status-for-scripts) prints the same status as
-  JSON for scripts and status bars.
-- Configurable launchers for a shell, an editor, or a file manager, and
-  opening the remote in the browser.
+- [`headquarters status`](#status-for-scripts) prints the same status as a
+  versioned JSON report for scripts, status bars, and AI agents, so no
+  plugin or MCP interface is needed.
+- Configurable launchers for a shell, an editor, a file manager, or a forge
+  CLI such as `gh` or `glab` for pull requests and CI, and opening the
+  remote in the browser.
 - `y` copies the worktree path, branch name, primary remote URL, or its web
   URL (HTTPS, also for SSH remotes) of the selected repository to the
   clipboard.
@@ -206,7 +218,9 @@ headquarters status --fetch --fail-on behind                  # fetch the matchi
 ```
 
 The options, exit statuses, and report fields are described in
-[docs/status.md](docs/status.md).
+[docs/status.md](docs/status.md), together with
+[recipes](docs/status.md#recipes) for shutdown checks, status bars, cron
+jobs, and running a command in the selected repositories with another tool.
 
 ## Configuration
 
