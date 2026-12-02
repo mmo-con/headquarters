@@ -1551,10 +1551,48 @@ func TestColumnsFollowContent(t *testing.T) {
 		}
 	}
 	// The tree names the family in its family rows, so the column is hidden
-	// and its space goes to the full count titles.
-	cols = columns(120, natural, ic, true)
-	if !cols[colFamily].hidden || cols[colStaged].title != "Staged" || tableWidth(cols) > 120 {
+	// and its space goes to the full count titles: at 140 cells they fit
+	// without abbreviating a cell, which they would not with the family.
+	cols = columns(140, natural, ic, true)
+	if !cols[colFamily].hidden || cols[colStaged].title != "Staged" || tableWidth(cols) > 140 {
 		t.Errorf("tree: %+v", cols)
+	}
+}
+
+// TestCountTitlesGiveWayToContent checks that the count columns are titled
+// with words only if no cell of the other columns is abbreviated for them
+// (#113).
+func TestCountTitlesGiveWayToContent(t *testing.T) {
+	ic := iconSet("unicode")
+	// With full titles the table needs 156 cells, with symbols 122.
+	natural := []int{0, 1, 24, 13, 26, 7, 1, 1, 1, 1, 2, 1, 6}
+	for _, tc := range []struct {
+		name    string
+		iw      int
+		natural []int
+		words   bool
+	}{
+		{"room for every cell and the full titles", 156, natural, true},
+		// Full titles would shorten the name and the branch.
+		{"full titles would abbreviate cells", 140, natural, false},
+		{"symbols abbreviate cells too", 100, natural, false},
+		// A name longer than the column's maximum of 38 is abbreviated with
+		// either title, so it does not decide.
+		{"a cell beyond the column maximum", 170, []int{0, 1, 50, 13, 26, 7, 1, 1, 1, 1, 2, 1, 6}, true},
+	} {
+		cols := columns(tc.iw, tc.natural, ic, false)
+		if words := cols[colStaged].title == "Staged"; words != tc.words {
+			t.Errorf("%s: count title %q, want words: %v", tc.name, cols[colStaged].title, tc.words)
+		}
+		if tableWidth(cols) > tc.iw {
+			t.Errorf("%s: table width %d exceeds %d", tc.name, tableWidth(cols), tc.iw)
+		}
+	}
+	// With symbols, the cells that full titles would have abbreviated stay
+	// whole.
+	cols := columns(140, natural, ic, false)
+	if cols[colName].width != 24 || cols[colBranch].width != 26 {
+		t.Errorf("name %d, branch %d, want 24 and 26", cols[colName].width, cols[colBranch].width)
 	}
 }
 

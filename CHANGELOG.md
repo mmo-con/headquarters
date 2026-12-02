@@ -33,6 +33,11 @@ not listed.
 
 ### Changed
 
+- The count columns of the table are titled with words only if no name,
+  branch, state, or family is abbreviated for them; otherwise they show
+  their symbols. Before, full titles could shorten these cells in most
+  rows of a wide terminal
+  ([#113](https://github.com/mmo-con/headquarters/issues/113)).
 - A repository with a remote whose checked-out branch has no upstream
   needs attention: the health column shows `!`, sorting by health places
   it with the other repositories that need attention, and the status

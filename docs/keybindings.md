@@ -347,8 +347,9 @@ In the count columns, `–` is a known zero and `?` an unknown value. A cell
 is empty while the repository loads and where the count does not apply,
 such as ahead and behind without an upstream; the State column names the
 reason. `off` means that untracked files are not checked (`untracked = "no"`).
-If the table is too narrow for the full titles, the count columns are
-titled with their symbols, for example `✚` for Staged.
+If the full titles would abbreviate a name, branch, state, or family in any
+row, the count columns are titled with their symbols, for example `✚` for
+Staged; full titles appear only when every such cell fits unabbreviated.
 
 ## Status symbols
 

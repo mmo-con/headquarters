@@ -64,7 +64,8 @@ var colSpecs = []colSpec{
 // natural holds the widest cell of each column. The family column is hidden
 // if hideFamily is set: in the tree, whose family rows name it, and with a
 // family filter, which gives every row the same family. Count columns use their full
-// titles if the other columns stay readable, otherwise their symbols.
+// titles if no cell of the other columns is abbreviated for them, otherwise
+// their symbols.
 func columns(iw int, natural []int, ic icons, hideFamily bool) []column {
 	cols, comfortable := layoutColumns(iw, natural, ic, hideFamily, false)
 	if comfortable {
@@ -77,7 +78,7 @@ func columns(iw int, natural []int, ic icons, hideFamily bool) []column {
 // layoutColumns sizes the columns with full or short count titles. Space left
 // over stays empty at the end of a row; if space is short, columns shrink in
 // stages so that the state shrinks last. comfortable reports whether the
-// table fits without shrinking name, branch, state, or family far.
+// table fits without abbreviating a cell of name, branch, state, or family.
 func layoutColumns(iw int, natural []int, ic icons, hideFamily, short bool) (cols []column, comfortable bool) {
 	cols = make([]column, len(colSpecs))
 	want := make([]int, len(colSpecs))
@@ -111,9 +112,12 @@ func layoutColumns(iw int, natural []int, ic icons, hideFamily, short bool) (col
 			free++
 		}
 	}
+	// Comfortable means that no cell is abbreviated: every column keeps its
+	// widest cell up to its maximum width; a longer cell is abbreviated
+	// with either title and does not count.
 	comfortable = free >= 0
-	for _, s := range []struct{ col, floor int }{{colName, 12}, {colBranch, 14}, {colState, 14}, {colFamily, 8}} {
-		if !cols[s.col].hidden && cols[s.col].width < min(want[s.col], s.floor) {
+	for _, i := range []int{colName, colBranch, colState, colFamily} {
+		if !cols[i].hidden && cols[i].width < min(want[i], colSpecs[i].cap) {
 			comfortable = false
 		}
 	}
