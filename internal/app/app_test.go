@@ -433,6 +433,8 @@ func TestStateTokens(t *testing.T) {
 			&domain.Repository{Inspection: domain.Inspection{Stashes: domain.KnownValue(0)}}},
 		{"is:stale", fetched(nil, true), fetched(nil, false)},
 		{"is:stale", fetched(&stale, true), fetched(&recent, true)},
+		{"is:noremote", fetched(nil, false), fetched(nil, true)},
+		{"is:noremote", nil, &domain.Repository{Availability: domain.Available}},
 		{"is:unknown-token", nil, up(domain.UpstreamState{})},
 	}
 	for _, tc := range cases {
@@ -562,6 +564,10 @@ func TestSortByHealth(t *testing.T) {
 	repos := []*domain.Repository{
 		healthy("ok", "/ok", nil),
 		healthy("attention", "/at", func(r *domain.Repository) { r.Stashes = domain.KnownValue(1) }),
+		healthy("noupstream", "/n", func(r *domain.Repository) {
+			r.Upstream.Value = domain.UpstreamState{}
+			r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
+		}),
 		healthy("unknown", "/u", func(r *domain.Repository) { r.Upstream = domain.Known[domain.UpstreamState]{} }),
 		healthy("pending", "/p", func(r *domain.Repository) { r.Inspected = domain.InspectionInfo{} }),
 		healthy("ahead", "/a", func(r *domain.Repository) { r.Upstream.Value.Ahead = 1 }),
@@ -580,9 +586,39 @@ func TestSortByHealth(t *testing.T) {
 	for _, r := range repos {
 		got = append(got, r.Path)
 	}
-	want := "/f /m /c /d1 /d2 /b /a /at /p /u /ok"
+	want := "/f /m /c /d1 /d2 /b /a /at /n /p /u /ok"
 	if strings.Join(got, " ") != want {
 		t.Fatalf("got %v, want %s", got, want)
+	}
+}
+
+func TestHealthOfCheckedOutBranchWithoutUpstream(t *testing.T) {
+	now := time.Now()
+	origin := domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
+	for _, tc := range []struct {
+		name   string
+		mutate func(r *domain.Repository)
+		want   Health
+	}{
+		{"with a remote", func(r *domain.Repository) { r.Remotes = origin }, HealthAttention},
+		{"without a remote", func(r *domain.Repository) { r.Remotes = domain.KnownValue([]domain.Remote{}) }, HealthOK},
+		{"with unknown remotes", func(r *domain.Repository) { r.Remotes = domain.Known[[]domain.Remote]{} }, HealthOK},
+		{"unborn with a remote", func(r *domain.Repository) {
+			r.Remotes = origin
+			r.Head = domain.KnownValue(domain.HeadState{Branch: "main", Unborn: true})
+		}, HealthOK},
+		{"with an upstream and a remote", func(r *domain.Repository) {
+			r.Remotes = origin
+			r.Upstream.Value = domain.UpstreamState{Configured: true, Ref: "origin/main", CommitID: "up1"}
+		}, HealthOK},
+	} {
+		r := behindRepo()
+		r.Worktree.Value = domain.WorktreeState{UntrackedChecked: true}
+		r.Upstream.Value = domain.UpstreamState{}
+		tc.mutate(&r)
+		if got := HealthOf(&r, nil, now); got != tc.want {
+			t.Errorf("%s: health %s, want %s", tc.name, got, tc.want)
+		}
 	}
 }
 

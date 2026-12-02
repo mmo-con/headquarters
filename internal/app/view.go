@@ -22,7 +22,7 @@ type Filter struct {
 
 // StateKeywords lists the supported "is:" filter tokens.
 var StateKeywords = []string{
-	"is:dirty", "is:clean", "is:behind", "is:ahead", "is:diverged", "is:noupstream",
+	"is:dirty", "is:clean", "is:behind", "is:ahead", "is:diverged", "is:noupstream", "is:noremote",
 	"is:error", "is:unavailable", "is:mismatch", "is:marked", "is:branches", "is:unpublished", "is:stashed", "is:stale",
 }
 
@@ -70,6 +70,8 @@ func (f Filter) matchState(tok string, r *domain.Repository, marked bool) bool {
 		return u.Valid && u.Value.Diverged()
 	case "is:noupstream":
 		return u.Valid && (!u.Value.Configured || u.Value.Gone)
+	case "is:noremote":
+		return r.NoRemote()
 	case "is:error":
 		return r.EntryError != nil || r.Inspected.Err != nil
 	case "is:unavailable":

@@ -517,6 +517,35 @@ func TestStatusUpstreamWithoutConfiguredUpstream(t *testing.T) {
 	})
 }
 
+func TestStatusFlagsBranchWithoutUpstreamOnlyWithRemote(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	upstream := tu.InitRepo(t, filepath.Join(base, "upstream"))
+	topic := filepath.Join(base, "topic")
+	tu.Git(t, "", "clone", "-q", upstream, topic)
+	// A recent fetch, so that the clone is not flagged as stale.
+	tu.Git(t, topic, "fetch", "-q")
+	tu.Git(t, topic, "switch", "-q", "-c", "topic")
+	local := tu.InitRepo(t, filepath.Join(base, "local"))
+	config := writeConfig(t, `
+[[repositories]]
+path = "`+topic+`"
+family = "Remote"
+
+[[repositories]]
+path = "`+local+`"
+family = "Local"
+`)
+	doc := statusJSON(t, 0, "--config", config)
+	wantFields(t, "topic", entry(t, doc, "topic"), map[string]any{"health": "attention", "head.upstream.name": nil})
+	wantFields(t, "local", entry(t, doc, "local"), map[string]any{"health": "ok", "head.upstream.name": nil})
+	if field(doc.Summary, "states.noremote") != 1.0 {
+		t.Errorf("summary: %v", doc.Summary)
+	}
+	statusJSON(t, 3, "--config", config, "--fail-on", "noremote")
+	statusJSON(t, 0, "--config", config, "--fail-on", "noremote", "--filter", "family:remote")
+}
+
 func TestStatusDetachedHead(t *testing.T) {
 	config, _, clean := statusRepos(t)
 	tu.Git(t, clean, "switch", "-q", "--detach")
@@ -588,7 +617,7 @@ func TestStatusListsStatesOfEachRepository(t *testing.T) {
 	for name, want := range map[string]string{
 		// in the order of app.StatusStates
 		"clean":   "clean stale",
-		"dirty":   "dirty noupstream",
+		"dirty":   "dirty noupstream noremote",
 		"missing": "error unavailable unknown",
 	} {
 		if got := states(entry(t, doc, name)); got != want {

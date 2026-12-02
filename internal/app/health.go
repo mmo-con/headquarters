@@ -24,7 +24,8 @@ const (
 // HealthOf classifies r: errors and unavailable entries first, then
 // conflicts, operations in progress, and divergence, a dirty worktree,
 // behind, ahead, and other attention such as a remote mismatch, other
-// branches, stash entries, or a stale fetch. Repositories that are not
+// branches, a checked-out branch without upstream in a repository with a
+// remote, stash entries, or a stale fetch. Repositories that are not
 // inspected yet are unknown. last is the latest operation result of r, or
 // nil; only a failed operation is an error, not a cancelled or skipped one.
 // now decides whether the last fetch is stale.
@@ -46,6 +47,7 @@ func HealthOf(r *domain.Repository, last *domain.OperationResult, now time.Time)
 	case u.Ahead > 0:
 		return HealthAhead
 	case len(r.Branches.Value) > 0 || r.RemoteMismatch() || h.Detached || u.Gone ||
+		(!u.Configured && !h.Unborn && r.HasRemote()) ||
 		(r.Stashes.Valid && r.Stashes.Value > 0) || r.FetchStale(now):
 		return HealthAttention
 	}

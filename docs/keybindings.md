@@ -342,7 +342,7 @@ the rest.
 | `●` | `*` | local changes in the worktree |
 | `↓` | `v` | behind the upstream |
 | `↑` | `^` | ahead of the upstream |
-| `!` | `~` | other attention: other branches, stash entries, a remote mismatch, a detached HEAD, a gone upstream, or a stale fetch; the State column names it |
+| `!` | `~` | other attention: other branches, stash entries, a remote mismatch, a detached HEAD, a gone upstream, a checked-out branch without upstream in a repository with a remote, or a stale fetch; the State column names it |
 | `✓` | `ok` | healthy |
 | empty | empty | not inspected yet |
 
@@ -368,6 +368,7 @@ the family picker. State tokens:
 | `is:dirty` / `is:clean` | worktree with or without entries |
 | `is:behind` / `is:ahead` / `is:diverged` | upstream state |
 | `is:noupstream` | no upstream or upstream gone |
+| `is:noremote` | the repository has no remote |
 | `is:error` | configuration, inspection, or validation errors |
 | `is:unavailable` | missing, invalid, or unsupported entries |
 | `is:mismatch` | expected remote differs |

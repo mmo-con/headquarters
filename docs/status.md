@@ -32,7 +32,7 @@ headquarters status --fetch --fail-on behind                  # fetch the matchi
   inspects them again and applies the filter to the new state.
 - `--fail-on` takes the states of the filter language without `is:`, such as
   `dirty`, `behind`, `ahead`, `diverged`, `unpublished`, `stashed`, `stale`,
-  or `error`, plus `unknown`, which matches every repository with
+  `noremote`, or `error`, plus `unknown`, which matches every repository with
   `known: false`, such as an unavailable entry or a failed inspection;
   `error` also matches a failed fetch. Add `unknown` to checks such as
   `--fail-on dirty`, so that a repository whose state cannot be read does not

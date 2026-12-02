@@ -309,6 +309,13 @@ func (r *Repository) FetchStale(now time.Time) bool {
 	return r.LastFetch.Value == nil || now.Sub(*r.LastFetch.Value) > StaleFetchAge
 }
 
+// HasRemote reports whether r is known to have at least one remote.
+func (r *Repository) HasRemote() bool { return r.Remotes.Valid && len(r.Remotes.Value) > 0 }
+
+// NoRemote reports whether r is known to have no remote; unknown remotes
+// are neither.
+func (r *Repository) NoRemote() bool { return r.Remotes.Valid && len(r.Remotes.Value) == 0 }
+
 // RemoteMismatch reports whether the expected remote differs from the actual
 // one. It returns false if no assertion is configured or the state is unknown.
 func (r *Repository) RemoteMismatch() bool {
