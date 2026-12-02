@@ -1649,7 +1649,7 @@ func TestDetailPanelMovesToTheTable(t *testing.T) {
 	m := newModel(t)
 	for _, width := range []int{220, 320} {
 		m.Update(tea.WindowSizeMsg{Width: width, Height: 30})
-		need := m.tableNeed(m.measureTable())
+		need := m.tableNeed(m.measureTable(), width-min(width*40/100, maxDetailWidth))
 		if width-need <= maxDetailWidth {
 			t.Fatalf("width %d: the test table must leave more than %d columns: need %d", width, maxDetailWidth, need)
 		}
@@ -2955,5 +2955,40 @@ func TestCommitCopyAndWebPage(t *testing.T) {
 	keys(m, "o")
 	if m.message != "cannot derive an HTTPS URL from /srv/git/api.git" {
 		t.Errorf("o with a local remote: %q", m.message)
+	}
+}
+
+// TestDetailPanelTakesTheSpaceThatSymbolTitlesFree checks that the table
+// beside the detail panel is only as wide as the columns it shows: when the
+// count columns use their symbols, the panel takes the rest (#113).
+func TestDetailPanelTakesTheSpaceThatSymbolTitlesFree(t *testing.T) {
+	m := newModel(t)
+	r := repo("a-repository-with-a-rather-long-name", "Work", false)
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{r}}})
+	for _, width := range []int{150, 170, 190} {
+		m.Update(tea.WindowSizeMsg{Width: width, Height: 30})
+		t.Run(fmt.Sprint(width), func(t *testing.T) {
+			tb := m.measureTable()
+			v := strings.Split(ansi.Strip(m.View()), "\n")
+			var header string
+			for _, l := range v {
+				if strings.Contains(l, "Repository") && strings.Contains(l, "Commit") {
+					header = l
+				}
+			}
+			box := strings.Index(header, "││")
+			if box < 0 {
+				t.Fatalf("no table and panel side by side:\n%s", strings.Join(v, "\n"))
+			}
+			tableBox := runewidth.StringWidth(header[:box]) + 1
+			cols := columns(tableBox-2, tb.natural, m.icons, m.hideFamily())
+			if cols[colStaged].title == "Staged" {
+				t.Skip("full titles fit at this width")
+			}
+			need := tableWidth(cols) + 2
+			if tableBox > need {
+				t.Errorf("table box %d cells, content needs %d: the panel must take the rest:\n%s", tableBox, need, header)
+			}
+		})
 	}
 }

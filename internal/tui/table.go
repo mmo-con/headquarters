@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
@@ -212,10 +211,12 @@ func (m *Model) measureTable() repoTable {
 	return t
 }
 
-// tableNeed is the width of a repository panel that shows the table without
-// shrinking or space left over.
-func (m *Model) tableNeed(t repoTable) int {
-	cols := columns(math.MaxInt/2, t.natural, m.icons, m.hideFamily())
+// tableNeed is the width of a repository panel of at most w cells that
+// shows the table without space left over: with the count titles that a
+// panel of w cells uses, so that the space that symbol titles free goes to
+// the detail panel.
+func (m *Model) tableNeed(t repoTable, w int) int {
+	cols := columns(w-2, t.natural, m.icons, m.hideFamily())
 	return max(tableWidth(cols), t.familyWidth) + 2
 }
 
