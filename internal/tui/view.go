@@ -46,7 +46,7 @@ func (m *Model) mainArea(h int) []string {
 	}
 	if m.width >= wideLayout {
 		dw := min(m.width*40/100, maxDetailWidth)
-		if need := m.tableNeed(t); need < m.width-dw {
+		if need := m.tableNeed(t, m.width-dw); need < m.width-dw {
 			dw = m.width - need
 		}
 		rw := m.width - dw
