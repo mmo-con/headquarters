@@ -30,6 +30,10 @@ not listed.
   report gives it the health `attention` instead of `ok`. A repository
   without any remote keeps its health
   ([#100](https://github.com/mmo-con/headquarters/issues/100)).
+- In a repository without any remote, other local branches without
+  upstream are no longer reported, so local-only repositories no longer
+  need attention for them
+  ([#100](https://github.com/mmo-con/headquarters/issues/100)).
 
 ## [1.3.0] – 2026-12-01
 

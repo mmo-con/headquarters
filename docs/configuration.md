@@ -181,8 +181,10 @@ also fast-forwards pinned branches that no worktree has checked out; with
 | `max_age` | age | `"30d"` | branches whose latest commit is older are not reported; `"0"` disables the age filter |
 
 A branch needs attention if it has no upstream, its upstream is gone, or it is
-ahead of or behind its upstream. Branches checked out in any worktree are not
-listed because the worktree has its own row. The marker is shown in the
+ahead of or behind its upstream. In a repository without any remote, a branch
+without upstream is not reported, because it has nowhere to be published.
+Branches checked out in any worktree are not listed because the worktree has
+its own row. The marker is shown in the
 warning color if at least one branch holds unpublished work (no upstream,
 upstream gone, ahead, or missing), otherwise in the behind color.
 

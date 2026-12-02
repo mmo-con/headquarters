@@ -3,6 +3,7 @@
 package domain
 
 import (
+	"slices"
 	"time"
 )
 
@@ -238,7 +239,8 @@ type Repository struct {
 	Inspected InspectionInfo
 	// Inspection is the state of the latest applied inspection. In a
 	// Repository, Branches holds only the local branches other than HEAD
-	// that need attention according to BranchPolicy.
+	// that need attention according to BranchPolicy; in a repository known
+	// to have no remote, a missing upstream does not count.
 	Inspection
 	PrimaryRemote *Remote
 	// LastFetch is the newest FetchHead among all entries of the same store.
@@ -253,7 +255,12 @@ func (r *Repository) ApplyInspection(gen uint64, in Inspection, err error, at ti
 	}
 	r.Inspected = InspectionInfo{Generation: gen, FinishedAt: at, Err: err}
 	if in.Branches.Valid {
-		in.Branches = KnownValue(r.BranchPolicy.Select(in.Branches.Value, at))
+		sel := r.BranchPolicy.Select(in.Branches.Value, at)
+		if in.Remotes.Valid && len(in.Remotes.Value) == 0 {
+			// Without a remote, a branch has nowhere to be published.
+			sel = slices.DeleteFunc(sel, func(b BranchState) bool { return b.Reason() == BranchNoUpstream })
+		}
+		in.Branches = KnownValue(sel)
 	}
 	r.Inspection = in
 	name := ""
