@@ -328,3 +328,34 @@ to an HTTPS URL and opens it with `xdg-open` or `open`. For SSH remotes it
 uses the remote host and repository path, dropping the SSH user and port.
 This assumes the web interface is available on that host at the same path;
 SSH host aliases are not resolved.
+
+### Pull requests and CI
+
+headquarters shows the local Git state, not pull requests, CI runs, or
+reviews, and does not integrate forges itself. Forge CLIs such as
+[`gh`](https://cli.github.com/) and [`glab`](https://gitlab.com/gitlab-org/cli)
+detect the repository and the checked-out branch in the worktree root, where
+launchers start, and use their own credentials:
+
+```toml
+# Pull request of the current branch in the browser (GitHub CLI).
+[[launchers]]
+name = "Pull request in browser"
+command = ["gh", "pr", "view", "--web"]
+
+# Pull requests and CI runs of the repository; waits for Enter before
+# returning to headquarters.
+[[launchers]]
+name = "Pull requests and CI"
+command = ["sh", "-c", "export GH_PAGER=cat; gh pr status; gh run list --limit 5; printf 'Press Enter to return'; read -r _"]
+
+# Interactive dashboard of pull requests and issues (gh-dash extension).
+[[launchers]]
+name = "gh-dash"
+command = ["gh", "dash"]
+```
+
+The GitLab equivalents are `["glab", "mr", "view", "--web"]` and
+`["sh", "-c", "glab mr list; glab ci status; printf 'Press Enter to return'; read -r _"]`.
+headquarters returns as soon as the command ends, so a command that only
+prints and exits needs a pause, as in the second example.
