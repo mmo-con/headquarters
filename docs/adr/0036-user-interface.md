@@ -75,7 +75,9 @@ it would repeat the same family in every row.
 
 Column widths use all visible rows, avoiding shifts while scrolling. State
 reserves room for transient states and shrinks last. Count titles become
-symbols if full titles do not fit.
+symbols if full titles do not fit, that is, if they would abbreviate a cell
+of another column; titles give way to content
+([#113](https://github.com/mmo-con/headquarters/issues/113)).
 
 A repository with remotes that was never fetched, or not fetched for more
 than seven days, has a stale fetch. It shows `never fetched` or
