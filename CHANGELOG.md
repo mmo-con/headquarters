@@ -16,6 +16,21 @@ not listed.
 
 ## [Unreleased]
 
+### Added
+
+- The filter token `is:noremote` and the `--fail-on` state `noremote`
+  select repositories without any remote
+  ([#100](https://github.com/mmo-con/headquarters/issues/100)).
+
+### Changed
+
+- A repository with a remote whose checked-out branch has no upstream
+  needs attention: the health column shows `!`, sorting by health places
+  it with the other repositories that need attention, and the status
+  report gives it the health `attention` instead of `ok`. A repository
+  without any remote keeps its health
+  ([#100](https://github.com/mmo-con/headquarters/issues/100)).
+
 ## [1.3.0] – 2026-12-01
 
 ### Added

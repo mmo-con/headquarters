@@ -12,6 +12,7 @@
       "diverged": 0,
       "error": 2,
       "mismatch": 0,
+      "noremote": 0,
       "noupstream": 1,
       "stale": 2,
       "stashed": 1,

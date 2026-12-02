@@ -55,6 +55,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Commit lists of the selection | [ADR 0037](adr/0037-commit-lists-of-the-selection.md) |
 | Batch fetch, safe update, and operations view | [ADR 0038](adr/0038-batch-fetch-and-safe-update.md) |
 | Branch cleanup | [ADR 0039](adr/0039-branch-cleanup.md) |
+| Unpublished checked-out branch and local-only repositories | [ADR 0040](adr/0040-unpublished-checked-out-branch-and-local-only-repositories.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
