@@ -1,6 +1,6 @@
 # ADR 0039: Branch cleanup
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0042](0042-reported-branches-in-the-cleanup-preview.md)
 
 ## Context
 
@@ -100,7 +100,8 @@ server. It is deleted once it is removed on the server and a fetch with
 leave them to the Git client.
 
 The preview lists, with a reason, branches that are merged or whose
-upstream is gone but are not deleted:
+upstream is gone but are not deleted, and every other branch that the
+detail panel reports (amended by [ADR 0042](0042-reported-branches-in-the-cleanup-preview.md)):
 
 | Reason | Condition |
 |---|---|
@@ -116,9 +117,11 @@ upstream is gone but are not deleted:
 | update first | without upstream, merged into the default branch but not into HEAD |
 | no commits of its own | without upstream and merged, and at the commit of the default branch or only created |
 
-The local branch named like the default branch and branches that are
-neither merged nor without upstream are not listed. The full wording of
-each reason is in [the key binding reference](../keybindings.md).
+The local branch named like the default branch is not listed, nor are
+branches that are not merged, whose upstream is not gone, and that the
+detail panel does not report; [ADR 0042](0042-reported-branches-in-the-cleanup-preview.md) gives the reasons of the reported
+ones. The full wording of each reason is in
+[the key binding reference](../keybindings.md).
 
 **Only created.** Ancestry cannot tell a branch whose commits were merged
 with a fast-forward from one that was created on `main` before `main` moved

@@ -34,6 +34,13 @@ not listed.
   upstream are no longer reported, so local-only repositories no longer
   need attention for them
   ([#100](https://github.com/mmo-con/headquarters/issues/100)).
+- The branch cleanup preview lists every branch that the detail panel
+  reports, also when it is not merged: a branch without upstream as
+  `not merged`, one ahead of its upstream as `unpushed`, and one whose
+  upstream still exists as `on server`. Before, such a branch was left out,
+  and the preview could be empty while the row showed `⎇`. Which branches
+  are deleted is unchanged
+  ([#111](https://github.com/mmo-con/headquarters/issues/111)).
 
 ### Fixed
 

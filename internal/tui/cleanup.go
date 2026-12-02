@@ -220,6 +220,8 @@ func cleanupKeepLabel(k app.CleanupKeep) string {
 		return "search limit"
 	case app.KeepPartialClone:
 		return "partial clone"
+	case app.KeepNotMerged:
+		return "not merged"
 	}
 	return ""
 }

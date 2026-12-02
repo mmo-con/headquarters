@@ -945,3 +945,44 @@ func TestUpdateReasonsWithRealRepositories(t *testing.T) {
 		t.Fatalf("the selected row must show the error of the inspection:\n%s", v)
 	}
 }
+
+// TestCleanupPreviewListsAReportedUnmergedBranch checks that a branch that
+// the detail panel reports, but that is not merged, is listed in the
+// cleanup preview with its reason instead of an empty list (#111).
+func TestCleanupPreviewListsAReportedUnmergedBranch(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	up := filepath.Join(base, "up.git")
+	tu.Git(t, "", "init", "-q", "--bare", up)
+	clone := filepath.Join(base, "clone")
+	tu.Git(t, "", "clone", "-q", up, clone)
+	tu.Commit(t, clone, "a", "a\n", "init")
+	tu.Git(t, clone, "push", "-q", "origin", "main")
+	tu.Git(t, clone, "remote", "set-head", "origin", "--auto")
+	tu.Git(t, clone, "switch", "-q", "-c", "feature/wip")
+	tu.Commit(t, clone, "b", "b\n", "work in progress")
+	tu.Git(t, clone, "switch", "-q", "main")
+
+	cfg := config.Default()
+	cfg.Repositories = []config.Repository{{Path: clone, Enabled: true}}
+	client, _, err := git.Open(context.Background(), "git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := app.New("", cfg, client)
+	t.Cleanup(a.Close)
+	m := New(a, testVersion)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 30})
+	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
+	pump(t, m)
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "feature/wip") {
+		t.Fatalf("the detail panel must report the branch:\n%s", v)
+	}
+
+	keys(m, "d")
+	pump(t, m)
+	l := cleanupLine(t, m, "feature/wip")
+	if !regexp.MustCompile(`keep .*feature/wip\s+none\s+not merged\s+.*not merged`).MatchString(l) {
+		t.Fatalf("row = %q", l)
+	}
+}

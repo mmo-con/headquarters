@@ -2256,6 +2256,7 @@ func TestCleanupPreviewShowsTheShortReason(t *testing.T) {
 		app.KeepChangesLeft: "changes left", app.KeepRebase: "rebase running", app.KeepBisect: "bisect running",
 		app.KeepUnpushed: "unpushed", app.KeepOnServer: "on server", app.KeepNoOwnCommits: "no own commits",
 		app.KeepUpdateFirst: "update first", app.KeepSearchLimit: "search limit", app.KeepPartialClone: "partial clone",
+		app.KeepNotMerged: "not merged",
 	}
 	var rows []app.CleanupCandidate
 	for keep := range labels {
