@@ -81,6 +81,10 @@ func TestReadBranchCleanup(t *testing.T) {
 	if main := got["main"]; main.Worktree != clone || main.Upstream != "origin/main" {
 		t.Fatalf("main = %+v", main)
 	}
+	// main misses the merge of done and done itself.
+	if main := got["main"]; main.Behind != 2 || main.Ahead != 0 {
+		t.Fatalf("main ahead %d, behind %d, want 0 and 2", main.Ahead, main.Behind)
+	}
 	committed, err := strconv.ParseInt(tu.Git(t, clone, "log", "-1", "--format=%ct", "done"), 10, 64)
 	if err != nil {
 		t.Fatal(err)

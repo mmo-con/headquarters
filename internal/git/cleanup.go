@@ -50,6 +50,7 @@ type CleanupBranch struct {
 	Upstream string // short name, empty if no upstream is configured
 	Gone     bool
 	Ahead    int
+	Behind   int
 	// Worktree is the path of the worktree that has the branch checked out.
 	Worktree string
 	// MergedDefault and MergedHead report whether the branch is reachable
@@ -149,7 +150,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			if err := parseTrack(f[4], &track); err != nil {
 				return BranchCleanup{}, err
 			}
-			b.Gone, b.Ahead = track.Gone, track.Ahead
+			b.Gone, b.Ahead, b.Behind = track.Gone, track.Ahead, track.Behind
 		}
 		attached = attached || f[0] == "*"
 		st.Branches = append(st.Branches, b)
