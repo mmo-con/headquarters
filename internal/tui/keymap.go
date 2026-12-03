@@ -47,6 +47,15 @@ var Bindings = []BindingGroup{
 		{"Enter", "open in Git client; tree: toggle family"},
 		{"o", "launcher menu"},
 		{"y", "copy path, branch, remote or web URL"},
+		{"c", "inspect the commits of the detail panel"},
+	}},
+	{Title: "Commits of the detail panel", Bindings: []Binding{
+		{"j / k", "next / previous commit"},
+		{"[ / ]", "previous / next section (also Tab)"},
+		{"Enter", "show in the commit viewer"},
+		{"y", "copy commit ID or subject"},
+		{"o", "open the commit web page"},
+		{"Esc / c", "back to the table"},
 	}},
 	{Title: "Batch", Right: true, Bindings: []Binding{
 		{"Space", "toggle mark (row or family)"},

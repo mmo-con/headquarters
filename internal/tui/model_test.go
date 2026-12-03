@@ -2587,3 +2587,256 @@ func TestCleanupPreviewOffersDeletionOnlyForDeletableBranches(t *testing.T) {
 		}
 	}
 }
+
+// testCommit returns a commit whose IDs repeat c.
+func testCommit(c byte, subject string) domain.CommitSummary {
+	id := strings.Repeat(string(c), 40)
+	return domain.CommitSummary{ID: id, ShortID: id[:7], Author: "Sam", Time: time.Now().Add(-time.Hour), Subject: subject}
+}
+
+// commitLists makes the selected repository list the incoming, outgoing,
+// and recent commits from the caches of the model, so that no Git process
+// reads them. The first outgoing commit is HEAD, so it is not repeated
+// among the recent commits.
+func commitLists(m *Model, incoming, outgoing, recent []domain.CommitSummary) *domain.Repository {
+	r := &m.repos[m.index[m.current().ID]]
+	r.Availability = domain.Available
+	head, up := recent[0].ID, strings.Repeat("f", 40)
+	if len(outgoing) > 0 {
+		head = outgoing[0].ID
+	}
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main", CommitID: head})
+	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main", CommitID: up,
+		Behind: len(incoming), Ahead: len(outgoing)})
+	r.LastCommit = domain.KnownValue(&recent[0])
+	m.incoming[incomingKey{r.ID, app.IncomingRange{Head: head, Upstream: up, Behind: len(incoming)}}] =
+		incomingEntry{n: m.incomingCount(), commits: incoming}
+	m.outgoing[outgoingKey{r.ID, app.OutgoingRange{Head: head, Upstream: up, Ahead: len(outgoing)}}] =
+		incomingEntry{n: m.outgoingCount(), commits: outgoing}
+	m.history[r.ID] = historyEntry{head: head, n: m.historyCount(), commits: recent}
+	return r
+}
+
+var (
+	in1, in2   = testCommit('1', "incoming new"), testCommit('2', "incoming old")
+	out1       = testCommit('3', "outgoing work")
+	old1, old2 = testCommit('4', "older one"), testCommit('5', "older two")
+)
+
+// focusModel returns a model whose selected repository lists two incoming,
+// one outgoing, and two further recent commits.
+func focusModel(t *testing.T) (*Model, *domain.Repository) {
+	t.Helper()
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	r := commitLists(m, []domain.CommitSummary{in1, in2}, []domain.CommitSummary{out1}, []domain.CommitSummary{out1, old1, old2})
+	return m, r
+}
+
+func focused(m *Model) string {
+	if m.focus == nil {
+		return ""
+	}
+	return m.focus.commit
+}
+
+func TestDetailFocusMovesOverCommitLines(t *testing.T) {
+	m, _ := focusModel(t)
+	keys(m, "c")
+	if m.mode != modeDetail || focused(m) != in1.ID {
+		t.Fatalf("c must focus the newest incoming commit: mode %v, commit %q", m.mode, focused(m))
+	}
+	for _, step := range []struct {
+		key  string
+		want domain.CommitSummary
+	}{
+		{"j", in2}, {"j", out1}, {"j", old1}, {"k", out1}, {"G", old2}, {"j", old2}, {"g", in1}, {"k", in1},
+		{"]", out1}, {"]", old1}, {"]", old1}, {"[", out1}, {"[", in1}, {"tab", out1}, {"shift+tab", in1},
+	} {
+		if step.key == "shift+tab" {
+			m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+		} else {
+			keys(m, step.key)
+		}
+		if focused(m) != step.want.ID {
+			t.Fatalf("after %s: focus on %q, want %q", step.key, focused(m), step.want.Subject)
+		}
+	}
+	f := ansi.Strip(m.footerLine())
+	for _, want := range []string{"j/k move", "[/] section", "Enter git show", "y copy", "o web page", "Esc back"} {
+		if !strings.Contains(f, want) {
+			t.Errorf("footer %q lacks %q", f, want)
+		}
+	}
+	keys(m, "?")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "Commits of the detail panel") {
+		t.Errorf("the help must list the keys of the focused panel:\n%s", v)
+	}
+	keys(m, "esc")
+	if m.mode != modeDetail {
+		t.Fatalf("closing the help must return to the focused panel, mode %v", m.mode)
+	}
+	for _, k := range []string{"esc", "c", "q"} {
+		keys(m, "c", k)
+		if m.mode != modeNormal || m.focus != nil {
+			t.Errorf("%s must return to the table: mode %v", k, m.mode)
+		}
+	}
+	keys(m, "c", "j", "esc", "j")
+	if m.current().Name != "dotfiles" {
+		t.Errorf("after leaving the panel, j moves in the table again: %s", m.current().Name)
+	}
+}
+
+func TestDetailFocusNeedsCommits(t *testing.T) {
+	m := newModel(t)
+	keys(m, "c")
+	if m.mode != modeNormal || m.message != "no commits to inspect" {
+		t.Errorf("without commits, c must stay in the table: mode %v, message %q", m.mode, m.message)
+	}
+	m.tree = true
+	m.recompute()
+	m.moveRepoCursor(0)
+	keys(m, "c")
+	if m.mode != modeNormal || m.message != "select a repository to inspect its commits" {
+		t.Errorf("on a family row, c must stay in the table: mode %v, message %q", m.mode, m.message)
+	}
+}
+
+func TestFocusedDetailPanelScrolls(t *testing.T) {
+	m, _ := focusModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 18})
+	if v := ansi.Strip(m.View()); strings.Contains(v, "older two") {
+		t.Fatalf("the test needs a panel that drops the oldest commit:\n%s", v)
+	}
+	keys(m, "c", "G")
+	v := ansi.Strip(m.View())
+	if !strings.Contains(v, "older two") || strings.Contains(v, "incoming new") {
+		t.Errorf("the focused panel must scroll to the selected commit:\n%s", v)
+	}
+	keys(m, "esc")
+	if v := ansi.Strip(m.View()); strings.Contains(v, "older two") {
+		t.Errorf("the unfocused panel must keep its drop order:\n%s", v)
+	}
+	keys(m, "c")
+	for _, width := range []int{80, 120, 160} {
+		m.Update(tea.WindowSizeMsg{Width: width, Height: 30})
+		v := m.View()
+		for i, l := range strings.Split(v, "\n") {
+			if w := lipgloss.Width(l); w > width {
+				t.Errorf("width %d: line %d is %d cells wide", width, i, w)
+			}
+		}
+		if strings.Count(v, "\n") != m.height-1 {
+			t.Errorf("width %d renders %d lines, want %d", width, strings.Count(v, "\n")+1, m.height)
+		}
+	}
+}
+
+func TestDetailFocusFollowsTheCommit(t *testing.T) {
+	m, r := focusModel(t)
+	keys(m, "c", "j")
+	in0 := testCommit('0', "incoming newest")
+	commitLists(m, []domain.CommitSummary{in0, in1, in2}, []domain.CommitSummary{out1}, []domain.CommitSummary{out1, old1, old2})
+	m.Update(tickMsg{})
+	if focused(m) != in2.ID {
+		t.Fatalf("the focus must stay on its commit when the list changes: %q", focused(m))
+	}
+	commitLists(m, []domain.CommitSummary{in0, in1}, []domain.CommitSummary{out1}, []domain.CommitSummary{out1, old1, old2})
+	m.Update(tickMsg{})
+	if focused(m) != in0.ID {
+		t.Fatalf("a commit that is gone moves the focus to the top of its section: %q", focused(m))
+	}
+	commitLists(m, nil, nil, []domain.CommitSummary{old1, old2})
+	m.Update(tickMsg{})
+	if focused(m) != old1.ID {
+		t.Fatalf("an empty section moves the focus to the first commit: %q", focused(m))
+	}
+	r.Availability = domain.NotARepository
+	m.Update(tickMsg{})
+	if m.mode != modeNormal || m.focus != nil {
+		t.Fatalf("without commits, the focus returns to the table: mode %v", m.mode)
+	}
+}
+
+func TestCommitBoxShowsLoadingAndErrors(t *testing.T) {
+	m, r := focusModel(t)
+	keys(m, "c")
+	if m.commitPending == nil {
+		t.Fatal("focusing a commit must read its details")
+	}
+	v := ansi.Strip(m.View())
+	if !strings.Contains(v, "Commit "+in1.ShortID) || !strings.Contains(v, "loading…") {
+		t.Errorf("the commit box must show that it is loading:\n%s", v)
+	}
+	if strings.Contains(v, "Repositories") {
+		t.Errorf("the commit box replaces the table:\n%s", v)
+	}
+	m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{err: errors.New("bad object")}
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "unavailable: bad object") {
+		t.Errorf("the commit box must show a read error:\n%s", v)
+	}
+}
+
+func TestCommitViewerHandover(t *testing.T) {
+	m, r := focusModel(t)
+	m.app.CommitViewer = launcher.NewCommitViewer([]string{"true", "{commit}"})
+	offline(m)
+	if n, ok := m.ops.Fetch(m.repos, []domain.Repository{*r}); !ok {
+		t.Fatal(n.Text)
+	}
+	keys(m, "c", "enter")
+	if m.message != "a fetch is in progress for api" {
+		t.Errorf("a busy store must refuse the viewer: message %q", m.message)
+	}
+	setRow(m, 0, domain.StatusSucceeded, nil)
+	if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil || m.ops.StoreActivity(r.StoreID) != "an interactive session" {
+		t.Errorf("Enter must hand the terminal to the viewer: message %q", m.message)
+	}
+	m.app.CommitViewer = launcher.NewCommitViewer([]string{"nope-xyz", "{commit}"})
+	m.ops.EndHandover(r.StoreID)
+	keys(m, "enter")
+	if !m.messageErr || !strings.Contains(m.message, "[commit_viewer].command") {
+		t.Errorf("an unavailable viewer must be reported: %q", m.message)
+	}
+}
+
+func TestCommitCopyAndWebPage(t *testing.T) {
+	m, r := focusModel(t)
+	var copied []string
+	m.clipboard = func(_ context.Context, text string) (string, error) {
+		copied = append(copied, text)
+		return "fake-copy", nil
+	}
+	keys(m, "c", "y")
+	v := ansi.Strip(m.View())
+	for _, want := range []string{"Copy ─ " + in1.ShortID, "Commit ID", in1.ID, "Short ID", "Subject", "incoming new"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the commit copy menu lacks %q:\n%s", want, v)
+		}
+	}
+	for i, want := range []string{in1.ID, in1.ShortID, "incoming new"} {
+		if i > 0 {
+			keys(m, "y")
+		}
+		for range i {
+			keys(m, "j")
+		}
+		if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
+			m.Update(cmd())
+		}
+		if m.mode != modeDetail || len(copied) != i+1 || copied[i] != want {
+			t.Fatalf("entry %d: mode %v, copied %q", i, m.mode, copied)
+		}
+	}
+
+	keys(m, "o")
+	if m.message != "no remote configured" {
+		t.Errorf("o without remote: %q", m.message)
+	}
+	r.PrimaryRemote = &domain.Remote{Name: "origin", URL: "/srv/git/api.git"}
+	keys(m, "o")
+	if m.message != "cannot derive an HTTPS URL from /srv/git/api.git" {
+		t.Errorf("o with a local remote: %q", m.message)
+	}
+}
