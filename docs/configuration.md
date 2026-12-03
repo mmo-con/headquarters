@@ -235,18 +235,22 @@ command = ["tig", "show", "{commit}"]
 
 Without this block, headquarters runs `git show --stat --patch` with the
 pager of `GIT_PAGER`, else `$PAGER`, else `less`, and shows a merge against
-its first parent, as the commit box counts it. `less` gets `-+F`: Git sets
-`LESS=FRX` for its pager, and `-F` would quit at once for a commit that
-fits on one screen, before headquarters redraws over it. A pager, external diff,
+its first parent, as the commit box counts it. A pager, external diff,
 textconv driver, or diff tool of the repository configuration is never
 used, by the default viewer or for the commit box.
+
+If `LESS` is not set, the viewer, default or configured, gets `LESS=RX`.
+Git would set `LESS=FRX` for its pager, and `-F` quits at once for a commit
+that fits on one screen, before headquarters redraws over it. A `LESS` of
+your own is kept; without `F`, short commits stay open.
 
 A configured viewer that runs `git show` itself has to keep this
 protection: `--no-ext-diff`, `--no-textconv`, and `--no-show-signature`
 prevent the repository configuration from starting programs, and a pager
 must be set with `pager.show`, because a `pager.show` of the repository
 takes precedence over `core.pager`. Its pager must not quit on one screen:
-delta starts `less` with `--quit-if-one-screen` unless `--pager` names it.
+delta starts `less` with `--quit-if-one-screen` unless `--pager` names it,
+whatever `LESS` says.
 For example, with [delta](https://github.com/dandavison/delta) as the
 pager:
 

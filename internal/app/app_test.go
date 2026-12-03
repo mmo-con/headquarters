@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -982,21 +983,29 @@ func TestExpandedFamilyWarnings(t *testing.T) {
 	}
 }
 
-// TestDefaultCommitViewerKeepsShortCommitsOpen checks the pager of the
-// default viewer: Git sets LESS=FRX for less, whose -F would quit at once for
-// a commit that fits on one screen, and the user interface would redraw
-// over it, so -+F turns it off. Another pager is used as it is.
-func TestDefaultCommitViewerKeepsShortCommitsOpen(t *testing.T) {
-	a := New("", config.Default(), git.New("git"))
+// TestCommitViewerKeepsShortCommitsOpen checks the environment of the
+// commit viewer: Git sets LESS=FRX for less if LESS is not set, and -F would
+// quit at once for a commit that fits on one screen, before the user
+// interface redraws over it. LESS=RX keeps it open for every less that Git
+// starts, from PAGER or GIT_PAGER; a LESS of the user is kept.
+func TestCommitViewerKeepsShortCommitsOpen(t *testing.T) {
 	r := domain.Repository{Location: domain.Location{WorktreeRoot: t.TempDir()}}
-	for pager, want := range map[string]string{"": "pager.show=less -+F", "less": "pager.show=less -+F", "most -s": "pager.show=most -s"} {
-		t.Setenv("PAGER", pager)
-		cmd, err := a.CommitViewerCommand(r, strings.Repeat("a", 40))
+	commit := strings.Repeat("a", 40)
+	cfg := config.Default()
+	cfg.CommitViewer = []string{"true", "{commit}"}
+	for name, a := range map[string]*Application{"default": New("", config.Default(), git.New("git")), "configured": New("", cfg, git.New("git"))} {
+		t.Setenv("LESS", "")
+		os.Unsetenv("LESS")
+		cmd, err := a.CommitViewerCommand(r, commit)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Contains(cmd.Args, want) {
-			t.Errorf("PAGER=%q: args %q lack %q", pager, cmd.Args, want)
+		if !slices.Contains(cmd.Env, "LESS=RX") {
+			t.Errorf("%s viewer without LESS: environment lacks LESS=RX", name)
+		}
+		t.Setenv("LESS", "FR")
+		if cmd, _ = a.CommitViewerCommand(r, commit); slices.Contains(cmd.Env, "LESS=RX") || !slices.Contains(cmd.Env, "LESS=FR") {
+			t.Errorf("%s viewer must keep the LESS of the user", name)
 		}
 	}
 }
