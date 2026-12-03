@@ -28,7 +28,10 @@ type Application struct {
 	Git       *git.Client
 	Scheduler *jobs.Scheduler
 	GitClient *launcher.GitClient
-	Launchers []launcher.Custom
+	// CommitViewer is the configured [commit_viewer]; without one,
+	// CommitViewerCommand runs git show.
+	CommitViewer *launcher.CommitViewer
+	Launchers    []launcher.Custom
 
 	generation atomic.Uint64
 }
@@ -38,12 +41,13 @@ func New(configPath string, cfg *config.Config, client *git.Client) *Application
 	s := jobs.NewScheduler(limits(cfg))
 	s.Detail = func(err error) (*int, string) { return git.ExitCode(err), git.Stderr(err) }
 	return &Application{
-		ConfigPath: configPath,
-		Config:     cfg,
-		Git:        client,
-		Scheduler:  s,
-		GitClient:  launcher.NewGitClient(cfg.GitClient, cfg.File),
-		Launchers:  launcher.NewCustom(cfg.Launchers),
+		ConfigPath:   configPath,
+		Config:       cfg,
+		Git:          client,
+		Scheduler:    s,
+		GitClient:    launcher.NewGitClient(cfg.GitClient, cfg.File),
+		CommitViewer: launcher.NewCommitViewer(cfg.CommitViewer),
+		Launchers:    launcher.NewCustom(cfg.Launchers),
 	}
 }
 
@@ -113,6 +117,7 @@ func (a *Application) Activate(l *Loaded) {
 	a.Git = l.Git
 	a.Scheduler.SetLimits(limits(l.Config))
 	a.GitClient = launcher.NewGitClient(l.Config.GitClient, l.Config.File)
+	a.CommitViewer = launcher.NewCommitViewer(l.Config.CommitViewer)
 	a.Launchers = launcher.NewCustom(l.Config.Launchers)
 }
 
@@ -128,6 +133,23 @@ func (a *Application) FetchOptions() git.FetchOptions {
 // which may prompt for credentials.
 func (a *Application) InteractiveFetchCommand(r domain.Repository) *exec.Cmd {
 	return a.Git.InteractiveFetchCommand(r.Location, a.FetchOptions())
+}
+
+// CommitViewerCommand returns the viewer of commit in r for the terminal
+// handover: the configured [commit_viewer], or git show with the pager of
+// $PAGER or less, never one of the repository configuration.
+func (a *Application) CommitViewerCommand(r domain.Repository, commit string) (*exec.Cmd, error) {
+	if v := a.CommitViewer; v.Configured() {
+		if v.Err != nil {
+			return nil, v.Err
+		}
+		return v.Command(r.Location.WorktreeRoot, commit), nil
+	}
+	pager := os.Getenv("PAGER")
+	if pager == "" {
+		pager = "less"
+	}
+	return a.Git.ShowCommitCommand(r.Location, commit, pager), nil
 }
 
 // Close cancels all running work.

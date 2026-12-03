@@ -71,6 +71,8 @@ func TestRejectsInvalidConfiguration(t *testing.T) {
 		"partial {path}":      "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={path}\"]\n",
 		"partial {workspace}": "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={workspace}\"]\n",
 		"empty launcher":      "version = 1\n[[launchers]]\nname = \"x\"\ncommand = []\n",
+		"partial {commit}":    "version = 1\n[commit_viewer]\ncommand = [\"tig\", \"show\", \"{commit}^!\"]\n",
+		"empty viewer":        "version = 1\n[commit_viewer]\ncommand = []\n",
 		"bad pattern":         "version = 1\n[[discovery]]\nroot = \"/r\"\nexclude = [\"[\"]\n",
 		"bad depth":           "version = 1\n[[discovery]]\nroot = \"/r\"\nmax_depth = 0\n",
 		"bad icons":           "version = 1\n[ui]\nicons = \"emoji\"\n",
@@ -141,6 +143,20 @@ func TestGitClient(t *testing.T) {
 				t.Errorf("warnings = %q; want %q", cfg.Warnings, want)
 			}
 		})
+	}
+}
+
+func TestCommitViewer(t *testing.T) {
+	cfg, err := Parse([]byte("version = 1\n"), "/x", env(nil))
+	if err != nil || cfg.CommitViewer != nil {
+		t.Fatalf("without [commit_viewer], the default viewer applies: %q %v", cfg.CommitViewer, err)
+	}
+	cfg, err = Parse([]byte("version = 1\n[commit_viewer]\ncommand = [\"~/bin/viewer\", \"show\", \"{commit}\"]\n"), "/x", env(map[string]string{"HOME": "/h"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"/h/bin/viewer", "show", "{commit}"}; !slices.Equal(cfg.CommitViewer, want) {
+		t.Errorf("commit viewer = %q, want %q", cfg.CommitViewer, want)
 	}
 }
 

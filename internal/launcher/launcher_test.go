@@ -113,6 +113,26 @@ func TestCustomLauncher(t *testing.T) {
 	}
 }
 
+func TestCommitViewer(t *testing.T) {
+	exe, out := helper(t)
+	repo, _ := filepath.EvalSymlinks(t.TempDir())
+	v := NewCommitViewer([]string{exe, "show", "{commit}"})
+	if !v.Configured() || v.Err != nil || v.Name() != "helper" {
+		t.Fatalf("configured viewer: %+v", v)
+	}
+	_ = v.Command(repo, "abc123").Run()
+	data, _ := os.ReadFile(out)
+	if lines := strings.Split(strings.TrimSpace(string(data)), "\n"); lines[0] != repo || lines[2] != "show abc123" {
+		t.Fatalf("the viewer must start in the worktree with the commit ID: %q", lines)
+	}
+	if v := NewCommitViewer([]string{"nope-xyz", "{commit}"}); v.Err == nil || !strings.Contains(v.Err.Error(), "[commit_viewer].command") {
+		t.Errorf("an unavailable viewer must name its configuration: %v", v.Err)
+	}
+	if v := NewCommitViewer(nil); v.Configured() || v.Name() != "git show" {
+		t.Errorf("without configuration, git show is the viewer: %+v", v)
+	}
+}
+
 func TestOpenBrowser(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out")

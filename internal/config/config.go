@@ -17,6 +17,9 @@ type Config struct {
 	Git          Git
 	Branches     Branches
 	GitClient    GitClient
+	// CommitViewer is the command that shows one commit; {commit} is a
+	// complete argument. Without it, headquarters runs git show.
+	CommitViewer []string
 	Launchers    []Launcher
 	UI           UI
 	Warnings     []string
@@ -183,15 +186,16 @@ func (a *Age) UnmarshalText(b []byte) error {
 
 // file mirrors the TOML layout. Pointers distinguish absent values.
 type file struct {
-	Version      int              `toml:"version"`
-	Repositories []fileRepository `toml:"repositories"`
-	Discovery    []fileDiscovery  `toml:"discovery"`
-	Git          fileGit          `toml:"git"`
-	Branches     fileBranches     `toml:"branches"`
-	GitClient    *fileGitClient   `toml:"git_client"`
-	Lazygit      *fileGitClient   `toml:"lazygit"` // deprecated name of [git_client]
-	Launchers    []fileLauncher   `toml:"launchers"`
-	UI           fileUI           `toml:"ui"`
+	Version      int               `toml:"version"`
+	Repositories []fileRepository  `toml:"repositories"`
+	Discovery    []fileDiscovery   `toml:"discovery"`
+	Git          fileGit           `toml:"git"`
+	Branches     fileBranches      `toml:"branches"`
+	GitClient    *fileGitClient    `toml:"git_client"`
+	Lazygit      *fileGitClient    `toml:"lazygit"` // deprecated name of [git_client]
+	CommitViewer *fileCommitViewer `toml:"commit_viewer"`
+	Launchers    []fileLauncher    `toml:"launchers"`
+	UI           fileUI            `toml:"ui"`
 }
 
 type fileUI struct {
@@ -271,6 +275,10 @@ type fileGitClient struct {
 	Command string   `toml:"command"`
 	Args    []string `toml:"args"`
 	Enabled *bool    `toml:"enabled"`
+}
+
+type fileCommitViewer struct {
+	Command []string `toml:"command"`
 }
 
 type fileLauncher struct {
