@@ -981,3 +981,22 @@ func TestExpandedFamilyWarnings(t *testing.T) {
 		t.Fatalf("scan mode must not warn: %q", got)
 	}
 }
+
+// TestDefaultCommitViewerKeepsShortCommitsOpen checks the pager of the
+// default viewer: Git sets LESS=FRX for less, whose -F would quit at once for
+// a commit that fits on one screen, and the user interface would redraw
+// over it, so -+F turns it off. Another pager is used as it is.
+func TestDefaultCommitViewerKeepsShortCommitsOpen(t *testing.T) {
+	a := New("", config.Default(), git.New("git"))
+	r := domain.Repository{Location: domain.Location{WorktreeRoot: t.TempDir()}}
+	for pager, want := range map[string]string{"": "pager.show=less -+F", "less": "pager.show=less -+F", "most -s": "pager.show=most -s"} {
+		t.Setenv("PAGER", pager)
+		cmd, err := a.CommitViewerCommand(r, strings.Repeat("a", 40))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(cmd.Args, want) {
+			t.Errorf("PAGER=%q: args %q lack %q", pager, cmd.Args, want)
+		}
+	}
+}
