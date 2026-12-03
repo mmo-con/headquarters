@@ -138,7 +138,9 @@ func (a *Application) InteractiveFetchCommand(r domain.Repository) *exec.Cmd {
 // CommitViewerCommand returns the viewer of commit in r for the terminal
 // handover: the configured [commit_viewer], or git show with the pager of
 // $PAGER or less, never one of the repository configuration; GIT_PAGER of
-// the environment still takes precedence.
+// the environment still takes precedence. less gets -+F: Git sets
+// LESS=FRX, and -F would quit at once for a commit that fits on one
+// screen, before the user interface redraws over it.
 func (a *Application) CommitViewerCommand(r domain.Repository, commit string) (*exec.Cmd, error) {
 	if v := a.CommitViewer; v.Configured() {
 		if v.Err != nil {
@@ -147,8 +149,8 @@ func (a *Application) CommitViewerCommand(r domain.Repository, commit string) (*
 		return v.Command(r.Location.WorktreeRoot, commit), nil
 	}
 	pager := os.Getenv("PAGER")
-	if pager == "" {
-		pager = "less"
+	if pager == "" || pager == "less" {
+		pager = "less -+F"
 	}
 	return a.Git.ShowCommitCommand(r.Location, commit, pager), nil
 }

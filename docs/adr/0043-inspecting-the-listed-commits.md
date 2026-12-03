@@ -119,7 +119,12 @@ argument replaced by the full commit ID. Without it, headquarters runs:
 git -c pager.show=<pager> show --stat --patch --diff-merges=first-parent --no-ext-diff --no-textconv --no-show-signature <commit> --
 ```
 
-`<pager>` is `$PAGER` or `less`. A merge is shown against its first
+`<pager>` is `$PAGER`, or `less -+F` if it is empty or `less`. Git sets
+`LESS=FRX` for its pager; `-F` would quit at once for a commit that fits
+on one screen, and the user interface would redraw over it before it can
+be read. `-+F` turns it off and keeps `-R` and `-X`. A configured viewer
+has to keep its pager open itself, for example delta with
+`--pager='less -+F -R'`. A merge is shown against its first
 parent, as the box counts it; the combined diff that `git show` shows by
 default is empty for a clean merge. `pager.show` is set, because a
 `pager.show` of the repository configuration takes precedence over

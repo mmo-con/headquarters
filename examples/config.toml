@@ -121,15 +121,17 @@ enabled = true
 
 # The program that Enter starts on a commit of the focused detail panel (c).
 # {commit} is replaced by the full commit ID when it is a complete argument.
-# Without this block, git show runs with the pager of GIT_PAGER, PAGER, or less.
+# Without this block, git show runs with the pager of GIT_PAGER, PAGER, or less;
+# less gets -+F, so a commit that fits on one screen stays open.
 # A viewer that runs git show itself must keep the --no-* options, so that the
 # repository configuration cannot start programs, and set its pager with
-# pager.show, which takes precedence over core.pager. Examples:
+# pager.show, which takes precedence over core.pager. Its pager must not quit
+# on one screen, or the commit disappears at once. Examples:
 # [commit_viewer]
 # command = ["tig", "show", "{commit}"]
 #
 # delta as the pager (GIT_PAGER of the environment takes precedence):
-# command = ["git", "-c", "pager.show=delta", "show", "--no-ext-diff", "--no-textconv",
+# command = ["git", "-c", "pager.show=delta --pager='less -+F -R'", "show", "--no-ext-diff", "--no-textconv",
 #            "--no-show-signature", "--diff-merges=first-parent", "{commit}"]
 #
 # delta side by side; the commit ID is passed to the shell as $1:
