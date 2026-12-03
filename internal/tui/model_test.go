@@ -2776,6 +2776,15 @@ func TestCommitBoxShowsLoadingAndErrors(t *testing.T) {
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "unavailable: bad object") {
 		t.Errorf("the commit box must show a read error:\n%s", v)
 	}
+	m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{details: domain.CommitDetails{ID: in1.ID, Author: "Ann",
+		Message: "incoming new\n\nwith a body", Unread: "changes unavailable: objects missing from the partial clone"}}
+	v = ansi.Strip(m.View())
+	if !strings.Contains(v, "with a body") || !strings.Contains(v, "changes unavailable: objects missing from the partial clone") {
+		t.Errorf("the commit box must show the message and why the changes were not read:\n%s", v)
+	}
+	if strings.Contains(v, "0 files") {
+		t.Errorf("unread changes must not be counted as no files:\n%s", v)
+	}
 }
 
 func TestCommitViewerHandover(t *testing.T) {

@@ -17,13 +17,34 @@ import (
 // diff, or textconv driver of the repository configuration (ADR 0021). A
 // merge is compared with its first parent, a root commit with the empty
 // tree; --always keeps the header of a commit without changes.
+//
+// The line counts need the blobs of the commit, which a partial clone may
+// lack; Git would fetch them from the promisor remote and run its
+// transport. With GIT_NO_LAZY_FETCH (Git 2.44), the read fails instead, and
+// older Git does not try in a partial clone; then only the header and
+// message are read, and Unread gives the reason (ADR 0043).
 func (c *Client) CommitDetails(ctx context.Context, loc domain.Location, commit string) (domain.CommitDetails, error) {
 	if !isObjectID(commit) {
 		return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: invalid commit ID")
 	}
-	res, err := c.run.run(ctx, loc.WorktreeRoot, true, "diff-tree", "-z", "-r", "--root", "-M", "--numstat", "--always",
+	dir := loc.WorktreeRoot
+	if !c.noLazyFetch {
+		partial, err := c.partialClone(ctx, dir)
+		if err != nil {
+			return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: %w", err)
+		}
+		if partial {
+			return c.commitHeader(ctx, dir, commit, "changes not read in a partial clone; needs Git 2.44")
+		}
+	}
+	res, err := c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv}, "diff-tree", "-z", "-r", "--root", "-M", "--numstat", "--always",
 		"--diff-merges=first-parent", "--no-color", "--no-ext-diff", "--no-textconv",
-		"--format=%H%x00%P%x00%an%x00%ct%x00%D%x00%B%x00", commit, "--")
+		"--format="+commitHeaderFormat, commit, "--")
+	if err != nil && ctx.Err() == nil && c.noLazyFetch {
+		if partial, _ := c.partialClone(ctx, dir); partial {
+			return c.commitHeader(ctx, dir, commit, "changes unavailable: objects missing from the partial clone")
+		}
+	}
 	if err != nil {
 		return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: %w", err)
 	}
@@ -31,6 +52,30 @@ func (c *Client) CommitDetails(ctx context.Context, loc domain.Location, commit 
 	if err != nil {
 		return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: %w", err)
 	}
+	return d, nil
+}
+
+// commitHeaderFormat lists the header fields of CommitDetails, each
+// terminated by NUL.
+const commitHeaderFormat = "%H%x00%P%x00%an%x00%ct%x00%D%x00%B%x00"
+
+// noLazyFetchEnv makes Git 2.44 or newer fail on an object that a partial
+// clone lacks instead of fetching it.
+var noLazyFetchEnv = map[string]string{"GIT_NO_LAZY_FETCH": "1"}
+
+// commitHeader reads the details of commit without its changes, which
+// needs only the commit object, never a tree or blob.
+func (c *Client) commitHeader(ctx context.Context, dir, commit, unread string) (domain.CommitDetails, error) {
+	res, err := c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv}, "log", "-1", "--no-color", "--no-show-signature",
+		"--format="+commitHeaderFormat, commit, "--")
+	if err != nil {
+		return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: %w", err)
+	}
+	d, err := parseCommitDetails(res.stdout)
+	if err != nil {
+		return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: %w", err)
+	}
+	d.Unread = unread
 	return d, nil
 }
 

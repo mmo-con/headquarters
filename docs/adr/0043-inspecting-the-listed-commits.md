@@ -83,6 +83,23 @@ commit ID for the session
 ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)); a
 failed read is read again after the repository is refreshed.
 
+The line counts need the blobs of the commit. A partial clone may lack
+them, and Git would fetch them from the promisor remote, which starts the
+transport of the repository configuration, such as `core.sshCommand`,
+only because the selection moved. The read therefore sets
+`GIT_NO_LAZY_FETCH=1`, which Git 2.44 honors: a missing object fails the
+read. If it fails in a partial clone, the box reads only the commit
+object:
+
+```text
+git log -1 --no-color --no-show-signature --format=<as above> <commit> --
+```
+
+and shows the reason `objects missing from the partial clone` instead of
+the statistic and files. Older Git ignores the variable, so in a partial
+clone, detected as in [ADR 0039](0039-branch-cleanup.md), it reads only
+the commit object, with the reason `needs Git 2.44`.
+
 ### Actions
 
 - `Enter` starts the commit viewer in the worktree root as a foreground
@@ -109,17 +126,26 @@ default is empty for a clean merge. `pager.show` is set, because a
 over both. The viewer is never taken from `diff.tool` or other repository
 configuration.
 
+In a partial clone, `git show` fetches the objects it lacks from the
+promisor remote with the transport of the repository configuration. This
+is accepted: the user started the viewer with an explicit key in that
+repository, as for the interactive fetch
+([ADR 0021](0021-untrusted-repository-configuration.md)).
+
 ## Consequences
 
 - Commits of an update or of unpushed work can be reviewed across
   repositories without opening the Git client in each.
 - The user interface has a second focus with its own keys, footer, and
   help; the table cannot be navigated while the panel has the focus.
-- Selecting a commit starts one Git process per commit not yet cached.
+- Selecting a commit starts one Git process per commit not yet cached; with
+  Git older than 2.44, one more to detect a partial clone, and in a partial
+  clone that lacks the objects, one more to read the commit object.
 - The Git client cannot be opened at a commit in general: lazygit and
   gitui take no such argument. Users of tig configure `tig show {commit}`
   as the commit viewer.
 - Commits beyond the list limits of ADR 0037 stay unreachable; loading more
   of them is a separate decision.
 - Tests prove that neither the box nor the default viewer runs a pager,
-  external diff, or textconv driver of the repository.
+  external diff, or textconv driver of the repository, and that the box
+  fetches nothing in a partial clone.

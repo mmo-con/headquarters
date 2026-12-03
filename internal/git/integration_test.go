@@ -350,6 +350,57 @@ func TestCommitDetailsIgnoreRepositoryPrograms(t *testing.T) {
 	}
 }
 
+// TestCommitDetailsFetchNothingInAPartialClone checks that reading the
+// details in a partial clone does not fetch the blobs that the line counts
+// need from the promisor remote: the header and message are read, and the
+// changes are reported as unread.
+func TestCommitDetailsFetchNothingInAPartialClone(t *testing.T) {
+	t.Run("Git 2.44", func(t *testing.T) {
+		tu.IsolateGit(t)
+		c, v, err := git.Open(context.Background(), "git")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !v.AtLeast(git.Version{Major: 2, Minor: 44}) {
+			t.Skipf("git %s ignores GIT_NO_LAZY_FETCH", v.Raw)
+		}
+		testCommitDetailsInPartialClone(t, c)
+	})
+	t.Run("older Git", func(t *testing.T) {
+		tu.IsolateGit(t)
+		testCommitDetailsInPartialClone(t, git.New("git")) // assumes Git 2.34
+	})
+}
+
+func testCommitDetailsInPartialClone(t *testing.T, c *git.Client) {
+	dir := tu.Canonical(t, t.TempDir())
+	up := filepath.Join(dir, "up.git")
+	tu.Git(t, "", "init", "-q", "--bare", up)
+	tu.Git(t, up, "config", "uploadpack.allowFilter", "true")
+	work := filepath.Join(dir, "work")
+	tu.Git(t, "", "clone", "-q", up, work)
+	tu.Commit(t, work, "a.txt", "a\n", "init")
+	tu.Commit(t, work, "a.txt", "a\nb\n", "change a")
+	tu.Git(t, work, "push", "-q", "origin", "main")
+	clone := filepath.Join(dir, "clone")
+	tu.Git(t, "", "clone", "-q", "--filter=blob:none", "--no-checkout", "file://"+up, clone)
+	ssh, marker := markerProgram(t)
+	tu.Git(t, clone, "remote", "set-url", "origin", "ssh://example.invalid/up.git")
+	tu.Git(t, clone, "config", "core.sshCommand", ssh)
+
+	d, err := c.CommitDetails(context.Background(), validate(t, c, clone), tu.Git(t, clone, "rev-parse", "origin/main"))
+	assertNotRun(t, marker, "reading the details of a commit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Message != "change a" || d.Author != "Test" || d.Parents != 1 {
+		t.Errorf("details = %+v, want the header and message", d)
+	}
+	if d.Unread == "" || len(d.Files) != 0 {
+		t.Errorf("unread %q, files %+v; want the changes reported as unread", d.Unread, d.Files)
+	}
+}
+
 // TestShowCommitCommand checks the default commit viewer: the pager comes
 // from the caller, because a pager.show of the repository would take
 // precedence over core.pager, and no external diff or textconv driver runs.

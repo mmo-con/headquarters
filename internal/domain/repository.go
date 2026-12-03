@@ -205,6 +205,9 @@ type CommitDetails struct {
 	// Added and Deleted count the lines of all text files.
 	Added, Deleted int
 	Files          []FileChange
+	// Unread is the reason why the statistic and the files were not read,
+	// such as in a partial clone that lacks the objects; "" if they were.
+	Unread string
 }
 
 // FileChange is a file that a commit changes, with its added and deleted

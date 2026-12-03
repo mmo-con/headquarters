@@ -81,7 +81,11 @@ files with their line counts. When the box is too small, the files are
 shortened first, then the message is cut off. The details are read once per
 commit with one Git process, which starts no pager, external diff, or
 textconv driver of the repository configuration, and are kept for the
-session. A merge is counted against its first parent.
+session. A merge is counted against its first parent. In a partial clone,
+the box never fetches missing objects from the promisor remote: if the
+line counts need objects the clone lacks, or always with Git older than
+2.44, it shows the message and the reason instead of the changes; `Enter`
+shows them in the commit viewer, which may fetch them.
 
 The focused panel scrolls instead of dropping commit lines, so every listed
 commit is reachable; the numbers of listed commits are those of
