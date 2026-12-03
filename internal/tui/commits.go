@@ -347,20 +347,51 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) []string {
 		stat, files = line(seg{d.Unread, t.dim}), nil
 	}
 
-	fixed := len(head) + 2 // the blank line after the message and the statistic
-	if fixed+len(msg)+len(files) > rows {
-		room := max(rows-fixed-len(msg), min(len(files), commitBoxFiles))
-		if room < len(files) {
-			more := len(files) - max(room-1, 0)
-			files = append(files[:max(room-1, 0)], line(seg{fmt.Sprintf("… and %d more", more), t.dim}))
+	parts := commitBoxParts{head: head, msg: msg, stat: stat, files: files}
+	return parts.fit(rows, func(n int) string { return line(seg{fmt.Sprintf("… and %d more", n), t.dim}) },
+		line(seg{"…", t.dim}))
+}
+
+// commitBoxParts are the lines of the commit box: the header, the wrapped
+// message, the statistic after a blank line, and the changed files.
+type commitBoxParts struct {
+	head, msg []string
+	stat      string
+	files     []string
+}
+
+// fit returns the lines of the box for at most rows lines. If they do not
+// fit, the files are shortened to commitBoxFiles, ending with more(n) for n
+// files not shown, then the message is cut off down to its subject, ending
+// with cut, then the files are shortened further. Only a header taller
+// than the box is left to the box to cut.
+func (p commitBoxParts) fit(rows int, more func(n int) string, cut string) []string {
+	head, msg, files := p.head, p.msg, p.files
+	room := rows - len(head) - 2 // the blank line after the message and the statistic
+	if len(msg)+len(files) > room {
+		fileRoom := max(room-len(msg), min(len(files), commitBoxFiles))
+		fileRoom = max(min(fileRoom, room-min(len(msg), 1)), 0)
+		if fileRoom < len(files) {
+			if fileRoom == 0 {
+				// The statistic still counts the files.
+				files = nil
+			} else {
+				n := len(files) - (fileRoom - 1)
+				files = append(slices.Clone(files[:fileRoom-1]), more(n))
+			}
 		}
-		if keep := rows - fixed - len(files); keep < len(msg) {
-			msg = append(msg[:max(keep-1, 0)], line(seg{"…", t.dim}))
+		if keep := room - len(files); keep < len(msg) {
+			switch {
+			case keep <= 0:
+				msg = nil
+			case keep == 1:
+				msg = msg[:1]
+			default:
+				msg = append(slices.Clone(msg[:keep-1]), cut)
+			}
 		}
 	}
-	out := append(head, msg...)
-	out = append(out, "", stat)
-	return append(out, files...)
+	return slices.Concat(head, msg, []string{"", p.stat}, files)
 }
 
 // fileLines lists changed files with their line counts aligned.
