@@ -57,6 +57,7 @@ type Interface interface {
 	RecentCommits(ctx context.Context, loc domain.Location, head string, n int) ([]domain.CommitSummary, error)
 	IncomingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error)
 	OutgoingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error)
+	CommitDetails(ctx context.Context, loc domain.Location, commit string) (domain.CommitDetails, error)
 	ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string, recheck *Recheck) (BranchCleanup, error)
 	DeleteBranch(ctx context.Context, loc domain.Location, name string) error
 	DeleteBranchRef(ctx context.Context, loc domain.Location, name, commit string) error

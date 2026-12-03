@@ -235,6 +235,10 @@ func (f *fakeGit) RecentCommits(context.Context, domain.Location, string, int) (
 	return nil, nil
 }
 
+func (f *fakeGit) CommitDetails(context.Context, domain.Location, string) (domain.CommitDetails, error) {
+	return domain.CommitDetails{}, nil
+}
+
 func (f *fakeGit) IncomingCommits(context.Context, domain.Location, string, string, int) ([]domain.CommitSummary, error) {
 	return nil, nil
 }

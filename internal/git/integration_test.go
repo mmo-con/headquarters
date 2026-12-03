@@ -232,6 +232,157 @@ func TestOutgoingCommits(t *testing.T) {
 	}
 }
 
+// fileChanges formats the changed files of a commit as path+added-deleted,
+// with "bin" for a binary file.
+func fileChanges(d domain.CommitDetails) string {
+	var out []string
+	for _, f := range d.Files {
+		if f.Binary {
+			out = append(out, f.Path+" bin")
+			continue
+		}
+		out = append(out, fmt.Sprintf("%s +%d-%d", f.Path, f.Added, f.Deleted))
+	}
+	return strings.Join(out, "|")
+}
+
+func TestCommitDetails(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "old name.txt", "one\ntwo\nthree\nfour\nfive\nsix\n", "add a file")
+	tu.Commit(t, repo, "b.txt", "b1\nb2\n", "add b")
+	tu.Git(t, repo, "mv", "old name.txt", "new name.txt")
+	tu.WriteFile(t, filepath.Join(repo, "new name.txt"), "one\ntwo\nthree\nfour\nfive\nsix\nseven\n")
+	tu.WriteFile(t, filepath.Join(repo, "b.txt"), "b1\n")
+	if err := os.WriteFile(filepath.Join(repo, "image.bin"), []byte{0, 1, 2, 0}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tu.Git(t, repo, "add", "-A")
+	tu.Git(t, repo, "commit", "-q", "-m", "Rename and trim", "-m", "A body line\nthat continues.")
+	tu.Git(t, repo, "tag", "v1.0")
+	id := tu.Git(t, repo, "rev-parse", "HEAD")
+	loc := validate(t, c, repo)
+
+	d, err := c.CommitDetails(context.Background(), loc, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.ID != id || d.Author != "Test" || d.Parents != 1 {
+		t.Errorf("details = %+v, want the commit by Test with one parent", d)
+	}
+	if want := tu.Git(t, repo, "log", "-1", "--format=%ct"); strconv.FormatInt(d.Time.Unix(), 10) != want {
+		t.Errorf("time = %v, want the commit time %s", d.Time, want)
+	}
+	if !strings.Contains(d.Refs, "tag: v1.0") || !strings.Contains(d.Refs, "main") {
+		t.Errorf("refs = %q, want the branch and the tag", d.Refs)
+	}
+	if d.Message != "Rename and trim\n\nA body line\nthat continues." {
+		t.Errorf("message = %q, want subject and body without trailing newline", d.Message)
+	}
+	if got := fileChanges(d); got != "b.txt +0-1|image.bin bin|new name.txt +1-0" {
+		t.Errorf("files = %q, want a deletion, a binary file, and a rename to a path with a space", got)
+	}
+	if d.Added != 1 || d.Deleted != 1 {
+		t.Errorf("totals = +%d -%d, want +1 -1", d.Added, d.Deleted)
+	}
+	if _, err := c.CommitDetails(context.Background(), loc, "HEAD"); err == nil {
+		t.Error("a commit that is not an object ID must be refused")
+	}
+}
+
+// TestCommitDetailsOfMergeAndRootCommits counts a merge against its first
+// parent, which is what it brought into the branch, and a root commit
+// against the empty tree.
+func TestCommitDetailsOfMergeAndRootCommits(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	root := tu.Git(t, repo, "rev-parse", "HEAD")
+	tu.Git(t, repo, "checkout", "-q", "-b", "side")
+	tu.Commit(t, repo, "side.txt", "s1\ns2\n", "side work")
+	tu.Git(t, repo, "checkout", "-q", "main")
+	tu.Commit(t, repo, "main.txt", "m\n", "main work")
+	tu.Git(t, repo, "merge", "-q", "--no-edit", "side")
+	merge := tu.Git(t, repo, "rev-parse", "HEAD")
+	// A merge that changes nothing against its first parent still has
+	// details.
+	tu.Git(t, repo, "merge", "-q", "--no-edit", "-s", "ours", tu.Git(t, repo, "commit-tree", "-p", root, "-m", "unrelated", tu.Git(t, repo, "rev-parse", "HEAD^{tree}")))
+	empty := tu.Git(t, repo, "rev-parse", "HEAD")
+	loc := validate(t, c, repo)
+
+	d, err := c.CommitDetails(context.Background(), loc, merge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fileChanges(d); d.Parents != 2 || got != "side.txt +2-0" {
+		t.Errorf("merge: parents %d, files %q, want 2 parents and the files of the side branch", d.Parents, got)
+	}
+	d, err = c.CommitDetails(context.Background(), loc, empty)
+	if err != nil || d.ID != empty || d.Parents != 2 || len(d.Files) != 0 || !strings.HasPrefix(d.Message, "Merge") {
+		t.Errorf("empty merge: %+v %v, want its details without files", d, err)
+	}
+	d, err = c.CommitDetails(context.Background(), loc, root)
+	if got := fileChanges(d); err != nil || d.Parents != 0 || got != "README +1-0" {
+		t.Errorf("root: parents %d, files %q, %v, want all files of the root commit", d.Parents, got, err)
+	}
+}
+
+func TestCommitDetailsIgnoreRepositoryPrograms(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "a.txt", "a\nb\n", "change a")
+	program, marker := markerProgram(t)
+	for _, kv := range [][2]string{{"diff.external", program}, {"core.pager", program}, {"pager.diff-tree", program},
+		{"diff.conv.textconv", program}, {"diff.conv.command", program}, {"gpg.program", program}, {"log.showSignature", "true"}} {
+		tu.Git(t, repo, "config", kv[0], kv[1])
+	}
+	tu.WriteFile(t, filepath.Join(repo, ".git", "info", "attributes"), "*.txt diff=conv\n")
+
+	d, err := c.CommitDetails(context.Background(), validate(t, c, repo), tu.Git(t, repo, "rev-parse", "HEAD"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertNotRun(t, marker, "reading the details of a commit")
+	if got := fileChanges(d); got != "a.txt +2-0" {
+		t.Errorf("files = %q, want the line counts of the stored content", got)
+	}
+}
+
+// TestShowCommitCommand checks the default commit viewer: the pager comes
+// from the caller, because a pager.show of the repository would take
+// precedence over core.pager, and no external diff or textconv driver runs.
+func TestShowCommitCommand(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "a.txt", "a\n", "change a")
+	id := tu.Git(t, repo, "rev-parse", "HEAD")
+	program, marker := markerProgram(t)
+	for _, kv := range [][2]string{{"diff.external", program}, {"pager.show", program}, {"diff.conv.textconv", program}} {
+		tu.Git(t, repo, "config", kv[0], kv[1])
+	}
+	tu.WriteFile(t, filepath.Join(repo, ".git", "info", "attributes"), "*.txt diff=conv\n")
+	loc := validate(t, c, repo)
+
+	cmd := c.ShowCommitCommand(loc, id, "my-pager")
+	args := strings.Join(cmd.Args, " ")
+	for _, want := range []string{"-c pager.show=my-pager ", " show ", "--no-ext-diff", "--no-textconv", " " + id} {
+		if !strings.Contains(args, want) {
+			t.Errorf("args %q lack %q", args, want)
+		}
+	}
+	if cmd.Dir != loc.WorktreeRoot {
+		t.Errorf("dir = %q, want the worktree root", cmd.Dir)
+	}
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "change a") || !strings.Contains(string(out), "+a") {
+		t.Fatalf("show: %v\n%s", err, out)
+	}
+	assertNotRun(t, marker, "the default commit viewer")
+}
+
 func TestInspectStashes(t *testing.T) {
 	tu.IsolateGit(t)
 	base := tu.Canonical(t, t.TempDir())
