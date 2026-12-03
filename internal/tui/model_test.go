@@ -2787,6 +2787,46 @@ func TestCommitBoxShowsLoadingAndErrors(t *testing.T) {
 	}
 }
 
+func TestCommitBoxFitsItsRows(t *testing.T) {
+	numbered := func(prefix string, n int) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = fmt.Sprintf("%s%d", prefix, i+1)
+		}
+		return out
+	}
+	more := func(n int) string { return fmt.Sprintf("more %d", n) }
+	for _, tc := range []struct {
+		name                   string
+		head, msg, files, rows int
+		wantMsg, wantFiles     string
+	}{
+		{"fits", 2, 2, 3, 20, "m1 m2", "f1 f2 f3"},
+		{"files shortened to five", 2, 1, 8, 10, "m1", "f1 f2 f3 f4 more 4"},
+		{"then the message cut off", 2, 4, 8, 11, "m1 …", "f1 f2 f3 f4 more 4"},
+		{"small box keeps the subject and the count of hidden files", 5, 3, 8, 11, "m1", "f1 f2 more 6"},
+		{"tiny box keeps the subject only", 5, 3, 8, 8, "m1", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := commitBoxParts{head: numbered("h", tc.head), msg: numbered("m", tc.msg), stat: "stat", files: numbered("f", tc.files)}
+			out := p.fit(tc.rows, more, "…")
+			if len(out) > tc.rows {
+				t.Errorf("%d lines for %d rows: %q", len(out), tc.rows, out)
+			}
+			i := slices.Index(out, "stat")
+			if i < 1 || !slices.Equal(out[:tc.head], p.head) {
+				t.Fatalf("header and statistic must stay: %q", out)
+			}
+			if got := strings.Join(out[tc.head:i-1], " "); got != tc.wantMsg {
+				t.Errorf("message %q, want %q", got, tc.wantMsg)
+			}
+			if got := strings.Join(out[i+1:], " "); got != tc.wantFiles {
+				t.Errorf("files %q, want %q", got, tc.wantFiles)
+			}
+		})
+	}
+}
+
 func TestCommitViewerHandover(t *testing.T) {
 	m, r := focusModel(t)
 	m.app.CommitViewer = launcher.NewCommitViewer([]string{"true", "{commit}"})

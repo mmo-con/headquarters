@@ -64,7 +64,8 @@ ID, the author, the absolute commit time with its age, the refs at the
 commit, the merge parents, the full message wrapped, `+added −removed · n
 files`, and the changed files with their line counts, `bin` for a binary
 file. When the box is too small, the files are shortened to five with
-`… and n more`, then the message is cut off.
+`… and n more`, then the message is cut off down to its subject, then the
+files are shortened further, so the box never cuts off its last lines.
 
 The details are read with one process in the detail pool, without lock or
 fetch:
