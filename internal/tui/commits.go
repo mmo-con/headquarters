@@ -49,7 +49,7 @@ const commitBoxFiles = 5
 
 // panelCommits returns the commit lines of the detail panel of r in order.
 func (m *Model) panelCommits(r *domain.Repository) []panelCommit {
-	return m.detailLines(r, detailLabelWidth*8).listed
+	return m.commitSections(r).listed()
 }
 
 // focusCommits moves the focus into the detail panel, onto the first

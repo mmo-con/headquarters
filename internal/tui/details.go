@@ -111,9 +111,7 @@ type details struct {
 	// width is the width of a section rule, drawn in the rule style.
 	width int
 	rule  lipgloss.Style
-	// listed holds the commit lines in order; selected is the rendered line
-	// of the focused commit, if it is listed.
-	listed   []panelCommit
+	// selected is the rendered line of the focused commit, if it is listed.
 	selected string
 }
 
@@ -314,48 +312,29 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	}
 
 	if inspected {
-		if rng, ok := app.IncomingOf(r); ok && rng.Behind > 0 && m.incomingCount() > 0 {
+		cs := m.commitSections(r)
+		if in := cs.incoming; in.shown {
 			d.section("incoming commits", t.title)
-			if status, commits := m.incomingStatus(r.ID, rng); status != "" {
-				d.add(status, detailText)
-			} else {
-				for _, c := range commits {
-					m.addCommit(d, now, c, detailIncoming, detailIncoming)
-				}
-				d.omitted[detailIncoming] = max(rng.Behind-len(commits), 0)
+			if in.status != "" {
+				d.add(in.status, detailText)
 			}
+			for _, c := range in.commits {
+				m.addCommit(d, now, c, detailIncoming)
+			}
+			d.omitted[detailIncoming] = in.omitted
 		}
-
-		// Recent commits that are listed as outgoing are not repeated.
-		var listed map[string]bool
-		if rng, ok := app.OutgoingOf(r); ok && rng.Ahead > 0 && m.outgoingCount() > 0 {
+		if out := cs.outgoing; out.shown {
 			d.section("outgoing commits", t.title)
-			if status, commits := m.outgoingStatus(r.ID, rng); status != "" {
-				d.add(status, detailText)
-			} else {
-				listed = map[string]bool{}
-				for _, c := range commits {
-					m.addCommit(d, now, c, detailOutgoing, detailOutgoing)
-					listed[c.ID] = true
-				}
-				d.omitted[detailOutgoing] = max(rng.Ahead-len(commits), 0)
+			if out.status != "" {
+				d.add(out.status, detailText)
 			}
+			for _, c := range out.commits {
+				m.addCommit(d, now, c, detailOutgoing)
+			}
+			d.omitted[detailOutgoing] = out.omitted
 		}
-
-		if r.LastCommit.Valid {
-			last := r.LastCommit.Value
-			var commits []domain.CommitSummary
-			var historyErr error
-			if last != nil {
-				commits = []domain.CommitSummary{*last}
-				if e, ok := m.recentCommits(r); ok && e.err == nil && len(e.commits) > 0 {
-					commits = e.commits
-				} else if ok {
-					historyErr = e.err
-				}
-				commits = slices.DeleteFunc(slices.Clone(commits), func(c domain.CommitSummary) bool { return listed[c.ID] })
-			}
-			if last == nil || len(commits) > 0 || historyErr != nil {
+		if rec := cs.recent; rec.shown {
+			if rec.none || len(rec.commits) > 0 || rec.err != nil {
 				title := "last commit"
 				if m.historyCount() > 1 {
 					title = "recent commits"
@@ -363,15 +342,15 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 				d.section(title, t.title)
 			}
 			kind := detailText
-			if last == nil {
+			if rec.none {
 				d.text(seg{"no commits yet", t.dim})
 			}
-			for _, c := range commits {
-				m.addCommit(d, now, c, kind, sectionRecent)
+			for _, c := range rec.commits {
+				m.addCommit(d, now, c, kind)
 				kind = detailOlderCommit
 			}
-			if historyErr != nil {
-				d.add(line(seg{"older commits unavailable: " + firstLine(historyErr.Error()), t.dim}), kind)
+			if rec.err != nil {
+				d.add(line(seg{"older commits unavailable: " + firstLine(rec.err.Error()), t.dim}), kind)
 			}
 		}
 
@@ -416,9 +395,8 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	return d
 }
 
-// addCommit adds the line of a commit in section, highlighted if it has
-// the focus.
-func (m *Model) addCommit(d *details, now time.Time, c domain.CommitSummary, kind, section detailKind) {
+// addCommit adds the line of a commit, highlighted if it has the focus.
+func (m *Model) addCommit(d *details, now time.Time, c domain.CommitSummary, kind detailKind) {
 	l := m.commitLine(now, c)
 	if m.focus != nil && m.focus.commit == c.ID {
 		// The panel adds one leading space; the highlight reaches its edge.
@@ -426,7 +404,93 @@ func (m *Model) addCommit(d *details, now time.Time, c domain.CommitSummary, kin
 		d.selected = l
 	}
 	d.add(l, kind)
-	d.listed = append(d.listed, panelCommit{section: section, commit: c})
+}
+
+// commitList is a list of incoming or outgoing commits of the detail panel.
+type commitList struct {
+	// shown reports whether the panel has the section.
+	shown bool
+	// status replaces the commits while they are read or unavailable.
+	status  string
+	commits []domain.CommitSummary
+	// omitted counts the commits of the range that were not read.
+	omitted int
+}
+
+// recentList is the section of recent commits of the detail panel.
+type recentList struct {
+	// shown reports whether the latest commit is known.
+	shown bool
+	// none reports a branch without commits.
+	none    bool
+	commits []domain.CommitSummary
+	// err is the failure to read the older commits.
+	err error
+}
+
+// commitSections are the commit lists of the detail panel of r, in the
+// order of the panel and without rendering it. Recent commits that are
+// listed as outgoing are not repeated.
+type commitSections struct {
+	incoming, outgoing commitList
+	recent             recentList
+}
+
+func (m *Model) commitSections(r *domain.Repository) commitSections {
+	var cs commitSections
+	if !r.IsAvailable() || !loaded(r) {
+		return cs
+	}
+	if rng, ok := app.IncomingOf(r); ok && rng.Behind > 0 && m.incomingCount() > 0 {
+		status, commits := m.incomingStatus(r.ID, rng)
+		cs.incoming = commitList{shown: true, status: status}
+		if status == "" {
+			cs.incoming.commits, cs.incoming.omitted = commits, max(rng.Behind-len(commits), 0)
+		}
+	}
+	var outgoing map[string]bool
+	if rng, ok := app.OutgoingOf(r); ok && rng.Ahead > 0 && m.outgoingCount() > 0 {
+		status, commits := m.outgoingStatus(r.ID, rng)
+		cs.outgoing = commitList{shown: true, status: status}
+		if status == "" {
+			cs.outgoing.commits, cs.outgoing.omitted = commits, max(rng.Ahead-len(commits), 0)
+			outgoing = map[string]bool{}
+			for _, c := range commits {
+				outgoing[c.ID] = true
+			}
+		}
+	}
+	if r.LastCommit.Valid {
+		cs.recent.shown = true
+		last := r.LastCommit.Value
+		if last == nil {
+			cs.recent.none = true
+			return cs
+		}
+		commits := []domain.CommitSummary{*last}
+		if e, ok := m.recentCommits(r); ok && e.err == nil && len(e.commits) > 0 {
+			commits = e.commits
+		} else if ok {
+			cs.recent.err = e.err
+		}
+		cs.recent.commits = slices.DeleteFunc(slices.Clone(commits), func(c domain.CommitSummary) bool { return outgoing[c.ID] })
+	}
+	return cs
+}
+
+// listed returns the commit lines in the order of the panel.
+func (cs commitSections) listed() []panelCommit {
+	var out []panelCommit
+	for _, c := range cs.incoming.commits {
+		out = append(out, panelCommit{section: detailIncoming, commit: c})
+	}
+	for _, c := range cs.outgoing.commits {
+		out = append(out, panelCommit{section: detailOutgoing, commit: c})
+	}
+	for _, c := range cs.recent.commits {
+		out = append(out, panelCommit{section: sectionRecent, commit: c})
+	}
+	return out
 }
 
 // worktreeSegs lists the nonzero worktree counts with their symbols.
