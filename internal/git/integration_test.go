@@ -381,6 +381,18 @@ func TestShowCommitCommand(t *testing.T) {
 		t.Fatalf("show: %v\n%s", err, out)
 	}
 	assertNotRun(t, marker, "the default commit viewer")
+
+	// A merge shows what it brought into the branch, as the commit box
+	// counts it, not the combined diff, which is empty for a clean merge.
+	tu.Git(t, repo, "checkout", "-q", "-b", "side")
+	tu.Commit(t, repo, "side.txt", "side\n", "side work")
+	tu.Git(t, repo, "checkout", "-q", "main")
+	tu.Commit(t, repo, "main.txt", "main\n", "main work")
+	tu.Git(t, repo, "merge", "-q", "--no-edit", "side")
+	out, err = c.ShowCommitCommand(loc, tu.Git(t, repo, "rev-parse", "HEAD"), "cat").CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "+side") {
+		t.Fatalf("a merge must be shown against its first parent: %v\n%s", err, out)
+	}
 }
 
 func TestInspectStashes(t *testing.T) {

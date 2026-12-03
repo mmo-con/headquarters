@@ -86,10 +86,11 @@ func parseCommitDetails(out []byte) (domain.CommitDetails, error) {
 // handover: git show with its statistic and patch. pager is set as
 // pager.show, because that key of the repository configuration would take
 // precedence over core.pager; GIT_PAGER of the environment still applies.
+// A merge is shown against its first parent, as CommitDetails counts it.
 // No external diff, textconv driver, or signature program runs.
 func (c *Client) ShowCommitCommand(loc domain.Location, commit, pager string) *exec.Cmd {
 	cmd := exec.Command(c.run.executable, "-C", loc.WorktreeRoot, "-c", "pager.show="+pager,
-		"show", "--stat", "--patch", "--no-ext-diff", "--no-textconv", "--no-show-signature", commit, "--")
+		"show", "--stat", "--patch", "--diff-merges=first-parent", "--no-ext-diff", "--no-textconv", "--no-show-signature", commit, "--")
 	cmd.Dir = loc.WorktreeRoot
 	cmd.Env = SanitizedEnvironment()
 	return cmd
