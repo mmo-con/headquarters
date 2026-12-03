@@ -74,11 +74,14 @@ func (m *Model) setFocus(r *domain.Repository, pc panelCommit) {
 }
 
 // leaveFocus returns the focus to the table, also from an overlay opened in
-// the focused panel.
+// the focused panel or from the quit dialog opened there.
 func (m *Model) leaveFocus() {
 	m.focus = nil
 	if m.mode == modeDetail || m.mode == modeCopy || m.mode == modeHelp {
 		m.mode = modeNormal
+	}
+	if m.quitReturn == modeDetail || m.quitReturn == modeCopy || m.quitReturn == modeHelp {
+		m.quitReturn = modeNormal
 	}
 }
 
