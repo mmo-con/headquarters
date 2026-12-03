@@ -121,8 +121,9 @@ enabled = true
 
 # The program that Enter starts on a commit of the focused detail panel (c).
 # {commit} is replaced by the full commit ID when it is a complete argument.
-# Without this block, git show runs with the pager of GIT_PAGER, PAGER, or less;
-# less gets -+F, so a commit that fits on one screen stays open.
+# Without this block, git show runs with the pager of GIT_PAGER, PAGER, or less.
+# Without LESS in the environment, the viewer gets LESS=RX, so less keeps a
+# commit that fits on one screen open.
 # A viewer that runs git show itself must keep the --no-* options, so that the
 # repository configuration cannot start programs, and set its pager with
 # pager.show, which takes precedence over core.pager. Its pager must not quit
