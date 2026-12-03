@@ -117,8 +117,12 @@ func parseCommitDetails(out []byte) (domain.CommitDetails, error) {
 		if counts[0] == "-" {
 			f.Binary = true
 		} else {
-			f.Added, _ = strconv.Atoi(counts[0])
-			f.Deleted, _ = strconv.Atoi(counts[1])
+			added, err1 := strconv.Atoi(counts[0])
+			deleted, err2 := strconv.Atoi(counts[1])
+			if err1 != nil || err2 != nil {
+				return domain.CommitDetails{}, fmt.Errorf("invalid line counts %q in the output of git diff-tree", records[i])
+			}
+			f.Added, f.Deleted = added, deleted
 			d.Added += f.Added
 			d.Deleted += f.Deleted
 		}

@@ -296,3 +296,15 @@ func TestSubmoduleWorktreeStaysBelowTheRoot(t *testing.T) {
 		}
 	}
 }
+
+func TestParseCommitDetailsRejectsInvalidCounts(t *testing.T) {
+	header := "c0ffee\x00\x00Ann\x001700000000\x00\x00subject\n\x00"
+	if _, err := parseCommitDetails([]byte(header + "\n3\t1\ta.txt\x00")); err != nil {
+		t.Fatalf("valid counts: %v", err)
+	}
+	for _, record := range []string{"x\t1\ta.txt", "1\ty\ta.txt", "\t\ta.txt"} {
+		if _, err := parseCommitDetails([]byte(header + "\n" + record + "\x00")); err == nil {
+			t.Errorf("%q must be refused", record)
+		}
+	}
+}
