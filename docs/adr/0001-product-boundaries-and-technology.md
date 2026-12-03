@@ -1,8 +1,9 @@
 # ADR 0001: Product boundaries and technology
 
 Status: Accepted, amended by [ADR 0024](0024-configurable-git-client.md),
-[ADR 0038](0038-batch-fetch-and-safe-update.md), and
-[ADR 0039](0039-branch-cleanup.md)
+[ADR 0038](0038-batch-fetch-and-safe-update.md),
+[ADR 0039](0039-branch-cleanup.md), and
+[ADR 0043](0043-inspecting-the-listed-commits.md)
 
 ## Context
 
@@ -17,6 +18,9 @@ individual repository. headquarters does not implement a Git user interface,
 create commits, resolve conflicts, implement Git protocols or credentials,
 embed or fork a Git client, or run arbitrary commands across repositories.
 Cloning and detailed single-repository work remain with other tools.
+[ADR 0043](0043-inspecting-the-listed-commits.md) allows inspecting,
+read-only, the commits that the detail panel lists; diffs are always shown
+by an external program.
 [ADR 0039](0039-branch-cleanup.md) allows deleting local branches whose
 work is in the default branch, after a preview.
 [ADR 0038](0038-batch-fetch-and-safe-update.md) fast-forwards pinned

@@ -75,7 +75,8 @@ errors such as a missing directory.
 ## Paths
 
 All path values (`path`, `root`, `[git].executable`, `[git_client].command`, and
-the first element of a launcher command) support:
+the first element of `[commit_viewer].command` and of a launcher command)
+support:
 
 - `~` and `~/` at the beginning;
 - environment variables in the form `${NAME}`; an undefined variable is an
@@ -216,6 +217,26 @@ configures the Git executable that headquarters itself runs.
 warning if `[git_client]` is absent. If both are present, `[git_client]`
 applies in full, the fields of `[lazygit]` are not merged, and a warning
 says that `[lazygit]` is ignored.
+
+## `[commit_viewer]`
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `command` | array of strings | none | executable and arguments; `{commit}` is replaced by the full commit ID |
+
+`Enter` on a commit of the focused detail panel (`c`) starts the commit
+viewer in the worktree root, like the Git client. `{commit}` is replaced
+only when it is a complete argument; no shell is involved:
+
+```toml
+[commit_viewer]
+command = ["tig", "show", "{commit}"]
+```
+
+Without this block, headquarters runs `git show --stat --patch` with the
+pager of `GIT_PAGER`, else `$PAGER`, else `less`. A pager, external diff,
+textconv driver, or diff tool of the repository configuration is never
+used, by the default viewer or for the commit box.
 
 ## `[ui]`
 

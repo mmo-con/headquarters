@@ -119,6 +119,12 @@ command = "lazygit"
 args = []
 enabled = true
 
+# The program that Enter starts on a commit of the focused detail panel (c).
+# {commit} is replaced by the full commit ID when it is a complete argument.
+# Without this block, git show runs with the pager of GIT_PAGER, PAGER, or less.
+# [commit_viewer]
+# command = ["tig", "show", "{commit}"]
+
 # Launchers are argument arrays; no shell is involved. {path} is replaced by
 # the worktree root when it is a complete argument.
 [[launchers]]

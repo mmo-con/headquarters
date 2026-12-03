@@ -1,6 +1,6 @@
 # ADR 0036: User interface
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md)
 
 ## Context
 
@@ -129,7 +129,8 @@ When the panel is small, lines are dropped in this order: older recent
 commits, then outgoing commits down to the newest, then incoming commits
 down to the newest, then blank lines, then other branches, whose list is
 shortened before section titles are dropped. Static values at the bottom
-are cut off first.
+are cut off first. While the panel has the focus, it scrolls instead
+([ADR 0043](0043-inspecting-the-listed-commits.md)).
 
 Commit lines are the same in the detail panel, the update confirmation, and
 the operations view: short ID, age as in the Commit column, author
