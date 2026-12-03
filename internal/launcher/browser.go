@@ -76,3 +76,13 @@ func OpenBrowser(target string) error {
 	go func() { _ = cmd.Wait() }()
 	return nil
 }
+
+// CommitURL returns the web page of a commit on the host of a remote, with
+// the path that GitHub, GitLab, and Gitea use.
+func CommitURL(remote, commit string) (string, bool) {
+	u, ok := BrowserURL(remote)
+	if !ok {
+		return "", false
+	}
+	return u + "/commit/" + commit, true
+}

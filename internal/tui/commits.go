@@ -1,0 +1,384 @@
+package tui
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/mattn/go-runewidth"
+
+	"github.com/mmo-con/headquarters/internal/app"
+	"github.com/mmo-con/headquarters/internal/domain"
+	"github.com/mmo-con/headquarters/internal/jobs"
+	"github.com/mmo-con/headquarters/internal/launcher"
+)
+
+// detailFocus is the commit selected in the focused detail panel. The
+// focus is tied to the commit ID, so it stays on the commit when the lists
+// are read again; section and summary are those of its last listing.
+type detailFocus struct {
+	repo    domain.RepositoryID
+	commit  string
+	section detailKind
+	summary domain.CommitSummary
+}
+
+// commitKey identifies the details of a commit; the commit ID fixes them,
+// the store tells where they can be read.
+type commitKey struct {
+	store  domain.StoreID
+	commit string
+}
+
+type commitEntry struct {
+	details domain.CommitDetails
+	err     error
+}
+
+// commitRequest is the commit job for the focused commit.
+type commitRequest struct {
+	batch uint64
+	key   commitKey
+}
+
+// commitBoxFiles is the number of files the commit box keeps when the
+// message needs the room.
+const commitBoxFiles = 5
+
+// panelCommits returns the commit lines of the detail panel of r in order.
+func (m *Model) panelCommits(r *domain.Repository) []panelCommit {
+	return m.detailLines(r, detailLabelWidth*8).listed
+}
+
+// focusCommits moves the focus into the detail panel, onto the first
+// listed commit.
+func (m *Model) focusCommits() {
+	r := m.current()
+	if r == nil || m.currentRow().count > 0 {
+		m.setMessage("select a repository to inspect its commits")
+		return
+	}
+	listed := m.panelCommits(r)
+	if len(listed) == 0 {
+		m.setMessage("no commits to inspect")
+		return
+	}
+	m.setFocus(r, listed[0])
+	m.mode = modeDetail
+}
+
+func (m *Model) setFocus(r *domain.Repository, pc panelCommit) {
+	m.focus = &detailFocus{repo: r.ID, commit: pc.commit.ID, section: pc.section, summary: pc.commit}
+}
+
+// leaveFocus returns the focus to the table, also from an overlay opened in
+// the focused panel.
+func (m *Model) leaveFocus() {
+	m.focus = nil
+	if m.mode == modeDetail || m.mode == modeCopy || m.mode == modeHelp {
+		m.mode = modeNormal
+	}
+}
+
+// focusReturn is the mode that closing an overlay returns to.
+func (m *Model) focusReturn() mode {
+	if m.focus != nil {
+		return modeDetail
+	}
+	return modeNormal
+}
+
+// syncFocus keeps the focus on its commit after the lists changed. A
+// commit that is gone moves the focus to the top of its section, or to the
+// first commit if the section is gone too; without commits, the focus
+// returns to the table. While a list is being read, its commits are not
+// gone yet, so the focus waits.
+func (m *Model) syncFocus() {
+	f := m.focus
+	if f == nil {
+		return
+	}
+	r := m.current()
+	if r == nil || r.ID != f.repo {
+		m.leaveFocus()
+		return
+	}
+	if m.historyPending != nil || m.incomingPending != nil || m.outgoingPending != nil {
+		return
+	}
+	listed := m.panelCommits(r)
+	if len(listed) == 0 {
+		m.leaveFocus()
+		return
+	}
+	i := slices.IndexFunc(listed, func(pc panelCommit) bool { return pc.commit.ID == f.commit })
+	if i < 0 {
+		i = max(slices.IndexFunc(listed, func(pc panelCommit) bool { return pc.section == f.section }), 0)
+	}
+	m.setFocus(r, listed[i])
+}
+
+// requestCommit reads the details of the focused commit unless they are
+// cached. Like the commit lists, a request for another commit is
+// cancelled, so moving through the lines starts at most one Git process at
+// a time.
+func (m *Model) requestCommit() {
+	f, r := m.focus, m.current()
+	if f == nil || r == nil || !r.IsAvailable() {
+		return
+	}
+	key := commitKey{store: r.StoreID, commit: f.commit}
+	if _, ok := m.commits[key]; ok {
+		return
+	}
+	if p := m.commitPending; p != nil {
+		if p.key == key {
+			return
+		}
+		m.forget(p.batch)
+	}
+	job := app.CommitJob(m.app.Git, *r, f.commit, m.app.Config.Git.InspectionTimeout)
+	m.commitPending = &commitRequest{batch: m.submit([]jobs.Job{job}, m.applyCommit), key: key}
+}
+
+// applyCommit stores the result of the pending commit request.
+func (m *Model) applyCommit(ev jobs.Event, _ map[domain.RepositoryID]bool) {
+	p := m.commitPending
+	if p == nil || !ev.Result.Status.Final() {
+		return
+	}
+	m.commitPending = nil
+	delete(m.routes, ev.BatchID)
+	payload, ok := ev.Payload.(app.CommitPayload)
+	if !ok || payload.Commit != p.key.commit {
+		return
+	}
+	m.commits[p.key] = commitEntry{details: payload.Details, err: ev.Result.Error}
+}
+
+// dropCommits forgets the pending request and the cached details.
+func (m *Model) dropCommits() {
+	if p := m.commitPending; p != nil {
+		m.forget(p.batch)
+		m.commitPending = nil
+	}
+	m.commits = map[commitKey]commitEntry{}
+}
+
+// detailRows is the number of lines inside the detail panel.
+func (m *Model) detailRows() int {
+	h := max(m.height-2, 4)
+	if m.width >= wideLayout {
+		return h - 2
+	}
+	return stackedDetailsHeight(h) - 2
+}
+
+func (m *Model) keyDetail(key string) tea.Cmd {
+	r := m.current()
+	if m.focus == nil || r == nil {
+		m.leaveFocus()
+		return nil
+	}
+	listed := m.panelCommits(r)
+	i := slices.IndexFunc(listed, func(pc panelCommit) bool { return pc.commit.ID == m.focus.commit })
+	move := func(j int) {
+		if len(listed) > 0 {
+			m.setFocus(r, listed[min(max(j, 0), len(listed)-1)])
+		}
+	}
+	// sectionStart returns the first line of the section of line j.
+	sectionStart := func(j int) int {
+		return slices.IndexFunc(listed, func(pc panelCommit) bool { return pc.section == listed[j].section })
+	}
+	switch key {
+	case "j", "down":
+		move(i + 1)
+	case "k", "up":
+		move(max(i-1, 0))
+	case "g", "home":
+		move(0)
+	case "G", "end":
+		move(len(listed) - 1)
+	case "pgdown":
+		move(i + max(m.detailRows()-1, 1))
+	case "pgup":
+		move(i - max(m.detailRows()-1, 1))
+	case "]", "tab":
+		for j := i + 1; i >= 0 && j < len(listed); j++ {
+			if listed[j].section != listed[i].section {
+				move(j)
+				break
+			}
+		}
+	case "[", "shift+tab":
+		if i >= 0 {
+			if start := sectionStart(i); start > 0 {
+				move(sectionStart(start - 1))
+			}
+		}
+	case "esc", "c", "q":
+		m.leaveFocus()
+	case "enter":
+		return m.openCommitViewer(r)
+	case "y":
+		m.mode, m.overlayIdx = modeCopy, 0
+	case "o":
+		m.openCommitPage(r)
+	case "?":
+		m.mode, m.overlayIdx = modeHelp, 0
+	}
+	return nil
+}
+
+// openCommitViewer gives the terminal to the commit viewer.
+func (m *Model) openCommitViewer(r *domain.Repository) tea.Cmd {
+	if !r.IsAvailable() {
+		m.setError(r.Name + " is " + r.Availability.String())
+		return nil
+	}
+	cmd, err := m.app.CommitViewerCommand(*r, m.focus.commit)
+	if err != nil {
+		m.setError(err.Error())
+		return nil
+	}
+	return m.handover(*r, m.app.CommitViewer.Name(), cmd)
+}
+
+// openCommitPage opens the web page of the focused commit.
+func (m *Model) openCommitPage(r *domain.Repository) {
+	if r.PrimaryRemote == nil {
+		m.setError("no remote configured")
+		return
+	}
+	u, ok := launcher.CommitURL(r.PrimaryRemote.URL, m.focus.commit)
+	if !ok {
+		m.setError("cannot derive an HTTPS URL from " + domain.RedactURL(r.PrimaryRemote.URL))
+		return
+	}
+	if err := launcher.OpenBrowser(u); err != nil {
+		m.setError(err.Error())
+		return
+	}
+	m.setMessage("opened " + u)
+}
+
+// commitCopyItems returns the values of the focused commit that can be
+// copied. The message is not offered, because the clipboard refuses line
+// breaks (ADR 0010).
+func (m *Model) commitCopyItems() []copyItem {
+	c := m.focus.summary
+	items := []copyItem{
+		{title: "Commit ID", label: "commit ID", value: m.focus.commit},
+		{title: "Short ID", label: "short commit ID", value: c.ShortID},
+		{title: "Subject", label: "subject", value: c.Subject},
+	}
+	return checkCopyItems(items)
+}
+
+// commitBox shows the focused commit in place of the table.
+func (m *Model) commitBox(w, h int) []string {
+	f := m.focus
+	r := m.current()
+	if f == nil || r == nil {
+		return m.box("Commit", "", nil, w, h, false)
+	}
+	lines := m.commitBoxLines(r, w-4, h-2)
+	for i := range lines {
+		lines[i] = " " + lines[i]
+	}
+	return m.box("Commit "+f.summary.ShortID, "", lines, w, h, false)
+}
+
+// commitBoxLines lists the focused commit for a content width of iw cells
+// in at most rows lines: its header, the full message wrapped, and the
+// statistic with the changed files. If the box is too small, the files are
+// shortened to commitBoxFiles, then the message is cut off.
+func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) []string {
+	t, f := m.theme, m.focus
+	now := m.now()
+	head := []string{line(m.label("commit"), seg{f.commit, t.dim})}
+	e, ok := m.commits[commitKey{store: r.StoreID, commit: f.commit}]
+	if !ok || e.err != nil {
+		head = append(head,
+			line(m.label("author"), seg{f.summary.Author, t.bold}),
+			"",
+			line(seg{f.summary.Subject, t.bold}),
+			"")
+		status := "loading…"
+		if ok {
+			status = "unavailable: " + firstLine(e.err.Error())
+		}
+		return append(head, line(seg{status, t.dim}))
+	}
+	d := e.details
+	head = append(head,
+		line(m.label("author"), seg{d.Author, t.bold}),
+		line(m.label("date"), seg{d.Time.Local().Format("Mon 2006-01-02 15:04 -0700"), t.plain}, seg{"   " + commitAge(now, d.Time), t.dim}))
+	if d.Refs != "" {
+		head = append(head, line(m.label("refs"), seg{d.Refs, t.branch}))
+	}
+	if d.Parents > 1 {
+		head = append(head, line(m.label("merge"), seg{fmt.Sprintf("%d parents; changes against the first parent", d.Parents), t.dim}))
+	}
+	head = append(head, "")
+
+	var msg []string
+	for i, l := range strings.Split(d.Message, "\n") {
+		style := t.plain
+		if i == 0 {
+			style = t.bold
+		}
+		for _, w := range strings.Split(ansi.Wrap(domain.Printable(l), max(iw, 1), ""), "\n") {
+			msg = append(msg, style.Render(w))
+		}
+	}
+
+	noun := "files"
+	if len(d.Files) == 1 {
+		noun = "file"
+	}
+	stat := line(seg{fmt.Sprintf("+%d", d.Added), t.ahead}, seg{" ", t.plain}, seg{fmt.Sprintf("−%d", d.Deleted), t.err},
+		seg{fmt.Sprintf(" · %d %s", len(d.Files), noun), t.dim})
+	files := m.fileLines(d.Files)
+
+	fixed := len(head) + 2 // the blank line after the message and the statistic
+	if fixed+len(msg)+len(files) > rows {
+		room := max(rows-fixed-len(msg), min(len(files), commitBoxFiles))
+		if room < len(files) {
+			more := len(files) - max(room-1, 0)
+			files = append(files[:max(room-1, 0)], line(seg{fmt.Sprintf("… and %d more", more), t.dim}))
+		}
+		if keep := rows - fixed - len(files); keep < len(msg) {
+			msg = append(msg[:max(keep-1, 0)], line(seg{"…", t.dim}))
+		}
+	}
+	out := append(head, msg...)
+	out = append(out, "", stat)
+	return append(out, files...)
+}
+
+// fileLines lists changed files with their line counts aligned.
+func (m *Model) fileLines(files []domain.FileChange) []string {
+	t := m.theme
+	added, deleted := make([]string, len(files)), make([]string, len(files))
+	aw, dw := 0, 0
+	for i, f := range files {
+		if !f.Binary {
+			added[i], deleted[i] = fmt.Sprintf("+%d", f.Added), fmt.Sprintf("−%d", f.Deleted)
+		}
+		aw, dw = max(aw, runewidth.StringWidth(added[i])), max(dw, runewidth.StringWidth(deleted[i]))
+	}
+	out := make([]string, len(files))
+	for i, f := range files {
+		if f.Binary {
+			out[i] = line(seg{"  " + runewidth.FillRight("bin", aw+dw+1), t.dim}, seg{"  " + f.Path, t.plain})
+			continue
+		}
+		out[i] = line(seg{"  " + runewidth.FillLeft(added[i], aw), t.ahead}, seg{" " + runewidth.FillLeft(deleted[i], dw), t.err},
+			seg{"  " + f.Path, t.plain})
+	}
+	return out
+}

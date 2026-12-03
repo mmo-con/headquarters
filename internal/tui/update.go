@@ -30,6 +30,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.requestHistory()
 	m.requestIncoming()
 	m.requestOutgoing()
+	m.syncFocus()
+	m.requestCommit()
 	return m, tea.Batch(cmd, m.housekeeping())
 }
 
@@ -163,6 +165,7 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 	m.history = map[domain.RepositoryID]historyEntry{}
 	m.dropIncoming()
 	m.dropOutgoing()
+	m.dropCommits()
 	m.dropCleanup()
 	m.refresh(m.allIDs())
 	if len(m.warnings) > 0 {
@@ -265,7 +268,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		case "k", "up":
 			m.overlayIdx = max(m.overlayIdx-1, 0)
 		default:
-			m.mode = modeNormal
+			m.mode = m.focusReturn()
 		}
 		return nil
 	case modeError:
@@ -282,6 +285,8 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.keyLaunchers(key)
 	case modeCopy:
 		return m.keyCopy(key)
+	case modeDetail:
+		return m.keyDetail(key)
 	}
 	return m.keyNormal(key)
 }
@@ -398,6 +403,8 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 		}
 	case "y":
 		m.openCopy()
+	case "c":
+		m.focusCommits()
 	case " ":
 		if row := m.currentRow(); row.count > 0 {
 			m.toggleFamilyMarks(row.family)

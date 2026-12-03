@@ -51,6 +51,7 @@ active quick filter has a background and is bracketed, for example
 | `Enter` | open selected repository in the Git client (`[git_client]`, lazygit by default; the footer shows its name), or expand/collapse a selected family row |
 | `o` | open launcher menu |
 | `y` | copy the worktree path, branch name, primary remote URL, or its web URL to the clipboard |
+| `c` | inspect the commits of the detail panel; see [Commits of the detail panel](#commits-of-the-detail-panel) |
 
 The copy menu shows each value before it is copied. An entry is unavailable,
 with the reason, when the value does not exist or is unknown: a detached
@@ -68,6 +69,34 @@ headquarters copies with `pbcopy` on macOS and with `wl-copy` (Wayland),
 `xclip`, or `xsel` (X11) on Linux, trying them in this order. Without a
 usable tool, for example in an SSH session without a display, copying
 reports an error; the terminal clipboard (OSC 52) is not used.
+
+## Commits of the detail panel
+
+`c` moves the focus from the table into the detail panel, onto the newest
+commit of the first commit section: incoming, outgoing, or recent commits.
+While the panel has the focus, the commit box takes the place of the table
+and shows the selected commit: the full ID, author, absolute date, refs,
+the full message wrapped, `+added −removed · n files`, and the changed
+files with their line counts. When the box is too small, the files are
+shortened first, then the message is cut off. The details are read once per
+commit with one Git process, which starts no pager, external diff, or
+textconv driver of the repository configuration, and are kept for the
+session. A merge is counted against its first parent.
+
+The focused panel scrolls instead of dropping commit lines, so every listed
+commit is reachable; the numbers of listed commits are those of
+[`[ui]`](configuration.md). When the lists are read again, the focus stays
+on its commit; if the commit is gone, it moves to the top of its section,
+and back to the table when no commit is left.
+
+| Key | Action |
+|---|---|
+| `j` / `k` | next / previous commit, across sections; `↓` / `↑`, `g` / `G`, `Home` / `End`, and `PgUp` / `PgDn` also work |
+| `[` / `]` | previous / next section; `Shift+Tab` / `Tab` also work |
+| `Enter` | show the commit in the commit viewer (`[commit_viewer]`, `git show` by default; the footer shows its name) in the terminal |
+| `y` | copy the full commit ID, the short ID, or the subject; the message is not offered, because line breaks are never copied |
+| `o` | open the web page of the commit on the host of the primary remote |
+| `Esc` / `c` | back to the table; `q` also works |
 
 ## Batch
 

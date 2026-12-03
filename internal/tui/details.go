@@ -6,8 +6,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/app"
@@ -31,11 +33,23 @@ func (m *Model) detailsBox(w, h int) []string {
 	if r == nil {
 		return m.box("Details", "", nil, w, h, false)
 	}
-	lines := m.detailLines(r, w-4).fit(h - 2)
+	d := m.detailLines(r, w-4)
+	var lines []string
+	if m.focus != nil {
+		// The focused panel scrolls instead of dropping commit lines.
+		all := d.all()
+		sel := -1
+		if d.selected != "" {
+			sel = slices.Index(all, d.selected)
+		}
+		lines = window(all, sel, h-2)
+	} else {
+		lines = d.fit(h - 2)
+	}
 	for i := range lines {
 		lines[i] = " " + lines[i]
 	}
-	return m.box(r.Name, "", lines, w, h, false)
+	return m.box(r.Name, "", lines, w, h, m.focus != nil)
 }
 
 // sourceLabel describes how the repository entered the inventory.
@@ -97,6 +111,32 @@ type details struct {
 	// width is the width of a section rule, drawn in the rule style.
 	width int
 	rule  lipgloss.Style
+	// listed holds the commit lines in order; selected is the rendered line
+	// of the focused commit, if it is listed.
+	listed   []panelCommit
+	selected string
+}
+
+// sectionRecent marks the recent commits in panelCommit, including the
+// latest one, which has the kind detailText.
+const sectionRecent = detailOlderCommit
+
+// panelCommit is a commit line of the detail panel and its section:
+// detailIncoming, detailOutgoing, or sectionRecent.
+type panelCommit struct {
+	section detailKind
+	commit  domain.CommitSummary
+}
+
+// all returns every line without dropping any commit; only the other
+// branches list is limited, as always.
+func (d *details) all() []string {
+	count := map[detailKind]int{}
+	for _, k := range d.kinds {
+		count[k]++
+	}
+	return d.render(keep{older: count[detailOlderCommit], outgoing: count[detailOutgoing], incoming: count[detailIncoming],
+		branches: min(count[detailBranch], maxBranchLines)}, count[detailBranch])
 }
 
 func (d *details) add(l string, k detailKind) {
@@ -280,7 +320,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 				d.add(status, detailText)
 			} else {
 				for _, c := range commits {
-					d.add(m.commitLine(now, c), detailIncoming)
+					m.addCommit(d, now, c, detailIncoming, detailIncoming)
 				}
 				d.omitted[detailIncoming] = max(rng.Behind-len(commits), 0)
 			}
@@ -295,7 +335,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 			} else {
 				listed = map[string]bool{}
 				for _, c := range commits {
-					d.add(m.commitLine(now, c), detailOutgoing)
+					m.addCommit(d, now, c, detailOutgoing, detailOutgoing)
 					listed[c.ID] = true
 				}
 				d.omitted[detailOutgoing] = max(rng.Ahead-len(commits), 0)
@@ -327,7 +367,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 				d.text(seg{"no commits yet", t.dim})
 			}
 			for _, c := range commits {
-				d.add(m.commitLine(now, c), kind)
+				m.addCommit(d, now, c, kind, sectionRecent)
 				kind = detailOlderCommit
 			}
 			if historyErr != nil {
@@ -374,6 +414,19 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		}
 	}
 	return d
+}
+
+// addCommit adds the line of a commit in section, highlighted if it has
+// the focus.
+func (m *Model) addCommit(d *details, now time.Time, c domain.CommitSummary, kind, section detailKind) {
+	l := m.commitLine(now, c)
+	if m.focus != nil && m.focus.commit == c.ID {
+		// The panel adds one leading space; the highlight reaches its edge.
+		l = m.theme.selected.Render(fitANSI(ansi.Strip(l), d.width+1))
+		d.selected = l
+	}
+	d.add(l, kind)
+	d.listed = append(d.listed, panelCommit{section: section, commit: c})
 }
 
 // worktreeSegs lists the nonzero worktree counts with their symbols.

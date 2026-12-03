@@ -67,7 +67,12 @@ func copyItems(r *domain.Repository) []copyItem {
 		}
 	}
 	items = append(items, remote, web)
+	return checkCopyItems(items)
+}
 
+// checkCopyItems marks the items whose values the clipboard refuses as
+// unavailable.
+func checkCopyItems(items []copyItem) []copyItem {
 	for i := range items {
 		if items[i].reason != "" {
 			continue
@@ -77,6 +82,15 @@ func copyItems(r *domain.Repository) []copyItem {
 		}
 	}
 	return items
+}
+
+// menuCopyItems returns the items of the copy menu: of the focused commit,
+// or else of the selected repository.
+func (m *Model) menuCopyItems(r *domain.Repository) []copyItem {
+	if m.focus != nil {
+		return m.commitCopyItems()
+	}
+	return copyItems(r)
 }
 
 // openCopy opens the copy menu on a repository row.
@@ -94,7 +108,7 @@ func (m *Model) keyCopy(key string) tea.Cmd {
 		m.mode = modeNormal
 		return nil
 	}
-	items := copyItems(r)
+	items := m.menuCopyItems(r)
 	if m.moveOverlay(key, len(items)) {
 		return nil
 	}
@@ -105,14 +119,14 @@ func (m *Model) keyCopy(key string) tea.Cmd {
 			m.setError(fmt.Sprintf("cannot copy %s: %s", it.label, it.reason))
 			return nil
 		}
-		m.mode = modeNormal
+		m.mode = m.focusReturn()
 		copyText := m.clipboard
 		return func() tea.Msg {
 			tool, err := copyText(context.Background(), it.value)
 			return copyDoneMsg{label: it.label, value: it.value, tool: tool, err: err}
 		}
 	case "esc", "q", "y":
-		m.mode = modeNormal
+		m.mode = m.focusReturn()
 	}
 	return nil
 }
@@ -131,9 +145,13 @@ func (m *Model) viewCopy(iw, rows int) (string, []string) {
 	if r == nil {
 		return title, nil
 	}
-	title += " ─ " + r.Name
+	if m.focus != nil {
+		title += " ─ " + m.focus.summary.ShortID
+	} else {
+		title += " ─ " + r.Name
+	}
 	var body []string
-	for i, it := range copyItems(r) {
+	for i, it := range m.menuCopyItems(r) {
 		text, style := fmt.Sprintf("  %-12s%s", it.title, it.value), m.theme.plain
 		if it.reason != "" {
 			text, style = fmt.Sprintf("  %-12s%s", it.title, it.reason), m.theme.dim

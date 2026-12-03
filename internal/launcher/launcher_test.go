@@ -43,6 +43,16 @@ func TestExpandArgs(t *testing.T) {
 	}
 }
 
+func TestCommitURL(t *testing.T) {
+	id := strings.Repeat("a", 40)
+	if got, ok := CommitURL("git@github.com:example/api.git", id); !ok || got != "https://github.com/example/api/commit/"+id {
+		t.Errorf("got %q %v", got, ok)
+	}
+	if _, ok := CommitURL("/srv/git/api.git", id); ok {
+		t.Error("a local remote has no commit page")
+	}
+}
+
 // helper writes an executable script that records its working directory and
 // environment, like the controlled helper described in
 // docs/adr/0008-compatibility-performance-and-testing.md.

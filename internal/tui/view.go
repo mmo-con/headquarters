@@ -36,16 +36,24 @@ func (m *Model) View() string {
 func (m *Model) mainArea(h int) []string {
 	active := m.mode == modeNormal || m.mode == modeFilter
 	t := m.measureTable()
+	// While the detail panel has the focus, the commit box takes the place
+	// of the table.
+	left := func(w, h int) []string {
+		if m.focus != nil {
+			return m.commitBox(w, h)
+		}
+		return m.reposBox(t, w, h, active)
+	}
 	if m.width >= wideLayout {
 		dw := min(m.width*40/100, maxDetailWidth)
 		if need := m.tableNeed(t); need < m.width-dw {
 			dw = m.width - need
 		}
 		rw := m.width - dw
-		return joinColumns(m.reposBox(t, rw, h, active), m.detailsBox(dw, h))
+		return joinColumns(left(rw, h), m.detailsBox(dw, h))
 	}
 	dh := stackedDetailsHeight(h)
-	return append(m.reposBox(t, m.width, h-dh, active), m.detailsBox(m.width, dh)...)
+	return append(left(m.width, h-dh), m.detailsBox(m.width, dh)...)
 }
 
 func stackedDetailsHeight(h int) int {
@@ -178,6 +186,9 @@ func (m *Model) footerLine() string {
 		left = " " + m.hints("t", "fetch in terminal", "Esc", "close")
 	case modeHelp:
 		left = " " + m.hints("j/k", "scroll", "any other key", "close")
+	case modeDetail:
+		left = " " + m.hints("j/k", "move", "[/]", "section", "Enter", m.app.CommitViewer.Name(), "y", "copy",
+			"o", "web page", "Esc", "back")
 	default:
 		left = " " + m.hints(m.normalHints()...)
 	}

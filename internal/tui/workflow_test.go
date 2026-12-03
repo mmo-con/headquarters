@@ -986,3 +986,39 @@ func TestCleanupPreviewListsAReportedUnmergedBranch(t *testing.T) {
 		t.Fatalf("row = %q", l)
 	}
 }
+
+// TestCommitBoxWithRealRepository focuses a recent commit and reads its
+// message, statistic, and files.
+func TestCommitBoxWithRealRepository(t *testing.T) {
+	tu.IsolateGit(t)
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.WriteFile(t, filepath.Join(repo, "README"), "init\nmore\n")
+	tu.WriteFile(t, filepath.Join(repo, "docs", "guide.md"), "one\ntwo\nthree\n")
+	tu.Git(t, repo, "add", "-A")
+	tu.Git(t, repo, "commit", "-q", "-m", "Write the guide", "-m", "The body explains why the guide exists and is long enough to be wrapped in the box.")
+	cfg := config.Default()
+	cfg.Repositories = []config.Repository{{Path: repo, Enabled: true}}
+	a := app.New("", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	m := New(a, testVersion)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
+	pump(t, m)
+	drainIncoming(t, m)
+
+	keys(m, "c")
+	deadline := time.Now().Add(30 * time.Second)
+	for m.commitPending != nil {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for the commit details")
+		}
+		m.Update(eventsMsg{events: m.app.Scheduler.Events.Next()})
+	}
+	v := ansi.Strip(m.View())
+	for _, want := range []string{"Write the guide", "The body explains why", "long enough to be", "box.", "Test",
+		"+4 −0 · 2 files", "docs/guide.md", "HEAD -> main"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the commit box lacks %q:\n%s", want, v)
+		}
+	}
+}

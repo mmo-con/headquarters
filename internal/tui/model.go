@@ -32,6 +32,7 @@ const (
 	modeLaunchers
 	modeCopy
 	modeConfirmQuit
+	modeDetail
 )
 
 type repoRow struct {
@@ -190,6 +191,13 @@ type Model struct {
 	outgoing        map[outgoingKey]incomingEntry
 	outgoingPending *outgoingRequest
 
+	// focus is the selected commit while the detail panel has the focus.
+	focus *detailFocus
+	// commits caches the details of commits for the session; only the
+	// focused commit is ever requested, one at a time.
+	commits       map[commitKey]commitEntry
+	commitPending *commitRequest
+
 	fatal error
 	now   func() time.Time
 
@@ -216,6 +224,7 @@ func New(a *app.Application, version string) *Model {
 		history:          map[domain.RepositoryID]historyEntry{},
 		incoming:         map[incomingKey]incomingEntry{},
 		outgoing:         map[outgoingKey]incomingEntry{},
+		commits:          map[commitKey]commitEntry{},
 		routes:           map[uint64]route{},
 		loadingInventory: true,
 		started:          time.Now(),
@@ -589,6 +598,15 @@ func (m *Model) refresh(ids []domain.RepositoryID) uint64 {
 	for k, e := range m.outgoing {
 		if seen[k.repo] && e.err != nil {
 			delete(m.outgoing, k)
+		}
+	}
+	stores := map[domain.StoreID]bool{}
+	for _, r := range repos {
+		stores[r.StoreID] = true
+	}
+	for k, e := range m.commits {
+		if stores[k.store] && e.err != nil {
+			delete(m.commits, k)
 		}
 	}
 	return m.inspections.Start(repos)
