@@ -24,7 +24,9 @@ not listed.
   date, refs, `+added −removed · n files`, and the changed files of the
   selected commit. `Enter` shows the commit in the new `[commit_viewer]`,
   `git show` by default, `y` copies its ID or subject, and `o` opens its
-  web page ([#103](https://github.com/mmo-con/headquarters/issues/103)).
+  web page. In a partial clone, the box fetches no missing objects and
+  shows the message without the changes
+  ([#103](https://github.com/mmo-con/headquarters/issues/103)).
 - The filter token `is:noremote` and the `--fail-on` state `noremote`
   select repositories without any remote
   ([#100](https://github.com/mmo-con/headquarters/issues/100)).

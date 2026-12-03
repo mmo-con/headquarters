@@ -343,6 +343,9 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) []string {
 	stat := line(seg{fmt.Sprintf("+%d", d.Added), t.ahead}, seg{" ", t.plain}, seg{fmt.Sprintf("−%d", d.Deleted), t.err},
 		seg{fmt.Sprintf(" · %d %s", len(d.Files), noun), t.dim})
 	files := m.fileLines(d.Files)
+	if d.Unread != "" {
+		stat, files = line(seg{d.Unread, t.dim}), nil
+	}
 
 	fixed := len(head) + 2 // the blank line after the message and the statistic
 	if fixed+len(msg)+len(files) > rows {
