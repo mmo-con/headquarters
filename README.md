@@ -56,7 +56,7 @@ shortcuts.
   the detail panel lists the most recent commits (three by default), the
   incoming upstream commits as of the last fetch, and the outgoing commits
   that the upstream lacks. `c` focuses these commits: the full message,
-  author, date, `+added −removed`, and changed files of the selected commit
+  author, commit time, `+added −removed`, and changed files of the selected commit
   appear in place of the table, and `Enter` opens it in `git show` or a
   configured commit viewer. Repositories not fetched
   within seven days are flagged. Stash entries are only reported; applying

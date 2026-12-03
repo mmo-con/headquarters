@@ -21,7 +21,7 @@ not listed.
 - `c` moves the focus onto the incoming, outgoing, and recent commits of
   the detail panel. The focused panel scrolls instead of dropping commits,
   and a commit box in place of the table shows the full message, author,
-  date, refs, `+added −removed · n files`, and the changed files of the
+  commit time, refs, `+added −removed · n files`, and the changed files of the
   selected commit. `Enter` shows the commit in the new `[commit_viewer]`,
   `git show` by default, `y` copies its ID or subject, and `o` opens its
   web page. In a partial clone, the box fetches no missing objects and
