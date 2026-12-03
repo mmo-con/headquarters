@@ -234,9 +234,33 @@ command = ["tig", "show", "{commit}"]
 ```
 
 Without this block, headquarters runs `git show --stat --patch` with the
-pager of `GIT_PAGER`, else `$PAGER`, else `less`. A pager, external diff,
+pager of `GIT_PAGER`, else `$PAGER`, else `less`, and shows a merge against
+its first parent, as the commit box counts it. A pager, external diff,
 textconv driver, or diff tool of the repository configuration is never
 used, by the default viewer or for the commit box.
+
+A configured viewer that runs `git show` itself has to keep this
+protection: `--no-ext-diff`, `--no-textconv`, and `--no-show-signature`
+prevent the repository configuration from starting programs, and a pager
+must be set with `pager.show`, because a `pager.show` of the repository
+takes precedence over `core.pager`. For example, with
+[delta](https://github.com/dandavison/delta) as the pager:
+
+```toml
+[commit_viewer]
+command = ["git", "-c", "pager.show=delta", "show", "--no-ext-diff", "--no-textconv",
+           "--no-show-signature", "--diff-merges=first-parent", "{commit}"]
+```
+
+`GIT_PAGER` of the environment takes precedence over `pager.show`. To pass
+options to delta, such as `--side-by-side`, or to use delta regardless of
+`GIT_PAGER`, pipe the output through a shell; the commit ID is passed as
+`$1`, not inserted into the script:
+
+```toml
+[commit_viewer]
+command = ["sh", "-c", "git show --no-ext-diff --no-textconv --no-show-signature --diff-merges=first-parent \"$1\" | delta --paging=always --side-by-side", "sh", "{commit}"]
+```
 
 ## `[ui]`
 
