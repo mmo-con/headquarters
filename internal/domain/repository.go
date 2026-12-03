@@ -191,6 +191,30 @@ type CommitSummary struct {
 	Subject string
 }
 
+// CommitDetails is the full description of one commit: its message, its
+// refs, and the files it changes against its first parent.
+type CommitDetails struct {
+	ID     string
+	Author string
+	Time   time.Time
+	// Refs lists the refs at the commit as Git decorates them, for example
+	// "HEAD -> main, tag: v1.0".
+	Refs    string
+	Message string
+	Parents int
+	// Added and Deleted count the lines of all text files.
+	Added, Deleted int
+	Files          []FileChange
+}
+
+// FileChange is a file that a commit changes, with its added and deleted
+// lines; a binary file has no line counts.
+type FileChange struct {
+	Path           string
+	Added, Deleted int
+	Binary         bool
+}
+
 type InspectionInfo struct {
 	Generation uint64
 	FinishedAt time.Time
