@@ -319,7 +319,7 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) []string {
 	d := e.details
 	head = append(head,
 		line(m.label("author"), seg{d.Author, t.bold}),
-		line(m.label("date"), seg{d.Time.Local().Format("Mon 2006-01-02 15:04 -0700"), t.plain}, seg{"   " + commitAge(now, d.Time), t.dim}))
+		line(m.label("committed"), seg{d.Time.Local().Format("Mon 2006-01-02 15:04 -0700"), t.plain}, seg{"   " + commitAge(now, d.Time), t.dim}))
 	if d.Refs != "" {
 		head = append(head, line(m.label("refs"), seg{d.Refs, t.branch}))
 	}

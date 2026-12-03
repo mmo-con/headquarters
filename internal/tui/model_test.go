@@ -2785,6 +2785,9 @@ func TestCommitBoxShowsLoadingAndErrors(t *testing.T) {
 	if strings.Contains(v, "0 files") {
 		t.Errorf("unread changes must not be counted as no files:\n%s", v)
 	}
+	if !strings.Contains(v, "committed") {
+		t.Errorf("the time of the box is the commit time and must be labeled so:\n%s", v)
+	}
 }
 
 // TestQuitDialogReturnsToTheTableWhenTheFocusIsGone checks that closing the
