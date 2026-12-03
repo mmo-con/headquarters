@@ -98,10 +98,12 @@ failed read is read again after the repository is refreshed.
 argument replaced by the full commit ID. Without it, headquarters runs:
 
 ```text
-git -c pager.show=<pager> show --stat --patch --no-ext-diff --no-textconv --no-show-signature <commit> --
+git -c pager.show=<pager> show --stat --patch --diff-merges=first-parent --no-ext-diff --no-textconv --no-show-signature <commit> --
 ```
 
-`<pager>` is `$PAGER` or `less`. `pager.show` is set, because a
+`<pager>` is `$PAGER` or `less`. A merge is shown against its first
+parent, as the box counts it; the combined diff that `git show` shows by
+default is empty for a clean merge. `pager.show` is set, because a
 `pager.show` of the repository configuration takes precedence over
 `core.pager`; `GIT_PAGER` of the user's environment still takes precedence
 over both. The viewer is never taken from `diff.tool` or other repository
