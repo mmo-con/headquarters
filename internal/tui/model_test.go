@@ -2787,6 +2787,33 @@ func TestCommitBoxShowsLoadingAndErrors(t *testing.T) {
 	}
 }
 
+// TestQuitDialogReturnsToTheTableWhenTheFocusIsGone checks that closing the
+// quit dialog does not return to the focused panel or one of its overlays
+// after the focus was left while the dialog was open.
+func TestQuitDialogReturnsToTheTableWhenTheFocusIsGone(t *testing.T) {
+	for _, overlay := range []string{"", "y"} {
+		m, r := focusModel(t)
+		offline(m)
+		if n, ok := m.ops.Fetch(m.repos, []domain.Repository{*r}); !ok {
+			t.Fatal(n.Text)
+		}
+		keys(m, "c")
+		if overlay != "" {
+			keys(m, overlay)
+		}
+		m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+		if m.mode != modeConfirmQuit {
+			t.Fatalf("a running fetch must ask before quitting: mode %v", m.mode)
+		}
+		r.Availability = domain.NotARepository
+		m.Update(tickMsg{})
+		keys(m, "esc")
+		if m.mode != modeNormal || m.focus != nil {
+			t.Errorf("overlay %q: closing the dialog must return to the table: mode %v", overlay, m.mode)
+		}
+	}
+}
+
 func TestCommitBoxFitsItsRows(t *testing.T) {
 	numbered := func(prefix string, n int) []string {
 		out := make([]string, n)
