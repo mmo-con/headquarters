@@ -137,7 +137,8 @@ func (a *Application) InteractiveFetchCommand(r domain.Repository) *exec.Cmd {
 
 // CommitViewerCommand returns the viewer of commit in r for the terminal
 // handover: the configured [commit_viewer], or git show with the pager of
-// $PAGER or less, never one of the repository configuration.
+// $PAGER or less, never one of the repository configuration; GIT_PAGER of
+// the environment still takes precedence.
 func (a *Application) CommitViewerCommand(r domain.Repository, commit string) (*exec.Cmd, error) {
 	if v := a.CommitViewer; v.Configured() {
 		if v.Err != nil {
