@@ -99,6 +99,7 @@ func build(f *file, baseDir string, getenv func(string) string) (*Config, error)
 	b.git(f.Git)
 	b.branches(f.Branches)
 	b.gitClient(f.GitClient, f.Lazygit)
+	b.commitViewer(f.CommitViewer)
 	for i, r := range f.Repositories {
 		b.repository(i, r)
 	}
@@ -208,6 +209,28 @@ func (b *builder) gitClient(c, deprecated *fileGitClient) {
 	if c.Enabled != nil {
 		cfg.Enabled = *c.Enabled
 	}
+}
+
+// commitViewer reads [commit_viewer]; without it, CommitViewer stays nil and
+// headquarters runs git show.
+func (b *builder) commitViewer(v *fileCommitViewer) {
+	if v == nil {
+		return
+	}
+	if len(v.Command) == 0 || v.Command[0] == "" {
+		b.errorf("[commit_viewer].command must be a non-empty argument array")
+		return
+	}
+	exe, err := expandCommand(v.Command[0], b.baseDir, b.getenv)
+	if err != nil {
+		b.errorf("[commit_viewer].command: %v", err)
+	}
+	for _, a := range v.Command[1:] {
+		if strings.Contains(a, "{commit}") && a != "{commit}" {
+			b.errorf("[commit_viewer]: {commit} must be a complete argument, not part of %q", a)
+		}
+	}
+	b.cfg.CommitViewer = append([]string{exe}, v.Command[1:]...)
 }
 
 func (b *builder) repository(i int, r fileRepository) {
