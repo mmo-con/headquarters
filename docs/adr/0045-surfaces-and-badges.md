@@ -47,6 +47,10 @@ of the detail panel. Existing theme keys keep working with a new meaning:
 titles and the rules drawn without color, and `header_background` and
 `header_foreground` the application name.
 
+The default colors are the palette of the design review, the theme family
+`headquarters` with a dark and a light variant; `preset = "default"` selects
+it. The previous ANSI defaults remain available as the preset `ansi`.
+
 ### Badges
 
 A badge is a symbol and a word with one cell of padding on each side, such

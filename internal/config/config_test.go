@@ -285,8 +285,8 @@ func TestSurfaceColors(t *testing.T) {
 	if th := cfg.UI.Theme; th.Surface != "#101010" || th.Band != "236" {
 		t.Fatalf("surface and band must be overridable: %+v", th)
 	}
-	if th := DefaultTheme(); th.Surface != "default" || th.Band == "" || th.Band == "default" {
-		t.Errorf("the default theme keeps the terminal background and needs a band: %+v", th)
+	if th := ThemePresets["ansi"]; th.Surface != "default" || th.Band == "" || th.Band == "default" {
+		t.Errorf("the ansi theme keeps the terminal background and needs a band: %+v", th)
 	}
 	for name, p := range ThemePresets {
 		if p.Surface == "" || p.Band == "" {
@@ -387,7 +387,7 @@ func TestThemeFamilyOverridesApplyToBothVariants(t *testing.T) {
 }
 
 func TestFixedThemeIgnoresBackground(t *testing.T) {
-	for _, data := range []string{"version = 1\n", "version = 1\n[ui.theme]\npreset = \"dracula\"\n"} {
+	for _, data := range []string{"version = 1\n[ui.theme]\npreset = \"ansi\"\n", "version = 1\n[ui.theme]\npreset = \"dracula\"\n"} {
 		cfg, err := Parse([]byte(data), "/x", env(nil))
 		if err != nil {
 			t.Fatal(err)
@@ -446,5 +446,26 @@ func TestWorkspace(t *testing.T) {
 	}
 	if cfg.Repositories[0].Workspace != "/h/ws" || cfg.Discovery[0].Workspace != ".." {
 		t.Fatalf("workspace: %q %q", cfg.Repositories[0].Workspace, cfg.Discovery[0].Workspace)
+	}
+}
+
+// TestDefaultThemeFollowsBackground checks that the default theme is the
+// headquarters family, with or without preset = "default", and that the
+// previous ANSI colors remain available as the preset ansi.
+func TestDefaultThemeFollowsBackground(t *testing.T) {
+	for _, data := range []string{"version = 1\n", "version = 1\n[ui.theme]\npreset = \"default\"\n", "version = 1\n[ui.theme]\npreset = \"headquarters\"\n"} {
+		cfg, err := Parse([]byte(data), "/x", env(nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.UI.ThemeFor(true) != ThemePresets["headquarters-dark"] || cfg.UI.ThemeFor(false) != ThemePresets["headquarters-light"] {
+			t.Errorf("%q: the default theme must be the headquarters family", data)
+		}
+	}
+	if DefaultTheme() != ThemePresets["headquarters-dark"] {
+		t.Error("DefaultTheme must be the dark headquarters theme")
+	}
+	if th := ThemePresets["ansi"]; th.ActiveBorder != "green" || th.SelectedBackground != "237" {
+		t.Errorf("the ansi preset keeps the previous colors: %+v", th)
 	}
 }

@@ -289,7 +289,9 @@ single colors of the preset.
 
 | Preset | Description |
 |---|---|
-| `default` | the defaults listed below |
+| `default`, `headquarters` | `headquarters-dark` or `headquarters-light`, by the terminal background; the defaults listed below |
+| `headquarters-dark` / `headquarters-light` | the colors of headquarters, dark / light background |
+| `ansi` | the ANSI colors that were the default before 2.0 |
 | `high-contrast` | bright ANSI colors and the terminal's default foreground for secondary text |
 | `low-color` | only the eight basic ANSI colors, for limited terminals |
 | `monochrome` | no hues; the selected row is inverted |
@@ -305,10 +307,12 @@ single colors of the preset.
 | `tokyonight-night` / `tokyonight-moon` | Tokyo Night, dark background |
 | `tokyonight-day` | Tokyo Night, light background |
 
-The ANSI-based presets follow the terminal's palette and suit light and dark
-backgrounds. The other presets use fixed `#rrggbb` colors and require a
-terminal with true color support. `catppuccin`, `gruvbox`, `one`, and
-`tokyonight` choose the dark or light variant themselves: headquarters asks the terminal
+The ANSI-based presets (`ansi`, `high-contrast`, `low-color`, and
+`monochrome`) follow the terminal's palette and suit light and dark
+backgrounds. The other presets use fixed `#rrggbb` colors and look best in
+a terminal with true color support; others get the nearest of 256 colors.
+`default`, `catppuccin`, `gruvbox`, `one`, and `tokyonight` choose the dark
+or light variant themselves: headquarters asks the terminal
 for its background color once at startup and keeps the answer for reloads
 with `R`. A terminal that does not answer, such as tmux without
 passthrough, counts as dark; choose the variant explicitly there. Color
@@ -331,28 +335,28 @@ their state color if the state color and `band` are both `#rrggbb` colors;
 otherwise their background is `band`. The ANSI-based presets set `band` to
 `default`, so they suit light and dark backgrounds.
 
-| Key | Default | Used for |
+| Key | Default (dark / light) | Used for |
 |---|---|---|
-| `active_border` | `green` | title of the focused panel, border of dialogs |
-| `inactive_border` | `gray` | titles of other panels, and section rules where no band is drawn |
-| `title` | `green` | family names and detail section titles |
-| `selected_background` | `237` | selected row, background of key hints in the footer |
-| `selected_foreground` | `bright-white` | names, secondary text, and text in the terminal's default color in the selected row; other semantic colors are kept |
-| `selected_accent` | `cyan` | cursor of the selected row |
-| `header_background` | `24` | background of the application name |
-| `header_foreground` | `bright-white` | application name |
-| `key` | `cyan` | key hints, marks, running operations |
-| `branch` | `cyan` | branch names |
-| `clean` | `gray` | clean and up-to-date states |
-| `dirty` | `yellow` | modified and deleted entries |
-| `ahead` | `green` | commits ahead, staged entries |
-| `behind` | `magenta` | commits behind |
-| `success` | `green` | finished operations, progress bars, confirmations |
-| `error` | `red` | conflicts, divergence, failures |
-| `warning` | `yellow` | warnings, stale fetches, remote mismatch |
-| `dim` | `gray` | secondary text and table titles |
-| `surface` | `default` | background of the panels; `default` keeps the terminal background |
-| `band` | `235` | background of the header and footer lines, family rows, and detail section titles; with `default`, family rows and section titles are drawn as rules |
+| `active_border` | `#7aa7ff` / `#2f5fd0` | title of the focused panel, border of dialogs |
+| `inactive_border` | `#d6dae4` / `#1d2130` | titles of other panels, and section rules where no band is drawn |
+| `title` | `#c0a6ff` / `#6b3fc4` | family names |
+| `selected_background` | `#262c3f` / `#dde3f3` | selected row, background of key hints in the footer and of inactive panel titles |
+| `selected_foreground` | `#f2f4f8` / `#1d2130` | names, secondary text, and text in the terminal's default color in the selected row, key hints in the footer; other semantic colors are kept |
+| `selected_accent` | `#7aa7ff` / `#2f5fd0` | cursor of the selected row |
+| `header_background` | `#7aa7ff` / `#2f5fd0` | background of the application name |
+| `header_foreground` | `#101219` / `#ffffff` | application name |
+| `key` | `#7aa7ff` / `#2f5fd0` | key hints, marks, running operations |
+| `branch` | `#8fb8ff` / `#2f5fd0` | branch names |
+| `clean` | `#79d28f` / `#1f6b35` | clean and up-to-date states |
+| `dirty` | `#e6b65c` / `#8a5d00` | modified and deleted entries |
+| `ahead` | `#b79cff` / `#6b3fc4` | commits ahead, staged entries |
+| `behind` | `#63c7d6` / `#0d6470` | commits behind |
+| `success` | `#79d28f` / `#1f6b35` | finished operations, progress bars, confirmations |
+| `error` | `#ff7a85` / `#c8243b` | conflicts, divergence, failures |
+| `warning` | `#d9c27a` / `#7a5f00` | warnings, stale fetches, remote mismatch |
+| `dim` | `#737b90` / `#5b6275` | secondary text and table titles |
+| `surface` | `#151823` / `#f7f7f4` | background of the panels; `default` keeps the terminal background |
+| `band` | `#1d2130` / `#e9eaf0` | background of the header and footer lines, family rows, and detail section titles; with `default`, family rows and section titles are drawn as rules |
 
 ## `[[launchers]]`
 

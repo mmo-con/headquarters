@@ -18,6 +18,11 @@ not listed.
 
 ### Added
 
+- The theme family `headquarters`, with `headquarters-dark` and
+  `headquarters-light`, is the new default and follows the terminal
+  background; `preset = "default"` selects it. The previous default colors
+  remain available as the preset `ansi`
+  ([#108](https://github.com/mmo-con/headquarters/issues/108)).
 - `[ui.theme]` keys `surface` and `band` set the background of the panels
   and of the header, footer, family rows, and detail section titles
   ([#108](https://github.com/mmo-con/headquarters/issues/108)).

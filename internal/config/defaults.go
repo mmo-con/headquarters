@@ -52,12 +52,41 @@ func Default() *Config {
 		GitClient: GitClient{Command: DefaultGitClientCommand, Enabled: true},
 		UI: UI{Icons: "unicode", View: "list", Sort: "name", DetailCommits: DefaultDetailCommits,
 			IncomingCommits: DefaultIncomingCommits,
-			OutgoingCommits: DefaultOutgoingCommits, Theme: DefaultTheme()},
+			OutgoingCommits: DefaultOutgoingCommits, Theme: DefaultTheme(), LightTheme: new(LightTheme())},
 	}
 }
 
-// DefaultTheme returns the built-in colors.
+// DefaultTheme returns the colors of the headquarters theme for dark
+// terminal backgrounds, the default.
 func DefaultTheme() Theme {
+	return Theme{
+		ActiveBorder: "#7aa7ff", InactiveBorder: "#d6dae4", Title: "#c0a6ff",
+		SelectedBackground: "#262c3f", SelectedForeground: "#f2f4f8", SelectedAccent: "#7aa7ff",
+		HeaderBackground: "#7aa7ff", HeaderForeground: "#101219",
+		Key: "#7aa7ff", Branch: "#8fb8ff", Clean: "#79d28f", Dirty: "#e6b65c",
+		Ahead: "#b79cff", Behind: "#63c7d6", Success: "#79d28f",
+		Error: "#ff7a85", Warning: "#d9c27a", Dim: "#737b90",
+		Surface: "#151823", Band: "#1d2130",
+	}
+}
+
+// LightTheme returns the colors of the headquarters theme for light
+// terminal backgrounds.
+func LightTheme() Theme {
+	return Theme{
+		ActiveBorder: "#2f5fd0", InactiveBorder: "#1d2130", Title: "#6b3fc4",
+		SelectedBackground: "#dde3f3", SelectedForeground: "#1d2130", SelectedAccent: "#2f5fd0",
+		HeaderBackground: "#2f5fd0", HeaderForeground: "#ffffff",
+		Key: "#2f5fd0", Branch: "#2f5fd0", Clean: "#1f6b35", Dirty: "#8a5d00",
+		Ahead: "#6b3fc4", Behind: "#0d6470", Success: "#1f6b35",
+		Error: "#c8243b", Warning: "#7a5f00", Dim: "#5b6275",
+		Surface: "#f7f7f4", Band: "#e9eaf0",
+	}
+}
+
+// AnsiTheme returns the colors of the ansi preset, which follow the
+// terminal's palette; they were the defaults before 2.0.
+func AnsiTheme() Theme {
 	return Theme{
 		ActiveBorder:       "green",
 		InactiveBorder:     "gray",
