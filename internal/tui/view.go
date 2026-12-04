@@ -82,26 +82,30 @@ func (m *Model) pageSize() int { return max(m.tableRows()-1, 1) }
 // quickFilter is a header counter that doubles as a filter shortcut.
 type quickFilter struct {
 	key, token, label string
+	symbol            func(icons) string
 	style             lipgloss.Style
 }
 
 func (m *Model) quickFilters() []quickFilter {
 	t := m.theme
 	return []quickFilter{
-		{"1", "is:dirty", "dirty", t.dirty},
-		{"2", "is:behind", "behind", t.behind},
-		{"3", "is:ahead", "ahead", t.ahead},
-		{"4", "is:diverged", "diverged", t.err},
-		{"5", "is:error", "errors", t.err},
-		{"6", "is:branches", "branches", t.warn},
-		{"7", "is:stashed", "stashed", t.warn},
-		{"8", "is:stale", "stale", t.warn},
+		{"1", "is:dirty", "dirty", func(ic icons) string { return ic.modified }, t.dirty},
+		{"2", "is:behind", "behind", func(ic icons) string { return ic.behind }, t.behind},
+		{"3", "is:ahead", "ahead", func(ic icons) string { return ic.ahead }, t.ahead},
+		{"4", "is:diverged", "diverged", func(ic icons) string { return ic.conflict }, t.err},
+		{"5", "is:error", "errors", func(ic icons) string { return ic.failed }, t.err},
+		{"6", "is:branches", "branches", func(ic icons) string { return ic.branches }, t.warn},
+		{"7", "is:stashed", "stashed", func(ic icons) string { return ic.stash }, t.warn},
+		{"8", "is:stale", "stale", func(ic icons) string { return ic.attention }, t.warn},
 	}
 }
 
+// headerLine is a band with the application name, the quick filter
+// counters, and the active text filter at the right edge, which names the
+// filter without color.
 func (m *Model) headerLine() string {
 	t := m.theme
-	left := t.title.Render(" headquarters ")
+	left := " " + t.appName.Render(" headquarters ")
 	scope := app.Filter{Family: m.filter.Family}
 	for _, q := range m.quickFilters() {
 		n := 0
@@ -111,19 +115,49 @@ func (m *Model) headerLine() string {
 				n++
 			}
 		}
-		label := fmt.Sprintf("%s %s %d", q.key, q.label, n)
-		open, end := " ", " "
-		active := strings.TrimSpace(m.filter.Text) == q.token
-		if active {
-			open, end = "[", "]"
-		}
-		left += " " + chipStyle(t, q.style, n, active).Render(open+label+end)
+		c := m.counter(q, n, strings.TrimSpace(m.filter.Text) == q.token)
+		left += " " + c.style.Render(c.text)
 	}
-
 	var right string
+	if text := strings.TrimSpace(m.filter.Text); text != "" {
+		right = t.dim.Render("filter ") + domain.Printable(text) + " "
+	}
+	// The counters give way to the filter, which is shown in full.
+	right = ansi.Truncate(right, m.width, "…")
+	return t.paintOn(fitANSI(left, m.width-ansi.StringWidth(right))+right, t.band)
+}
+
+// counter is a header counter: a soft badge with symbol, label, and count
+// if it has matches, dim text otherwise, and a solid badge for the active
+// quick filter.
+func (m *Model) counter(q quickFilter, n int, active bool) seg {
+	text := fmt.Sprintf("%s %s %d", q.symbol(m.icons), q.label, n)
+	switch {
+	case active:
+		return m.theme.badge(text, tierSolid, q.style)
+	case n > 0:
+		return m.theme.badge(text, tierSoft, q.style)
+	}
+	return seg{fmt.Sprintf(" %s %d ", q.label, n), m.theme.dim}
+}
+
+// hints renders key hints as keycaps followed by their description,
+// separated by spacing.
+func (m *Model) hints(pairs ...string) string {
+	var parts []string
+	for i := 0; i+1 < len(pairs); i += 2 {
+		parts = append(parts, m.theme.keycap.Render(" "+pairs[i]+" ")+m.theme.dim.Render(pairs[i+1]))
+	}
+	return strings.Join(parts, "  ")
+}
+
+// activity describes what runs in the background: loading the inventory,
+// a batch with its progress, or inspections.
+func (m *Model) activity() string {
+	t := m.theme
 	switch {
 	case m.loadingInventory:
-		right = t.key.Render(m.spinnerFrame()) + " loading inventory"
+		return t.key.Render(m.spinnerFrame()) + " loading inventory"
 	case m.ops.Batch() != nil && !m.ops.Batch().Done():
 		b, done := m.ops.Batch(), 0
 		for _, r := range b.Rows {
@@ -131,36 +165,12 @@ func (m *Model) headerLine() string {
 				done++
 			}
 		}
-		right = t.key.Render(m.spinnerFrame()) + " " + string(b.Op) + " " +
+		return t.key.Render(m.spinnerFrame()) + " " + string(b.Op) + " " +
 			m.progressBar(done, len(b.Rows), 12) + fmt.Sprintf(" %d/%d", done, len(b.Rows))
 	case m.pendingInspect() > 0:
-		right = t.key.Render(m.spinnerFrame()) + fmt.Sprintf(" inspecting %d", m.pendingInspect())
+		return t.key.Render(m.spinnerFrame()) + fmt.Sprintf(" inspecting %d", m.pendingInspect())
 	}
-	right += " "
-	gap := m.width - ansi.StringWidth(left) - ansi.StringWidth(right)
-	if gap < 1 {
-		return fitANSI(left, m.width)
-	}
-	return left + strings.Repeat(" ", gap) + right
-}
-
-// chipStyle styles a header counter: colored text if it has matches, dim
-// otherwise. Only the active quick filter has a background; the caller also
-// brackets it, so it is recognizable without color.
-func chipStyle(t theme, style lipgloss.Style, n int, active bool) lipgloss.Style {
-	chip := style
-	if n == 0 {
-		chip = t.dim
-	}
-	return chip.Reverse(active)
-}
-
-func (m *Model) hints(pairs ...string) string {
-	var parts []string
-	for i := 0; i+1 < len(pairs); i += 2 {
-		parts = append(parts, m.theme.key.Render(pairs[i])+" "+m.theme.dim.Render(pairs[i+1]))
-	}
-	return strings.Join(parts, m.theme.dim.Render(" │ "))
+	return ""
 }
 
 func (m *Model) footerLine() string {
@@ -168,7 +178,7 @@ func (m *Model) footerLine() string {
 	switch m.mode {
 	case modeFilter:
 		// The prompt needs the whole line; a toast shows again afterward.
-		return fitANSI(m.filterPrompt(), m.width)
+		return m.theme.paintOn(fitANSI(m.filterPrompt(), m.width), m.theme.band)
 	case modeFamily:
 		left = " " + m.hints("↑/↓", "move", "Enter", "choose", "Esc", "cancel", "Ctrl+U", "erase search")
 	case modeOperations:
@@ -197,21 +207,27 @@ func (m *Model) footerLine() string {
 	default:
 		left = " " + m.hints(m.normalHints()...)
 	}
-	if m.message == "" {
-		return fitANSI(left, m.width)
+	right := ""
+	if a := m.activity(); a != "" {
+		right = a + " "
 	}
-	style, icon := m.theme.success, m.icons.clean
-	if m.messageErr {
-		style, icon = m.theme.err, m.icons.failed
+	if m.message != "" {
+		style, icon := m.theme.success, m.icons.clean
+		if m.messageErr {
+			style, icon = m.theme.err, m.icons.failed
+		}
+		msg := " " + icon + " " + m.message + " "
+		maxMsg := max(m.width/2, 20)
+		if ansi.StringWidth(msg) > maxMsg {
+			msg = ansi.Truncate(msg, maxMsg, "…")
+		}
+		right += style.Reverse(true).Render(msg)
 	}
-	msg := " " + icon + " " + m.message + " "
-	maxMsg := max(m.width/2, 20)
-	if ansi.StringWidth(msg) > maxMsg {
-		msg = ansi.Truncate(msg, maxMsg, "…")
+	lw := max(m.width-ansi.StringWidth(right), 0)
+	if lw == 0 {
+		return m.theme.paintOn(fitANSI(right, m.width), m.theme.band)
 	}
-	right := style.Reverse(true).Render(msg)
-	lw := m.width - ansi.StringWidth(right)
-	return fitANSI(left, lw) + right
+	return m.theme.paintOn(fitANSI(left, lw)+right, m.theme.band)
 }
 
 // normalHints lists the most important actions for the current row and
