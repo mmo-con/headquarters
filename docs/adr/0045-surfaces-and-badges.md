@@ -21,7 +21,9 @@ the only carrier of information, `NO_COLOR` is honored, and every symbol
 has a fallback.
 
 This record amends the passages of ADR 0036 on panels, emphasis, the
-header, family rows, and the sections of the detail panel.
+header, family rows, and the sections of the detail panel, and the passage
+of [ADR 0043](0043-inspecting-the-listed-commits.md) on the content of the
+commit box.
 
 ## Decision
 
@@ -123,6 +125,17 @@ operation in progress as a solid badge, the worktree, stash entries, the
 fetch age, and a remote mismatch, in this order. A clean worktree is a
 quiet badge; counts stay colored text. Short commit IDs are in the warning
 color.
+
+### Commit box
+
+The commit box names the short ID in its title, followed by the list of the
+commit and its position there, such as `incoming · 2 of 5`; the full ID is
+offered by `y` and no longer has a line of its own. The commit time shows
+its age first and the absolute time dimmed. Refs are quiet badges, tags in
+the warning color, and a merge is a soft badge. The message and the changes
+have section titles like the detail panel. The statistic and every changed
+file have a bar of their added and deleted lines, scaled to the largest
+change, and the directory of a file is dimmed.
 
 ## Consequences
 

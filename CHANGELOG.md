@@ -65,7 +65,9 @@ not listed.
   a badge, the fetch age follows the worktree, and a clean worktree
   and an operation in progress are badges. Dialogs, the operations view,
   and the help view use the same section titles, messages in the footer are
-  badges, and known zeros in the count columns are fainter. Without colors, badges are
+  badges, and known zeros in the count columns are fainter. The commit box
+  names its list and position, shows refs as badges and the changes as
+  bars. Without colors, badges are
   bracketed and section titles stay rules. Dialogs keep their border. The
   theme keys keep working: `active_border` and `inactive_border` color the
   panel titles, and `header_background` and `header_foreground` the
