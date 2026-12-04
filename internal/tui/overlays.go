@@ -112,7 +112,7 @@ func (c helpColumn) render(m *Model, w int) []string {
 	var out []string
 	for _, g := range c.groups {
 		for _, l := range strings.Split(ansi.Wrap(g.Title, max(w, 1), ""), "\n") {
-			out = append(out, m.theme.panelTitle.Render(l))
+			out = append(out, m.theme.section(l, m.theme.heading, w))
 		}
 		for _, b := range g.Bindings {
 			lines := strings.Split(ansi.Wrap(b.Action, max(w-c.indent(), 8), ""), "\n")
@@ -230,7 +230,7 @@ func (m *Model) viewError(iw, rows int) (string, []string) {
 		}
 	}
 	if len(m.warnings) > 0 {
-		body = append(body, "", t.panelTitle.Render("Warnings"))
+		body = append(body, "", t.section("Warnings", t.warn, iw))
 		for _, w := range m.warnings {
 			body = append(body, renderLines(t.warn, "  ", w)...)
 		}
@@ -357,7 +357,7 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 			icon = "–"
 		}
 		title := len(list) + 1
-		list = append(list, "", t.header.Render(fmt.Sprintf("%s %d", strings.ToUpper(g.title), counts[g.status])))
+		list = append(list, "", t.section(fmt.Sprintf("%s %s %d", icon, capitalize(g.title), counts[g.status]), style, iw))
 		group = append(group, title, title)
 		for i, row := range b.Rows {
 			if row.Result.Status != g.status {
@@ -412,7 +412,7 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 	if m.opSelected < total {
 		res := b.Rows[m.opSelected].Result
 		if s := strings.TrimSpace(res.Stderr); s != "" && res.Status == domain.StatusFailed {
-			detail = append(detail, "", t.panelTitle.Render("stderr"))
+			detail = append(detail, "", t.section("stderr", t.heading, iw))
 			detail = append(detail, renderLines(t.dim, "  ", s)...)
 			if len(detail) > 8 {
 				detail = append(detail[:8], t.dim.Render("  …"))
@@ -430,7 +430,7 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 		if b.Op == domain.OperationUpdate {
 			title = "Commits of this update"
 		}
-		incoming = []string{"", t.panelTitle.Render(title)}
+		incoming = []string{"", t.section(title, t.heading, iw)}
 	}
 	avail := rows - len(head) - len(reason) - len(detail)
 	if len(incoming) > 0 {
@@ -660,7 +660,7 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 	if p.hidden > 0 {
 		head = append(head, t.warn.Render(m.hiddenMarksNotice(p.hidden)))
 	}
-	head = append(head, "", t.panelTitle.Render("State before the fetch"))
+	head = append(head, "", t.section("State before the fetch", t.heading, iw))
 	// While any row has incoming commits or a reason, the list leaves room
 	// for them, so its height does not change while the selection moves.
 	reserve := 0
@@ -683,7 +683,7 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 	if c := m.previewSelected(); c != nil && reserve > 0 {
 		r := c.Repository
 		if rng, ok := app.IncomingOf(&r); ok && rng.Behind > 0 {
-			title := []string{"", t.panelTitle.Render("Incoming to " + r.Name + " as of the last fetch")}
+			title := []string{"", t.section("Incoming to "+r.Name+" as of the last fetch", t.heading, iw)}
 			if lines := m.incomingLines(now, r.ID, rng, rows-len(body)-len(title)); len(lines) > 0 {
 				body = append(append(body, title...), lines...)
 			}

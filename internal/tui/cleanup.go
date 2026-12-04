@@ -345,7 +345,7 @@ func (m *Model) cleanupDetail(c app.CleanupCandidate, iw int) []string {
 		}
 		fetch := m.fetchAge(now, &r)
 		lines = []string{
-			t.panelTitle.Render(domain.Printable(r.Name)),
+			t.section(r.Name, t.heading, iw),
 			label("Remote", remote),
 			label("Fetched", fetch.style.Render(fetch.text)),
 		}
@@ -368,7 +368,7 @@ func (m *Model) cleanupDetail(c app.CleanupCandidate, iw int) []string {
 		}
 		commit += shortID(c.CommitID) + " " + domain.Printable(c.Subject)
 		lines = []string{
-			t.panelTitle.Render(domain.Printable(c.Branch) + " in " + domain.Printable(r.Name)),
+			t.section(c.Branch+" in "+r.Name, t.heading, iw),
 			label("Upstream", upstream),
 			label("Default", cleanupDefaultText(c)),
 			label("Last commit", commit),

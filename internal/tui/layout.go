@@ -117,10 +117,10 @@ func (m *Model) box(title, footer string, lines []string, w, h int, active bool)
 		return nil
 	}
 	border := m.theme.inactiveBorder
-	titleStyle := m.theme.header
+	titleStyle := border.Bold(true)
 	if active {
 		border = m.theme.activeBorder
-		titleStyle = m.theme.panelTitle
+		titleStyle = border.Bold(true)
 	}
 	inner := w - 2
 	out := make([]string, 0, h)

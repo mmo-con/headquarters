@@ -354,7 +354,7 @@ otherwise their background is `band`. The ANSI-based presets set `band` to
 | `success` | `#79d28f` / `#1f6b35` | finished operations, progress bars, confirmations |
 | `error` | `#ff7a85` / `#c8243b` | conflicts, divergence, failures |
 | `warning` | `#d9c27a` / `#7a5f00` | warnings, stale fetches, remote mismatch |
-| `dim` | `#737b90` / `#5b6275` | secondary text and table titles |
+| `dim` | `#737b90` / `#5b6275` | secondary text and table titles; known zeros in the count columns are fainter, mixed into the panel background |
 | `surface` | `#151823` / `#f7f7f4` | background of the panels; `default` keeps the terminal background |
 | `band` | `#1d2130` / `#e9eaf0` | background of the header and footer lines, family rows, and detail section titles; with `default`, family rows and section titles are drawn as rules |
 

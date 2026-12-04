@@ -229,12 +229,13 @@ func (m *Model) footerLine() string {
 		if m.messageErr {
 			style, icon = m.theme.err, m.icons.failed
 		}
-		msg := " " + icon + " " + m.message + " "
-		maxMsg := max(m.width/2, 20)
+		msg := icon + " " + m.message
+		maxMsg := max(m.width/2, 20) - 2
 		if ansi.StringWidth(msg) > maxMsg {
 			msg = ansi.Truncate(msg, maxMsg, "…")
 		}
-		right += style.Reverse(true).Render(msg)
+		b := m.theme.badge(msg, tierSolid, style)
+		right += b.style.Render(b.text)
 	}
 	lw := max(m.width-ansi.StringWidth(right), 0)
 	if lw == 0 {
