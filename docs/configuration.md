@@ -324,18 +324,23 @@ Colors are ANSI names (`black`, `red`, `green`, `yellow`, `blue`, `magenta`,
 `cyan`, `white`, `gray`, `bright-red`, …, `default`), numbers `0`–`255`, or
 `#rrggbb`. Unset keys keep their defaults. If the `NO_COLOR` environment
 variable is set, no colors are used; every state remains readable through
-symbols and text.
+symbols and text, and badges are bracketed, such as `[✓ clean]`.
+
+Badges in the header and the detail panel have a background tinted with
+their state color if the state color and `band` are both `#rrggbb` colors;
+otherwise their background is `band`. The ANSI-based presets set `band` to
+`default`, so they suit light and dark backgrounds.
 
 | Key | Default | Used for |
 |---|---|---|
-| `active_border` | `green` | border and title of the focused panel or dialog |
-| `inactive_border` | `gray` | other panel borders and the rules of detail sections |
-| `title` | `green` | application title and detail section titles |
-| `selected_background` | `237` | selected row |
+| `active_border` | `green` | title of the focused panel, border of dialogs |
+| `inactive_border` | `gray` | titles of other panels, and section rules where no band is drawn |
+| `title` | `green` | family names and detail section titles |
+| `selected_background` | `237` | selected row, background of key hints in the footer |
 | `selected_foreground` | `bright-white` | names, secondary text, and text in the terminal's default color in the selected row; other semantic colors are kept |
 | `selected_accent` | `cyan` | cursor of the selected row |
-| `header_background` | `24` | background of the table header |
-| `header_foreground` | `bright-white` | titles in the table header |
+| `header_background` | `24` | background of the application name |
+| `header_foreground` | `bright-white` | application name |
 | `key` | `cyan` | key hints, marks, running operations |
 | `branch` | `cyan` | branch names |
 | `clean` | `gray` | clean and up-to-date states |
@@ -345,7 +350,9 @@ symbols and text.
 | `success` | `green` | finished operations, progress bars, confirmations |
 | `error` | `red` | conflicts, divergence, failures |
 | `warning` | `yellow` | warnings, stale fetches, remote mismatch |
-| `dim` | `gray` | secondary text |
+| `dim` | `gray` | secondary text and table titles |
+| `surface` | `default` | background of the panels; `default` keeps the terminal background |
+| `band` | `235` | background of the header and footer lines, family rows, and detail section titles; with `default`, family rows and section titles are drawn as rules |
 
 ## `[[launchers]]`
 

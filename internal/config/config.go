@@ -137,6 +137,11 @@ type Theme struct {
 	Error              string
 	Warning            string
 	Dim                string
+	// Surface is the background of the panels; "default" keeps the
+	// terminal background. Band is the background of the header and footer
+	// lines, family rows, and section titles.
+	Surface string
+	Band    string
 }
 
 type Launcher struct {
@@ -229,6 +234,8 @@ type fileTheme struct {
 	Error              string `toml:"error"`
 	Warning            string `toml:"warning"`
 	Dim                string `toml:"dim"`
+	Surface            string `toml:"surface"`
+	Band               string `toml:"band"`
 }
 
 type fileRepository struct {

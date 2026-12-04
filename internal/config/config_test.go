@@ -85,6 +85,7 @@ func TestRejectsInvalidConfiguration(t *testing.T) {
 		"negative outgoing":   "version = 1\n[ui]\noutgoing_commits = -1\n",
 		"many outgoing":       "version = 1\n[ui]\noutgoing_commits = 51\n",
 		"bad color":           "version = 1\n[ui.theme]\nactive_border = \"greenish\"\n",
+		"bad band color":      "version = 1\n[ui.theme]\nband = \"#12345\"\n",
 		"color out of range":  "version = 1\n[ui.theme]\ndim = \"256\"\n",
 		"unknown preset":      "version = 1\n[ui.theme]\npreset = \"solarized\"\n",
 		"bad branch age":      "version = 1\n[branches]\nmax_age = \"a month\"\n",
@@ -271,6 +272,26 @@ func TestUISettings(t *testing.T) {
 	}
 	if ResolveColor("bright-blue") != "12" || ResolveColor("#ff8800") != "#ff8800" || ResolveColor("Gray") != "8" {
 		t.Error("color resolution")
+	}
+}
+
+// TestSurfaceColors checks that the surface and band colors come from the
+// preset and can be overridden like the other colors.
+func TestSurfaceColors(t *testing.T) {
+	cfg, err := Parse([]byte("version = 1\n[ui.theme]\npreset = \"dracula\"\nsurface = \"#101010\"\nband = \"236\"\n"), "/x", env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th := cfg.UI.Theme; th.Surface != "#101010" || th.Band != "236" {
+		t.Fatalf("surface and band must be overridable: %+v", th)
+	}
+	if th := DefaultTheme(); th.Surface != "default" || th.Band == "" || th.Band == "default" {
+		t.Errorf("the default theme keeps the terminal background and needs a band: %+v", th)
+	}
+	for name, p := range ThemePresets {
+		if p.Surface == "" || p.Band == "" {
+			t.Errorf("preset %s must define surface and band: %+v", name, p)
+		}
 	}
 }
 
