@@ -139,9 +139,11 @@ type Theme struct {
 	Dim                string
 	// Surface is the background of the panels; "default" keeps the
 	// terminal background. Band is the background of the header and footer
-	// lines, family rows, and section titles.
-	Surface string
-	Band    string
+	// lines, family rows, and section titles. Foreground is the text color
+	// on both; "default" keeps the terminal foreground.
+	Surface    string
+	Band       string
+	Foreground string
 }
 
 type Launcher struct {
@@ -236,6 +238,7 @@ type fileTheme struct {
 	Dim                string `toml:"dim"`
 	Surface            string `toml:"surface"`
 	Band               string `toml:"band"`
+	Foreground         string `toml:"foreground"`
 }
 
 type fileRepository struct {

@@ -275,22 +275,41 @@ func TestUISettings(t *testing.T) {
 	}
 }
 
-// TestSurfaceColors checks that the surface and band colors come from the
-// preset and can be overridden like the other colors.
+// TestSurfaceColors checks that the surface, band, and foreground colors
+// come from the preset and can be overridden like the other colors.
 func TestSurfaceColors(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[ui.theme]\npreset = \"dracula\"\nsurface = \"#101010\"\nband = \"236\"\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("version = 1\n[ui.theme]\npreset = \"dracula\"\nsurface = \"#101010\"\nband = \"236\"\nforeground = \"#eeeeee\"\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if th := cfg.UI.Theme; th.Surface != "#101010" || th.Band != "236" {
-		t.Fatalf("surface and band must be overridable: %+v", th)
-	}
-	if th := ThemePresets["ansi"]; th.Surface != "default" || th.Band == "" || th.Band == "default" {
-		t.Errorf("the ansi theme keeps the terminal background and needs a band: %+v", th)
+	if th := cfg.UI.Theme; th.Surface != "#101010" || th.Band != "236" || th.Foreground != "#eeeeee" {
+		t.Fatalf("surface, band, and foreground must be overridable: %+v", th)
 	}
 	for name, p := range ThemePresets {
-		if p.Surface == "" || p.Band == "" {
-			t.Errorf("preset %s must define surface and band: %+v", name, p)
+		if p.Surface == "" || p.Band == "" || p.Foreground == "" {
+			t.Errorf("preset %s must define surface, band, and foreground: %+v", name, p)
+		}
+	}
+}
+
+// TestAnsiPresetsKeepTheTerminalColors checks that the ANSI-based presets
+// set neither surface, band, nor foreground, so that they suit light and
+// dark backgrounds.
+func TestAnsiPresetsKeepTheTerminalColors(t *testing.T) {
+	for _, name := range []string{"ansi", "high-contrast", "low-color", "monochrome"} {
+		if p := ThemePresets[name]; p.Surface != "default" || p.Band != "default" || p.Foreground != "default" {
+			t.Errorf("preset %s must keep the terminal colors: %+v", name, p)
+		}
+	}
+}
+
+// TestFixedPresetsSetTheForeground checks that every preset with a surface
+// color also sets the text color, so that its text stays readable on any
+// terminal background.
+func TestFixedPresetsSetTheForeground(t *testing.T) {
+	for name, p := range ThemePresets {
+		if p.Surface != "default" && p.Foreground == "default" {
+			t.Errorf("preset %s has a surface but no foreground: %+v", name, p)
 		}
 	}
 }

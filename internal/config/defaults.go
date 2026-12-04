@@ -66,7 +66,7 @@ func DefaultTheme() Theme {
 		Key: "#7aa7ff", Branch: "#8fb8ff", Clean: "#79d28f", Dirty: "#e6b65c",
 		Ahead: "#b79cff", Behind: "#63c7d6", Success: "#79d28f",
 		Error: "#ff7a85", Warning: "#d9c27a", Dim: "#737b90",
-		Surface: "#151823", Band: "#1d2130",
+		Surface: "#151823", Band: "#1d2130", Foreground: "#d6dae4",
 	}
 }
 
@@ -80,7 +80,7 @@ func LightTheme() Theme {
 		Key: "#2f5fd0", Branch: "#2f5fd0", Clean: "#1f6b35", Dirty: "#8a5d00",
 		Ahead: "#6b3fc4", Behind: "#0d6470", Success: "#1f6b35",
 		Error: "#c8243b", Warning: "#7a5f00", Dim: "#5b6275",
-		Surface: "#f7f7f4", Band: "#e9eaf0",
+		Surface: "#f7f7f4", Band: "#e9eaf0", Foreground: "#1d2130",
 	}
 }
 
@@ -107,6 +107,7 @@ func AnsiTheme() Theme {
 		Warning:            "yellow",
 		Dim:                "gray",
 		Surface:            "default",
-		Band:               "235",
+		Band:               "default",
+		Foreground:         "default",
 	}
 }

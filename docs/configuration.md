@@ -291,7 +291,7 @@ single colors of the preset.
 |---|---|
 | `default`, `headquarters` | `headquarters-dark` or `headquarters-light`, by the terminal background; the defaults listed below |
 | `headquarters-dark` / `headquarters-light` | the colors of headquarters, dark / light background |
-| `ansi` | the ANSI colors that were the default before 2.0 |
+| `ansi` | the ANSI colors that were the default before 2.0, on the terminal's background |
 | `high-contrast` | bright ANSI colors and the terminal's default foreground for secondary text |
 | `low-color` | only the eight basic ANSI colors, for limited terminals |
 | `monochrome` | no hues; the selected row is inverted |
@@ -332,8 +332,11 @@ symbols and text, and badges are bracketed, such as `[✓ clean]`.
 
 Badges in the header and the detail panel have a background tinted with
 their state color if the state color and `band` are both `#rrggbb` colors;
-otherwise their background is `band`. The ANSI-based presets set `band` to
-`default`, so they suit light and dark backgrounds.
+otherwise their background is `band`, and without a band they are
+bracketed. The ANSI-based presets set `surface`, `band`, and `foreground`
+to `default`, so they suit light and dark backgrounds. The other presets
+set all three, so that their text stays readable whatever the terminal's
+own colors are.
 
 | Key | Default (dark / light) | Used for |
 |---|---|---|
@@ -356,7 +359,8 @@ otherwise their background is `band`. The ANSI-based presets set `band` to
 | `warning` | `#d9c27a` / `#7a5f00` | warnings, stale fetches, remote mismatch |
 | `dim` | `#737b90` / `#5b6275` | secondary text and table titles; known zeros in the count columns are fainter, mixed into the panel background |
 | `surface` | `#151823` / `#f7f7f4` | background of the panels; `default` keeps the terminal background |
-| `band` | `#1d2130` / `#e9eaf0` | background of the header and footer lines, family rows, and detail section titles; with `default`, family rows and section titles are drawn as rules |
+| `band` | `#1d2130` / `#e9eaf0` | background of the header and footer lines, family rows, and section titles; with `default`, section titles are drawn as rules and family rows have no background |
+| `foreground` | `#d6dae4` / `#1d2130` | text without a color of its own on panels and bands; `default` keeps the terminal's foreground |
 
 ## `[[launchers]]`
 

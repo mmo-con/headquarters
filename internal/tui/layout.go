@@ -80,14 +80,13 @@ func (m *Model) panel(title, info string, lines []string, w, h int, active bool,
 	if panelGap(h) > 0 {
 		out = append(out, t.paint(strings.Repeat(" ", w)))
 	}
-	band := lipgloss.NewStyle().Background(t.band)
 	for i := 0; len(out) < h; i++ {
 		l := ""
 		if i < len(lines) {
 			l = lines[i]
 		}
 		if i < len(lines) && full != nil && full(i) {
-			out = append(out, band.Render(" ")+fitANSI(l, inner)+band.Render(" "))
+			out = append(out, t.paintOn(" "+fitANSI(l, inner)+" ", t.band))
 			continue
 		}
 		out = append(out, t.paint(" "+fitANSI(l, inner)+" "))
