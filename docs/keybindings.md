@@ -38,11 +38,13 @@ cursor moves within the current view before the list scrolls again.
 | `?` | help |
 | `q` / `Ctrl+C` | quit; while a fetch, update, or branch cleanup batch runs, asks first, because quitting cancels it; a fast-forward or branch deletion that has started finishes first |
 
-The header shows the quick filters with their key and the number of
-matching repositories in the current family. A counter with matches is
-text in its state color, a counter without matches is dimmed, and the
-active quick filter has a background and is bracketed, for example
-`[1 dirty 3]`, so it is recognizable without colors.
+The header shows the quick filters `1` to `8` in key order with the number
+of matching repositories in the current family. A counter with matches is a
+badge in its state color, such as `● dirty 3`, a counter without matches is
+dimmed, and the active quick filter is a solid badge. The right edge of the
+header names the active text filter, for example `filter is:dirty`, so it
+is recognizable without colors. Without colors, badges are bracketed, such
+as `[● dirty 3]`.
 
 ## Text filter
 
@@ -379,7 +381,7 @@ Staged; full titles appear only when every such cell fits unabbreviated.
 
 | Unicode | ASCII | Meaning |
 |---|---|---|
-| `✓` | `ok` | clean worktree or up to date; the detail panel shows `✓ clean` |
+| `✓` | `ok` | clean worktree or up to date; the detail panel shows the badges `✓ clean` and `✓ up to date` |
 | `✚n` | `+n` | staged entries |
 | `●n` | `*n` | modified entries |
 | `−n` | `-n` | deleted entries |

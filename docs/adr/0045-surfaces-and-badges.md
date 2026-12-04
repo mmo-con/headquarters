@@ -85,8 +85,8 @@ the right edge of the header as `filter <text>`, so the active filter is
 recognizable without color. The keys `1` to `8` are listed in the help
 view.
 
-The footer is a band. Keys are keycaps in the selection colors, followed by
-their dim description and separated by spacing. The activity that the
+The footer is a band. Keys are keycaps, in the key color on the selection
+background, followed by their dim description and separated by spacing. The activity that the
 header showed, loading, inspecting, and the progress of a batch, moves to
 the right side of the footer, before a message.
 

@@ -18,6 +18,9 @@ not listed.
 
 ### Added
 
+- `[ui.theme]` keys `surface` and `band` set the background of the panels
+  and of the header, footer, family rows, and detail section titles
+  ([#108](https://github.com/mmo-con/headquarters/issues/108)).
 - `c` moves the focus onto the incoming, outgoing, and recent commits of
   the detail panel. The focused panel scrolls instead of dropping commits,
   and a commit box in place of the table shows the full message, author,
@@ -46,6 +49,19 @@ not listed.
 
 ### Changed
 
+- A new look: panels stand on color surfaces instead of rounded borders,
+  with their title as a pill. Header and footer are bands; header counters
+  are state badges such as `● dirty 3`, the active text filter is named at
+  the right of the header, and footer keys are keycaps. Loading, inspecting,
+  and batch progress moved from the header to the footer. Family rows and
+  the section titles of the detail panel are bands, the relation to the
+  upstream has its own `relation` line with a badge, and a clean worktree
+  and an operation in progress are badges. Without colors, badges are
+  bracketed and section titles stay rules. Dialogs keep their border. The
+  theme keys keep working: `active_border` and `inactive_border` color the
+  panel titles, and `header_background` and `header_foreground` the
+  application name
+  ([#108](https://github.com/mmo-con/headquarters/issues/108)).
 - The count columns of the table are titled with words only if no name,
   branch, state, or family is abbreviated for them; otherwise they show
   their symbols. Before, full titles could shorten these cells in most
