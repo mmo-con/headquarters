@@ -60,6 +60,53 @@ func fitANSI(s string, w int) string {
 	return s
 }
 
+// panel draws a panel of size w×h without a border: a title line with the
+// title as a pill and dim info after it, followed by the lines, with one
+// cell of padding on each side, on the surface color.
+func (m *Model) panel(title, info string, lines []string, w, h int, active bool) []string {
+	if w < 4 || h < 1 {
+		return nil
+	}
+	t := m.theme
+	inner := w - 2
+	head := m.pill(title, active)
+	if info != "" {
+		head += t.dim.Render("  " + domain.Printable(info))
+	}
+	out := make([]string, 0, h)
+	out = append(out, t.paint(" "+fitANSI(head, inner)+" "))
+	for i := 0; i < h-1; i++ {
+		l := ""
+		if i < len(lines) {
+			l = lines[i]
+		}
+		out = append(out, t.paint(" "+fitANSI(l, inner)+" "))
+	}
+	return out
+}
+
+// pill renders a panel title: on the active-border color if the panel is
+// active, otherwise on the band in the inactive-border color.
+func (m *Model) pill(title string, active bool) string {
+	t := m.theme
+	text := " " + domain.Printable(title) + " "
+	if t.noColor {
+		return text
+	}
+	if active {
+		fg := t.activeBorder.GetForeground()
+		if t.surface == "" {
+			return lipgloss.NewStyle().Foreground(fg).Reverse(true).Bold(true).Render(text)
+		}
+		return lipgloss.NewStyle().Background(fg).Foreground(t.surface).Bold(true).Render(text)
+	}
+	s := t.inactiveBorder.Bold(true)
+	if t.band != "" {
+		s = s.Background(t.band)
+	}
+	return s.Render(text)
+}
+
 // box draws a rounded frame of size w×h with a title embedded in the top
 // border and optional info in the bottom border.
 func (m *Model) box(title, footer string, lines []string, w, h int, active bool) []string {

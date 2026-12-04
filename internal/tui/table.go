@@ -228,7 +228,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	cols := columns(iw, t.natural, m.icons, m.hideFamily())
 	tw := min(tableWidth(cols), iw)
 	var lines []string
-	rows := h - 3
+	rows := h - 2
 	var header strings.Builder
 	for j, c := range cols {
 		if c.hidden {
@@ -297,33 +297,34 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		lines = append(lines, b.String())
 	}
 
-	title := "Repositories"
+	// The title line names the view, the filters, the position, and the
+	// marks.
+	var info []string
 	if m.tree {
-		title += " (tree)"
+		info = append(info, "tree")
 	}
 	if m.filter.Family != "" {
-		title += " ─ " + string(m.filter.Family)
+		info = append(info, string(m.filter.Family))
 	}
 	if m.filter.Text != "" {
-		title += " ─ /" + m.filter.Text
+		info = append(info, "/"+m.filter.Text)
 	}
-	footer := ""
+	position := ""
 	if m.tree {
-		footer = fmt.Sprintf("%d repos shown", len(m.visible))
+		position = fmt.Sprintf("%d repos shown", len(m.visible))
 	} else if len(m.visible) > 0 {
-		footer = fmt.Sprintf("%d of %d", m.cursor+1, len(m.visible))
+		position = fmt.Sprintf("%d of %d", m.cursor+1, len(m.visible))
 	}
 	if len(m.visible) != len(m.repos) {
-		footer += fmt.Sprintf(" (%d total)", len(m.repos))
+		position += fmt.Sprintf(" (%d total)", len(m.repos))
+	}
+	if position = strings.TrimSpace(position); position != "" {
+		info = append(info, position)
 	}
 	if n := len(m.marks); n > 0 {
-		marks := fmt.Sprintf("%d marked · A: clear marks", n)
-		if footer != "" {
-			marks += " │ " + footer
-		}
-		footer = marks
+		info = append(info, fmt.Sprintf("%d marked · A: clear marks", n))
 	}
-	return m.box(title, strings.TrimSpace(footer), lines, w, h, active)
+	return m.panel("Repositories", strings.Join(info, " · "), lines, w, h, active)
 }
 
 // colGap is the space before column j. Columns are separated by three

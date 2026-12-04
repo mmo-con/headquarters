@@ -27,13 +27,13 @@ func (m *Model) detailsBox(w, h int) []string {
 			lines = append(lines, " "+line(summary...))
 		}
 		lines = append(lines, "", " Enter: "+action+" family", " Space: mark family", " f / u: fetch / update family")
-		return m.box(string(row.family), "", lines, w, h, false)
+		return m.panel(string(row.family), "", lines, w, h, false)
 	}
 	r := m.current()
 	if r == nil {
-		return m.box("Details", "", nil, w, h, false)
+		return m.panel("Details", "", nil, w, h, false)
 	}
-	d := m.detailLines(r, w-4)
+	d := m.detailLines(r, w-2)
 	var lines []string
 	if m.focus != nil {
 		// The focused panel scrolls instead of dropping commit lines.
@@ -42,14 +42,11 @@ func (m *Model) detailsBox(w, h int) []string {
 		if d.selected != "" {
 			sel = slices.Index(all, d.selected)
 		}
-		lines = window(all, sel, h-2)
+		lines = window(all, sel, h-1)
 	} else {
-		lines = d.fit(h - 2)
+		lines = d.fit(h - 1)
 	}
-	for i := range lines {
-		lines[i] = " " + lines[i]
-	}
-	return m.box(r.Name, "", lines, w, h, m.focus != nil)
+	return m.panel(r.Name, "", lines, w, h, m.focus != nil)
 }
 
 // sourceLabel describes how the repository entered the inventory.
