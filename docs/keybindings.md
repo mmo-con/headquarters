@@ -101,9 +101,10 @@ reports an error; the terminal clipboard (OSC 52) is not used.
 `c` moves the focus from the table into the detail panel, onto the newest
 commit of the first commit section: incoming, outgoing, or recent commits.
 While the panel has the focus, the commit box takes the place of the table
-and shows the selected commit: the full ID, author, absolute commit time, refs,
-the full message wrapped, `+added −removed · n files`, and the changed
-files with their line counts. When the box is too small, the files are
+and shows the selected commit: its short ID, list, and position in the
+title, author, commit time, refs, the full message wrapped,
+`+added −removed · n files`, and the changed files with their line counts
+and a bar of their changes; `y` copies the full ID. When the box is too small, the files are
 shortened to five first, then the message is cut off down to its subject,
 then the files are shortened further; a last line counts the files not
 shown. The details are read once per

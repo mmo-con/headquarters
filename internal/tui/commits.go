@@ -282,14 +282,43 @@ func (m *Model) commitCopyItems() []copyItem {
 	return checkCopyItems(items)
 }
 
-// commitBox shows the focused commit in place of the table.
+// commitBox shows the focused commit in place of the table. Its title
+// names the short ID, the list of the commit, and its position there.
 func (m *Model) commitBox(w, h int) []string {
 	f := m.focus
 	r := m.current()
 	if f == nil || r == nil {
 		return m.panel("Commit", "", nil, w, h, false, nil)
 	}
-	return m.panel("Commit "+f.summary.ShortID, "", m.commitBoxLines(r, w-2, h-1-panelGap(h)), w, h, false, nil)
+	lines := m.commitBoxLines(r, w-2, h-1-panelGap(h))
+	titles := map[string]bool{}
+	if m.theme.banded() {
+		for _, s := range []string{"Message", "Changes"} {
+			titles[m.theme.section(s, m.theme.heading, w-2)] = true
+		}
+	}
+	return m.panel("Commit "+f.summary.ShortID, m.focusPosition(r), lines, w, h, false,
+		func(i int) bool { return titles[lines[i]] })
+}
+
+// focusPosition names the list of the focused commit and its position in
+// it, such as "incoming · 2 of 5".
+func (m *Model) focusPosition(r *domain.Repository) string {
+	name := map[detailKind]string{detailIncoming: "incoming", detailOutgoing: "outgoing", sectionRecent: "recent"}[m.focus.section]
+	n, at := 0, 0
+	for _, pc := range m.panelCommits(r) {
+		if pc.section != m.focus.section {
+			continue
+		}
+		n++
+		if pc.commit.ID == m.focus.commit {
+			at = n
+		}
+	}
+	if name == "" || at == 0 {
+		return name
+	}
+	return fmt.Sprintf("%s · %d of %d", name, at, n)
 }
 
 // commitBoxLines lists the focused commit for a content width of iw cells
@@ -299,31 +328,40 @@ func (m *Model) commitBox(w, h int) []string {
 func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) []string {
 	t, f := m.theme, m.focus
 	now := m.now()
-	head := []string{line(m.label("commit"), seg{f.commit, t.dim})}
+	message := t.section("Message", t.heading, iw)
 	e, ok := m.commits[commitKey{store: r.StoreID, commit: f.commit}]
 	if !ok || e.err != nil {
-		head = append(head,
-			line(m.label("author"), seg{f.summary.Author, t.bold}),
-			"",
-			line(seg{f.summary.Subject, t.bold}),
-			"")
 		status := "loading…"
 		if ok {
 			status = "unavailable: " + firstLine(e.err.Error())
 		}
-		return append(head, line(seg{status, t.dim}))
+		return []string{line(m.label("author"), seg{f.summary.Author, t.bold}), "", message,
+			line(seg{f.summary.Subject, t.bold}), "", line(seg{status, t.dim})}
 	}
 	d := e.details
-	head = append(head,
+	head := []string{
 		line(m.label("author"), seg{d.Author, t.bold}),
-		line(m.label("committed"), seg{d.Time.Local().Format("Mon 2006-01-02 15:04 -0700"), t.plain}, seg{"   " + commitAge(now, d.Time), t.dim}))
+		line(m.label("committed"), seg{commitAge(now, d.Time), t.plain}, seg{"   " + d.Time.Local().Format("Mon 2006-01-02 15:04 -0700"), t.dim}),
+	}
 	if d.Refs != "" {
-		head = append(head, line(m.label("refs"), seg{d.Refs, t.branch}))
+		refs := []seg{m.label("refs")}
+		for i, ref := range strings.Split(d.Refs, ", ") {
+			style := t.branch
+			if strings.HasPrefix(ref, "tag: ") {
+				style = t.warn
+			}
+			if i > 0 {
+				refs = append(refs, seg{" ", t.plain})
+			}
+			refs = append(refs, t.badge(ref, tierQuiet, style))
+		}
+		head = append(head, line(refs...))
 	}
 	if d.Parents > 1 {
-		head = append(head, line(m.label("merge"), seg{fmt.Sprintf("%d parents; changes against the first parent", d.Parents), t.dim}))
+		head = append(head, line(m.label("merge"), t.badge(fmt.Sprintf("merge · %d parents", d.Parents), tierSoft, t.title),
+			seg{"  changes against the first parent", t.dim}))
 	}
-	head = append(head, "")
+	head = append(head, "", message)
 
 	var msg []string
 	for i, l := range strings.Split(d.Message, "\n") {
@@ -340,24 +378,45 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) []string {
 	if len(d.Files) == 1 {
 		noun = "file"
 	}
-	stat := line(seg{fmt.Sprintf("+%d", d.Added), t.ahead}, seg{" ", t.plain}, seg{fmt.Sprintf("−%d", d.Deleted), t.err},
-		seg{fmt.Sprintf(" · %d %s", len(d.Files), noun), t.dim})
+	stat := line(seg{fmt.Sprintf("+%d", d.Added), t.success}, seg{" ", t.plain}, seg{fmt.Sprintf("−%d", d.Deleted), t.err},
+		seg{fmt.Sprintf(" · %d %s  ", len(d.Files), noun), t.dim}) + m.changeBar(d.Added, d.Deleted, d.Added+d.Deleted, 12)
 	files := m.fileLines(d.Files)
 	if d.Unread != "" {
 		stat, files = line(seg{d.Unread, t.dim}), nil
 	}
 
-	parts := commitBoxParts{head: head, msg: msg, stat: stat, files: files}
+	parts := commitBoxParts{head: head, msg: msg, changes: t.section("Changes", t.heading, iw), stat: stat, files: files}
 	return parts.fit(rows, func(n int) string { return line(seg{fmt.Sprintf("… and %d more", n), t.dim}) },
 		line(seg{"…", t.dim}))
 }
 
+// changeBar draws added and deleted lines as a bar of w cells, scaled to
+// most lines: added in the success color, deleted in the error color, the
+// rest faint.
+func (m *Model) changeBar(added, deleted, most, w int) string {
+	if most <= 0 {
+		return m.theme.faint.Render(strings.Repeat(m.icons.barEmpty, w))
+	}
+	filled := min((added+deleted)*w/most, w)
+	if added+deleted > 0 {
+		filled = max(filled, 1)
+	}
+	plus := 0
+	if added+deleted > 0 {
+		plus = (filled*added + (added+deleted)/2) / (added + deleted)
+	}
+	return m.theme.success.Render(strings.Repeat(m.icons.barFull, plus)) +
+		m.theme.err.Render(strings.Repeat(m.icons.barFull, filled-plus)) +
+		m.theme.faint.Render(strings.Repeat(m.icons.barEmpty, w-filled))
+}
+
 // commitBoxParts are the lines of the commit box: the header, the wrapped
-// message, the statistic after a blank line, and the changed files.
+// message, the statistic after the title of the changes, and the changed
+// files.
 type commitBoxParts struct {
-	head, msg []string
-	stat      string
-	files     []string
+	head, msg     []string
+	changes, stat string
+	files         []string
 }
 
 // fit returns the lines of the box for at most rows lines. If they do not
@@ -367,7 +426,7 @@ type commitBoxParts struct {
 // than the box is left to the box to cut.
 func (p commitBoxParts) fit(rows int, more func(n int) string, cut string) []string {
 	head, msg, files := p.head, p.msg, p.files
-	room := rows - len(head) - 2 // the blank line after the message and the statistic
+	room := rows - len(head) - 2 // the title of the changes and the statistic
 	if len(msg)+len(files) > room {
 		fileRoom := max(room-len(msg), min(len(files), commitBoxFiles))
 		fileRoom = max(min(fileRoom, room-min(len(msg), 1)), 0)
@@ -391,28 +450,38 @@ func (p commitBoxParts) fit(rows int, more func(n int) string, cut string) []str
 			}
 		}
 	}
-	return slices.Concat(head, msg, []string{"", p.stat}, files)
+	return slices.Concat(head, msg, []string{p.changes, p.stat}, files)
 }
 
-// fileLines lists changed files with their line counts aligned.
+// fileLines lists changed files with their line counts aligned, a bar
+// scaled to the largest change, and the directory dimmed.
 func (m *Model) fileLines(files []domain.FileChange) []string {
 	t := m.theme
 	added, deleted := make([]string, len(files)), make([]string, len(files))
-	aw, dw := 0, 0
+	aw, dw, most := 0, 0, 0
 	for i, f := range files {
 		if !f.Binary {
 			added[i], deleted[i] = fmt.Sprintf("+%d", f.Added), fmt.Sprintf("−%d", f.Deleted)
+			most = max(most, f.Added+f.Deleted)
 		}
 		aw, dw = max(aw, runewidth.StringWidth(added[i])), max(dw, runewidth.StringWidth(deleted[i]))
 	}
 	out := make([]string, len(files))
 	for i, f := range files {
+		dir, name := "", f.Path
+		if j := strings.LastIndex(f.Path, "/"); j >= 0 {
+			dir, name = f.Path[:j+1], f.Path[j+1:]
+		}
+		path := line(seg{"  " + dir, t.dim}, seg{name, t.plain})
 		if f.Binary {
-			out[i] = line(seg{"  " + runewidth.FillRight("bin", aw+dw+1), t.dim}, seg{"  " + f.Path, t.plain})
+			out[i] = line(seg{"  " + runewidth.FillRight("bin", aw+dw+1+2+fileBarWidth), t.dim}) + path
 			continue
 		}
-		out[i] = line(seg{"  " + runewidth.FillLeft(added[i], aw), t.ahead}, seg{" " + runewidth.FillLeft(deleted[i], dw), t.err},
-			seg{"  " + f.Path, t.plain})
+		out[i] = line(seg{"  " + runewidth.FillLeft(added[i], aw), t.success}, seg{" " + runewidth.FillLeft(deleted[i], dw), t.err},
+			seg{"  ", t.plain}) + m.changeBar(f.Added, f.Deleted, most, fileBarWidth) + path
 	}
 	return out
 }
+
+// fileBarWidth is the width of the change bar of a file.
+const fileBarWidth = 6
