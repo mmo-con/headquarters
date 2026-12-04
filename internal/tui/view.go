@@ -20,13 +20,39 @@ const wideLayout = 130
 const maxDetailWidth = 70
 
 func (m *Model) View() string {
-	main := m.mainArea(max(m.height-2, 4))
+	main := m.mainArea(m.mainHeight())
+	if m.spaced() {
+		blank := strings.Repeat(" ", max(m.width, 0))
+		main = append(append([]string{blank}, main...), blank)
+	}
 	if modal := m.modal(len(main)); modal != nil {
 		main = m.overlay(main, modal)
 	}
 	lines := append([]string{m.headerLine()}, main...)
 	lines = append(lines, m.footerLine())
 	return strings.Join(lines, "\n")
+}
+
+// spaced reports whether the terminal is tall enough for a blank line
+// below the header and above the footer.
+func (m *Model) spaced() bool { return m.height >= 24 }
+
+// mainHeight is the height of the panels between header and footer.
+func (m *Model) mainHeight() int {
+	h := m.height - 2
+	if m.spaced() {
+		h -= 2
+	}
+	return max(h, 4)
+}
+
+// panelGap is the blank line below the title of a panel of height h, which
+// small panels leave out.
+func panelGap(h int) int {
+	if h >= 8 {
+		return 1
+	}
+	return 0
 }
 
 // mainArea returns the repository and detail panels for h lines. Beside the
@@ -70,11 +96,11 @@ func stackedDetailsHeight(h int) int {
 
 // tableRows is the number of repository rows that fit into the table.
 func (m *Model) tableRows() int {
-	h := max(m.height-2, 4)
+	h := m.mainHeight()
 	if m.width < wideLayout {
 		h -= stackedDetailsHeight(h)
 	}
-	return max(h-2, 1)
+	return max(h-2-panelGap(h), 1)
 }
 
 func (m *Model) pageSize() int { return max(m.tableRows()-1, 1) }
@@ -146,9 +172,9 @@ func (m *Model) counter(q quickFilter, n int, active bool) seg {
 func (m *Model) hints(pairs ...string) string {
 	var parts []string
 	for i := 0; i+1 < len(pairs); i += 2 {
-		parts = append(parts, m.theme.keycap.Render(" "+pairs[i]+" ")+m.theme.dim.Render(pairs[i+1]))
+		parts = append(parts, m.theme.keycap.Render(" "+pairs[i]+" ")+" "+m.theme.dim.Render(pairs[i+1]))
 	}
-	return strings.Join(parts, "  ")
+	return strings.Join(parts, "   ")
 }
 
 // activity describes what runs in the background: loading the inventory,

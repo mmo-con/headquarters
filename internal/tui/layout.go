@@ -61,9 +61,11 @@ func fitANSI(s string, w int) string {
 }
 
 // panel draws a panel of size w×h without a border: a title line with the
-// title as a pill and dim info after it, followed by the lines, with one
-// cell of padding on each side, on the surface color.
-func (m *Model) panel(title, info string, lines []string, w, h int, active bool) []string {
+// title as a pill and dim info after it, a blank line if the panel is tall
+// enough, and the lines, with one cell of padding on each side, on the
+// surface color. Lines for which full reports true are bands that reach
+// over the padding.
+func (m *Model) panel(title, info string, lines []string, w, h int, active bool, full func(int) bool) []string {
 	if w < 4 || h < 1 {
 		return nil
 	}
@@ -75,18 +77,27 @@ func (m *Model) panel(title, info string, lines []string, w, h int, active bool)
 	}
 	out := make([]string, 0, h)
 	out = append(out, t.paint(" "+fitANSI(head, inner)+" "))
-	for i := 0; i < h-1; i++ {
+	if panelGap(h) > 0 {
+		out = append(out, t.paint(strings.Repeat(" ", w)))
+	}
+	band := lipgloss.NewStyle().Background(t.band)
+	for i := 0; len(out) < h; i++ {
 		l := ""
 		if i < len(lines) {
 			l = lines[i]
+		}
+		if i < len(lines) && full != nil && full(i) {
+			out = append(out, band.Render(" ")+fitANSI(l, inner)+band.Render(" "))
+			continue
 		}
 		out = append(out, t.paint(" "+fitANSI(l, inner)+" "))
 	}
 	return out
 }
 
-// pill renders a panel title: on the active-border color if the panel is
-// active, otherwise on the band in the inactive-border color.
+// pill renders a panel title: in the active-border color on a tint of it
+// if the panel is active, otherwise in the inactive-border color on the
+// selection background.
 func (m *Model) pill(title string, active bool) string {
 	t := m.theme
 	text := " " + domain.Printable(title) + " "
@@ -94,17 +105,9 @@ func (m *Model) pill(title string, active bool) string {
 		return text
 	}
 	if active {
-		fg := t.activeBorder.GetForeground()
-		if t.surface == "" {
-			return lipgloss.NewStyle().Foreground(fg).Reverse(true).Bold(true).Render(text)
-		}
-		return lipgloss.NewStyle().Background(fg).Foreground(t.surface).Bold(true).Render(text)
+		return t.badge(domain.Printable(title), tierSoft, t.activeBorder).style.Render(text)
 	}
-	s := t.inactiveBorder.Bold(true)
-	if t.band != "" {
-		s = s.Background(t.band)
-	}
-	return s.Render(text)
+	return t.inactiveBorder.Bold(true).Background(t.selectedBg).Render(text)
 }
 
 // box draws a rounded frame of size w×h with a title embedded in the top

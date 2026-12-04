@@ -229,7 +229,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	cols := columns(iw, t.natural, m.icons, m.hideFamily())
 	tw := min(tableWidth(cols), iw)
 	var lines []string
-	rows := h - 2
+	rows := h - 2 - panelGap(h)
 	var header strings.Builder
 	for j, c := range cols {
 		if c.hidden {
@@ -329,7 +329,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	if n := len(m.marks); n > 0 {
 		info = append(info, fmt.Sprintf("%d marked · A: clear marks", n))
 	}
-	return m.panel("Repositories", strings.Join(info, " · "), lines, w, h, active)
+	return m.panel("Repositories", strings.Join(info, " · "), lines, w, h, active, nil)
 }
 
 // colGap is the space before column j. Columns are separated by three

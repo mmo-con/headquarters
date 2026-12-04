@@ -54,13 +54,15 @@ not listed.
 
 ### Changed
 
-- A new look: panels stand on color surfaces instead of rounded borders,
-  with their title as a pill. Header and footer are bands; header counters
+- A new look in the new default colors: panels stand on color surfaces
+  instead of rounded borders, with their title as a pill and a blank line
+  below it. Header and footer are bands; header counters
   are state badges such as `● dirty 3`, the active text filter is named at
   the right of the header, and footer keys are keycaps. Loading, inspecting,
   and batch progress moved from the header to the footer. Family rows and
-  the section titles of the detail panel are bands, the relation to the
-  upstream has its own `relation` line with a badge, and a clean worktree
+  the section titles of the detail panel are bands aligned with the labels
+  below them, the relation to the upstream has its own `relation` line with
+  a badge, the fetch age follows the worktree, and a clean worktree
   and an operation in progress are badges. Without colors, badges are
   bracketed and section titles stay rules. Dialogs keep their border. The
   theme keys keep working: `active_border` and `inactive_border` color the

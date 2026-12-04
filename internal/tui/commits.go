@@ -172,11 +172,12 @@ func (m *Model) dropCommits() {
 
 // detailRows is the number of lines inside the detail panel.
 func (m *Model) detailRows() int {
-	h := max(m.height-2, 4)
+	h := m.mainHeight()
 	if m.width >= wideLayout {
-		return h - 1
+		return h - 1 - panelGap(h)
 	}
-	return stackedDetailsHeight(h) - 1
+	dh := stackedDetailsHeight(h)
+	return dh - 1 - panelGap(dh)
 }
 
 func (m *Model) keyDetail(key string) tea.Cmd {
@@ -286,9 +287,9 @@ func (m *Model) commitBox(w, h int) []string {
 	f := m.focus
 	r := m.current()
 	if f == nil || r == nil {
-		return m.panel("Commit", "", nil, w, h, false)
+		return m.panel("Commit", "", nil, w, h, false, nil)
 	}
-	return m.panel("Commit "+f.summary.ShortID, "", m.commitBoxLines(r, w-2, h-1), w, h, false)
+	return m.panel("Commit "+f.summary.ShortID, "", m.commitBoxLines(r, w-2, h-1-panelGap(h)), w, h, false, nil)
 }
 
 // commitBoxLines lists the focused commit for a content width of iw cells
