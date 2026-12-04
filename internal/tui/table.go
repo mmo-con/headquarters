@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
 
@@ -249,6 +250,10 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 			cursor = m.icons.cursor
 		}
 		if entry.count > 0 {
+			// A family row is a band across the table.
+			if i != m.cursor && m.theme.band != "" && !m.theme.noColor {
+				base = lipgloss.NewStyle().Background(m.theme.band)
+			}
 			ss := append([]seg{{cursor, m.theme.accent}}, t.family[i]...)
 			if summary := t.summary[i]; len(summary) > 0 {
 				// The summary starts in the State column, like the state of

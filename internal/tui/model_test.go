@@ -3259,3 +3259,36 @@ func TestPanelsHaveTheSurface(t *testing.T) {
 		}
 	}
 }
+
+// TestHealthSymbolFollowsTheTreeGuide checks that in the tree the health
+// symbol stands between the tree guide and the name, so the left edge
+// belongs to the family rows.
+func TestHealthSymbolFollowsTheTreeGuide(t *testing.T) {
+	m := expandedModel(t, "Work")
+	if v := ansi.Strip(m.View()); !regexp.MustCompile(`[├└]─ ✗ api `).MatchString(v) {
+		t.Errorf("the health symbol must follow the tree guide:\n%s", v)
+	}
+}
+
+// TestFamilyRowIsABand checks that a family row has the band as background
+// across the table, and that the table header has no background.
+func TestFamilyRowIsABand(t *testing.T) {
+	withColors(t)
+	m := expandedModel(t, "Work")
+	band := "48;5;235"
+	var family, header string
+	for _, l := range m.mainArea(20) {
+		switch s := ansi.Strip(l); {
+		case strings.Contains(s, "Work") && family == "":
+			family = l
+		case strings.Contains(s, "Repository") && strings.Contains(s, "Commit"):
+			header = l
+		}
+	}
+	if !strings.Contains(family, band) {
+		t.Errorf("the family row must be a band: %q", family)
+	}
+	if strings.Contains(header, "48;5;") {
+		t.Errorf("the table header must have no background: %q", header)
+	}
+}
