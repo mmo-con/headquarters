@@ -27,6 +27,10 @@ not listed.
   web page. In a partial clone, the box fetches no missing objects and
   shows the message without the changes
   ([#103](https://github.com/mmo-con/headquarters/issues/103)).
+- The filter token `branch:<text>` selects repositories whose checked-out
+  branch contains the text, ignoring case, in the dashboard and in
+  `headquarters status --filter`
+  ([#117](https://github.com/mmo-con/headquarters/issues/117)).
 - The filter token `is:noremote` and the `--fail-on` state `noremote`
   select repositories without any remote
   ([#100](https://github.com/mmo-con/headquarters/issues/100)).

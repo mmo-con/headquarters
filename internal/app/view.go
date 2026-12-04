@@ -26,11 +26,15 @@ var StateKeywords = []string{
 	"is:error", "is:unavailable", "is:mismatch", "is:marked", "is:branches", "is:unpublished", "is:stashed", "is:stale",
 }
 
-const familyPrefix = "family:"
+const (
+	familyPrefix = "family:"
+	branchPrefix = "branch:"
+)
 
 // Matches reports whether r passes the filter. Text tokens are combined with
 // AND; "is:" tokens filter by state, "family:" tokens match the family name,
-// and other tokens match name or path, all case-insensitively.
+// "branch:" tokens match part of the checked-out branch, and other tokens
+// match part of the name or path, all case-insensitively.
 func (f Filter) Matches(r *domain.Repository, marked bool) bool {
 	if f.Family != "" && r.Family != f.Family {
 		return false
@@ -48,11 +52,24 @@ func (f Filter) Matches(r *domain.Repository, marked bool) bool {
 			}
 			continue
 		}
+		if part, ok := strings.CutPrefix(tok, branchPrefix); ok {
+			if part == "" || !matchBranch(r.Head, part) {
+				return false
+			}
+			continue
+		}
 		if !strings.Contains(strings.ToLower(r.Name), tok) && !strings.Contains(strings.ToLower(r.Path), tok) {
 			return false
 		}
 	}
 	return true
+}
+
+// matchBranch reports whether the checked-out branch contains the lowercase
+// part. A detached or unknown HEAD has no branch; an unborn HEAD has the
+// branch it will create.
+func matchBranch(h domain.Known[domain.HeadState], part string) bool {
+	return h.Valid && strings.Contains(strings.ToLower(h.Value.Branch), part)
 }
 
 func (f Filter) matchState(tok string, r *domain.Repository, marked bool) bool {
@@ -231,8 +248,8 @@ func upstreamRank(r *domain.Repository) int {
 }
 
 // ValidateFilter reports the first token of text that cannot match: an
-// unknown "is:" token, "family:" without a name, or "is:marked" in a
-// frontend without marks.
+// unknown "is:" token, "family:" without a name, "branch:" without text, or
+// "is:marked" in a frontend without marks.
 func ValidateFilter(text string, marks bool) error {
 	for _, tok := range strings.Fields(strings.ToLower(text)) {
 		switch {
@@ -242,6 +259,8 @@ func ValidateFilter(text string, marks bool) error {
 			return fmt.Errorf("unknown state %q; use one of %s", tok, strings.Join(StateKeywords, ", "))
 		case tok == familyPrefix:
 			return fmt.Errorf("%s needs a family name", tok)
+		case tok == branchPrefix:
+			return fmt.Errorf("%s needs part of a branch name", tok)
 		}
 	}
 	return nil
