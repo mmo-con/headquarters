@@ -213,7 +213,9 @@ type CommitDetails struct {
 // FileChange is a file that a commit changes, with its added and deleted
 // lines; a binary file has no line counts.
 type FileChange struct {
-	Path           string
+	Path string
+	// Status is the status letter of the change, such as A, M, D, or R.
+	Status         string
 	Added, Deleted int
 	Binary         bool
 }

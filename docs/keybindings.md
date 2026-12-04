@@ -103,8 +103,9 @@ commit of the first commit section: incoming, outgoing, or recent commits.
 While the panel has the focus, the commit box takes the place of the table
 and shows the selected commit: its short ID, list, and position in the
 title, author, commit time, refs, the full message wrapped,
-`+added −removed · n files`, and the changed files with their line counts
-and a bar of their changes; `y` copies the full ID. When the box is too small, the files are
+`+added −removed · n files`, and the changed files with their status
+(`A` added, `M` modified, `D` deleted, `R` renamed, `C` copied), line
+counts, and a bar of their changes; `y` copies the full ID. When the box is too small, the files are
 shortened to five first, then the message is cut off down to its subject,
 then the files are shortened further; a last line counts the files not
 shown. The details are read once per

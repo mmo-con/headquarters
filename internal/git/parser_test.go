@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -294,6 +295,27 @@ func TestSubmoduleWorktreeStaysBelowTheRoot(t *testing.T) {
 		if dir, ok := submoduleWorktree(root, path); ok {
 			t.Errorf("%q must not be followed, got %q", path, dir)
 		}
+	}
+}
+
+// TestParseCommitDetailsReadsTheStatus checks that the status letters of
+// the raw records go to the files of the numstat records in their order,
+// also for renames, whose raw and numstat records name both paths.
+func TestParseCommitDetailsReadsTheStatus(t *testing.T) {
+	header := "c0ffee\x00\x00Ann\x001700000000\x00\x00subject\n\x00"
+	raw := ":000000 100644 0000 1111 A\x00add.txt\x00:100644 000000 2222 0000 D\x00del.txt\x00" +
+		":100644 100644 3333 3333 R100\x00old\tname\tx.txt\x00new.txt\x00"
+	numstat := "1\t0\tadd.txt\x000\t1\tdel.txt\x000\t0\t\x00old\tname\tx.txt\x00new.txt\x00"
+	d, err := parseCommitDetails([]byte(header + "\n" + raw + numstat))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range d.Files {
+		got = append(got, f.Path+" "+f.Status)
+	}
+	if strings.Join(got, "|") != "add.txt A|del.txt D|new.txt R" {
+		t.Errorf("files = %q", got)
 	}
 }
 

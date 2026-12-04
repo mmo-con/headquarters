@@ -3482,3 +3482,18 @@ func TestFocusedCommitIsNotCutOff(t *testing.T) {
 		}
 	}
 }
+
+// TestCommitBoxShowsTheFileStatus checks that every changed file starts
+// with its status letter.
+func TestCommitBoxShowsTheFileStatus(t *testing.T) {
+	m, r := focusModel(t)
+	keys(m, "c")
+	m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{details: domain.CommitDetails{ID: in1.ID, Author: "Ann", Message: "incoming new",
+		Added: 3, Deleted: 1, Files: []domain.FileChange{{Path: "a.go", Status: "A", Added: 3}, {Path: "b.go", Status: "D", Deleted: 1}}}}
+	v := ansi.Strip(m.View())
+	for _, want := range []string{"A  +3 −0", "D  +0 −1"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the commit box lacks %q:\n%s", want, v)
+		}
+	}
+}

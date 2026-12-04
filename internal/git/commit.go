@@ -37,7 +37,7 @@ func (c *Client) CommitDetails(ctx context.Context, loc domain.Location, commit 
 			return c.commitHeader(ctx, dir, commit, "changes not read in a partial clone; needs Git 2.44")
 		}
 	}
-	res, err := c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv}, "diff-tree", "-z", "-r", "--root", "-M", "--numstat", "--always",
+	res, err := c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv}, "diff-tree", "-z", "-r", "--root", "-M", "--raw", "--numstat", "--always",
 		"--diff-merges=first-parent", "--no-color", "--no-ext-diff", "--no-textconv",
 		"--format="+commitHeaderFormat, commit, "--")
 	if err != nil && ctx.Err() == nil && c.noLazyFetch {
@@ -101,7 +101,34 @@ func parseCommitDetails(out []byte) (domain.CommitDetails, error) {
 		Message: strings.TrimRight(string(fields[5]), "\n"),
 	}
 	records := strings.Split(strings.TrimLeft(string(fields[6]), "\x00\n"), "\x00")
+	// The raw records come first, in the order of the numstat records: a
+	// record ending in the status, followed by the path, or by both paths
+	// of a rename or copy.
+	var status []string
 	for i := 0; i < len(records); i++ {
+		if !strings.HasPrefix(records[i], ":") {
+			continue
+		}
+		f := strings.Fields(records[i])
+		if len(f) == 0 || f[len(f)-1] == "" {
+			return domain.CommitDetails{}, fmt.Errorf("invalid raw record %q in the output of git diff-tree", records[i])
+		}
+		letter := f[len(f)-1][:1]
+		status = append(status, letter)
+		paths := 1
+		if letter == "R" || letter == "C" {
+			paths = 2
+		}
+		for ; paths > 0 && i+1 < len(records); paths-- {
+			i++
+			records[i] = ""
+		}
+	}
+	for i := 0; i < len(records); i++ {
+		if strings.HasPrefix(records[i], ":") {
+			// A raw record; its paths were cleared above.
+			continue
+		}
 		counts := strings.SplitN(records[i], "\t", 3)
 		if len(counts) != 3 {
 			continue
@@ -125,6 +152,9 @@ func parseCommitDetails(out []byte) (domain.CommitDetails, error) {
 			f.Added, f.Deleted = added, deleted
 			d.Added += f.Added
 			d.Deleted += f.Deleted
+		}
+		if n := len(d.Files); n < len(status) {
+			f.Status = status[n]
 		}
 		d.Files = append(d.Files, f)
 	}

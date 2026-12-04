@@ -135,7 +135,9 @@ its age first and the absolute time dimmed. Refs are quiet badges, tags in
 the warning color, and a merge is a soft badge. The message and the changes
 have section titles like the detail panel. The statistic and every changed
 file have a bar of their added and deleted lines, scaled to the largest
-change, and the directory of a file is dimmed.
+change, and the directory of a file is dimmed. Every file starts with its
+status letter in a state color, `A`, `M`, `D`, `R`, or `C`, which the same
+`git diff-tree` process reports with `--raw`.
 
 ## Consequences
 
