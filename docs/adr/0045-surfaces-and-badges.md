@@ -1,0 +1,119 @@
+# ADR 0045: Surfaces and badges
+
+Status: Accepted
+
+## Context
+
+The interface looked dated next to other Bubble Tea tools, although it uses
+the same framework: rounded borders around every panel, little padding,
+counters as bracketed text, and section titles as grey rules that hardly
+stood out from the labels below them
+([#108](https://github.com/mmo-con/headquarters/issues/108)). A design
+review compared mockups of the whole view, of state badges, of the
+position of the health symbol, of section titles, and of the fallbacks
+without color and without Unicode symbols.
+
+Layout and colors are not part of the public interface (see
+`CHANGELOG.md`), and the change carries no function. The new style
+therefore replaces the old one in version 2.0; no legacy style is kept.
+The principles of [ADR 0036](0036-user-interface.md) stay: color is never
+the only carrier of information, `NO_COLOR` is honored, and every symbol
+has a fallback.
+
+This record amends the passages of ADR 0036 on panels, emphasis, the
+header, family rows, and the sections of the detail panel.
+
+## Decision
+
+### Surfaces instead of borders
+
+The repository panel, the detail panel, and the commit box that replaces
+the table have no border. A panel is a title line followed by its content,
+with one cell of padding on the left and right, so a panel needs the same
+width as before. The title is a pill: the active panel's title in the
+active-border color as its background, an inactive title on the band. Dim
+information follows the title: the position in the table, marks, the
+family and text filter. Side by side, one empty column separates the
+panels; stacked, the title line of the detail panel separates them.
+
+Dialogs keep their rounded border: they are drawn over a dimmed view and
+need an edge.
+
+Two theme colors carry the surfaces. `surface` is the background of the
+panels; without it, the terminal background shows. `band` is the
+background of the header and footer lines, family rows, and section titles
+of the detail panel. Existing theme keys keep working with a new meaning:
+`active_border` colors the active panel title, `inactive_border` inactive
+titles and the rules drawn without color, and `header_background` and
+`header_foreground` the application name.
+
+### Badges
+
+A badge is a symbol and a word with one cell of padding on each side, such
+as ` ✓ clean `. Its intensity follows the urgency of the state:
+
+| Tier | Look | States |
+|---|---|---|
+| solid | background in the state color, bold | errors, unavailable entries, failed fetches, operations in progress, the active quick filter |
+| soft | background tinted with the state color, text in the state color, bold | diverged, behind, ahead, dirty, stale, detached, no or gone upstream, header counters |
+| quiet | tinted background, regular weight | clean, up to date, queued, running |
+
+The tint mixes the state color into the band if both are `#rrggbb`
+colors; otherwise the badge has the band as its background. Without
+colors, brackets replace the padding, as in `[✓ clean]`, so a badge keeps
+its width.
+
+Badges appear in the header and the detail panel. The table keeps the
+colored health symbol in its own column: a badge in every row made the
+table restless and hid the family rows between the states. In the tree,
+the symbol follows the tree guide and precedes the name, so the left edge
+belongs to the family rows.
+
+### Emphasis
+
+Bold marks the names of repositories with errors or critical states,
+solid and soft badges, panel titles, and section titles. Metadata such as
+ages, paths, and labels stays dim.
+
+### Header and footer
+
+The header is a band. The application name is a pill in the header
+colors. Header counters with matches are soft badges with symbol, label,
+and count, such as ` ● dirty 3 `; counters without matches are dim text.
+The active quick filter is a solid badge; the text filter is also named at
+the right edge of the header as `filter <text>`, so the active filter is
+recognizable without color. The keys `1` to `8` are listed in the help
+view.
+
+The footer is a band. Keys are keycaps in the selection colors, followed by
+their dim description and separated by spacing. The activity that the
+header showed, loading, inspecting, and the progress of a batch, moves to
+the right side of the footer, before a message.
+
+### Family rows
+
+A family row is a band across the table width with its toggle, its name in
+the title color, and its count. The summary of a collapsed family starts
+in the State column as before.
+
+### Detail panel
+
+A section title is a band across the panel with its title in bold capitals.
+Without colors, the titled rule `── STATUS ──` remains. The relation to the
+upstream has its own `relation` line with a badge, and the worktree line
+shows a clean worktree as a quiet badge and an operation in progress as a
+solid badge; counts stay colored text.
+
+## Consequences
+
+- Panels gain no width but lose two lines of border; the table shows one
+  more row.
+- The same badge language appears in the header and the detail panel; the
+  table stays calm and the family rows stand out.
+- Without colors, the view looks like the old one: panels without
+  surfaces, rules as section titles, and brackets around badges and the
+  active filter text.
+- Themes without `#rrggbb` colors cannot tint badges; their badges share
+  the band as background.
+- Rounded pill caps for the `nerd` icon set and further palettes are left
+  for later.

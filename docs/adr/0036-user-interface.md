@@ -1,6 +1,7 @@
 # ADR 0036: User interface
 
-Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md)
+Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md) and
+[ADR 0045](0045-surfaces-and-badges.md)
 
 ## Context
 
@@ -36,7 +37,8 @@ inapplicable count is empty
 ([ADR 0006](0006-domain-state-and-errors.md)).
 
 Use lazygit-style panels with rounded borders and titles; dialogs are
-centered over a dimmed main view. The footer shows only actions applicable
+centered over a dimmed main view. Panels have surfaces instead of borders
+([ADR 0045](0045-surfaces-and-badges.md)). The footer shows only actions applicable
 to the current mode, row, and selection; `?` shows all keys. The version
 appears only in the bottom border of the help view: headquarters does not
 check for updates
@@ -51,6 +53,8 @@ again while the interface runs, because the answer would interleave with
 key input. An unknown background counts as dark.
 
 Emphasis is reserved for errors, critical states, and the active filter.
+Badges, panel titles, and section titles are bold as well
+([ADR 0045](0045-surfaces-and-badges.md)).
 
 ### Table
 
@@ -91,12 +95,14 @@ unknown fetch time is not reported.
 The header has its own colors. Header counters with matches are text in
 their state color; counters without matches are dim. Only the active quick
 filter has a background, and it is bracketed, so it is recognizable without
-color.
+color. Counters are badges and the text filter is named in the header
+([ADR 0045](0045-surfaces-and-badges.md)).
 
 ### Family rows
 
 The behavior of family rows in the tree is defined by
-[ADR 0011](0011-families-in-the-tree.md). A family row puts its toggle in
+[ADR 0011](0011-families-in-the-tree.md). A family row is a band
+([ADR 0045](0045-surfaces-and-badges.md)) and puts its toggle in
 the mark column, directly after the cursor, so the family name starts left
 of the tree guides. The name uses the title color. Only collapsed families
 show a health summary; it starts in the State column, or after the name if
@@ -106,6 +112,8 @@ symbol.
 ### Detail panel
 
 The detail panel consists of labeled lines in sections with titled rules.
+Section titles are bands, and states are badges
+([ADR 0045](0045-surfaces-and-badges.md)).
 A section is shown only when it has content. The sections run from what
 needs action to what is static:
 
