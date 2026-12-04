@@ -125,7 +125,9 @@ dim color into the panel background, so that counts stand out.
 A family row is a band across the whole panel, its padding included, like a
 section title, with its toggle, its name in
 the title color, and its count. The summary of a collapsed family starts
-in the State column as before. With a family row selected, the detail panel
+in the State column as before; only its symbols and counts have their state
+colors, the words are dim, and nothing is bold, so that the summary stays
+calm next to the states of the repositories. With a family row selected, the detail panel
 has the sections Summary, with the number of matching repositories and the
 health summary, and Actions, with the keys as keycaps.
 
@@ -142,7 +144,8 @@ with a badge for its state, solid for conflicts with their number, soft
 for other changes, and quiet for a clean worktree; its other counts follow
 as colored text. Lines
 of the panel start at its left edge, without indentation, and remote
-names in the label column are dim like the labels. Short commit IDs are in
+names in the label column are dim like the labels; the family is dim like
+the other metadata of the repository section. Short commit IDs are in
 the warning color, also in the detail of the branch cleanup.
 
 ### Commit box

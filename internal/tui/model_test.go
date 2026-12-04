@@ -3658,3 +3658,40 @@ func TestShortenedHintsKeepApartFromTheActivity(t *testing.T) {
 		t.Errorf("footer = %q", f)
 	}
 }
+
+// TestFamilyValueIsDim checks that the family in the detail panel is dim
+// like the other metadata of the repository section.
+func TestFamilyValueIsDim(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	m.theme = newTheme(bandTheme())
+	r := statusRepo(domain.UpstreamState{})
+	if v := strings.Join(m.detailLines(&r, 60).fit(100), "\n"); !strings.Contains(v, m.theme.dim.Render("Work")) {
+		t.Errorf("the family must be dim:\n%q", v)
+	}
+}
+
+// TestFamilySummaryColorsOnlySymbolsAndCounts checks that the summary of a
+// family shows symbols and counts in their state color without bold and
+// the words dim.
+func TestFamilySummaryColorsOnlySymbolsAndCounts(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	m.theme = newTheme(bandTheme())
+	ss := m.familySummary([]healthLevel{healthError, healthDirty})
+	if got := plain(ss); got != "✗1 error  ●1 dirty" {
+		t.Fatalf("summary = %q", got)
+	}
+	for _, s := range ss {
+		switch {
+		case strings.ContainsAny(s.text, "abcdefghijklmnopqrstuvwxyz"):
+			if s.style.GetForeground() != m.theme.dim.GetForeground() {
+				t.Errorf("word %q must be dim", s.text)
+			}
+		case strings.TrimSpace(s.text) != "":
+			if s.style.GetForeground() == m.theme.dim.GetForeground() || s.style.GetBold() {
+				t.Errorf("symbol and count %q must have the state color without bold", s.text)
+			}
+		}
+	}
+}

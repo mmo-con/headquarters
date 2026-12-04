@@ -64,6 +64,7 @@ not listed.
   view are keycaps. Loading, inspecting, and batch
   progress moved from the header to the footer. Family rows and section
   titles are bands across the panel, aligned with the labels below them,
+  the summary of a collapsed family colors only its symbols and counts,
   and the tree counts the repositories of collapsed families too,
   the relation to the upstream has its own `relation` line with a badge, the
   worktree line starts with a badge for its state, conflicts with their
