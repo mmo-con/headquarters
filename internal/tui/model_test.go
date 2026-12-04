@@ -1040,7 +1040,7 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 	if status != 0 || strings.Contains(v, "── BRANCH") || strings.Contains(v, "── WORKTREE") {
 		t.Fatalf("branch and worktree must form the first section, STATUS:\n%s", v)
 	}
-	for _, want := range []string{"branch    main → origin/main  ✓", "fetched   2 h ago", "worktree  ✓ clean", "remote    ≠ expected origin: git@a:c.git"} {
+	for _, want := range []string{"branch    main → origin/main", "relation  [✓ up to date]", "fetched   2 h ago", "worktree  [✓ clean]", "remote    ≠ expected origin: git@a:c.git"} {
 		if i := idx(want); i <= status || i >= commits {
 			t.Errorf("STATUS must contain the line %q:\n%s", want, v)
 		}
@@ -3290,5 +3290,80 @@ func TestFamilyRowIsABand(t *testing.T) {
 	}
 	if strings.Contains(header, "48;5;") {
 		t.Errorf("the table header must have no background: %q", header)
+	}
+}
+
+// statusRepo returns an inspected repository on main with origin/main as
+// its upstream.
+func statusRepo(u domain.UpstreamState) domain.Repository {
+	r := repo("svc", "Work", false)
+	r.Availability = domain.Available
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	u.Configured, u.Ref = true, "origin/main"
+	r.Upstream = domain.KnownValue(u)
+	r.Operation = domain.KnownValue(domain.NoOperation)
+	return r
+}
+
+// TestSectionTitleIsABand checks that a section title is a band with the
+// title in capitals, and a rule without colors or without a band.
+func TestSectionTitleIsABand(t *testing.T) {
+	m := newModel(t)
+	r := statusRepo(domain.UpstreamState{})
+	if l := ansi.Strip(m.detailLines(&r, 60).fit(100)[0]); !strings.HasPrefix(l, "── STATUS ─") {
+		t.Errorf("without colors the title is a rule: %q", l)
+	}
+	withColors(t)
+	m.theme = newTheme(config.DefaultTheme())
+	l := m.detailLines(&r, 60).fit(100)[0]
+	if s := ansi.Strip(l); strings.Contains(s, "─") || !strings.HasPrefix(s, " STATUS ") || ansi.StringWidth(l) != 60 {
+		t.Errorf("the title must be a band across the panel: %q", s)
+	}
+	if !strings.Contains(l, "48;5;235") {
+		t.Errorf("the title needs the band as background: %q", l)
+	}
+	noBand := config.DefaultTheme()
+	noBand.Band = "default"
+	m.theme = newTheme(noBand)
+	if l := ansi.Strip(m.detailLines(&r, 60).fit(100)[0]); !strings.HasPrefix(l, "── STATUS ─") {
+		t.Errorf("without a band the title is a rule: %q", l)
+	}
+}
+
+// TestRelationIsABadge checks that the relation to the upstream has its own
+// line with a badge, and that the branch line names only the branch and its
+// upstream.
+func TestRelationIsABadge(t *testing.T) {
+	m := newModel(t)
+	for _, c := range []struct {
+		u    domain.UpstreamState
+		want string
+	}{
+		{domain.UpstreamState{Ahead: 2, Behind: 5}, "relation  [↑2 ↓5 diverged]"},
+		{domain.UpstreamState{Behind: 3}, "relation  [↓3 behind]"},
+		{domain.UpstreamState{Ahead: 1}, "relation  [↑1 ahead]"},
+		{domain.UpstreamState{}, "relation  [✓ up to date]"},
+	} {
+		r := statusRepo(c.u)
+		v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n"))
+		if !strings.Contains(v, c.want) || !strings.Contains(v, "branch    main → origin/main\n") {
+			t.Errorf("%+v: want %q and a branch line without relation:\n%s", c.u, c.want, v)
+		}
+	}
+}
+
+// TestWorktreeBadges checks that a clean worktree and an operation in
+// progress are badges, while counts stay text.
+func TestWorktreeBadges(t *testing.T) {
+	m := newModel(t)
+	r := statusRepo(domain.UpstreamState{})
+	if v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n")); !strings.Contains(v, "worktree  [✓ clean]") {
+		t.Errorf("a clean worktree is a badge:\n%s", v)
+	}
+	r.Worktree = domain.KnownValue(domain.WorktreeState{Modified: 1, UntrackedChecked: true})
+	r.Operation = domain.KnownValue(domain.Rebasing)
+	v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n"))
+	if !strings.Contains(v, "worktree  ●1 modified") || !strings.Contains(v, "operation [rebasing in progress]") {
+		t.Errorf("counts stay text, an operation is a badge:\n%s", v)
 	}
 }

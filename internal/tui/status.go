@@ -178,45 +178,58 @@ func (m *Model) runningOp(r *domain.Repository) (domain.OperationType, domain.Op
 	return o.op, o.status
 }
 
-func (m *Model) upstreamSegs(r *domain.Repository) []seg {
+// relationSeg is the relation of the checked-out branch to its upstream as
+// a badge whose tier follows the urgency, or as plain text while the
+// repository is unavailable or loading.
+func (m *Model) relationSeg(r *domain.Repository) seg {
+	s, tier, badge := m.relation(r)
+	if !badge {
+		return s
+	}
+	return m.theme.badge(s.text, tier, s.style)
+}
+
+// relation describes the relation of the checked-out branch to its
+// upstream, including running and failed operations.
+func (m *Model) relation(r *domain.Repository) (s seg, tier badgeTier, badge bool) {
 	t, ic := m.theme, m.icons
 	if op, status := m.runningOp(r); op != "" {
 		if status == domain.StatusRunning {
 			verb := runningVerbs[op]
-			return []seg{{m.spinnerFrame() + " " + verb, t.key}}
+			return seg{m.spinnerFrame() + " " + verb, t.key}, tierQuiet, true
 		}
-		return []seg{{ic.queued + " queued", t.dim}}
+		return seg{ic.queued + " queued", t.dim}, tierQuiet, true
 	}
 	if last := m.lastOp(r.ID); last != nil && last.Operation == domain.OperationFetch && last.Status == domain.StatusFailed {
-		return []seg{{ic.failed + " fetch failed", t.err}}
+		return seg{ic.failed + " fetch failed", t.err}, tierSolid, true
 	}
 	if !r.IsAvailable() {
-		return []seg{{"–", t.dim}}
+		return seg{"–", t.dim}, tierQuiet, false
 	}
 	if !loaded(r) {
-		return []seg{{m.spinnerFrame(), t.dim}}
+		return seg{m.spinnerFrame(), t.dim}, tierQuiet, false
 	}
 	if !r.Head.Valid || !r.Upstream.Valid {
-		return []seg{{"? unknown", t.warn}}
+		return seg{"? unknown", t.warn}, tierSoft, true
 	}
 	h, u := r.Head.Value, r.Upstream.Value
 	switch {
 	case h.Unborn:
-		return []seg{{"no commits", t.dim}}
+		return seg{"no commits", t.dim}, tierQuiet, true
 	case h.Detached:
-		return []seg{{ic.detached + " detached", t.warn}}
+		return seg{ic.detached + " detached", t.warn}, tierSoft, true
 	case !u.Configured:
-		return []seg{{ic.noUpstream + " no upstream", t.dim}}
+		return seg{ic.noUpstream + " no upstream", t.dim}, tierQuiet, true
 	case u.Gone:
-		return []seg{{ic.noUpstream + " upstream gone", t.warn}}
+		return seg{ic.noUpstream + " upstream gone", t.warn}, tierSoft, true
 	case u.Diverged():
-		return []seg{{fmt.Sprintf("%s%d %s%d diverged", ic.ahead, u.Ahead, ic.behind, u.Behind), t.err}}
+		return seg{fmt.Sprintf("%s%d %s%d diverged", ic.ahead, u.Ahead, ic.behind, u.Behind), t.err}, tierSoft, true
 	case u.Behind > 0:
-		return []seg{{fmt.Sprintf("%s%d", ic.behind, u.Behind), t.behind}}
+		return seg{fmt.Sprintf("%s%d behind", ic.behind, u.Behind), t.behind}, tierSoft, true
 	case u.Ahead > 0:
-		return []seg{{fmt.Sprintf("%s%d", ic.ahead, u.Ahead), t.ahead}}
+		return seg{fmt.Sprintf("%s%d ahead", ic.ahead, u.Ahead), t.ahead}, tierSoft, true
 	}
-	return []seg{{ic.upToDate, t.clean}}
+	return seg{ic.upToDate + " up to date", t.clean}, tierQuiet, true
 }
 
 // branchesMarker counts the other local branches that need attention. It is
@@ -386,8 +399,11 @@ func (m *Model) branchSegs(r *domain.Repository, symbol bool) []seg {
 	return []seg{{prefix + h.Branch, m.theme.branch}}
 }
 
-func (m *Model) stateText(r *domain.Repository) string    { return plain(m.stateSegs(r)) }
-func (m *Model) upstreamText(r *domain.Repository) string { return plain(m.upstreamSegs(r)) }
+func (m *Model) stateText(r *domain.Repository) string { return plain(m.stateSegs(r)) }
+func (m *Model) upstreamText(r *domain.Repository) string {
+	s, _, _ := m.relation(r)
+	return s.text
+}
 
 func (m *Model) spinnerFrame() string {
 	f := m.icons.spinner

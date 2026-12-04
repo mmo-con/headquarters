@@ -108,6 +108,9 @@ type details struct {
 	// width is the width of a section rule, drawn in the rule style.
 	width int
 	rule  lipgloss.Style
+	// band is the background of section titles; without it, titles are
+	// rules.
+	band lipgloss.Color
 	// selected is the rendered line of the focused commit, if it is listed.
 	selected string
 }
@@ -148,6 +151,12 @@ func (d *details) section(title string, style lipgloss.Style) {
 		d.add("", detailBlank)
 	}
 	title = strings.ToUpper(title)
+	if d.band != "" {
+		bg := lipgloss.NewStyle().Background(d.band)
+		rest := max(d.width-runewidth.StringWidth(title)-2, 0)
+		d.add(style.Bold(true).Background(d.band).Render(" "+title+" ")+bg.Render(strings.Repeat(" ", rest)), detailSection)
+		return
+	}
 	rest := max(d.width-runewidth.StringWidth(title)-4, 0)
 	d.add(d.rule.Render("── ")+style.Render(title)+d.rule.Render(" "+strings.Repeat("─", rest)), detailSection)
 }
@@ -269,6 +278,9 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	now := m.now()
 	d := &details{more: func(n int) string { return line(seg{fmt.Sprintf("  +%d more", n), t.dim}) },
 		listMore: m.incomingMore, omitted: map[detailKind]int{}, width: width, rule: t.inactiveBorder}
+	if !t.noColor {
+		d.band = t.band
+	}
 
 	inspected := r.IsAvailable() && loaded(r)
 	if inspected {
@@ -277,13 +289,13 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		if r.Upstream.Valid && r.Upstream.Value.Configured {
 			b = append(b, seg{" → " + r.Upstream.Value.Ref, t.dim})
 		}
-		b = append(b, seg{"  ", t.plain})
-		d.text(append(b, m.upstreamSegs(r)...)...)
+		d.text(b...)
+		d.text(m.label("relation"), m.relationSeg(r))
 		d.text(m.label("fetched"), m.fetchAge(now, r))
 
 		if r.Worktree.Valid {
 			if r.Operation.Valid && r.Operation.Value != domain.NoOperation {
-				d.text(m.label("operation"), seg{r.Operation.Value.String() + " in progress", t.err.Bold(true)})
+				d.text(m.label("operation"), t.badge(r.Operation.Value.String()+" in progress", tierSolid, t.err))
 			}
 			d.text(append([]seg{m.label("worktree")}, m.worktreeSegs(r.Worktree.Value)...)...)
 			// An unknown count is shown as "?" in the table; a failed
@@ -515,7 +527,7 @@ func (m *Model) worktreeSegs(w domain.WorktreeState) []seg {
 		out = append(out, seg{fmt.Sprintf("%s%d %s", c.icon, c.n, c.label), c.style})
 	}
 	if len(out) == 0 {
-		out = append(out, seg{ic.clean + " clean", t.clean})
+		out = append(out, t.badge(ic.clean+" clean", tierQuiet, t.clean))
 	}
 	if !w.UntrackedChecked {
 		out = append(out, seg{"   untracked not checked", t.dim})
