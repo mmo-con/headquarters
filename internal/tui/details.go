@@ -390,7 +390,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 
 	d.section("repository", t.heading)
 	d.text(m.label("path"), seg{shortenHome(r.Path), t.dim})
-	d.text(m.label("family"), seg{string(r.Family), t.key})
+	d.text(m.label("family"), seg{string(r.Family), t.dim})
 	if r.Workspace != "" && r.Workspace != r.Path {
 		d.text(m.label("workspace"), seg{shortenHome(r.Workspace), t.dim})
 	}

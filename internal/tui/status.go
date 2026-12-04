@@ -333,8 +333,11 @@ func (m *Model) familySummary(levels []healthLevel) []seg {
 		if len(out) > 0 {
 			out = append(out, seg{"  ", m.theme.plain})
 		}
-		s.text = fmt.Sprintf("%s%d %s", s.text, counts[l], label)
-		out = append(out, s)
+		// Only symbol and count carry the state color, so that the summary
+		// stays calm next to the states of the repositories.
+		s.text = fmt.Sprintf("%s%d", s.text, counts[l])
+		s.style = s.style.Bold(false)
+		out = append(out, s, seg{" " + label, m.theme.dim})
 	}
 	if len(out) == 0 && counts[healthOK] == len(levels) && len(levels) > 0 {
 		s, _ := m.healthSeg(healthOK, false)
