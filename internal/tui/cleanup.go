@@ -366,7 +366,7 @@ func (m *Model) cleanupDetail(c app.CleanupCandidate, iw int) []string {
 		if !c.CommitTime.IsZero() {
 			commit = commitAge(now, c.CommitTime) + " · "
 		}
-		commit += shortID(c.CommitID) + " " + domain.Printable(c.Subject)
+		commit += t.warn.Render(shortID(c.CommitID)) + " " + domain.Printable(c.Subject)
 		lines = []string{
 			t.section(c.Branch+" in "+r.Name, t.heading, iw),
 			label("Upstream", upstream),

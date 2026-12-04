@@ -150,8 +150,9 @@ func newHelpColumn(groups []BindingGroup) helpColumn {
 	return c
 }
 
-// indent is the width of the key column with its margins.
-func (c helpColumn) indent() int { return 2 + c.keyW + 2 }
+// indent is the width of the key column with its margins; keycaps add a
+// cell of padding on each side.
+func (c helpColumn) indent() int { return 2 + 1 + c.keyW + 1 + 2 }
 
 func (c helpColumn) render(m *Model, w int) []string {
 	var out []string
@@ -161,7 +162,14 @@ func (c helpColumn) render(m *Model, w int) []string {
 		}
 		for _, b := range g.Bindings {
 			lines := strings.Split(ansi.Wrap(b.Action, max(w-c.indent(), 8), ""), "\n")
-			out = append(out, m.theme.key.Render("  "+fitANSI(b.Keys, c.keyW))+"  "+lines[0])
+			// Keys are keycaps as in the footer; symbols of a legend are not
+			// keys and keep their place without a cap.
+			key := m.theme.key.Render(" " + b.Keys + " ")
+			if !g.Legend {
+				key = m.keycap(b.Keys)
+			}
+			pad := strings.Repeat(" ", max(c.keyW-ansi.StringWidth(b.Keys), 0))
+			out = append(out, "  "+key+pad+"  "+lines[0])
 			for _, l := range lines[1:] {
 				out = append(out, strings.Repeat(" ", c.indent())+l)
 			}
@@ -174,8 +182,8 @@ func (c helpColumn) render(m *Model, w int) []string {
 // helpColumns returns the left and right column of the wide help view and
 // the single column of the narrow one.
 func (m *Model) helpColumns() (left, right, single helpColumn) {
-	health := BindingGroup{Title: "Health column (most important state only)", Bindings: m.icons.healthLegend()}
-	symbols := BindingGroup{Title: "Symbols", Bindings: m.icons.legend()}
+	health := BindingGroup{Title: "Health column (most important state only)", Legend: true, Bindings: m.icons.healthLegend()}
+	symbols := BindingGroup{Title: "Symbols", Legend: true, Bindings: m.icons.legend()}
 	var lg, rg []BindingGroup
 	for _, g := range Bindings {
 		if g.Right {

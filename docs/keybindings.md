@@ -1,7 +1,8 @@
 # Key bindings
 
 The help view (`?`) shows these bindings in short form together with a legend
-of the health column and the status symbols.
+of the health column and the status symbols. The help view and the footer
+show keys as keycaps; without colors they are bracketed, such as `[Enter]`.
 
 ## Navigation
 
@@ -43,8 +44,9 @@ of matching repositories in the current family. A counter with matches is a
 badge in its state color, such as `● dirty 3`, a counter without matches is
 dimmed, and the active quick filter is a solid badge. The right edge of the
 header names the active text filter, for example `filter is:dirty`, so it
-is recognizable without colors. Without colors, badges are bracketed, such
-as `[● dirty 3]`.
+is recognizable without colors; the title of the repository panel leaves
+the filter to the header. Without colors, badges are bracketed, such as
+`[● dirty 3]`.
 
 ## Text filter
 

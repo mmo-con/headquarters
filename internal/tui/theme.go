@@ -180,7 +180,9 @@ func (t theme) badge(text string, tier badgeTier, state lipgloss.Style) seg {
 	style := lipgloss.NewStyle().Bold(tier != tierQuiet)
 	if tier == tierSolid {
 		style = style.Background(fg).Foreground(t.surface)
-		if t.surface == "" {
+		// Without a surface, or in the terminal's default color, which has
+		// no color to fill with, the badge is inverted.
+		if t.surface == "" || fg == (lipgloss.NoColor{}) || fg == lipgloss.Color("") {
 			style = lipgloss.NewStyle().Foreground(fg).Reverse(true).Bold(true)
 		}
 		return seg{" " + text + " ", style}

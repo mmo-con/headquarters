@@ -229,6 +229,9 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	cols := columns(iw, t.natural, m.icons, m.hideFamily())
 	tw := min(tableWidth(cols), iw)
 	var lines []string
+	// bands are the family rows, whose band reaches over the padding of the
+	// panel.
+	bands := map[int]bool{}
 	rows := h - 2 - panelGap(h)
 	var header strings.Builder
 	for j, c := range cols {
@@ -250,8 +253,9 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 			cursor = m.icons.cursor
 		}
 		if entry.count > 0 {
-			// A family row is a band across the table.
-			if i != m.cursor && m.theme.band != "" && !m.theme.noColor {
+			// A family row is a band across the panel.
+			band := i != m.cursor && m.theme.banded()
+			if band {
 				base = lipgloss.NewStyle().Background(m.theme.band)
 			}
 			ss := append([]seg{{cursor, m.theme.accent}}, t.family[i]...)
@@ -267,6 +271,10 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 				}
 			}
 			w := min(max(tw, runewidth.StringWidth(domain.Printable(plain(ss)))), iw)
+			if band {
+				w = iw
+				bands[len(lines)] = true
+			}
 			lines = append(lines, renderCell(ss, w, base))
 			continue
 		}
@@ -302,8 +310,8 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		lines = append(lines, b.String())
 	}
 
-	// The title line names the view, the filters, the position, and the
-	// marks.
+	// The title line names the view, the family, the position, and the
+	// marks; the header names the text filter.
 	var info []string
 	if m.tree {
 		info = append(info, "tree")
@@ -311,26 +319,31 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	if m.filter.Family != "" {
 		info = append(info, string(m.filter.Family))
 	}
-	if m.filter.Text != "" {
-		info = append(info, "/"+m.filter.Text)
-	}
-	// The tree counts the shown repositories, the list the position of
-	// the cursor; a filter adds the total.
+	// The tree counts the matching repositories, also in collapsed
+	// families, the list the position of the cursor; a filter adds the
+	// total.
+	matching := len(m.visible)
 	switch {
-	case m.tree && len(m.visible) != len(m.repos):
-		info = append(info, fmt.Sprintf("%d of %d", len(m.visible), len(m.repos)))
 	case m.tree:
-		info = append(info, fmt.Sprintf("%d repos", len(m.visible)))
+		matching = 0
+		for _, row := range m.rows {
+			matching += row.count
+		}
+		noun := "repos"
+		if matching == 1 {
+			noun = "repo"
+		}
+		info = append(info, fmt.Sprintf("%d %s", matching, noun))
 	case len(m.visible) > 0:
 		info = append(info, fmt.Sprintf("%d of %d", m.cursor+1, len(m.visible)))
 	}
-	if !m.tree && len(m.visible) != len(m.repos) {
+	if matching != len(m.repos) {
 		info = append(info, fmt.Sprintf("%d total", len(m.repos)))
 	}
 	if n := len(m.marks); n > 0 {
 		info = append(info, fmt.Sprintf("%d marked · A: clear marks", n))
 	}
-	return m.panel("Repositories", strings.Join(info, " · "), lines, w, h, active, nil)
+	return m.panel("Repositories", strings.Join(info, " · "), lines, w, h, active, func(i int) bool { return bands[i] })
 }
 
 // colGap is the space before column j. Columns are separated by three

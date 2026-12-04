@@ -12,7 +12,9 @@ type Binding struct {
 type BindingGroup struct {
 	Title string
 	// Right places the group in the right column of the wide help view.
-	Right    bool
+	Right bool
+	// Legend marks a group that explains symbols instead of keys.
+	Legend   bool
 	Bindings []Binding
 }
 

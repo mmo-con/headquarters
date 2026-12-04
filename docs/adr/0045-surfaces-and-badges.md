@@ -35,13 +35,18 @@ with one cell of padding on the left and right, so a panel needs the same
 width as before. The title is a pill: the active panel's title in the
 active-border color on a tint of it, an inactive title on the selection
 background. Dim information follows the title: in the repository panel the
-view, the family and text filter, the position, and marks. A blank line follows the title of a panel of at least
-eight lines. Header and footer are bands and need no blank line to set
-them apart from the panels. Side by side, one empty column separates
-the panels; stacked, the title line of the detail panel separates them.
+view, the family, the position in the list or, in the tree, the number of
+matching repositories, also in collapsed families, the total if a filter
+hides repositories, and marks. The header names the text filter, so the
+title does not repeat it. A blank line follows the title of a panel of at
+least eight lines. Header and footer are bands and need no blank line to
+set them apart from the panels. Side by side, one empty column separates
+the panels; without a surface, which would set them apart, the column is
+a rule. Stacked, the title line of the detail panel separates them.
 
 Dialogs keep their rounded border: they are drawn over a dimmed view and
-need an edge. Their section titles, the group titles of the operations view
+need an edge. The dimmed view and the dialog stay on the surface, so that
+opening a dialog does not change the background. Their section titles, the group titles of the operations view
 with symbol and count, and the titles of the help view are bands like the
 section titles of the detail panel.
 
@@ -76,7 +81,8 @@ as ` ✓ clean `. Its intensity follows the urgency of the state:
 The tint mixes the state color into the band if both are `#rrggbb`
 colors; otherwise the badge has the band as its background. Without
 colors, brackets replace the padding, as in `[✓ clean]`, so a badge keeps
-its width.
+its width. A solid badge in the terminal's default color, which has no
+color to fill with, is inverted.
 
 Badges appear in the header and the detail panel. The table keeps the
 colored health symbol in its own column: a badge in every row made the
@@ -102,17 +108,22 @@ view.
 
 The footer is a band. Keys are keycaps, in the selected foreground on the
 selection background, followed by a space and their dim description;
-three spaces separate the hints. The activity that the
+three spaces separate the hints. The help view and the actions of a family
+show their keys as keycaps as well; the symbols of the legends in the help
+view are no keys and have no cap. Without colors, brackets replace the
+padding of a keycap, as in `[Enter]`. The activity that the
 header showed, loading, inspecting, and the progress of a batch, moves to
 the right side of the footer, before a message, which is a solid badge in
-the success or error color.
+the success or error color. One column of space separates shortened hints
+from the activity and keeps the message off the right edge.
 
 Known zeros in the count columns are fainter than dim text, a mix of the
 dim color into the panel background, so that counts stand out.
 
 ### Family rows
 
-A family row is a band across the table width with its toggle, its name in
+A family row is a band across the whole panel, its padding included, like a
+section title, with its toggle, its name in
 the title color, and its count. The summary of a collapsed family starts
 in the State column as before. With a family row selected, the detail panel
 has the sections Summary, with the number of matching repositories and the
@@ -127,11 +138,12 @@ of the labels below it. Without colors or a band, the titled rule
 relation to the upstream on its own `relation` line with a badge, an
 operation in progress as a solid badge, the worktree, stash entries, the
 fetch age, and a remote mismatch, in this order. The worktree line starts
-with a badge for its state, solid for conflicts, soft for other changes,
-and quiet for a clean worktree; its counts follow as colored text. Lines
+with a badge for its state, solid for conflicts with their number, soft
+for other changes, and quiet for a clean worktree; its other counts follow
+as colored text. Lines
 of the panel start at its left edge, without indentation, and remote
-names in the label column are dim like the labels. Short commit IDs are in the warning
-color.
+names in the label column are dim like the labels. Short commit IDs are in
+the warning color, also in the detail of the branch cleanup.
 
 ### Commit box
 
@@ -140,7 +152,7 @@ commit and its position there, such as `incoming · 2 of 5`; the full ID is
 offered by `y` and no longer has a line of its own. The commit time shows
 its age first and the absolute time dimmed. Refs are quiet badges, tags in
 the warning color, and a merge is a soft badge. The message and the changes
-have section titles like the detail panel. The statistic and every changed
+have section titles like the detail panel, each after a blank line. The statistic and every changed
 file have a bar of their added and deleted lines, scaled to the largest
 change, and the directory of a file is dimmed. Every file starts with its
 status letter in a state color, `A`, `M`, `D`, `R`, or `C`, which the same
@@ -152,9 +164,9 @@ status letter in a state color, `A`, `M`, `D`, `R`, or `C`, which the same
   more row.
 - The same badge language appears in the header and the detail panel; the
   table stays calm and the family rows stand out.
-- Without colors, the view looks like the old one: panels without
-  surfaces, rules as section titles, and brackets around badges and the
-  active filter text.
+- Without colors, panels have no surfaces and are separated by a rule
+  side by side, section titles are rules, and badges and keycaps are
+  bracketed; the header names the active filter as text.
 - Themes without `#rrggbb` colors cannot tint badges; their badges share
   the band as background.
 - Rounded pill caps for the `nerd` icon set and further palettes are left
