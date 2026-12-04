@@ -1,6 +1,7 @@
 # ADR 0038: Batch fetch and safe update
 
-Status: Accepted, amended by [ADR 0040](0040-unpublished-checked-out-branch-and-local-only-repositories.md)
+Status: Accepted, amended by [ADR 0040](0040-unpublished-checked-out-branch-and-local-only-repositories.md) and
+[ADR 0045](0045-surfaces-and-badges.md)
 
 ## Context
 
@@ -49,9 +50,11 @@ Operations that change local branches require a preview and a
 confirmation. `u` and `U` list the target repositories with their state
 before the fetch and describe the action in plain language; the incoming
 commits as of the last fetch are shown as defined by
-[ADR 0037](0037-commit-lists-of-the-selection.md). After the repositories,
-the confirmation lists the pinned branches to fast-forward, with `↓n` or
-the reason they are kept. The preview starts no process. The confirmation
+[ADR 0037](0037-commit-lists-of-the-selection.md). The confirmation also
+lists the pinned branches to fast-forward, with `↓n` or the reason they
+are kept; the rows are grouped by what the update does with them, with the
+repositories before the branches in each group
+([ADR 0045](0045-surfaces-and-badges.md)). The preview starts no process. The confirmation
 is for the intent to fetch, then fast-forward what is safe.
 
 After confirmation, every target store is fetched and inspected again, and
@@ -187,11 +190,13 @@ and branch columns narrow from 24 to 16 characters; a label is complete
 down to 72 columns of content, the dialog in an 80-column terminal.
 
 Below the list, the update confirmation shows the text of the selected row
-after `Blocked:` or `Kept:`, wrapped to at most two lines; a longer text
+after the label `reason` ([ADR 0045](0045-surfaces-and-badges.md)),
+wrapped to at most two lines; a longer text
 ends with `…`. While the list contains a blocked or kept row, these lines
 are reserved, also for a selected row that is updated, so the dialog keeps
 its height while the selection moves; without such rows nothing is
-reserved. The incoming commits follow below.
+reserved. The incoming commits follow below, in a room of fixed height
+([ADR 0045](0045-surfaces-and-badges.md)).
 
 ### Operations view
 

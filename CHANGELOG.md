@@ -76,7 +76,11 @@ not listed.
   bars. Without colors, badges and keycaps are bracketed, section titles
   stay rules, and a rule separates the panels side by side, as it does for
   presets without a surface. Dialogs keep their border and, like the view
-  behind them, the surface. The theme keys keep working: `active_border` and
+  behind them, the surface. The confirmations of `u`/`U` and `d`/`D` group
+  their rows (`Update`, `Blocked`, `Up to date`; `Delete`, `Keep`), title
+  every column, show rows like the table, label the reason like the detail
+  panel, and keep their height while the selection moves, also with incoming
+  commits. The theme keys keep working: `active_border` and
   `inactive_border` color the panel titles, and `header_background` and
   `header_foreground` the application name
   ([#108](https://github.com/mmo-con/headquarters/issues/108)).

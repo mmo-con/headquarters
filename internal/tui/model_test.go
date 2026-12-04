@@ -2284,11 +2284,11 @@ func TestCleanupPreviewShowsServerMergeAndAge(t *testing.T) {
 		t.Fatalf("header = %q", l)
 	}
 	for branch, want := range map[string]string{
-		"feature/tier-badges": `delete .*feature/tier-badges\s+gone\s+by content\s+5 d`,
-		"chore/old-script":    `delete .*chore/old-script\s+none\s+merged\s+2 y`,
-		"release/2026.08":     `keep .*release/2026.08\s+exists\s+merged\s+3 mo\s+on server$`,
-		"feature/abandoned":   `keep .*feature/abandoned\s+gone\s+not merged\s+3 h\s+changes left$`,
-		"feature/old-git":     `keep .*feature/old-git\s+gone\s+unchecked\s+10 min\s+needs Git 2.38$`,
+		"feature/tier-badges": `│ loyalty\s+feature/tier-badges\s+gone\s+by content\s+5 d`,
+		"chore/old-script":    `│ loyalty\s+chore/old-script\s+none\s+merged\s+2 y`,
+		"release/2026.08":     `│ loyalty\s+release/2026.08\s+exists\s+merged\s+3 mo\s+on server$`,
+		"feature/abandoned":   `│ loyalty\s+feature/abandoned\s+gone\s+not merged\s+3 h\s+changes left$`,
+		"feature/old-git":     `│ loyalty\s+feature/old-git\s+gone\s+unchecked\s+10 min\s+needs Git 2.38$`,
 	} {
 		if l := strings.TrimRight(cleanupLine(t, m, branch), " │"); !regexp.MustCompile(want).MatchString(l) {
 			t.Errorf("%s: %q does not match %s", branch, l, want)
@@ -2362,10 +2362,10 @@ func TestCleanupPreviewDetailDescribesTheSelectedBranch(t *testing.T) {
 	m := cleanupModel(t, 120, 40, cleanupDetailRows()...)
 	wantDetail(t, m, map[string]string{
 		"feature/tier-badges in loyalty": "feature/tier-badges in loyalty",
-		"Upstream":                       "gone as of the last fetch (2 h ago): origin/feature/tier-badges",
-		"Default":                        "origin/main had all its changes at 9b1e2d4, by content (squash or rebase merge)",
-		"Last commit":                    "5 d · 3f2a91c Show badges in the header",
-		"Decision":                       "delete: compare-and-delete at 3f2a91c",
+		"upstream  ":                     "gone as of the last fetch (2 h ago): origin/feature/tier-badges",
+		"default   ":                     "origin/main had all its changes at 9b1e2d4, by content (squash or rebase merge)",
+		"commit    ":                     "5 d · 3f2a91c Show badges in the header",
+		"decision  ":                     "delete: compare-and-delete at 3f2a91c",
 	})
 }
 
@@ -2374,18 +2374,18 @@ func TestCleanupPreviewDetailFollowsTheSelection(t *testing.T) {
 	keys(m, "j")
 	wantDetail(t, m, map[string]string{
 		"chore/old-script in loyalty": "chore/old-script in loyalty",
-		"Upstream":                    "none",
-		"Default":                     "origin/main contains the branch",
-		"Last commit":                 "3 h · a1b2c3d Add an import script",
-		"Decision":                    "delete: git branch -d",
+		"upstream  ":                  "none",
+		"default   ":                  "origin/main contains the branch",
+		"commit    ":                  "3 h · a1b2c3d Add an import script",
+		"decision  ":                  "delete: git branch -d",
 	})
 	keys(m, "j")
 	wantDetail(t, m, map[string]string{
-		"Upstream": "exists as of the last fetch (2 h ago): origin/feature/partner-api",
-		"Decision": "keep: has commits not pushed to origin/feature/partner-api",
+		"upstream  ": "exists as of the last fetch (2 h ago): origin/feature/partner-api",
+		"decision  ": "keep: has commits not pushed to origin/feature/partner-api",
 	})
 	keys(m, "k")
-	wantDetail(t, m, map[string]string{"Decision": "delete: git branch -d"})
+	wantDetail(t, m, map[string]string{"decision  ": "delete: git branch -d"})
 }
 
 func TestCleanupPreviewKeepsItsHeight(t *testing.T) {
@@ -2403,13 +2403,14 @@ func TestCleanupPreviewKeepsItsHeight(t *testing.T) {
 func TestCleanupPreviewDetailDescribesARepositoryRow(t *testing.T) {
 	m := cleanupModel(t, 120, 40, app.CleanupCandidate{
 		Reason: "default branch unknown: refs/remotes/origin/HEAD is not set; run git remote set-head origin --auto"})
-	wantDetail(t, m, map[string]string{"Remote": "origin", "Fetched": "2 h ago", "Decision": "keep: default branch unknown"})
-	// The decision wraps below its label, so the remedy is shown in full.
-	if l := cleanupLine(t, m, "Decision") + cleanupLine(t, m, "--auto"); !strings.Contains(l, "run git remote") ||
-		!strings.Contains(l, "set-head origin --auto") {
+	wantDetail(t, m, map[string]string{"remote    ": "origin", "fetched   ": "2 h ago", "decision  ": "keep: default branch unknown"})
+	// The decision wraps below its label, so the remedy is shown in full;
+	// a hyphen may end a line.
+	if l := cleanupLine(t, m, "decision  ") + cleanupLine(t, m, "--auto"); !strings.Contains(l, "run git remote") ||
+		!regexp.MustCompile(`set-(\s*│\s*)*head origin --auto`).MatchString(l) {
 		t.Errorf("remedy = %q", l)
 	}
-	if strings.Contains(ansi.Strip(m.View()), "Upstream") {
+	if strings.Contains(ansi.Strip(m.View()), "upstream  ") {
 		t.Fatal("a repository row has no upstream")
 	}
 }
@@ -2417,11 +2418,11 @@ func TestCleanupPreviewDetailDescribesARepositoryRow(t *testing.T) {
 func TestCleanupPreviewShowsNoDetailWithoutRows(t *testing.T) {
 	m := cleanupModel(t, 120, 40, cleanupDetailRows()...)
 	m.cleanup.pending = 1
-	if v := ansi.Strip(m.View()); strings.Contains(v, "Decision") {
+	if v := ansi.Strip(m.View()); strings.Contains(v, "decision  ") {
 		t.Fatalf("no detail while reading:\n%s", v)
 	}
 	m = cleanupModel(t, 120, 40)
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "No merged branches") || strings.Contains(v, "Decision") {
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "No merged branches") || strings.Contains(v, "decision  ") {
 		t.Fatalf("no detail without rows:\n%s", v)
 	}
 }
@@ -2431,18 +2432,18 @@ func TestCleanupPreviewDropsTheDetailInAShortTerminal(t *testing.T) {
 	for i := range 4 {
 		rows = append(rows, app.CleanupCandidate{Branch: fmt.Sprintf("kept-%d", i), CommitID: "k", Reason: "pinned"})
 	}
-	if v := ansi.Strip(cleanupModel(t, 120, 40, rows...).View()); !strings.Contains(v, "Decision") {
+	if v := ansi.Strip(cleanupModel(t, 120, 40, rows...).View()); !strings.Contains(v, "decision  ") {
 		t.Fatalf("a tall terminal shows the detail:\n%s", v)
 	}
 	m := cleanupModel(t, 120, 18, rows...)
 	v := ansi.Strip(m.View())
 	listed := 0
 	for _, l := range strings.Split(v, "\n") {
-		if strings.Contains(l, "delete  loyalty") || strings.Contains(l, "keep    loyalty") {
+		if strings.Contains(l, "│ loyalty ") {
 			listed++
 		}
 	}
-	for _, label := range []string{"Upstream", "Default", "Last commit", "Decision"} {
+	for _, label := range []string{"upstream  ", "default   ", "commit    ", "decision  "} {
 		if strings.Contains(v, label) {
 			t.Fatalf("the detail must be left out entirely, found %q:\n%s", label, v)
 		}
@@ -2508,7 +2509,7 @@ func divergedRepo() domain.Repository {
 func TestUpdatePreviewRowShowsCountsAndLabel(t *testing.T) {
 	m := newModel(t)
 	lines := previewLines(m, 96, 1, nil, updatable("api"), divergedRepo())
-	row := linesWith(lines, "blocked  billing")
+	row := slices.DeleteFunc(linesWith(lines, "billing "), func(l string) bool { return !strings.HasPrefix(l, "billing ") })
 	if len(row) != 1 || !strings.Contains(row[0], m.icons.ahead+"2 "+m.icons.behind+"5") ||
 		!strings.HasSuffix(strings.TrimRight(row[0], " "), " diverged") {
 		t.Fatalf("row = %q", row)
@@ -2521,11 +2522,12 @@ func TestUpdatePreviewShowsTheReasonOfTheSelectedRow(t *testing.T) {
 	r.Upstream.Value.Behind = 0
 	kept := keptBranch(r, "develop", 0, 2, "rebasing", "rebase in progress; finish or abort it first")
 	lines := previewLines(m, 96, 0, []app.BranchUpdate{kept}, divergedRepo(), r)
-	if got := linesWith(lines, "Blocked:"); len(got) != 1 || !strings.Contains(got[0], "Blocked: diverged from origin/main: 2 local") {
+	if got := linesWith(lines, "reason "); len(got) != 1 || !strings.Contains(got[0], "reason    diverged from origin/main: 2 local") {
 		t.Fatalf("blocked row:\n%s", strings.Join(lines, "\n"))
 	}
-	lines = previewLines(m, 96, 2, []app.BranchUpdate{kept}, divergedRepo(), r)
-	if got := linesWith(lines, "Kept:"); len(got) != 1 || !strings.Contains(got[0], "Kept:    rebase in progress; finish or abort it first") {
+	// The kept branch follows the blocked repository in its group.
+	lines = previewLines(m, 96, 1, []app.BranchUpdate{kept}, divergedRepo(), r)
+	if got := linesWith(lines, "reason "); len(got) != 1 || !strings.Contains(got[0], "reason    rebase in progress; finish or abort it first") {
 		t.Fatalf("kept branch:\n%s", strings.Join(lines, "\n"))
 	}
 }
@@ -2535,8 +2537,8 @@ func TestUpdatePreviewWrapsALongReasonToTwoLines(t *testing.T) {
 	r := updatable("api")
 	r.Inspected.Err = errors.New("inspection failed: " + strings.Repeat("very long message ", 20))
 	lines := previewLines(m, 60, 0, nil, r)
-	i := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "Blocked:") })
-	if i < 0 || i+1 >= len(lines) || !strings.HasPrefix(lines[i+1], strings.Repeat(" ", 9)) || lines[i+1][9] == ' ' ||
+	i := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "reason ") })
+	if i < 0 || i+1 >= len(lines) || !strings.HasPrefix(lines[i+1], strings.Repeat(" ", 10)) || lines[i+1][10] == ' ' ||
 		!strings.HasSuffix(lines[i+1], "…") ||
 		(i+2 < len(lines) && strings.TrimSpace(lines[i+2]) != "") {
 		t.Fatalf("the reason must take two lines and end with …:\n%s", strings.Join(lines, "\n"))
@@ -2593,7 +2595,7 @@ func TestUpdatePreviewWithoutBlockedRowsReservesNoReason(t *testing.T) {
 func TestUpdatePreviewShowsIncomingCommitsBelowTheReason(t *testing.T) {
 	m := newModel(t)
 	lines := previewLines(m, 96, 0, nil, divergedRepo())
-	reason := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "Blocked:") })
+	reason := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "reason ") })
 	incoming := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "Incoming to billing") })
 	if reason < 0 || incoming < reason {
 		t.Fatalf("reason at %d, incoming commits at %d:\n%s", reason, incoming, strings.Join(lines, "\n"))
@@ -3705,5 +3707,156 @@ func TestQuickFilterKeyIsNotBold(t *testing.T) {
 	c := m.counter(m.quickFilters()[0], 1, false)
 	if h := m.headerLine(); !strings.Contains(h, c.style.Bold(false).Render(" 1 ")) || !strings.Contains(h, c.style.Render("dirty 1 ")) {
 		t.Errorf("the key must not be bold: %q", h)
+	}
+}
+
+// incomingFor caches n incoming commits of r as read.
+func incomingFor(m *Model, r domain.Repository, n int) {
+	var cs []domain.CommitSummary
+	for i := range n {
+		cs = append(cs, testCommit(byte('a'+i), fmt.Sprintf("change %d", i)))
+	}
+	rng, _ := app.IncomingOf(&r)
+	m.incoming[incomingKey{r.ID, rng}] = incomingEntry{n: m.incomingCount(), commits: cs}
+}
+
+// TestUpdatePreviewKeepsItsHeightWithIncomingCommits checks that the
+// incoming commits below the list take the same room for every row, with
+// few, many, or no incoming commits.
+func TestUpdatePreviewKeepsItsHeightWithIncomingCommits(t *testing.T) {
+	m := newModel(t)
+	few, many, current := updatable("few"), updatable("many"), updatable("current")
+	few.Upstream.Value.Behind, many.Upstream.Value.Behind, current.Upstream.Value.Behind = 1, 3, 0
+	incomingFor(m, few, 1)
+	incomingFor(m, many, 3)
+	n := -1
+	for sel := range 3 {
+		lines := previewLines(m, 96, sel, nil, few, many, current)
+		if n >= 0 && len(lines) != n {
+			t.Fatalf("row %d: %d lines, want %d:\n%s", sel, len(lines), n, strings.Join(lines, "\n"))
+		}
+		n = len(lines)
+	}
+}
+
+// TestUpdatePreviewGroupsTheRows checks that the rows are grouped by what
+// the update does with them, repositories before branches, and that the
+// selection follows the shown order.
+func TestUpdatePreviewGroupsTheRows(t *testing.T) {
+	m := newModel(t)
+	m.app.Config.UI.IncomingCommits = 0
+	api, current := updatable("api"), updatable("current")
+	current.Upstream.Value.Behind = 0
+	eligible := app.BranchUpdate{Repository: api, Branch: "develop", Upstream: "origin/develop", Behind: 1}
+	kept := keptBranch(api, "release", 1, 2, "diverged", "diverged from origin/release")
+	lines := previewLines(m, 96, 2, []app.BranchUpdate{eligible, kept}, api, divergedRepo(), current)
+	at := func(re string) int {
+		return slices.IndexFunc(lines, regexp.MustCompile(re).MatchString)
+	}
+	order := []int{at(`^── Update 2 ─`), at(`^api +↓2`), at(`^api +develop`), at(`^── Blocked 2 ─`), at(`^billing `),
+		at(`^api +release`), at(`^── Up to date 1 ─`), at(`^current `)}
+	for i, n := range order {
+		if n < 0 || i > 0 && n <= order[i-1] {
+			t.Fatalf("line %d of the order is at %d:\n%s", i, n, strings.Join(lines, "\n"))
+		}
+	}
+	if got := linesWith(lines, "reason"); len(got) != 1 || !strings.Contains(got[0], "diverged from origin/main") {
+		t.Errorf("the third row is billing, whose reason must show:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+// TestCleanupPreviewGroupsTheRows checks that the branches to delete and
+// to keep are groups with their number.
+func TestCleanupPreviewGroupsTheRows(t *testing.T) {
+	m := cleanupModel(t, 120, 40, cleanupDetailRows()...)
+	v := strings.Split(ansi.Strip(m.View()), "\n")
+	at := func(s string) int { return slices.IndexFunc(v, func(l string) bool { return strings.Contains(l, s) }) }
+	order := []int{at("│ ── Delete 2 ─"), at("feature/tier-badges "), at("chore/old-script "), at("│ ── Keep 1 ─"), at("feature/partner-api ")}
+	for i, n := range order {
+		if n < 0 || i > 0 && n <= order[i-1] {
+			t.Fatalf("line %d of the order is at %d:\n%s", i, n, strings.Join(v, "\n"))
+		}
+	}
+}
+
+// TestConfirmationRowsLookLikeTheTable checks that names keep the text
+// color, counts and branches have their colors, and ages are dim.
+func TestConfirmationRowsLookLikeTheTable(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	m.theme = newTheme(bandTheme())
+	th := m.theme
+	// in reports whether text is part of a segment in the color of st.
+	in := func(row string, st lipgloss.Style, text string) bool {
+		seq, _, _ := strings.Cut(st.Render("x"), "x")
+		return regexp.MustCompile(regexp.QuoteMeta(seq) + "[^\x1b]*" + regexp.QuoteMeta(text)).MatchString(row)
+	}
+	m.app.Config.UI.IncomingCommits = 0
+	ok, skip := app.PlanUpdate([]domain.Repository{updatable("api"), divergedRepo()}, func(domain.StoreID) string { return "" })
+	m.preview = &updatePreview{ok: ok, skip: skip}
+	m.mode, m.overlayIdx = modeUpdatePreview, 1
+	_, lines := m.viewUpdatePreview(96, 40)
+	row := strings.Join(linesWith(lines, "api"), "")
+	if in(row, th.behind, "api") || !in(row, th.behind, "↓2") || !in(row, th.dim, "2 h ago") {
+		t.Errorf("update row = %q", row)
+	}
+	m = cleanupModel(t, 120, 40, cleanupDetailRows()...)
+	m.theme = newTheme(bandTheme())
+	m.overlayIdx = 2
+	_, lines = m.viewCleanupPreview(116, 36)
+	row = strings.Join(linesWith(lines, "chore/old-script"), "")
+	if in(row, th.key, "loyalty") || !in(row, th.branch, "chore/old-script") || !in(row, th.dim, "3 h") {
+		t.Errorf("cleanup row = %q", row)
+	}
+}
+
+// TestConfirmationsTitleEveryColumn checks the header line of the lists.
+func TestConfirmationsTitleEveryColumn(t *testing.T) {
+	m := newModel(t)
+	m.app.Config.UI.IncomingCommits = 0
+	r := updatable("api")
+	lines := previewLines(m, 96, 0, []app.BranchUpdate{keptBranch(r, "release", 1, 2, "diverged", "diverged")}, r)
+	if !slices.ContainsFunc(lines, regexp.MustCompile(`^Repository +Branch +Commits +Fetched +Reason$`).MatchString) {
+		t.Errorf("update header:\n%s", strings.Join(lines, "\n"))
+	}
+	c := cleanupModel(t, 120, 40, append(cleanupDetailRows(), app.CleanupCandidate{Reason: "no remote"})...)
+	l := cleanupLine(t, c, "Server")
+	if !regexp.MustCompile(`│ Repository +Branch +Server +Merge +Age +Reason`).MatchString(l) {
+		t.Errorf("cleanup header = %q", l)
+	}
+	// The reason of a repository that cannot be planned is in the branch
+	// column.
+	if strings.Index(cleanupLine(t, c, "no remote"), "no remote") != strings.Index(l, "Branch") {
+		t.Errorf("the reason of a repository row must start in the branch column:\n%s", ansi.Strip(c.View()))
+	}
+}
+
+// TestConfirmationsAskWithOneLineOfExplanation checks that the question is
+// followed by one dim line, then the list.
+func TestConfirmationsAskWithOneLineOfExplanation(t *testing.T) {
+	m := newModel(t)
+	m.app.Config.UI.IncomingCommits = 0
+	lines := previewLines(m, 96, 0, nil, updatable("api"))
+	if !strings.HasPrefix(lines[0], "Fetch and update 1 ") || lines[2] != "" || !strings.HasPrefix(lines[3], "Repository") {
+		t.Errorf("update head:\n%s", strings.Join(lines, "\n"))
+	}
+	c := cleanupModel(t, 120, 40, cleanupDetailRows()...)
+	_, body := c.viewCleanupPreview(116, 36)
+	if !strings.HasPrefix(ansi.Strip(body[0]), "Delete 2 merged") || body[2] != "" || !strings.HasPrefix(ansi.Strip(body[3]), "Repository") {
+		t.Errorf("cleanup head:\n%s", strings.Join(body, "\n"))
+	}
+}
+
+// TestCleanupDetailShortIDsHaveTheWarningColor checks every short ID of the
+// detail block.
+func TestCleanupDetailShortIDsHaveTheWarningColor(t *testing.T) {
+	withColors(t)
+	m := cleanupModel(t, 120, 40, cleanupDetailRows()...)
+	m.theme = newTheme(bandTheme())
+	v := strings.Join(m.cleanupDetail(cleanupDetailRows()[0], 96), "\n")
+	for _, id := range []string{"3f2a91c", "9b1e2d4"} {
+		if strings.Count(v, m.theme.warn.Render(id)) < 1 || strings.Count(v, id) != strings.Count(v, m.theme.warn.Render(id)) {
+			t.Errorf("every %s must have the warning color: %q", id, v)
+		}
 	}
 }

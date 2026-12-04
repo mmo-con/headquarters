@@ -184,15 +184,18 @@ whenever any marks are set, including when all marked rows are hidden.
 | `Enter` / `y` | fetch, then update |
 | `Esc` / `n` | cancel |
 
-The confirmation lists the repositories with their state before the fetch,
-including the number of incoming upstream commits as of the last fetch
-(`↓3`, or `↓?` if the upstream state is unknown) and of local commits not
-in the upstream (`↑2`). A repository that is not updated shows a short
-reason from the table below. Below the list, the selected row shows the
-full reason after `Blocked:` or `Kept:`, with refs, counts, and the remedy,
-in up to two lines, followed by the incoming commits of the selected
-repository, up to `[ui].incoming_commits`. In a narrow terminal, the name
-and branch columns are shortened so that the short reason stays complete.
+The confirmation groups the rows by what the update does with them:
+`Update`, `Blocked`, and `Up to date`, each with the repositories before
+the pinned branches. The rows show the state before the fetch, including
+the number of incoming upstream commits as of the last fetch (`↓3`, or
+`↓?` if the upstream state is unknown), of local commits not in the
+upstream (`↑2`), and the age of the last fetch. A row that is not updated
+shows a short reason from the table below. Below the list, the selected row
+shows the full reason after `reason`, with refs, counts, and the remedy, in
+up to two lines, followed by the incoming commits of the selected
+repository, up to `[ui].incoming_commits`; the dialog keeps its height
+while the selection moves. In a narrow terminal, the name and branch
+columns are shortened so that the short reason stays complete.
 
 | Row | Full reason |
 |---|---|
@@ -224,8 +227,9 @@ another tool fetched new upstream commits, is skipped with
 The update also fast-forwards the pinned branches of `[branches]` that no
 worktree of the repository store has checked out, such as `main` while you
 work on a feature branch. It moves only the branch ref, so local changes in
-the worktree do not block it. The confirmation lists these branches below
-the repositories with `↓n`, or with the reason they are kept: `diverged`
+the worktree do not block it. The confirmation lists these branches after
+the repositories of their group with `↓n`, or under `Blocked` with the
+reason they are kept: `diverged`
 from the upstream, `local upstream` for an upstream that is a local
 branch, `rebasing` or `bisecting`, or `store busy`. Only branches behind their
 upstream are listed; checked-out branches are left to the update of their
@@ -248,7 +252,7 @@ the next update is skipped with `submodules` and
 
 The confirmation opens at once and reads the local branches of every
 target without network access; it can be confirmed once they are read. It
-lists the branches whose changes are all in the default branch, the target
+groups the branches under `Delete` and `Keep` and lists the branches whose changes are all in the default branch, the target
 of `refs/remotes/<remote>/HEAD` of the primary remote, and whose upstream
 is gone or that have none. Merged branches are
 deleted with `git branch -d`, never `-D`. Branches whose upstream is gone
