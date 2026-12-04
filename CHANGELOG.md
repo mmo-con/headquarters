@@ -31,6 +31,11 @@ not listed.
   branch contains the text, ignoring case, in the dashboard and in
   `headquarters status --filter`
   ([#117](https://github.com/mmo-con/headquarters/issues/117)).
+- While typing a text filter, the footer suggests the kinds of tokens, the
+  states, the families, and the checked-out branches that the token being
+  typed can become, and `Tab` completes it. A finished token that cannot
+  match, such as `is:dirt`, is reported instead of silently selecting
+  nothing ([#117](https://github.com/mmo-con/headquarters/issues/117)).
 - The filter token `is:noremote` and the `--fail-on` state `noremote`
   select repositories without any remote
   ([#100](https://github.com/mmo-con/headquarters/issues/100)).

@@ -28,7 +28,7 @@ var Bindings = []BindingGroup{
 		{"[ / ]", "tree: previous / next family"},
 	}},
 	{Title: "View", Bindings: []Binding{
-		{"/", "text filter, e.g. is:dirty branch:feat"},
+		{"/", "text filter; Tab completes a token"},
 		{"1 … 8", "quick filter (see header)"},
 		{"Esc", "clear filter / close dialog"},
 		{"Tab / S-Tab", "next / previous family"},

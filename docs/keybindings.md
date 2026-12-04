@@ -23,7 +23,7 @@ cursor moves within the current view before the list scrolls again.
 
 | Key | Action |
 |---|---|
-| `/` | text filter |
+| `/` | text filter with suggestions and `Tab` completion; see [Text filter](#text-filter) |
 | `1` … `8` | quick filter: dirty, behind, ahead, diverged, errors, other branches, stashed, stale fetch; press again to clear |
 | `Esc` | clear the text filter or close the current overlay; in overlays with a list, `j` / `k` wrap around at the ends |
 | `Tab` / `Shift+Tab` | next / previous family |
@@ -43,6 +43,30 @@ matching repositories in the current family. A counter with matches is
 text in its state color, a counter without matches is dimmed, and the
 active quick filter has a background and is bracketed, for example
 `[1 dirty 3]`, so it is recognizable without colors.
+
+## Text filter
+
+While you type after `/`, the footer suggests what the token being typed
+can become; see [Filter syntax](#filter-syntax) for the tokens:
+
+| Token being typed | Suggestions |
+|---|---|
+| none (empty filter or after a space) | the kinds: name or path, `branch:`, `family:`, `is:` |
+| plain text, such as `fa` | the kinds that start with it, such as `family:` |
+| `is:<text>` | the states that contain the text |
+| `family:<text>` | the families that contain the text, except names with spaces |
+| `branch:<text>` | the checked-out branches of the repositories that contain the text |
+
+Suggestions that do not fit are counted as `+N`. A finished token that
+cannot match, such as `is:dirt` followed by a space, is shown as an error
+instead; the token being typed is not checked.
+
+| Key | Action |
+|---|---|
+| `Tab` | complete the token being typed: a single suggestion replaces it, followed by a space unless it is a kind such as `family:`; several suggestions extend it to their longest common part, as long as that still contains the typed text |
+| `Enter` | apply the filter; a token that cannot match is reported in the status line |
+| `Esc` | clear the filter and close the prompt |
+| `Ctrl+U` | erase the filter text |
 
 ## Repository
 

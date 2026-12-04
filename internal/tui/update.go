@@ -470,9 +470,15 @@ func (m *Model) keyFilter(msg tea.KeyMsg) tea.Cmd {
 	switch msg.Type {
 	case tea.KeyEnter:
 		m.mode = modeNormal
+		if err := app.ValidateFilter(m.filter.Text, true); err != nil {
+			msg, _, _ := strings.Cut(err.Error(), ";")
+			m.setError("filter: " + msg)
+		}
 	case tea.KeyEsc:
 		m.filter.Text = ""
 		m.mode = modeNormal
+	case tea.KeyTab:
+		m.completeFilter()
 	default:
 		if !editQuery(&m.filter.Text, msg) {
 			return nil

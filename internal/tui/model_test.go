@@ -2992,3 +2992,122 @@ func TestDetailPanelTakesTheSpaceThatSymbolTitlesFree(t *testing.T) {
 		})
 	}
 }
+
+// filterModel returns a model whose repositories are on the branches
+// feature/login (api), feature/logout (frontend), and main (dotfiles, notes),
+// with notes in a family whose name has a space.
+func filterModel(t *testing.T) *Model {
+	t.Helper()
+	m := newModel(t)
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{
+		repo("api", "Work", true), repo("frontend", "Work", false), repo("dotfiles", "Personal", false),
+		repo("notes", "Side Projects", false),
+	}}})
+	for i, b := range map[string]string{"api": "feature/login", "frontend": "feature/logout", "dotfiles": "main", "notes": "main"} {
+		for j := range m.repos {
+			if m.repos[j].Name == i {
+				m.repos[j].Inspection.Head = domain.KnownValue(domain.HeadState{Branch: b, CommitID: "c"})
+			}
+		}
+	}
+	return m
+}
+
+func typeFilter(m *Model, text string) {
+	keys(m, "/")
+	for _, r := range text {
+		keys(m, string(r))
+	}
+}
+
+func TestFilterPromptSuggestsTokens(t *testing.T) {
+	for _, tc := range []struct {
+		text      string
+		want, not []string
+	}{
+		{"", []string{"name or path", "branch:", "family:", "is:"}, nil},
+		{"api ", []string{"branch:", "family:", "is:"}, nil},
+		{"fa", []string{"family:"}, []string{"branch:", "is:"}},
+		{"is:st", []string{" stale", " stashed"}, []string{"dirty"}},
+		{"family:", []string{" Work", " Personal"}, []string{"Side Projects"}},
+		{"family:per", []string{" Personal"}, []string{"Work"}},
+		{"branch:", []string{" feature/login", " feature/logout", " main"}, nil},
+		{"branch:log", []string{" feature/login", " feature/logout"}, []string{"main"}},
+	} {
+		m := filterModel(t)
+		typeFilter(m, tc.text)
+		f := ansi.Strip(m.footerLine())
+		for _, w := range tc.want {
+			if !strings.Contains(f, w) {
+				t.Errorf("%q: footer %q lacks %q", tc.text, f, w)
+			}
+		}
+		for _, n := range tc.not {
+			if strings.Contains(f, n) {
+				t.Errorf("%q: footer %q must not suggest %q", tc.text, f, n)
+			}
+		}
+		if strings.Count(f, " main") > 1 {
+			t.Errorf("%q: a branch of several repositories is suggested once: %q", tc.text, f)
+		}
+	}
+}
+
+func TestFilterPromptTabCompletes(t *testing.T) {
+	for _, tc := range []struct{ text, want string }{
+		{"is:dir", "is:dirty "},
+		{"api is:dir", "api is:dirty "},
+		{"fam", "family:"},
+		{"family:pe", "family:Personal "},
+		{"branch:log", "branch:feature/log"},
+		{"branch:feature/logi", "branch:feature/login "},
+		{"is:s", "is:s"},
+		{"xyz", "xyz"},
+		{"", ""},
+	} {
+		m := filterModel(t)
+		typeFilter(m, tc.text)
+		keys(m, "tab")
+		if m.mode != modeFilter || m.filter.Text != tc.want {
+			t.Errorf("%q + Tab: mode=%v text=%q, want %q", tc.text, m.mode, m.filter.Text, tc.want)
+		}
+	}
+}
+
+func TestFilterPromptTruncatesSuggestions(t *testing.T) {
+	m := filterModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
+	typeFilter(m, "is:")
+	f := ansi.Strip(m.footerLine())
+	if !regexp.MustCompile(`\+\d+`).MatchString(f) {
+		t.Errorf("suggestions that do not fit must be counted: %q", f)
+	}
+	for _, k := range []string{"Tab", "Enter", "Esc"} {
+		if !strings.Contains(f, k) {
+			t.Errorf("the key hint %s must stay visible: %q", k, f)
+		}
+	}
+}
+
+func TestFilterPromptReportsInvalidTokens(t *testing.T) {
+	m := filterModel(t)
+	typeFilter(m, "is:dirt")
+	if f := ansi.Strip(m.footerLine()); strings.Contains(f, "unknown") {
+		t.Errorf("the token being typed must not be checked: %q", f)
+	}
+	keys(m, " ")
+	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, `unknown state "is:dirt"`) {
+		t.Errorf("a finished invalid token must be reported: %q", f)
+	}
+	keys(m, "enter")
+	if m.mode != modeNormal || !m.messageErr || !strings.Contains(m.message, `"is:dirt"`) {
+		t.Errorf("Enter with an invalid filter: mode=%v err=%v message=%q", m.mode, m.messageErr, m.message)
+	}
+
+	m = filterModel(t)
+	typeFilter(m, "is:dirty")
+	keys(m, "enter")
+	if m.messageErr || strings.Contains(m.message, "unknown") {
+		t.Errorf("a valid filter must not report an error: %q", m.message)
+	}
+}
