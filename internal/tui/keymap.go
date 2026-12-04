@@ -29,7 +29,7 @@ var Bindings = []BindingGroup{
 	}},
 	{Title: "View", Bindings: []Binding{
 		{"/", "text filter; Tab completes a token"},
-		{"1 … 8", "quick filter (see header)"},
+		{"1 … 8", "quick filters, in header order"},
 		{"Esc", "clear filter / close dialog"},
 		{"Tab / S-Tab", "next / previous family"},
 		{"t", "search and choose a family"},

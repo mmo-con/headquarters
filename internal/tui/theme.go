@@ -34,6 +34,8 @@ type theme struct {
 	bold           lipgloss.Style
 	plain          lipgloss.Style
 	backdrop       lipgloss.Style
+	appName        lipgloss.Style
+	keycap         lipgloss.Style
 
 	dimColor, selectedFg lipgloss.Color
 	// surface and band are the backgrounds of panels and bands; empty means
@@ -68,6 +70,8 @@ func newTheme(t config.Theme) theme {
 		bold:           lipgloss.NewStyle().Bold(true),
 		plain:          lipgloss.NewStyle(),
 		backdrop:       fg(t.Dim).Faint(true),
+		appName:        lipgloss.NewStyle().Background(c(t.HeaderBackground)).Foreground(c(t.HeaderForeground)).Bold(true),
+		keycap:         lipgloss.NewStyle().Background(c(t.SelectedBackground)).Foreground(c(t.Key)).Bold(true),
 		dimColor:       c(t.Dim),
 		selectedFg:     c(t.SelectedForeground),
 		surface:        c(t.Surface),
@@ -90,11 +94,14 @@ func (t theme) onSelected(s lipgloss.Style) lipgloss.Style {
 // paint puts a rendered line on the surface color: the background is set
 // at the start and after every reset, so that it also shows behind text
 // that has its own style.
-func (t theme) paint(line string) string {
-	if t.surface == "" || t.noColor {
+func (t theme) paint(line string) string { return t.paintOn(line, t.surface) }
+
+// paintOn puts a rendered line on the background color c, as paint does.
+func (t theme) paintOn(line string, c lipgloss.Color) string {
+	if c == "" || t.noColor {
 		return line
 	}
-	bg := lipgloss.ColorProfile().Color(string(t.surface))
+	bg := lipgloss.ColorProfile().Color(string(c))
 	if bg == nil {
 		return line
 	}

@@ -177,7 +177,7 @@ func TestStaleFilterUsesTheClockOfTheModel(t *testing.T) {
 	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "https://example.com/svc.git"}})
 	r.LastFetch = domain.KnownValue(&fetched)
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{r}}})
-	if h := m.headerLine(); !strings.Contains(h, " 8 stale 0 ") {
+	if h := m.headerLine(); !strings.Contains(h, " stale 0 ") {
 		t.Errorf("the header must count stale fetches at the time of the model: %q", h)
 	}
 	keys(m, "8")
@@ -191,25 +191,28 @@ func TestQuickFilterHeaderMarksActiveFilter(t *testing.T) {
 	if view := m.View(); !strings.Contains(view, "headquarters") {
 		t.Fatalf("view lacks application name: %q", view)
 	}
-	if h := m.headerLine(); !strings.Contains(h, " 1 dirty 1 ") || strings.Contains(h, "[") {
-		t.Fatalf("header = %q", h)
+	if h := m.headerLine(); !strings.Contains(h, "[● dirty 1]") || !strings.Contains(h, " behind 0 ") || strings.Contains(h, "filter") {
+		t.Fatalf("counters with matches are badges, others text: %q", h)
 	}
 	keys(m, "1")
-	if h := m.headerLine(); !strings.Contains(h, "[1 dirty 1]") || strings.Contains(h, "[2") {
-		t.Fatalf("the active quick filter must be bracketed: %q", h)
+	if h := m.headerLine(); !strings.HasSuffix(strings.TrimRight(h, " "), "filter is:dirty") {
+		t.Fatalf("the header must name the active filter: %q", h)
 	}
-	if h := m.headerLine(); !strings.Contains(h, " 8 stale 0 ") {
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
+	if h := m.headerLine(); !strings.Contains(h, " stale 0 ") {
 		t.Fatalf("the header must count stale fetches: %q", h)
 	}
-	th := m.theme
-	if s := chipStyle(th, th.dirty, 1, false); s.GetReverse() || s.GetForeground() != th.dirty.GetForeground() {
-		t.Error("a counter with matches must be colored text without a background")
+	withColors(t)
+	m.theme = newTheme(config.DefaultTheme())
+	q := m.quickFilters()[0]
+	if s := m.counter(q, 1, false); !s.style.GetBold() || s.style.GetReverse() || s.text != " ● dirty 1 " {
+		t.Errorf("a counter with matches is a soft badge: %q %v", s.text, s.style)
 	}
-	if !chipStyle(th, th.dirty, 1, true).GetReverse() || !chipStyle(th, th.dirty, 0, true).GetReverse() {
-		t.Error("only the active quick filter has a background")
+	if s := m.counter(q, 1, true); !s.style.GetReverse() && s.style.GetBackground() != m.theme.dirty.GetForeground() {
+		t.Errorf("the active quick filter is a solid badge: %v", s.style)
 	}
-	if s := chipStyle(th, th.dirty, 0, false); s.GetReverse() || s.GetForeground() != th.dim.GetForeground() {
-		t.Error("a counter without matches must be dim")
+	if s := m.counter(q, 0, false); s.style.GetForeground() != m.theme.dim.GetForeground() || s.text != " dirty 0 " {
+		t.Errorf("a counter without matches is dim text: %q %v", s.text, s.style)
 	}
 }
 
@@ -3365,5 +3368,50 @@ func TestWorktreeBadges(t *testing.T) {
 	v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n"))
 	if !strings.Contains(v, "worktree  ●1 modified") || !strings.Contains(v, "operation [rebasing in progress]") {
 		t.Errorf("counts stay text, an operation is a badge:\n%s", v)
+	}
+}
+
+// TestHeaderAndFooterAreBands checks that header and footer have the band
+// as background and that the application name has the header colors.
+func TestHeaderAndFooterAreBands(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	for name, l := range map[string]string{"header": m.headerLine(), "footer": m.footerLine()} {
+		if !strings.Contains(l, "48;5;235") {
+			t.Errorf("the %s must be a band: %q", name, l)
+		}
+	}
+	if h := m.headerLine(); !strings.Contains(h, "48;5;24m headquarters ") {
+		t.Errorf("the application name needs the header colors: %q", h)
+	}
+}
+
+// TestFooterKeysAreKeycaps checks that keys are keycaps on the selection
+// background, followed by their description and separated by spacing.
+func TestFooterKeysAreKeycaps(t *testing.T) {
+	m := newModel(t)
+	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, " Enter lazygit  ") || strings.Contains(f, "│") {
+		t.Errorf("footer = %q", f)
+	}
+	withColors(t)
+	m.theme = newTheme(config.DefaultTheme())
+	if f := m.footerLine(); !strings.Contains(f, "48;5;237m Enter ") {
+		t.Errorf("keys must be keycaps: %q", f)
+	}
+}
+
+// TestActivityIsInTheFooter checks that loading and batch progress appear
+// at the right of the footer, not in the header.
+func TestActivityIsInTheFooter(t *testing.T) {
+	m := newModel(t)
+	m.message = ""
+	m.loadingInventory = true
+	if h, f := ansi.Strip(m.headerLine()), ansi.Strip(m.footerLine()); strings.Contains(h, "loading") || !strings.Contains(f, "loading inventory") {
+		t.Errorf("activity belongs in the footer:\nheader %q\nfooter %q", h, f)
+	}
+	m.loadingInventory = false
+	fetchBatch(t, m, "/r/api", "/r/frontend")
+	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, "fetch") || !strings.Contains(f, "0/2") {
+		t.Errorf("the footer must show the batch progress: %q", f)
 	}
 }
