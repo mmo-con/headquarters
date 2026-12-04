@@ -401,7 +401,10 @@ The text filter consists of space-separated tokens that must all match.
 Plain tokens match the name or the path case-insensitively. `family:<name>`
 matches the family name exactly, ignoring case, for example `family:work`;
 family names with spaces cannot be written as a token yet. It combines with
-the family picker. State tokens:
+the family picker. `branch:<text>` matches repositories whose checked-out
+branch contains the text, ignoring case, for example `branch:feature/`; a
+detached HEAD has no branch, and an unborn HEAD matches by the branch it will
+create. State tokens:
 
 | Token | Matches |
 |---|---|

@@ -457,18 +457,54 @@ func TestStateTokens(t *testing.T) {
 }
 
 func TestValidateFilter(t *testing.T) {
-	for _, text := range []string{"", "api is:dirty", "family:Work is:stale", "is:marked"} {
+	for _, text := range []string{"", "api is:dirty", "family:Work is:stale", "is:marked", "branch:feature/ is:dirty"} {
 		if err := ValidateFilter(text, true); err != nil {
 			t.Errorf("%q: %v", text, err)
 		}
 	}
-	for _, text := range []string{"is:dirt", "family:", "api family: is:dirty"} {
+	for _, text := range []string{"is:dirt", "family:", "api family: is:dirty", "branch:", "api branch: is:dirty"} {
 		if err := ValidateFilter(text, true); err == nil {
 			t.Errorf("%q must be rejected", text)
 		}
 	}
 	if err := ValidateFilter("is:marked", false); err == nil {
 		t.Error("is:marked must be rejected without marks")
+	}
+}
+
+func TestFilterBranch(t *testing.T) {
+	repo := func(name string, head domain.Known[domain.HeadState], modified int) *domain.Repository {
+		return &domain.Repository{Name: name, Path: "/w/" + name, Availability: domain.Available,
+			Inspection: domain.Inspection{
+				Head:     head,
+				Worktree: domain.KnownValue(domain.WorktreeState{Modified: modified})}}
+	}
+	repos := []*domain.Repository{
+		repo("login", domain.KnownValue(domain.HeadState{Branch: "feature/login", CommitID: "a"}), 1),
+		repo("upper", domain.KnownValue(domain.HeadState{Branch: "Feature/Upper", CommitID: "b"}), 0),
+		repo("trunk", domain.KnownValue(domain.HeadState{Branch: "main", CommitID: "c"}), 0),
+		repo("detached", domain.KnownValue(domain.HeadState{CommitID: "feature"}), 0),
+		repo("unknown", domain.Known[domain.HeadState]{}, 0),
+		repo("fresh", domain.KnownValue(domain.HeadState{Branch: "feature/new", Unborn: true}), 0),
+	}
+	for text, want := range map[string]string{
+		"branch:feat":          "login upper fresh",
+		"branch:FEATURE/":      "login upper fresh",
+		"branch:feat is:dirty": "login",
+		"branch:feat up":       "upper",
+		"branch:main":          "trunk",
+		"branch:release/":      "",
+		"branch:":              "",
+	} {
+		var got []string
+		for _, r := range repos {
+			if (Filter{Text: text}).Matches(r, false) {
+				got = append(got, r.Name)
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%q: got %q, want %q", text, strings.Join(got, " "), want)
+		}
 	}
 }
 

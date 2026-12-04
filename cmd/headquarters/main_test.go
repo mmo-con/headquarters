@@ -315,7 +315,8 @@ func TestDirectoryNamedInitIsStillScanned(t *testing.T) {
 //
 //	Work/clean      clone of upstream, never fetched
 //	Work/dirty      modified file
-//	Personal/notes  credentials in the remote URL, control characters in the subject
+//	Personal/notes  credentials in the remote URL, control characters in the subject,
+//	                on branch feature/notes
 //	Work/missing    missing directory
 func statusRepos(t *testing.T) (config, upstream, clean string) {
 	t.Helper()
@@ -327,6 +328,7 @@ func statusRepos(t *testing.T) (config, upstream, clean string) {
 	dirty := tu.InitRepo(t, filepath.Join(base, "work", "dirty"))
 	tu.WriteFile(t, filepath.Join(dirty, "README"), "changed\n")
 	notes := tu.InitRepo(t, filepath.Join(base, "personal", "notes"))
+	tu.Git(t, notes, "switch", "-q", "-c", "feature/notes")
 	tu.Commit(t, notes, "a", "a\n", "evil \x1b]0;pwned\x07 subject")
 	tu.Git(t, notes, "remote", "add", "origin", "https://user:secret@example.com/notes.git")
 	config = writeConfig(t, `
@@ -674,6 +676,7 @@ func TestStatusFilter(t *testing.T) {
 		"is:dirty family:work": "dirty",
 		"family:personal":      "notes",
 		"is:unavailable":       "missing",
+		"branch:FEATURE/":      "notes",
 	} {
 		doc := statusJSON(t, 0, "--config", config, "--filter", filter)
 		if got := names(doc); got != want {
@@ -683,7 +686,7 @@ func TestStatusFilter(t *testing.T) {
 			t.Errorf("%q: summary counts unselected repositories: %v", filter, doc.Summary)
 		}
 	}
-	for _, filter := range []string{"is:bogus", "is:marked", "family:"} {
+	for _, filter := range []string{"is:bogus", "is:marked", "family:", "branch:"} {
 		code, out, errOut := runCLI(t, nil, "status", "--config", config, "--filter", filter)
 		if code != 2 || out != "" || !strings.Contains(errOut, "filter") {
 			t.Errorf("%q: code=%d out=%q stderr=%q", filter, code, out, errOut)

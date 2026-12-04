@@ -74,9 +74,9 @@ shortcuts.
   and `headquarters status` reports it as `health`, while `--fail-on`
   checks the states behind it.
 - Families as a filter or as a collapsible tree, with chosen families
-  expanded at startup; text, family, and state filters (`family:work`,
-  `is:dirty`, `is:behind`, …); sorting by name, family, latest commit,
-  worktree state, upstream state, or health.
+  expanded at startup; text, family, branch, and state filters
+  (`family:work`, `branch:feature/`, `is:dirty`, `is:behind`, …); sorting
+  by name, family, latest commit, worktree state, upstream state, or health.
 - `Enter` opens the selected repository in the terminal Git client
   configured in `[git_client]`, lazygit by default; the dashboard refreshes
   the repository afterward.
