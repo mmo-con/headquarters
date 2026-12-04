@@ -153,6 +153,14 @@ Download the archive for your platform and `checksums.txt` from the same
 archive's SHA-256 checksum, then extract it and copy the `headquarters`
 binary to a directory on your `PATH`.
 
+Releases after v1.3.0 also come with a signed build provenance attestation.
+With the [GitHub CLI](https://cli.github.com/), verify that an archive was
+built by the release workflow of this repository:
+
+```sh
+gh attestation verify headquarters_vX.Y.Z_linux_amd64.tar.gz --repo mmo-con/headquarters
+```
+
 The macOS binaries are not notarized. `curl` downloads run as they are; if
 you download an archive with a browser, macOS blocks the binary until you
 remove the quarantine attribute with
