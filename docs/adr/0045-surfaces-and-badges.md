@@ -35,8 +35,8 @@ active-border color on a tint of it, an inactive title on the selection
 background. Dim information follows the title: in the repository panel the
 view, the family and text filter, the position, and marks; in the detail
 panel the path. A blank line follows the title of a panel of at least
-eight lines, and a terminal of at least 24 lines has a blank line below
-the header and above the footer. Side by side, one empty column separates
+eight lines. Header and footer are bands and need no blank line to set
+them apart from the panels. Side by side, one empty column separates
 the panels; stacked, the title line of the detail panel separates them.
 
 Dialogs keep their rounded border: they are drawn over a dimmed view and
