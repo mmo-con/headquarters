@@ -31,10 +31,13 @@ The repository panel, the detail panel, and the commit box that replaces
 the table have no border. A panel is a title line followed by its content,
 with one cell of padding on the left and right, so a panel needs the same
 width as before. The title is a pill: the active panel's title in the
-active-border color as its background, an inactive title on the band. Dim
-information follows the title: the position in the table, marks, the
-family and text filter. Side by side, one empty column separates the
-panels; stacked, the title line of the detail panel separates them.
+active-border color on a tint of it, an inactive title on the selection
+background. Dim information follows the title: in the repository panel the
+view, the family and text filter, the position, and marks; in the detail
+panel the path. A blank line follows the title of a panel of at least
+eight lines, and a terminal of at least 24 lines has a blank line below
+the header and above the footer. Side by side, one empty column separates
+the panels; stacked, the title line of the detail panel separates them.
 
 Dialogs keep their rounded border: they are drawn over a dimmed view and
 need an edge.
@@ -89,8 +92,9 @@ the right edge of the header as `filter <text>`, so the active filter is
 recognizable without color. The keys `1` to `8` are listed in the help
 view.
 
-The footer is a band. Keys are keycaps, in the key color on the selection
-background, followed by their dim description and separated by spacing. The activity that the
+The footer is a band. Keys are keycaps, in the selected foreground on the
+selection background, followed by a space and their dim description;
+three spaces separate the hints. The activity that the
 header showed, loading, inspecting, and the progress of a batch, moves to
 the right side of the footer, before a message.
 
@@ -102,11 +106,15 @@ in the State column as before.
 
 ### Detail panel
 
-A section title is a band across the panel with its title in bold capitals.
-Without colors, the titled rule `── STATUS ──` remains. The relation to the
-upstream has its own `relation` line with a badge, and the worktree line
-shows a clean worktree as a quiet badge and an operation in progress as a
-solid badge; counts stay colored text.
+A section title is a band across the whole panel, its padding included,
+with the title in bold in the selected foreground, starting in the column
+of the labels below it. Without colors or a band, the titled rule
+`── Status ──` remains. The status lists the branch with its upstream, the
+relation to the upstream on its own `relation` line with a badge, an
+operation in progress as a solid badge, the worktree, stash entries, the
+fetch age, and a remote mismatch, in this order. A clean worktree is a
+quiet badge; counts stay colored text. Short commit IDs are in the warning
+color.
 
 ## Consequences
 

@@ -147,7 +147,7 @@ func (m *Model) commitLine(now time.Time, c domain.CommitSummary) string {
 	t := m.theme
 	age := runewidth.FillLeft(commitAge(now, c.Time), commitAgeWidth)
 	author := runewidth.FillRight(runewidth.Truncate(domain.Printable(c.Author), commitAuthorWidth, "…"), commitAuthorWidth)
-	return line(seg{c.ShortID + "  " + age + "  " + author + "  ", t.dim}, seg{c.Subject, t.plain})
+	return line(seg{c.ShortID, t.warn}, seg{"  " + age + "  " + author + "  ", t.dim}, seg{c.Subject, t.plain})
 }
 
 // incomingMore renders the line that stands for n commits that are not

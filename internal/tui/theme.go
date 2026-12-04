@@ -36,8 +36,9 @@ type theme struct {
 	backdrop       lipgloss.Style
 	appName        lipgloss.Style
 	keycap         lipgloss.Style
+	heading        lipgloss.Style
 
-	dimColor, selectedFg lipgloss.Color
+	dimColor, selectedFg, selectedBg lipgloss.Color
 	// surface and band are the backgrounds of panels and bands; empty means
 	// the terminal background. noColor is set when the terminal shows no
 	// colors, such as with NO_COLOR.
@@ -71,9 +72,11 @@ func newTheme(t config.Theme) theme {
 		plain:          lipgloss.NewStyle(),
 		backdrop:       fg(t.Dim).Faint(true),
 		appName:        lipgloss.NewStyle().Background(c(t.HeaderBackground)).Foreground(c(t.HeaderForeground)).Bold(true),
-		keycap:         lipgloss.NewStyle().Background(c(t.SelectedBackground)).Foreground(c(t.Key)).Bold(true),
+		keycap:         lipgloss.NewStyle().Background(c(t.SelectedBackground)).Foreground(c(t.SelectedForeground)),
+		heading:        fg(t.SelectedForeground).Bold(true),
 		dimColor:       c(t.Dim),
 		selectedFg:     c(t.SelectedForeground),
+		selectedBg:     c(t.SelectedBackground),
 		surface:        c(t.Surface),
 		band:           c(t.Band),
 		noColor:        lipgloss.ColorProfile() == termenv.Ascii,

@@ -27,11 +27,11 @@ func (m *Model) detailsBox(w, h int) []string {
 			lines = append(lines, " "+line(summary...))
 		}
 		lines = append(lines, "", " Enter: "+action+" family", " Space: mark family", " f / u: fetch / update family")
-		return m.panel(string(row.family), "", lines, w, h, false)
+		return m.panel(string(row.family), "", lines, w, h, false, nil)
 	}
 	r := m.current()
 	if r == nil {
-		return m.panel("Details", "", nil, w, h, false)
+		return m.panel("Details", "", nil, w, h, false, nil)
 	}
 	d := m.detailLines(r, w-2)
 	var lines []string
@@ -42,11 +42,20 @@ func (m *Model) detailsBox(w, h int) []string {
 		if d.selected != "" {
 			sel = slices.Index(all, d.selected)
 		}
-		lines = window(all, sel, h-1)
+		lines = window(all, sel, h-1-panelGap(h))
 	} else {
-		lines = d.fit(h - 1)
+		lines = d.fit(h - 1 - panelGap(h))
 	}
-	return m.panel(r.Name, "", lines, w, h, m.focus != nil)
+	// Section titles reach over the padding of the panel.
+	sections := map[string]bool{}
+	if d.band != "" {
+		for i, k := range d.kinds {
+			if k == detailSection {
+				sections[d.lines[i]] = true
+			}
+		}
+	}
+	return m.panel(r.Name, shortenHome(r.Path), lines, w, h, m.focus != nil, func(i int) bool { return sections[lines[i]] })
 }
 
 // sourceLabel describes how the repository entered the inventory.
@@ -150,11 +159,13 @@ func (d *details) section(title string, style lipgloss.Style) {
 	if len(d.lines) > 0 {
 		d.add("", detailBlank)
 	}
-	title = strings.ToUpper(title)
+	title = strings.ToUpper(title[:1]) + title[1:]
 	if d.band != "" {
+		// The panel extends the band over its padding, so the title starts
+		// in the column of the labels below it.
 		bg := lipgloss.NewStyle().Background(d.band)
-		rest := max(d.width-runewidth.StringWidth(title)-2, 0)
-		d.add(style.Bold(true).Background(d.band).Render(" "+title+" ")+bg.Render(strings.Repeat(" ", rest)), detailSection)
+		rest := max(d.width-runewidth.StringWidth(title), 0)
+		d.add(style.Bold(true).Background(d.band).Render(title)+bg.Render(strings.Repeat(" ", rest)), detailSection)
 		return
 	}
 	rest := max(d.width-runewidth.StringWidth(title)-4, 0)
@@ -284,14 +295,13 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 
 	inspected := r.IsAvailable() && loaded(r)
 	if inspected {
-		d.section("status", t.title)
+		d.section("status", t.heading)
 		b := append([]seg{m.label("branch")}, m.branchSegs(r, true)...)
 		if r.Upstream.Valid && r.Upstream.Value.Configured {
 			b = append(b, seg{" → " + r.Upstream.Value.Ref, t.dim})
 		}
 		d.text(b...)
 		d.text(m.label("relation"), m.relationSeg(r))
-		d.text(m.label("fetched"), m.fetchAge(now, r))
 
 		if r.Worktree.Valid {
 			if r.Operation.Valid && r.Operation.Value != domain.NoOperation {
@@ -308,6 +318,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 				d.text(s...)
 			}
 		}
+		d.text(m.label("fetched"), m.fetchAge(now, r))
 		if r.RemoteMismatch() {
 			d.text(m.label("remote"), seg{m.icons.mismatch + " expected " + remoteName(r.ExpectedRemote) + ": " +
 				domain.RedactURL(r.ExpectedRemote.URL), t.warn})
@@ -323,7 +334,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	if inspected {
 		cs := m.commitSections(r)
 		if in := cs.incoming; in.shown {
-			d.section("incoming commits", t.title)
+			d.section("incoming commits", t.heading)
 			if in.status != "" {
 				d.add(in.status, detailText)
 			}
@@ -333,7 +344,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 			d.omitted[detailIncoming] = in.omitted
 		}
 		if out := cs.outgoing; out.shown {
-			d.section("outgoing commits", t.title)
+			d.section("outgoing commits", t.heading)
 			if out.status != "" {
 				d.add(out.status, detailText)
 			}
@@ -348,7 +359,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 				if m.historyCount() > 1 {
 					title = "recent commits"
 				}
-				d.section(title, t.title)
+				d.section(title, t.heading)
 			}
 			kind := detailText
 			if rec.none {
@@ -364,14 +375,14 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		}
 
 		if bs := m.otherBranchLines(r); len(bs) > 0 {
-			d.section("other branches", t.title)
+			d.section("other branches", t.heading)
 			for _, l := range bs {
 				d.add(l, detailBranch)
 			}
 		}
 	}
 
-	d.section("repository", t.title)
+	d.section("repository", t.heading)
 	d.text(m.label("path"), seg{shortenHome(r.Path), t.dim})
 	d.text(m.label("family"), seg{string(r.Family), t.key})
 	if r.Workspace != "" && r.Workspace != r.Path {

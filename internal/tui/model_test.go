@@ -137,27 +137,27 @@ func names(m *Model) string {
 
 func TestRepoViewportKeepsContextAndLetsCursorMoveBackUp(t *testing.T) {
 	m := newModel(t)
-	m.Update(tea.WindowSizeMsg{Width: 100, Height: 16}) // eight repository rows
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 16}) // seven repository rows
 	var repos []domain.Repository
 	for i := range 24 {
 		repos = append(repos, repo(fmt.Sprintf("repo-%02d", i), "Work", false))
 	}
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: repos}})
 
-	keys(m, "j", "j", "j", "j", "j", "j")
-	if m.current().Name != "repo-06" || m.repoTop != 1 || !strings.Contains(m.View(), "repo-08") {
+	keys(m, "j", "j", "j", "j", "j")
+	if m.current().Name != "repo-05" || m.repoTop != 1 || !strings.Contains(m.View(), "repo-07") {
 		t.Fatalf("scroll should keep two rows below the cursor; cursor=%d top=%d", m.cursor, m.repoTop)
 	}
 	keys(m, "k")
-	if m.current().Name != "repo-05" || m.repoTop != 1 {
+	if m.current().Name != "repo-04" || m.repoTop != 1 {
 		t.Fatalf("reversing direction must move the cursor within the view; cursor=%d top=%d", m.cursor, m.repoTop)
 	}
 	keys(m, "G", "k")
-	if m.current().Name != "repo-22" || m.repoTop != 16 || !strings.Contains(m.View(), "repo-23") {
+	if m.current().Name != "repo-22" || m.repoTop != 17 || !strings.Contains(m.View(), "repo-23") {
 		t.Fatalf("moving up from the last repo must keep the last page in view; cursor=%d top=%d", m.cursor, m.repoTop)
 	}
-	m.Update(tea.WindowSizeMsg{Width: 140, Height: 16}) // twelve repository rows
-	if m.current().Name != "repo-22" || m.repoTop != 12 {
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 16}) // eleven repository rows
+	if m.current().Name != "repo-22" || m.repoTop != 13 {
 		t.Fatalf("resize must preserve selection and fill the view; cursor=%d top=%d", m.cursor, m.repoTop)
 	}
 	keys(m, "/", "repo-22", "enter")
@@ -1039,8 +1039,8 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 		return -1
 	}
 	v := ansi.Strip(strings.Join(lines, "\n"))
-	status, commits, branches, repository := idx("── STATUS"), idx("── RECENT COMMITS"), idx("── OTHER BRANCHES"), idx("── REPOSITORY")
-	if status != 0 || strings.Contains(v, "── BRANCH") || strings.Contains(v, "── WORKTREE") {
+	status, commits, branches, repository := idx("── Status"), idx("── Recent commits"), idx("── Other branches"), idx("── Repository")
+	if status != 0 || strings.Contains(v, "── Branch") || strings.Contains(v, "── Worktree") {
 		t.Fatalf("branch and worktree must form the first section, STATUS:\n%s", v)
 	}
 	for _, want := range []string{"branch    main → origin/main", "relation  [✓ up to date]", "fetched   2 h ago", "worktree  [✓ clean]", "remote    ≠ expected origin: git@a:c.git"} {
@@ -1054,7 +1054,7 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 	if i := idx("c28633b    15 h  Ada           Ship it"); i <= commits {
 		t.Errorf("a recent commit must show its age and author like an incoming commit:\n%s", v)
 	}
-	if strings.Contains(v, "── REMOTES") || strings.Contains(v, "── LINKED WORKTREES") {
+	if strings.Contains(v, "── Remotes") || strings.Contains(v, "── Linked worktrees") {
 		t.Fatalf("remotes and linked worktrees belong to REPOSITORY:\n%s", v)
 	}
 	for _, want := range []string{"path      ~/src/svc", "family    Work", "source    configured", "origin    git@a:b.git"} {
@@ -1065,7 +1065,7 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 
 	m.repos[0].StoreID, m.repos[0].Path = r.StoreID, "/home/u/src/svc-wt"
 	lines = m.detailLines(&r, 60).fit(100)
-	if i := idx("linked    ~/src/svc-wt"); i <= idx("── REPOSITORY") {
+	if i := idx("linked    ~/src/svc-wt"); i <= idx("── Repository") {
 		t.Errorf("linked worktrees belong to REPOSITORY and are shortened to ~:\n%s", ansi.Strip(strings.Join(lines, "\n")))
 	}
 
@@ -1261,7 +1261,7 @@ func TestDetailSectionsAndCommitLine(t *testing.T) {
 	}
 	found := false
 	for _, l := range lines {
-		if strings.HasPrefix(l, "── STATUS ─") {
+		if strings.HasPrefix(l, "── Status ─") {
 			found = true
 			if w := lipgloss.Width(l); w != 40 {
 				t.Errorf("a section rule must span the panel: width %d, want 40", w)
@@ -2602,8 +2602,8 @@ func TestUpdatePreviewShowsIncomingCommitsBelowTheReason(t *testing.T) {
 
 func TestCleanupPreviewOffersDeletionOnlyForDeletableBranches(t *testing.T) {
 	footer := func(m *Model) string {
-		v := strings.Split(ansi.Strip(m.View()), "\n")
-		return v[len(v)-1]
+		v := strings.Split(m.View(), "\n")
+		return hintText(v[len(v)-1])
 	}
 	kept := app.CleanupCandidate{Branch: "release/1", CommitID: "c1", Server: app.ServerExists, Merge: app.MergedByAncestry,
 		Reason: "upstream origin/release/1 still exists", Keep: app.KeepOnServer}
@@ -2708,7 +2708,7 @@ func TestDetailFocusMovesOverCommitLines(t *testing.T) {
 			t.Fatalf("after %s: focus on %q, want %q", step.key, focused(m), step.want.Subject)
 		}
 	}
-	f := ansi.Strip(m.footerLine())
+	f := hintText(m.footerLine())
 	for _, want := range []string{"j/k move", "[/] section", "Enter git show", "y copy", "o web page", "Esc back"} {
 		if !strings.Contains(f, want) {
 			t.Errorf("footer %q lacks %q", f, want)
@@ -3213,19 +3213,27 @@ func TestPanelTitleLine(t *testing.T) {
 	if l := ansi.Strip(main[0]); !strings.HasPrefix(l, "  Repositories  ") || !strings.Contains(l, "1 of 3") {
 		t.Errorf("title line = %q", l)
 	}
-	if l := ansi.Strip(main[1]); !strings.Contains(l, "Repository") || !strings.Contains(l, "Commit") {
-		t.Errorf("the table header must follow the title line: %q", l)
+	if l := strings.TrimSpace(ansi.Strip(main[1])); l != "" {
+		t.Errorf("a blank line must follow the title line: %q", l)
+	}
+	if l := ansi.Strip(main[2]); !strings.Contains(l, "Repository") || !strings.Contains(l, "Commit") {
+		t.Errorf("the table header must follow the blank line: %q", l)
 	}
 }
 
-// TestTableGainsTheBorderRows checks that the table shows the rows that the
-// borders took: the height without header, footer, panel title, and table
-// header.
-func TestTableGainsTheBorderRows(t *testing.T) {
+// TestTableRowsFollowTheSpacing checks the rows of the table: the height
+// without header, footer, the blank lines around the panels in a tall
+// terminal, panel title, its blank line, and table header.
+func TestTableRowsFollowTheSpacing(t *testing.T) {
 	m := newModel(t)
-	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
-	if got := m.tableRows(); got != 30-2-2 {
-		t.Errorf("table rows = %d, want %d", got, 30-2-2)
+	for _, c := range []struct{ height, rows int }{{30, 30 - 2 - 2 - 3}, {20, 20 - 2 - 3}} {
+		m.Update(tea.WindowSizeMsg{Width: 160, Height: c.height})
+		if got := m.tableRows(); got != c.rows {
+			t.Errorf("height %d: table rows = %d, want %d", c.height, got, c.rows)
+		}
+		if n := len(strings.Split(m.View(), "\n")); n != c.height {
+			t.Errorf("height %d: the view has %d lines", c.height, n)
+		}
 	}
 }
 
@@ -3257,7 +3265,8 @@ func TestPanelsHaveTheSurface(t *testing.T) {
 	c.Surface = "#101010"
 	m.theme = newTheme(c)
 	for i, l := range m.mainArea(22) {
-		if !strings.Contains(l, "48;2;16;16;16") {
+		// Section titles are bands, which reach over the padding.
+		if !strings.Contains(l, "48;2;16;16;16") && !strings.Contains(l, "48;5;235m ") {
 			t.Errorf("line %d lacks the surface: %q", i, l)
 		}
 	}
@@ -3314,13 +3323,13 @@ func statusRepo(u domain.UpstreamState) domain.Repository {
 func TestSectionTitleIsABand(t *testing.T) {
 	m := newModel(t)
 	r := statusRepo(domain.UpstreamState{})
-	if l := ansi.Strip(m.detailLines(&r, 60).fit(100)[0]); !strings.HasPrefix(l, "── STATUS ─") {
+	if l := ansi.Strip(m.detailLines(&r, 60).fit(100)[0]); !strings.HasPrefix(l, "── Status ─") {
 		t.Errorf("without colors the title is a rule: %q", l)
 	}
 	withColors(t)
 	m.theme = newTheme(config.ThemePresets["ansi"])
 	l := m.detailLines(&r, 60).fit(100)[0]
-	if s := ansi.Strip(l); strings.Contains(s, "─") || !strings.HasPrefix(s, " STATUS ") || ansi.StringWidth(l) != 60 {
+	if s := ansi.Strip(l); strings.Contains(s, "─") || !strings.HasPrefix(s, "Status ") || ansi.StringWidth(l) != 60 {
 		t.Errorf("the title must be a band across the panel: %q", s)
 	}
 	if !strings.Contains(l, "48;5;235") {
@@ -3329,7 +3338,7 @@ func TestSectionTitleIsABand(t *testing.T) {
 	noBand := config.ThemePresets["ansi"]
 	noBand.Band = "default"
 	m.theme = newTheme(noBand)
-	if l := ansi.Strip(m.detailLines(&r, 60).fit(100)[0]); !strings.HasPrefix(l, "── STATUS ─") {
+	if l := ansi.Strip(m.detailLines(&r, 60).fit(100)[0]); !strings.HasPrefix(l, "── Status ─") {
 		t.Errorf("without a band the title is a rule: %q", l)
 	}
 }
@@ -3392,12 +3401,12 @@ func TestHeaderAndFooterAreBands(t *testing.T) {
 // background, followed by their description and separated by spacing.
 func TestFooterKeysAreKeycaps(t *testing.T) {
 	m := newModel(t)
-	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, " Enter lazygit  ") || strings.Contains(f, "│") {
+	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, " Enter  lazygit   ") || strings.Contains(f, "│") {
 		t.Errorf("footer = %q", f)
 	}
 	withColors(t)
 	m.theme = newTheme(config.ThemePresets["ansi"])
-	if f := m.footerLine(); !strings.Contains(f, "48;5;237m Enter ") {
+	if f := m.footerLine(); !strings.Contains(f, "48;5;237m Enter ") || strings.Contains(f, "1;97;48;5;237m Enter") {
 		t.Errorf("keys must be keycaps: %q", f)
 	}
 }
@@ -3415,5 +3424,49 @@ func TestActivityIsInTheFooter(t *testing.T) {
 	fetchBatch(t, m, "/r/api", "/r/frontend")
 	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, "fetch") || !strings.Contains(f, "0/2") {
 		t.Errorf("the footer must show the batch progress: %q", f)
+	}
+}
+
+// hintText returns a rendered footer without styles and with runs of spaces
+// collapsed, so that key hints read as "key description".
+func hintText(l string) string {
+	return strings.Join(strings.Fields(ansi.Strip(l)), " ")
+}
+
+// TestSectionTitlesAlignWithLabels checks that a section title band starts
+// in the column of the labels below it.
+func TestSectionTitlesAlignWithLabels(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	r := statusRepo(domain.UpstreamState{})
+	r.ID, r.Name = "/r/api", "api"
+	m.repos[m.index["/r/api"]] = r
+	col := map[string]int{}
+	for _, l := range m.detailsBox(60, 20) {
+		s := ansi.Strip(l)
+		for _, w := range []string{"Status", "branch"} {
+			if i := strings.Index(s, w); i >= 0 {
+				col[w] = runewidth.StringWidth(s[:i])
+			}
+		}
+	}
+	if len(col) != 2 || col["Status"] != col["branch"] {
+		t.Errorf("the section title must start in the label column: %v", col)
+	}
+}
+
+// TestStatusLineOrder checks the order of the status lines: branch,
+// relation, worktree, then the fetch age.
+func TestStatusLineOrder(t *testing.T) {
+	m := newModel(t)
+	r := statusRepo(domain.UpstreamState{})
+	v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n"))
+	last := -1
+	for _, label := range []string{"branch ", "relation ", "worktree ", "fetched "} {
+		i := strings.Index(v, "\n"+label)
+		if i <= last {
+			t.Fatalf("%q must follow the previous status line:\n%s", label, v)
+		}
+		last = i
 	}
 }
