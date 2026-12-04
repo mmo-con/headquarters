@@ -41,10 +41,11 @@ type theme struct {
 
 	dimColor, selectedFg, selectedBg lipgloss.Color
 	// surface and band are the backgrounds of panels and bands; empty means
-	// the terminal background. noColor is set when the terminal shows no
-	// colors, such as with NO_COLOR.
-	surface, band lipgloss.Color
-	noColor       bool
+	// the terminal background. foreground is the text color on both; empty
+	// means the terminal foreground. noColor is set when the terminal shows
+	// no colors, such as with NO_COLOR.
+	surface, band, foreground lipgloss.Color
+	noColor                   bool
 }
 
 func newTheme(t config.Theme) theme {
@@ -78,6 +79,7 @@ func newTheme(t config.Theme) theme {
 		selectedBg:     c(t.SelectedBackground),
 		surface:        c(t.Surface),
 		band:           c(t.Band),
+		foreground:     c(t.Foreground),
 		noColor:        lipgloss.ColorProfile() == termenv.Ascii,
 	}
 }
@@ -93,21 +95,33 @@ func (t theme) onSelected(s lipgloss.Style) lipgloss.Style {
 	return s
 }
 
-// paint puts a rendered line on the surface color: the background is set
-// at the start and after every reset, so that it also shows behind text
-// that has its own style.
+// paint puts a rendered line on the surface color in the foreground color:
+// both are set at the start and after every reset, so that the background
+// also shows behind text that has its own style, and text without a color
+// of its own does not depend on the terminal's foreground.
 func (t theme) paint(line string) string { return t.paintOn(line, t.surface) }
 
 // paintOn puts a rendered line on the background color c, as paint does.
 func (t theme) paintOn(line string, c lipgloss.Color) string {
-	if c == "" || t.noColor {
+	if t.noColor {
 		return line
 	}
-	bg := lipgloss.ColorProfile().Color(string(c))
-	if bg == nil {
+	var codes []string
+	for _, v := range []struct {
+		color lipgloss.Color
+		bg    bool
+	}{{c, true}, {t.foreground, false}} {
+		if v.color == "" {
+			continue
+		}
+		if col := lipgloss.ColorProfile().Color(string(v.color)); col != nil {
+			codes = append(codes, col.Sequence(v.bg))
+		}
+	}
+	if len(codes) == 0 {
 		return line
 	}
-	seq := termenv.CSI + bg.Sequence(true) + "m"
+	seq := termenv.CSI + strings.Join(codes, ";") + "m"
 	return seq + strings.ReplaceAll(line, termenv.CSI+termenv.ResetSeq+"m", termenv.CSI+termenv.ResetSeq+"m"+seq) +
 		termenv.CSI + termenv.ResetSeq + "m"
 }

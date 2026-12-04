@@ -402,6 +402,7 @@ func (b *builder) theme(t fileTheme) {
 		{"dim", t.Dim, func(t *Theme) *string { return &t.Dim }},
 		{"surface", t.Surface, func(t *Theme) *string { return &t.Surface }},
 		{"band", t.Band, func(t *Theme) *string { return &t.Band }},
+		{"foreground", t.Foreground, func(t *Theme) *string { return &t.Foreground }},
 	} {
 		if c.val == "" {
 			continue

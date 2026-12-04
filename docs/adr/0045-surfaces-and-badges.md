@@ -45,10 +45,15 @@ need an edge. Their section titles, the group titles of the operations view
 with symbol and count, and the titles of the help view are bands like the
 section titles of the detail panel.
 
-Two theme colors carry the surfaces. `surface` is the background of the
+Three theme colors carry the surfaces. `surface` is the background of the
 panels; without it, the terminal background shows. `band` is the
-background of the header and footer lines, family rows, and section titles
-of the detail panel. Existing theme keys keep working with a new meaning:
+background of the header and footer lines, family rows, and section titles.
+`foreground` is the color of text without a color of its own on both: a
+background without a foreground would leave that text in the terminal's
+foreground, which is unreadable when a dark preset runs in a light terminal
+or the reverse. The ANSI-based presets, `ansi` included, set all three to
+`default` and keep the terminal's colors, so they suit light and dark
+backgrounds; without a band, section titles are rules. Existing theme keys keep working with a new meaning:
 `active_border` colors the active panel title, `inactive_border` inactive
 titles and the rules drawn without color, and `header_background` and
 `header_foreground` the application name.

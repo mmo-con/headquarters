@@ -24,7 +24,9 @@ not listed.
   remain available as the preset `ansi`
   ([#108](https://github.com/mmo-con/headquarters/issues/108)).
 - `[ui.theme]` keys `surface` and `band` set the background of the panels
-  and of the header, footer, family rows, and detail section titles
+  and of the header, footer, family rows, and section titles, and
+  `foreground` the color of text on them, so that the presets with fixed
+  colors stay readable whatever the terminal's own colors are
   ([#108](https://github.com/mmo-con/headquarters/issues/108)).
 - `c` moves the focus onto the incoming, outgoing, and recent commits of
   the detail panel. The focused panel scrolls instead of dropping commits,
