@@ -51,22 +51,19 @@ func (m *Model) modal(h int) []string {
 	for i, l := range lines {
 		padded[i] = " " + fitANSI(l, mw-4) + " "
 	}
-	return m.dialogFrame(title, footer, padded, mw, len(padded)+2, true)
+	return m.dialogFrame(title, footer, padded, mw, len(padded)+2)
 }
 
 // dialogFrame draws the rounded frame of a dialog of size w×h with a title
 // embedded in the top border and optional info in the bottom border. Panels
 // have no frame; only dialogs, drawn over the dimmed view, need an edge.
-func (m *Model) dialogFrame(title, footer string, lines []string, w, h int, active bool) []string {
+// A dialog has the focus, so its frame has the active-border color.
+func (m *Model) dialogFrame(title, footer string, lines []string, w, h int) []string {
 	if w < 4 || h < 2 {
 		return nil
 	}
-	border := m.theme.inactiveBorder
+	border := m.theme.activeBorder
 	titleStyle := border.Bold(true)
-	if active {
-		border = m.theme.activeBorder
-		titleStyle = border.Bold(true)
-	}
 	inner := w - 2
 	out := make([]string, 0, h)
 
