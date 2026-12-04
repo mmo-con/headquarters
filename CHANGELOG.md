@@ -62,8 +62,8 @@ not listed.
   and batch progress moved from the header to the footer. Family rows and
   the section titles of the detail panel are bands aligned with the labels
   below them, the relation to the upstream has its own `relation` line with
-  a badge, the fetch age follows the worktree, and a clean worktree
-  and an operation in progress are badges. Dialogs, the operations view,
+  a badge, the worktree line starts with a badge for its state, the fetch
+  age follows the worktree, and an operation in progress is a badge. Dialogs, the operations view,
   and the help view use the same section titles, messages in the footer are
   badges, and known zeros in the count columns are fainter. The commit box
   names its list and position, shows refs as badges, the status of every

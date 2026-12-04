@@ -368,7 +368,7 @@ func (m *Model) otherBranchLines(r *domain.Repository) []string {
 		default:
 			state = seg{fmt.Sprintf("%s%d", ic.behind, b.Behind), t.behind}
 		}
-		l := []seg{{"  " + ic.branch + b.Name + "  ", t.branch}, state}
+		l := []seg{{ic.branch + b.Name + "  ", t.branch}, state}
 		if !b.Missing {
 			l = append(l, seg{" · " + ago(now, b.CommitTime), t.dim})
 		}

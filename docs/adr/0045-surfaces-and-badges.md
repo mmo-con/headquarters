@@ -35,8 +35,7 @@ with one cell of padding on the left and right, so a panel needs the same
 width as before. The title is a pill: the active panel's title in the
 active-border color on a tint of it, an inactive title on the selection
 background. Dim information follows the title: in the repository panel the
-view, the family and text filter, the position, and marks; in the detail
-panel the path. A blank line follows the title of a panel of at least
+view, the family and text filter, the position, and marks. A blank line follows the title of a panel of at least
 eight lines. Header and footer are bands and need no blank line to set
 them apart from the panels. Side by side, one empty column separates
 the panels; stacked, the title line of the detail panel separates them.
@@ -122,8 +121,11 @@ of the labels below it. Without colors or a band, the titled rule
 `── Status ──` remains. The status lists the branch with its upstream, the
 relation to the upstream on its own `relation` line with a badge, an
 operation in progress as a solid badge, the worktree, stash entries, the
-fetch age, and a remote mismatch, in this order. A clean worktree is a
-quiet badge; counts stay colored text. Short commit IDs are in the warning
+fetch age, and a remote mismatch, in this order. The worktree line starts
+with a badge for its state, solid for conflicts, soft for other changes,
+and quiet for a clean worktree; its counts follow as colored text. Lines
+of the panel start at its left edge, without indentation, and remote
+names in the label column are dim like the labels. Short commit IDs are in the warning
 color.
 
 ### Commit box

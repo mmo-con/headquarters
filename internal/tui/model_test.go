@@ -3375,8 +3375,17 @@ func TestWorktreeBadges(t *testing.T) {
 	r.Worktree = domain.KnownValue(domain.WorktreeState{Modified: 1, UntrackedChecked: true})
 	r.Operation = domain.KnownValue(domain.Rebasing)
 	v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n"))
-	if !strings.Contains(v, "worktree  ●1 modified") || !strings.Contains(v, "operation [rebasing in progress]") {
-		t.Errorf("counts stay text, an operation is a badge:\n%s", v)
+	if !strings.Contains(v, "worktree  [● dirty] ●1 modified") || !strings.Contains(v, "operation [rebasing in progress]") {
+		t.Errorf("a dirty worktree is a badge followed by its counts, an operation is a badge:\n%s", v)
+	}
+	r.Worktree = domain.KnownValue(domain.WorktreeState{Conflicts: 2, Modified: 1, UntrackedChecked: true})
+	if v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n")); !strings.Contains(v, "worktree  [✘ conflicts] ✘2 conflicts") {
+		t.Errorf("conflicts are a badge of their own:\n%s", v)
+	}
+	withColors(t)
+	m.theme = newTheme(config.ThemePresets["ansi"])
+	if s := m.worktreeSegs(r.Worktree.Value)[0].style; !s.GetReverse() && s.GetBackground() != m.theme.err.GetForeground() {
+		t.Errorf("conflicts are a solid badge: %v", s)
 	}
 }
 

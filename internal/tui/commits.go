@@ -485,7 +485,7 @@ func (m *Model) fileLines(files []domain.FileChange) []string {
 }
 
 // fileStatus renders the status letter of a changed file in its color,
-// indented and followed by two spaces; an unknown status leaves the room
+// followed by two spaces; an unknown status leaves the room
 // empty.
 func (m *Model) fileStatus(s string) string {
 	t := m.theme
@@ -493,7 +493,7 @@ func (m *Model) fileStatus(s string) string {
 	if s == "" {
 		s = " "
 	}
-	return line(seg{"  ", t.plain}, seg{s[:1], style.Bold(true)}, seg{"  ", t.plain})
+	return line(seg{s[:1], style.Bold(true)}, seg{"  ", t.plain})
 }
 
 // fileBarWidth is the width of the change bar of a file.
