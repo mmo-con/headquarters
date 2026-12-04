@@ -319,6 +319,22 @@ func TestParseCommitDetailsReadsTheStatus(t *testing.T) {
 	}
 }
 
+// TestParseCommitDetailsKeepsPathsStartingWithAColon checks that a renamed
+// path that starts with ":" in the numstat records is not taken for a raw
+// record.
+func TestParseCommitDetailsKeepsPathsStartingWithAColon(t *testing.T) {
+	header := "c0ffee\x00\x00Ann\x001700000000\x00\x00subject\n\x00"
+	raw := ":100644 100644 3333 3333 R100\x00:old\x00:new\x00"
+	numstat := "0\t0\t\x00:old\x00:new\x00"
+	d, err := parseCommitDetails([]byte(header + "\n" + raw + numstat))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Files) != 1 || d.Files[0].Path != ":new" || d.Files[0].Status != "R" {
+		t.Errorf("files = %+v, want :new renamed", d.Files)
+	}
+}
+
 func TestParseCommitDetailsRejectsInvalidCounts(t *testing.T) {
 	header := "c0ffee\x00\x00Ann\x001700000000\x00\x00subject\n\x00"
 	if _, err := parseCommitDetails([]byte(header + "\n3\t1\ta.txt\x00")); err != nil {

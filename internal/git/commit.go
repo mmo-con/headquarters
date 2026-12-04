@@ -80,7 +80,9 @@ func (c *Client) commitHeader(ctx context.Context, dir, commit, unread string) (
 }
 
 // parseCommitDetails parses the NUL-separated header fields of
-// CommitDetails, followed by --numstat -z records: "added\tdeleted\tpath",
+// CommitDetails, followed by --raw -z records, ":modes ids status" and the
+// path, or both paths of a rename or copy, and then by --numstat -z
+// records: "added\tdeleted\tpath",
 // or "added\tdeleted\t" with the old and the new path as the next fields
 // for a rename. Binary files have "-" as counts.
 func parseCommitDetails(out []byte) (domain.CommitDetails, error) {
@@ -103,32 +105,23 @@ func parseCommitDetails(out []byte) (domain.CommitDetails, error) {
 	records := strings.Split(strings.TrimLeft(string(fields[6]), "\x00\n"), "\x00")
 	// The raw records come first, in the order of the numstat records: a
 	// record ending in the status, followed by the path, or by both paths
-	// of a rename or copy.
+	// of a rename or copy. The numstat records start after them; their
+	// paths may start with ":" as well.
 	var status []string
-	for i := 0; i < len(records); i++ {
-		if !strings.HasPrefix(records[i], ":") {
-			continue
-		}
+	i := 0
+	for ; i < len(records) && strings.HasPrefix(records[i], ":"); i++ {
 		f := strings.Fields(records[i])
-		if len(f) == 0 || f[len(f)-1] == "" {
+		if len(f) == 0 {
 			return domain.CommitDetails{}, fmt.Errorf("invalid raw record %q in the output of git diff-tree", records[i])
 		}
 		letter := f[len(f)-1][:1]
 		status = append(status, letter)
-		paths := 1
 		if letter == "R" || letter == "C" {
-			paths = 2
-		}
-		for ; paths > 0 && i+1 < len(records); paths-- {
 			i++
-			records[i] = ""
 		}
+		i++
 	}
-	for i := 0; i < len(records); i++ {
-		if strings.HasPrefix(records[i], ":") {
-			// A raw record; its paths were cleared above.
-			continue
-		}
+	for ; i < len(records); i++ {
 		counts := strings.SplitN(records[i], "\t", 3)
 		if len(counts) != 3 {
 			continue
