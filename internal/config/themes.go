@@ -10,7 +10,9 @@ import (
 // suit light and dark backgrounds; the others use fixed colors and come in a
 // dark and a light variant.
 var ThemePresets = map[string]Theme{
-	"default": DefaultTheme(),
+	"headquarters-dark":  DefaultTheme(),
+	"headquarters-light": LightTheme(),
+	"ansi":               AnsiTheme(),
 	"high-contrast": {
 		ActiveBorder: "bright-cyan", InactiveBorder: "default", Title: "bright-cyan",
 		SelectedBackground: "blue", SelectedForeground: "bright-white", SelectedAccent: "bright-yellow",
@@ -146,10 +148,12 @@ type ThemeVariants struct{ Dark, Light string }
 // ThemeFamilies are the preset names that select a variant by the terminal
 // background.
 var ThemeFamilies = map[string]ThemeVariants{
-	"catppuccin": {Dark: "catppuccin-mocha", Light: "catppuccin-latte"},
-	"gruvbox":    {Dark: "gruvbox-dark", Light: "gruvbox-light"},
-	"one":        {Dark: "one-dark", Light: "one-light"},
-	"tokyonight": {Dark: "tokyonight-night", Light: "tokyonight-day"},
+	"catppuccin":   {Dark: "catppuccin-mocha", Light: "catppuccin-latte"},
+	"default":      {Dark: "headquarters-dark", Light: "headquarters-light"},
+	"headquarters": {Dark: "headquarters-dark", Light: "headquarters-light"},
+	"gruvbox":      {Dark: "gruvbox-dark", Light: "gruvbox-light"},
+	"one":          {Dark: "one-dark", Light: "one-light"},
+	"tokyonight":   {Dark: "tokyonight-night", Light: "tokyonight-day"},
 }
 
 // ThemePresetNames returns the preset and family names in alphabetical

@@ -203,7 +203,7 @@ func TestQuickFilterHeaderMarksActiveFilter(t *testing.T) {
 		t.Fatalf("the header must count stale fetches: %q", h)
 	}
 	withColors(t)
-	m.theme = newTheme(config.DefaultTheme())
+	m.theme = newTheme(config.ThemePresets["ansi"])
 	q := m.quickFilters()[0]
 	if s := m.counter(q, 1, false); !s.style.GetBold() || s.style.GetReverse() || s.text != " ● dirty 1 " {
 		t.Errorf("a counter with matches is a soft badge: %q %v", s.text, s.style)
@@ -3122,7 +3122,7 @@ func withColors(t *testing.T) {
 // one cell on each side and has a background.
 func TestBadgePadsTextByOneCell(t *testing.T) {
 	withColors(t)
-	th := newTheme(config.DefaultTheme())
+	th := newTheme(config.ThemePresets["ansi"])
 	b := th.badge("✓ clean", tierQuiet, th.clean)
 	if b.text != " ✓ clean " {
 		t.Errorf("badge text = %q, want one cell of padding on each side", b.text)
@@ -3135,7 +3135,7 @@ func TestBadgePadsTextByOneCell(t *testing.T) {
 // TestBadgeWithoutColorIsBracketed checks that brackets replace the padding
 // without colors, so a badge keeps its width.
 func TestBadgeWithoutColorIsBracketed(t *testing.T) {
-	th := newTheme(config.DefaultTheme())
+	th := newTheme(config.ThemePresets["ansi"])
 	b := th.badge("✓ clean", tierQuiet, th.clean)
 	if b.text != "[✓ clean]" {
 		t.Errorf("badge text = %q, want brackets", b.text)
@@ -3147,19 +3147,19 @@ func TestBadgeWithoutColorIsBracketed(t *testing.T) {
 // other colors, and brackets without a band.
 func TestBadgeTintMixesStateIntoBand(t *testing.T) {
 	withColors(t)
-	hex := config.DefaultTheme()
+	hex := config.ThemePresets["ansi"]
 	hex.Dirty, hex.Band = "#ff0000", "#000000"
 	th := newTheme(hex)
 	bg, ok := th.badge("● dirty", tierSoft, th.dirty).style.GetBackground().(lipgloss.Color)
 	if !ok || bg == "#ff0000" || bg == "#000000" || !strings.HasPrefix(string(bg), "#") {
 		t.Errorf("tint = %v, want a mix of state color and band", bg)
 	}
-	ansiTheme := config.DefaultTheme()
+	ansiTheme := config.ThemePresets["ansi"]
 	th = newTheme(ansiTheme)
 	if bg := th.badge("● dirty", tierSoft, th.dirty).style.GetBackground(); bg != lipgloss.Color(config.ResolveColor(ansiTheme.Band)) {
 		t.Errorf("background = %v, want the band %s", bg, ansiTheme.Band)
 	}
-	noBand := config.DefaultTheme()
+	noBand := config.ThemePresets["ansi"]
 	noBand.Band = "default"
 	th = newTheme(noBand)
 	if b := th.badge("● dirty", tierSoft, th.dirty); b.text != "[● dirty]" {
@@ -3173,7 +3173,7 @@ func TestBadgeTintMixesStateIntoBand(t *testing.T) {
 func TestBadgeTiers(t *testing.T) {
 	withColors(t)
 	for _, surface := range []string{"default", "#101010"} {
-		c := config.DefaultTheme()
+		c := config.ThemePresets["ansi"]
 		c.Surface = surface
 		th := newTheme(c)
 		s := th.badge("✗ error", tierSolid, th.err).style
@@ -3183,7 +3183,7 @@ func TestBadgeTiers(t *testing.T) {
 			t.Errorf("surface %s: solid badge %v must show the error color as background and be bold", surface, s)
 		}
 	}
-	th := newTheme(config.DefaultTheme())
+	th := newTheme(config.ThemePresets["ansi"])
 	if !th.badge("● dirty", tierSoft, th.dirty).style.GetBold() || th.badge("✓ clean", tierQuiet, th.clean).style.GetBold() {
 		t.Error("soft badges are bold, quiet badges are not")
 	}
@@ -3253,7 +3253,7 @@ func TestEveryLineFillsTheWidth(t *testing.T) {
 func TestPanelsHaveTheSurface(t *testing.T) {
 	withColors(t)
 	m := newModel(t)
-	c := config.DefaultTheme()
+	c := config.ThemePresets["ansi"]
 	c.Surface = "#101010"
 	m.theme = newTheme(c)
 	for i, l := range m.mainArea(22) {
@@ -3278,6 +3278,7 @@ func TestHealthSymbolFollowsTheTreeGuide(t *testing.T) {
 func TestFamilyRowIsABand(t *testing.T) {
 	withColors(t)
 	m := expandedModel(t, "Work")
+	m.theme = newTheme(config.ThemePresets["ansi"])
 	band := "48;5;235"
 	var family, header string
 	for _, l := range m.mainArea(20) {
@@ -3317,7 +3318,7 @@ func TestSectionTitleIsABand(t *testing.T) {
 		t.Errorf("without colors the title is a rule: %q", l)
 	}
 	withColors(t)
-	m.theme = newTheme(config.DefaultTheme())
+	m.theme = newTheme(config.ThemePresets["ansi"])
 	l := m.detailLines(&r, 60).fit(100)[0]
 	if s := ansi.Strip(l); strings.Contains(s, "─") || !strings.HasPrefix(s, " STATUS ") || ansi.StringWidth(l) != 60 {
 		t.Errorf("the title must be a band across the panel: %q", s)
@@ -3325,7 +3326,7 @@ func TestSectionTitleIsABand(t *testing.T) {
 	if !strings.Contains(l, "48;5;235") {
 		t.Errorf("the title needs the band as background: %q", l)
 	}
-	noBand := config.DefaultTheme()
+	noBand := config.ThemePresets["ansi"]
 	noBand.Band = "default"
 	m.theme = newTheme(noBand)
 	if l := ansi.Strip(m.detailLines(&r, 60).fit(100)[0]); !strings.HasPrefix(l, "── STATUS ─") {
@@ -3376,6 +3377,7 @@ func TestWorktreeBadges(t *testing.T) {
 func TestHeaderAndFooterAreBands(t *testing.T) {
 	withColors(t)
 	m := newModel(t)
+	m.theme = newTheme(config.ThemePresets["ansi"])
 	for name, l := range map[string]string{"header": m.headerLine(), "footer": m.footerLine()} {
 		if !strings.Contains(l, "48;5;235") {
 			t.Errorf("the %s must be a band: %q", name, l)
@@ -3394,7 +3396,7 @@ func TestFooterKeysAreKeycaps(t *testing.T) {
 		t.Errorf("footer = %q", f)
 	}
 	withColors(t)
-	m.theme = newTheme(config.DefaultTheme())
+	m.theme = newTheme(config.ThemePresets["ansi"])
 	if f := m.footerLine(); !strings.Contains(f, "48;5;237m Enter ") {
 		t.Errorf("keys must be keycaps: %q", f)
 	}
