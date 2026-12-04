@@ -400,6 +400,8 @@ func (b *builder) theme(t fileTheme) {
 		{"error", t.Error, func(t *Theme) *string { return &t.Error }},
 		{"warning", t.Warning, func(t *Theme) *string { return &t.Warning }},
 		{"dim", t.Dim, func(t *Theme) *string { return &t.Dim }},
+		{"surface", t.Surface, func(t *Theme) *string { return &t.Surface }},
+		{"band", t.Band, func(t *Theme) *string { return &t.Band }},
 	} {
 		if c.val == "" {
 			continue

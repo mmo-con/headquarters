@@ -77,5 +77,7 @@ func DefaultTheme() Theme {
 		Error:              "red",
 		Warning:            "yellow",
 		Dim:                "gray",
+		Surface:            "default",
+		Band:               "235",
 	}
 }
