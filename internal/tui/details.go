@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -22,12 +24,15 @@ func (m *Model) detailsBox(w, h int) []string {
 		if m.isExpanded(row.family) {
 			action = "collapse"
 		}
-		lines := []string{fmt.Sprintf(" Matching repositories: %d", row.count)}
+		t := m.theme
+		lines := []string{t.section("Summary", t.heading, w-2),
+			line(m.label("matching"), seg{fmt.Sprint(row.count), t.plain})}
 		if summary := m.familySummary(m.familyHealth()[row.family]); len(summary) > 0 {
-			lines = append(lines, " "+line(summary...))
+			lines = append(lines, line(append([]seg{m.label("health")}, summary...)...))
 		}
-		lines = append(lines, "", " Enter: "+action+" family", " Space: mark family", " f / u: fetch / update family")
-		return m.panel(string(row.family), "", lines, w, h, false, nil)
+		lines = append(lines, "", t.section("Actions", t.heading, w-2),
+			m.hints("Enter", action+" family"), m.hints("Space", "mark family"), m.hints("f / u", "fetch / update family"))
+		return m.panel(string(row.family), "", lines, w, h, false, func(i int) bool { return t.banded() && (i == 0 || i == len(lines)-4) })
 	}
 	r := m.current()
 	if r == nil {
@@ -48,7 +53,7 @@ func (m *Model) detailsBox(w, h int) []string {
 	}
 	// Section titles reach over the padding of the panel.
 	sections := map[string]bool{}
-	if d.band != "" {
+	if m.theme.banded() {
 		for i, k := range d.kinds {
 			if k == detailSection {
 				sections[d.lines[i]] = true
@@ -114,12 +119,10 @@ type details struct {
 	// incoming list that are not shown; omitted of them were not read.
 	listMore func(n int) string
 	omitted  map[detailKind]int
-	// width is the width of a section rule, drawn in the rule style.
+	// title renders a section title across the panel, whose content is
+	// width cells wide.
+	title func(title string, style lipgloss.Style) string
 	width int
-	rule  lipgloss.Style
-	// band is the background of section titles; without it, titles are
-	// rules.
-	band lipgloss.Color
 	// selected is the rendered line of the focused commit, if it is listed.
 	selected string
 }
@@ -159,17 +162,9 @@ func (d *details) section(title string, style lipgloss.Style) {
 	if len(d.lines) > 0 {
 		d.add("", detailBlank)
 	}
-	title = strings.ToUpper(title[:1]) + title[1:]
-	if d.band != "" {
-		// The panel extends the band over its padding, so the title starts
-		// in the column of the labels below it.
-		bg := lipgloss.NewStyle().Background(d.band)
-		rest := max(d.width-runewidth.StringWidth(title), 0)
-		d.add(style.Bold(true).Background(d.band).Render(title)+bg.Render(strings.Repeat(" ", rest)), detailSection)
-		return
-	}
-	rest := max(d.width-runewidth.StringWidth(title)-4, 0)
-	d.add(d.rule.Render("── ")+style.Render(title)+d.rule.Render(" "+strings.Repeat("─", rest)), detailSection)
+	// A band reaches over the padding of the panel, so the title starts in
+	// the column of the labels below it.
+	d.add(d.title(capitalize(title), style), detailSection)
 }
 
 // keep is the number of lines of each shortened list that render keeps.
@@ -288,10 +283,8 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	t := m.theme
 	now := m.now()
 	d := &details{more: func(n int) string { return line(seg{fmt.Sprintf("  +%d more", n), t.dim}) },
-		listMore: m.incomingMore, omitted: map[detailKind]int{}, width: width, rule: t.inactiveBorder}
-	if !t.noColor {
-		d.band = t.band
-	}
+		listMore: m.incomingMore, omitted: map[detailKind]int{}, width: width,
+		title: func(title string, style lipgloss.Style) string { return t.section(title, style, width) }}
 
 	inspected := r.IsAvailable() && loaded(r)
 	if inspected {
@@ -419,8 +412,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 func (m *Model) addCommit(d *details, now time.Time, c domain.CommitSummary, kind detailKind) {
 	l := m.commitLine(now, c)
 	if m.focus != nil && m.focus.commit == c.ID {
-		// The panel adds one leading space; the highlight reaches its edge.
-		l = m.theme.selected.Render(fitANSI(ansi.Strip(l), d.width+1))
+		l = m.theme.selected.Render(fitANSI(ansi.Strip(l), d.width))
 		d.selected = l
 	}
 	d.add(l, kind)
@@ -578,4 +570,13 @@ func (m *Model) firstError(r *domain.Repository) string {
 		return fmt.Sprintf("%s %s: %v", last.Operation, last.Status, last.Error)
 	}
 	return ""
+}
+
+// capitalize returns s with its first letter in upper case.
+func capitalize(s string) string {
+	if s == "" {
+		return s
+	}
+	r, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(r)) + s[n:]
 }

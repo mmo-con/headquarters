@@ -6,9 +6,11 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/mattn/go-runewidth"
 	"github.com/muesli/termenv"
 
 	"github.com/mmo-con/headquarters/internal/config"
+	"github.com/mmo-con/headquarters/internal/domain"
 )
 
 // theme holds the styles derived from the configured colors.
@@ -16,10 +18,8 @@ type theme struct {
 	activeBorder   lipgloss.Style
 	inactiveBorder lipgloss.Style
 	title          lipgloss.Style
-	panelTitle     lipgloss.Style
 	selected       lipgloss.Style
 	accent         lipgloss.Style
-	header         lipgloss.Style
 	tableHeader    lipgloss.Style
 	key            lipgloss.Style
 	branch         lipgloss.Style
@@ -37,6 +37,8 @@ type theme struct {
 	appName        lipgloss.Style
 	keycap         lipgloss.Style
 	heading        lipgloss.Style
+	// faint is a weaker dim for known zeros, which recede behind counts.
+	faint lipgloss.Style
 
 	dimColor, selectedFg, selectedBg lipgloss.Color
 	// surface and band are the backgrounds of panels and bands; empty means
@@ -53,10 +55,8 @@ func newTheme(t config.Theme) theme {
 		activeBorder:   fg(t.ActiveBorder),
 		inactiveBorder: fg(t.InactiveBorder),
 		title:          fg(t.Title).Bold(true),
-		panelTitle:     fg(t.ActiveBorder).Bold(true),
 		selected:       lipgloss.NewStyle().Background(c(t.SelectedBackground)).Foreground(c(t.SelectedForeground)).Bold(true),
 		accent:         fg(t.SelectedAccent).Bold(true),
-		header:         fg(t.Dim).Bold(true),
 		tableHeader:    fg(t.Dim),
 		key:            fg(t.Key).Bold(true),
 		branch:         fg(t.Branch),
@@ -74,6 +74,7 @@ func newTheme(t config.Theme) theme {
 		appName:        lipgloss.NewStyle().Background(c(t.HeaderBackground)).Foreground(c(t.HeaderForeground)).Bold(true),
 		keycap:         lipgloss.NewStyle().Background(c(t.SelectedBackground)).Foreground(c(t.SelectedForeground)),
 		heading:        fg(t.SelectedForeground).Bold(true),
+		faint:          fg(faint(t)),
 		dimColor:       c(t.Dim),
 		selectedFg:     c(t.SelectedForeground),
 		selectedBg:     c(t.SelectedBackground),
@@ -111,6 +112,37 @@ func (t theme) paintOn(line string, c lipgloss.Color) string {
 	seq := termenv.CSI + bg.Sequence(true) + "m"
 	return seq + strings.ReplaceAll(line, termenv.CSI+termenv.ResetSeq+"m", termenv.CSI+termenv.ResetSeq+"m"+seq) +
 		termenv.CSI + termenv.ResetSeq + "m"
+}
+
+// faint mixes the dim color halfway into the panel background; without
+// #rrggbb colors it is the dim color.
+func faint(t config.Theme) string {
+	bg := t.Surface
+	if _, ok := rgb(config.ResolveColor(bg)); !ok {
+		bg = t.Band
+	}
+	if c, ok := mix(config.ResolveColor(t.Dim), config.ResolveColor(bg), 0.55); ok {
+		return c
+	}
+	return config.ResolveColor(t.Dim)
+}
+
+// banded reports whether bands are drawn: there is a band color and the
+// terminal shows colors.
+func (t theme) banded() bool { return t.band != "" && !t.noColor }
+
+// section renders a section title for a width of w cells: a band with the
+// title in style, starting at the left edge, or a titled rule without a
+// band.
+func (t theme) section(title string, style lipgloss.Style, w int) string {
+	title = domain.Printable(title)
+	if t.banded() {
+		rest := max(w-runewidth.StringWidth(title), 0)
+		return style.Bold(true).Background(t.band).Render(title) +
+			lipgloss.NewStyle().Background(t.band).Render(strings.Repeat(" ", rest))
+	}
+	rest := max(w-runewidth.StringWidth(title)-4, 0)
+	return t.inactiveBorder.Render("── ") + style.Render(title) + t.inactiveBorder.Render(" "+strings.Repeat("─", rest))
 }
 
 // badgeTier is the intensity of a badge, which follows the urgency of its

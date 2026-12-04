@@ -922,7 +922,7 @@ func TestOperationsAreGroupedByStatus(t *testing.T) {
 		t.Fatalf("the selection must stay on its row when it changes group, got %d", m.opSelected)
 	}
 	v := m.View()
-	if !strings.Contains(v, "RUNNING 2") || !strings.Contains(v, "COMPLETED 1") || strings.Index(v, "FAILED") > strings.Index(v, "COMPLETED") {
+	if !strings.Contains(v, "Running 2") || !strings.Contains(v, "Completed 1") || strings.Index(v, "Failed") > strings.Index(v, "Completed") {
 		t.Fatal("groups must be titled and ordered")
 	}
 }
@@ -1520,7 +1520,7 @@ func TestOperationsKeepGroupTitleWhenScrolled(t *testing.T) {
 	for i := 0; i < 30; i++ {
 		keys(m, "j")
 	}
-	if v := m.View(); !strings.Contains(v, "CANCELLED 40") || !strings.Contains(v, "– 30 ") {
+	if v := m.View(); !strings.Contains(v, "Cancelled 40") || !strings.Contains(v, "– 30 ") {
 		t.Fatalf("the title of the shown group must stay visible:\n%s", v)
 	}
 }
@@ -2594,7 +2594,7 @@ func TestUpdatePreviewShowsIncomingCommitsBelowTheReason(t *testing.T) {
 	m := newModel(t)
 	lines := previewLines(m, 96, 0, nil, divergedRepo())
 	reason := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "Blocked:") })
-	incoming := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "Incoming to billing") })
+	incoming := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "Incoming to billing") })
 	if reason < 0 || incoming < reason {
 		t.Fatalf("reason at %d, incoming commits at %d:\n%s", reason, incoming, strings.Join(lines, "\n"))
 	}
@@ -3467,5 +3467,18 @@ func TestStatusLineOrder(t *testing.T) {
 			t.Fatalf("%q must follow the previous status line:\n%s", label, v)
 		}
 		last = i
+	}
+}
+
+// TestFocusedCommitIsNotCutOff checks that the highlighted commit of the
+// focused detail panel fits the panel instead of being cut off with an
+// ellipsis.
+func TestFocusedCommitIsNotCutOff(t *testing.T) {
+	m, _ := focusModel(t)
+	keys(m, "c")
+	for _, l := range m.mainArea(m.mainHeight()) {
+		if s := strings.TrimRight(ansi.Strip(l), " "); strings.Contains(s, in1.Subject) && strings.HasSuffix(s, "…") {
+			t.Errorf("the focused commit must not be cut off: %q", s)
+		}
 	}
 }

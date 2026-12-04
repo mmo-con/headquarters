@@ -40,7 +40,9 @@ them apart from the panels. Side by side, one empty column separates
 the panels; stacked, the title line of the detail panel separates them.
 
 Dialogs keep their rounded border: they are drawn over a dimmed view and
-need an edge.
+need an edge. Their section titles, the group titles of the operations view
+with symbol and count, and the titles of the help view are bands like the
+section titles of the detail panel.
 
 Two theme colors carry the surfaces. `surface` is the background of the
 panels; without it, the terminal background shows. `band` is the
@@ -96,13 +98,19 @@ The footer is a band. Keys are keycaps, in the selected foreground on the
 selection background, followed by a space and their dim description;
 three spaces separate the hints. The activity that the
 header showed, loading, inspecting, and the progress of a batch, moves to
-the right side of the footer, before a message.
+the right side of the footer, before a message, which is a solid badge in
+the success or error color.
+
+Known zeros in the count columns are fainter than dim text, a mix of the
+dim color into the panel background, so that counts stand out.
 
 ### Family rows
 
 A family row is a band across the table width with its toggle, its name in
 the title color, and its count. The summary of a collapsed family starts
-in the State column as before.
+in the State column as before. With a family row selected, the detail panel
+has the sections Summary, with the number of matching repositories and the
+health summary, and Actions, with the keys as keycaps.
 
 ### Detail panel
 

@@ -99,7 +99,7 @@ func (m *Model) countSegs(r *domain.Repository) [][]seg {
 	}
 	num := func(n int, style lipgloss.Style) []seg {
 		if n == 0 {
-			return []seg{{"–", t.dim}}
+			return []seg{{"–", t.faint}}
 		}
 		return []seg{{strconv.Itoa(n), style}}
 	}

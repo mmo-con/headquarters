@@ -314,17 +314,18 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	if m.filter.Text != "" {
 		info = append(info, "/"+m.filter.Text)
 	}
-	position := ""
-	if m.tree {
-		position = fmt.Sprintf("%d repos shown", len(m.visible))
-	} else if len(m.visible) > 0 {
-		position = fmt.Sprintf("%d of %d", m.cursor+1, len(m.visible))
+	// The tree counts the shown repositories, the list the position of
+	// the cursor; a filter adds the total.
+	switch {
+	case m.tree && len(m.visible) != len(m.repos):
+		info = append(info, fmt.Sprintf("%d of %d", len(m.visible), len(m.repos)))
+	case m.tree:
+		info = append(info, fmt.Sprintf("%d repos", len(m.visible)))
+	case len(m.visible) > 0:
+		info = append(info, fmt.Sprintf("%d of %d", m.cursor+1, len(m.visible)))
 	}
-	if len(m.visible) != len(m.repos) {
-		position += fmt.Sprintf(" (%d total)", len(m.repos))
-	}
-	if position = strings.TrimSpace(position); position != "" {
-		info = append(info, position)
+	if !m.tree && len(m.visible) != len(m.repos) {
+		info = append(info, fmt.Sprintf("%d total", len(m.repos)))
 	}
 	if n := len(m.marks); n > 0 {
 		info = append(info, fmt.Sprintf("%d marked · A: clear marks", n))
