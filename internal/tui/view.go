@@ -162,8 +162,8 @@ func (m *Model) footerLine() string {
 	var left string
 	switch m.mode {
 	case modeFilter:
-		left = m.theme.key.Render(" /") + domain.Printable(m.filter.Text) + m.theme.key.Render("█") + "  " +
-			m.hints("Enter", "apply", "Esc", "clear", "Ctrl+U", "erase")
+		// The prompt needs the whole line; a toast shows again afterward.
+		return fitANSI(m.filterPrompt(), m.width)
 	case modeFamily:
 		left = " " + m.hints("↑/↓", "move", "Enter", "choose", "Esc", "cancel", "Ctrl+U", "erase search")
 	case modeOperations:
