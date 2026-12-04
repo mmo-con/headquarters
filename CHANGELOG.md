@@ -39,6 +39,10 @@ not listed.
 - The filter token `is:noremote` and the `--fail-on` state `noremote`
   select repositories without any remote
   ([#100](https://github.com/mmo-con/headquarters/issues/100)).
+- Release archives and the installer come with a signed build provenance
+  attestation, which `gh attestation verify` checks, and the workflow runs
+  its actions pinned to commits
+  ([#118](https://github.com/mmo-con/headquarters/issues/118)).
 
 ### Changed
 

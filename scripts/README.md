@@ -57,7 +57,9 @@ run.
    attempts and a ten-second connection timeout.
 3. Verifies the archive's SHA-256 checksum with `sha256sum` or `shasum`
    before extracting it. The checksum comes from the same release; it is not
-   an independent signature.
+   an independent signature. To check where an archive was built, verify its
+   build provenance with `gh attestation verify`, see
+   [Manual installation](../README.md#manual-installation).
 4. Stages the binary in the target directory and runs it with `--version`;
    only a binary that reports the release version replaces the existing one,
    by a rename.

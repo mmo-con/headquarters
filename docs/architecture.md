@@ -58,6 +58,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Unpublished checked-out branch and local-only repositories | [ADR 0040](adr/0040-unpublished-checked-out-branch-and-local-only-repositories.md) |
 | Reported branches in the cleanup preview | [ADR 0042](adr/0042-reported-branches-in-the-cleanup-preview.md) |
 | Inspecting the listed commits | [ADR 0043](adr/0043-inspecting-the-listed-commits.md) |
+| Pinned actions and release provenance | [ADR 0044](adr/0044-pinned-actions-and-release-provenance.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
