@@ -2885,13 +2885,16 @@ func TestCommitBoxFitsItsRows(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := commitBoxParts{head: numbered("h", tc.head), msg: numbered("m", tc.msg), stat: "stat", files: numbered("f", tc.files)}
-			out := p.fit(tc.rows, more, "…")
+			out, changes := p.fit(tc.rows, more, "…")
 			if len(out) > tc.rows {
 				t.Errorf("%d lines for %d rows: %q", len(out), tc.rows, out)
 			}
 			i := slices.Index(out, "stat")
 			if i < 1 || !slices.Equal(out[:tc.head], p.head) {
 				t.Fatalf("header and statistic must stay: %q", out)
+			}
+			if changes != i-1 {
+				t.Errorf("the title of the changes is at %d, want %d", changes, i-1)
 			}
 			if out[i-2] != "" {
 				t.Errorf("a blank line must precede the title of the changes: %q", out)

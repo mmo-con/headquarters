@@ -52,7 +52,7 @@ func Default() *Config {
 		GitClient: GitClient{Command: DefaultGitClientCommand, Enabled: true},
 		UI: UI{Icons: "unicode", View: "list", Sort: "name", DetailCommits: DefaultDetailCommits,
 			IncomingCommits: DefaultIncomingCommits,
-			OutgoingCommits: DefaultOutgoingCommits, Theme: DefaultTheme(), LightTheme: new(LightTheme())},
+			OutgoingCommits: DefaultOutgoingCommits, Theme: DefaultTheme(), LightTheme: new(DefaultLightTheme())},
 	}
 }
 
@@ -70,9 +70,9 @@ func DefaultTheme() Theme {
 	}
 }
 
-// LightTheme returns the colors of the headquarters theme for light
+// DefaultLightTheme returns the colors of the headquarters theme for light
 // terminal backgrounds.
-func LightTheme() Theme {
+func DefaultLightTheme() Theme {
 	return Theme{
 		ActiveBorder: "#2f5fd0", InactiveBorder: "#1d2130", Title: "#6b3fc4",
 		SelectedBackground: "#dde3f3", SelectedForeground: "#1d2130", SelectedAccent: "#2f5fd0",

@@ -11,7 +11,7 @@ import (
 // dark and a light variant.
 var ThemePresets = map[string]Theme{
 	"headquarters-dark":  DefaultTheme(),
-	"headquarters-light": LightTheme(),
+	"headquarters-light": DefaultLightTheme(),
 	"ansi":               AnsiTheme(),
 	"high-contrast": {
 		ActiveBorder: "bright-cyan", InactiveBorder: "default", Title: "bright-cyan",

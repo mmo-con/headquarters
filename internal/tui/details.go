@@ -25,43 +25,40 @@ func (m *Model) detailsBox(w, h int) []string {
 			action = "collapse"
 		}
 		t := m.theme
-		summary, actions := t.section("Summary", t.heading, w-2), t.section("Actions", t.heading, w-2)
-		lines := []string{summary,
+		lines := []string{t.section("Summary", t.heading, w-2),
 			line(m.label("matching"), seg{fmt.Sprint(row.count), t.plain})}
 		if summary := m.familySummary(m.familyHealth()[row.family]); len(summary) > 0 {
 			lines = append(lines, line(append([]seg{m.label("health")}, summary...)...))
 		}
-		lines = append(lines, "", actions,
+		actions := len(lines) + 1
+		lines = append(lines, "", t.section("Actions", t.heading, w-2),
 			m.hints("Enter", action+" family"), m.hints("Space", "mark family"), m.hints("f / u", "fetch / update family"))
-		return m.panel(string(row.family), "", lines, w, h, false, fullWidth(lines, map[string]bool{summary: t.banded(), actions: t.banded()}))
+		return m.panel(string(row.family), "", lines, w, h, false, m.bands(0, actions))
 	}
 	r := m.current()
 	if r == nil {
 		return m.panel("Details", "", nil, w, h, false, nil)
 	}
 	d := m.detailLines(r, w-2)
+	rows := h - 1 - panelGap(h)
 	var lines []string
+	var titles []bool
 	if m.focus != nil {
 		// The focused panel scrolls instead of dropping commit lines.
-		all := d.all()
+		lines, titles = d.allTitled()
 		sel := -1
 		if d.selected != "" {
-			sel = slices.Index(all, d.selected)
+			sel = slices.Index(lines, d.selected)
 		}
-		lines = window(all, sel, h-1-panelGap(h))
+		if len(lines) > rows && rows > 0 {
+			start := windowStart(len(lines), sel, rows)
+			lines, titles = lines[start:start+rows], titles[start:start+rows]
+		}
 	} else {
-		lines = d.fit(h - 1 - panelGap(h))
+		lines, titles = d.fitTitled(rows)
 	}
 	// Section titles reach over the padding of the panel.
-	sections := map[string]bool{}
-	if m.theme.banded() {
-		for i, k := range d.kinds {
-			if k == detailSection {
-				sections[d.lines[i]] = true
-			}
-		}
-	}
-	return m.panel(r.Name, "", lines, w, h, m.focus != nil, fullWidth(lines, sections))
+	return m.panel(r.Name, "", lines, w, h, m.focus != nil, func(i int) bool { return m.theme.banded() && titles[i] })
 }
 
 // sourceLabel describes how the repository entered the inventory.
@@ -142,6 +139,12 @@ type panelCommit struct {
 // all returns every line without dropping any commit; only the other
 // branches list is limited, as always.
 func (d *details) all() []string {
+	lines, _ := d.allTitled()
+	return lines
+}
+
+// allTitled returns the lines of all and whether each is a section title.
+func (d *details) allTitled() ([]string, []bool) {
 	count := map[detailKind]int{}
 	for _, k := range d.kinds {
 		count[k]++
@@ -187,6 +190,12 @@ func (k keep) listed(kind detailKind) int {
 // incoming commits down to the newest, then blank lines, then the other
 // branches list is shortened, then the section titles are dropped.
 func (d *details) fit(n int) []string {
+	lines, _ := d.fitTitled(n)
+	return lines
+}
+
+// fitTitled returns the lines of fit and whether each is a section title.
+func (d *details) fitTitled(n int) ([]string, []bool) {
 	count := map[detailKind]int{}
 	for _, k := range d.kinds {
 		count[k]++
@@ -194,43 +203,46 @@ func (d *details) fit(n int) []string {
 	total := count[detailBranch]
 	k := keep{older: count[detailOlderCommit], outgoing: count[detailOutgoing], incoming: count[detailIncoming],
 		branches: min(total, maxBranchLines)}
-	try := func(drop ...detailKind) ([]string, bool) {
-		out := d.render(k, total, drop...)
-		return out, len(out) <= n
+	try := func(drop ...detailKind) ([]string, []bool, bool) {
+		out, titles := d.render(k, total, drop...)
+		return out, titles, len(out) <= n
 	}
 	for ; k.older >= 0; k.older-- {
-		if out, ok := try(); ok {
-			return out
+		if out, titles, ok := try(); ok {
+			return out, titles
 		}
 	}
 	k.older = 0
 	for _, list := range []*int{&k.outgoing, &k.incoming} {
 		for newest := min(*list, 1); *list > newest; {
 			*list--
-			if out, ok := try(); ok {
-				return out
+			if out, titles, ok := try(); ok {
+				return out, titles
 			}
 		}
 	}
 	for _, drop := range [][]detailKind{{detailBlank}, {detailBlank, detailSection}} {
 		for b := k.branches; b >= 0; b-- {
 			k.branches = b
-			if out, ok := try(drop...); ok {
-				return out
+			if out, titles, ok := try(drop...); ok {
+				return out, titles
 			}
 		}
 		k.branches = min(total, maxBranchLines)
 	}
 	k.branches = 0
-	out, _ := try(detailBlank, detailSection)
-	return out
+	out, titles, _ := try(detailBlank, detailSection)
+	return out, titles
 }
 
-// render returns the lines with the older commits, outgoing and incoming
+// render returns the lines, and whether each is a section title, with the older commits, outgoing and incoming
 // commits, and other branches of total that k keeps, without the kinds in
 // drop. A commit list ends with the number of its commits not shown.
-func (d *details) render(k keep, total int, drop ...detailKind) []string {
-	var out []string
+func (d *details) render(k keep, total int, drop ...detailKind) (out []string, titles []bool) {
+	add := func(l string, kind detailKind) {
+		out = append(out, l)
+		titles = append(titles, kind == detailSection)
+	}
 	listTotal := map[detailKind]int{}
 	for _, kind := range d.kinds {
 		listTotal[kind]++
@@ -242,30 +254,30 @@ func (d *details) render(k keep, total int, drop ...detailKind) []string {
 		switch kind {
 		case detailOlderCommit:
 			if seen[kind] <= k.older {
-				out = append(out, l)
+				add(l, kind)
 			}
 		case detailOutgoing, detailIncoming:
 			limit := k.listed(kind)
 			if seen[kind] <= limit {
-				out = append(out, l)
+				add(l, kind)
 			}
 			if hidden := listTotal[kind] - min(limit, listTotal[kind]) + d.omitted[kind]; seen[kind] == listTotal[kind] && hidden > 0 {
-				out = append(out, d.listMore(hidden))
+				add(d.listMore(hidden), kind)
 			}
 		case detailBranch:
 			if seen[kind] <= k.branches {
-				out = append(out, l)
+				add(l, kind)
 			}
 			if seen[kind] == total && total > k.branches {
-				out = append(out, d.more(total-k.branches))
+				add(d.more(total-k.branches), kind)
 			}
 		default:
 			if !slices.Contains(drop, kind) {
-				out = append(out, l)
+				add(l, kind)
 			}
 		}
 	}
-	return out
+	return out, titles
 }
 
 // detailLabelWidth aligns the labels of the detail panel.

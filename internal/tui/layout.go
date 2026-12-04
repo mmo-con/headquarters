@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -109,10 +110,10 @@ func (m *Model) pill(title string, active bool) string {
 	return t.inactiveBorder.Bold(true).Background(t.selectedBg).Render(text)
 }
 
-// fullWidth returns, for panel, whether line i of lines is one of the
-// section titles, which reach over the padding of the panel.
-func fullWidth(lines []string, titles map[string]bool) func(int) bool {
-	return func(i int) bool { return titles[lines[i]] }
+// bands returns, for panel, whether line i is one of the section titles at
+// the indices titles, which reach over the padding of the panel as bands.
+func (m *Model) bands(titles ...int) func(int) bool {
+	return func(i int) bool { return m.theme.banded() && slices.Contains(titles, i) }
 }
 
 // joinColumns places two blocks of lines side by side.

@@ -291,14 +291,8 @@ func (m *Model) commitBox(w, h int) []string {
 	if f == nil || r == nil {
 		return m.panel("Commit", "", nil, w, h, false, nil)
 	}
-	lines := m.commitBoxLines(r, w-2, h-1-panelGap(h))
-	titles := map[string]bool{}
-	if m.theme.banded() {
-		for _, s := range []string{"Message", "Changes"} {
-			titles[m.theme.section(s, m.theme.heading, w-2)] = true
-		}
-	}
-	return m.panel("Commit "+f.summary.ShortID, m.focusPosition(r), lines, w, h, false, fullWidth(lines, titles))
+	lines, titles := m.commitBoxLines(r, w-2, h-1-panelGap(h))
+	return m.panel("Commit "+f.summary.ShortID, m.focusPosition(r), lines, w, h, false, m.bands(titles...))
 }
 
 // focusPosition names the list of the focused commit and its position in
@@ -324,8 +318,9 @@ func (m *Model) focusPosition(r *domain.Repository) string {
 // commitBoxLines lists the focused commit for a content width of iw cells
 // in at most rows lines: its header, the full message wrapped, and the
 // statistic with the changed files. If the box is too small, the files are
-// shortened to commitBoxFiles, then the message is cut off.
-func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) []string {
+// shortened to commitBoxFiles, then the message is cut off. titles are the
+// indices of the section titles.
+func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) (lines []string, titles []int) {
 	t, f := m.theme, m.focus
 	now := m.now()
 	message := t.section("Message", t.heading, iw)
@@ -336,7 +331,7 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) []string {
 			status = "unavailable: " + firstLine(e.err.Error())
 		}
 		return []string{line(m.label("author"), seg{f.summary.Author, t.bold}), "", message,
-			line(seg{f.summary.Subject, t.bold}), "", line(seg{status, t.dim})}
+			line(seg{f.summary.Subject, t.bold}), "", line(seg{status, t.dim})}, []int{2}
 	}
 	d := e.details
 	head := []string{
@@ -386,8 +381,9 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) []string {
 	}
 
 	parts := commitBoxParts{head: head, msg: msg, changes: t.section("Changes", t.heading, iw), stat: stat, files: files}
-	return parts.fit(rows, func(n int) string { return line(seg{fmt.Sprintf("… and %d more", n), t.dim}) },
+	lines, changes := parts.fit(rows, func(n int) string { return line(seg{fmt.Sprintf("… and %d more", n), t.dim}) },
 		line(seg{"…", t.dim}))
+	return lines, []int{len(head) - 1, changes}
 }
 
 // changeBar draws added and deleted lines as a bar of w cells, scaled to
@@ -423,8 +419,9 @@ type commitBoxParts struct {
 // fit, the files are shortened to commitBoxFiles, ending with more(n) for n
 // files not shown, then the message is cut off down to its subject, ending
 // with cut, then the files are shortened further. Only a header taller
-// than the box is left to the box to cut.
-func (p commitBoxParts) fit(rows int, more func(n int) string, cut string) []string {
+// than the box is left to the box to cut. changes is the index of the title
+// of the changes.
+func (p commitBoxParts) fit(rows int, more func(n int) string, cut string) (lines []string, changes int) {
 	head, msg, files := p.head, p.msg, p.files
 	room := rows - len(head) - 3 // the blank line, the title of the changes, and the statistic
 	if len(msg)+len(files) > room {
@@ -450,7 +447,7 @@ func (p commitBoxParts) fit(rows int, more func(n int) string, cut string) []str
 			}
 		}
 	}
-	return slices.Concat(head, msg, []string{"", p.changes, p.stat}, files)
+	return slices.Concat(head, msg, []string{"", p.changes, p.stat}, files), len(head) + len(msg) + 1
 }
 
 // fileLines lists changed files with their line counts aligned, a bar
