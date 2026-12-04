@@ -237,7 +237,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		}
 		header.WriteString(strings.Repeat(" ", colGap(j)) + align(c.title, c.width, c.right))
 	}
-	lines = append(lines, m.theme.tableHeader.Render(header.String()))
+	lines = append(lines, m.theme.dim.Render(header.String()))
 	if len(m.rows) == 0 {
 		lines = append(lines, m.theme.dim.Render(domain.Printable(m.emptyText())))
 	}

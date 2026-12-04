@@ -110,48 +110,10 @@ func (m *Model) pill(title string, active bool) string {
 	return t.inactiveBorder.Bold(true).Background(t.selectedBg).Render(text)
 }
 
-// box draws a rounded frame of size w×h with a title embedded in the top
-// border and optional info in the bottom border.
-func (m *Model) box(title, footer string, lines []string, w, h int, active bool) []string {
-	if w < 4 || h < 2 {
-		return nil
-	}
-	border := m.theme.inactiveBorder
-	titleStyle := border.Bold(true)
-	if active {
-		border = m.theme.activeBorder
-		titleStyle = border.Bold(true)
-	}
-	inner := w - 2
-	out := make([]string, 0, h)
-
-	top := ""
-	if title != "" {
-		t := ansi.Truncate(" "+domain.Printable(title)+" ", inner-2, "…")
-		top = border.Render("╭─") + titleStyle.Render(ansi.Strip(t))
-		top += border.Render(strings.Repeat("─", max(inner-1-ansi.StringWidth(t), 0)) + "╮")
-	} else {
-		top = border.Render("╭" + strings.Repeat("─", inner) + "╮")
-	}
-	out = append(out, top)
-
-	for i := 0; i < h-2; i++ {
-		line := ""
-		if i < len(lines) {
-			line = lines[i]
-		}
-		out = append(out, border.Render("│")+fitANSI(line, inner)+border.Render("│"))
-	}
-
-	bottom := ""
-	if footer != "" {
-		f := ansi.Truncate(" "+domain.Printable(footer)+" ", inner-2, "…")
-		bottom = border.Render("╰"+strings.Repeat("─", max(inner-1-ansi.StringWidth(f), 0))) +
-			m.theme.dim.Render(ansi.Strip(f)) + border.Render("─╯")
-	} else {
-		bottom = border.Render("╰" + strings.Repeat("─", inner) + "╯")
-	}
-	return append(out, bottom)
+// fullWidth returns, for panel, whether line i of lines is one of the
+// section titles, which reach over the padding of the panel.
+func fullWidth(lines []string, titles map[string]bool) func(int) bool {
+	return func(i int) bool { return titles[lines[i]] }
 }
 
 // joinColumns places two blocks of lines side by side.

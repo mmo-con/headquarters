@@ -298,8 +298,7 @@ func (m *Model) commitBox(w, h int) []string {
 			titles[m.theme.section(s, m.theme.heading, w-2)] = true
 		}
 	}
-	return m.panel("Commit "+f.summary.ShortID, m.focusPosition(r), lines, w, h, false,
-		func(i int) bool { return titles[lines[i]] })
+	return m.panel("Commit "+f.summary.ShortID, m.focusPosition(r), lines, w, h, false, fullWidth(lines, titles))
 }
 
 // focusPosition names the list of the focused commit and its position in
