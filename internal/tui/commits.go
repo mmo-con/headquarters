@@ -174,9 +174,9 @@ func (m *Model) dropCommits() {
 func (m *Model) detailRows() int {
 	h := max(m.height-2, 4)
 	if m.width >= wideLayout {
-		return h - 2
+		return h - 1
 	}
-	return stackedDetailsHeight(h) - 2
+	return stackedDetailsHeight(h) - 1
 }
 
 func (m *Model) keyDetail(key string) tea.Cmd {
@@ -286,13 +286,9 @@ func (m *Model) commitBox(w, h int) []string {
 	f := m.focus
 	r := m.current()
 	if f == nil || r == nil {
-		return m.box("Commit", "", nil, w, h, false)
+		return m.panel("Commit", "", nil, w, h, false)
 	}
-	lines := m.commitBoxLines(r, w-4, h-2)
-	for i := range lines {
-		lines[i] = " " + lines[i]
-	}
-	return m.box("Commit "+f.summary.ShortID, "", lines, w, h, false)
+	return m.panel("Commit "+f.summary.ShortID, "", m.commitBoxLines(r, w-2, h-1), w, h, false)
 }
 
 // commitBoxLines lists the focused commit for a content width of iw cells

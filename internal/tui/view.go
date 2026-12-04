@@ -50,7 +50,12 @@ func (m *Model) mainArea(h int) []string {
 			dw = m.width - need
 		}
 		rw := m.width - dw
-		return joinColumns(left(rw, h), m.detailsBox(dw, h))
+		// One column of the terminal background separates the panels.
+		right := m.detailsBox(dw-1, h)
+		for i := range right {
+			right[i] = " " + right[i]
+		}
+		return joinColumns(left(rw, h), right)
 	}
 	dh := stackedDetailsHeight(h)
 	return append(left(m.width, h-dh), m.detailsBox(m.width, dh)...)
@@ -69,7 +74,7 @@ func (m *Model) tableRows() int {
 	if m.width < wideLayout {
 		h -= stackedDetailsHeight(h)
 	}
-	return max(h-3, 1)
+	return max(h-2, 1)
 }
 
 func (m *Model) pageSize() int { return max(m.tableRows()-1, 1) }

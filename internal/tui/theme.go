@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
@@ -84,6 +85,22 @@ func (t theme) onSelected(s lipgloss.Style) lipgloss.Style {
 		s = s.Foreground(t.selectedFg)
 	}
 	return s
+}
+
+// paint puts a rendered line on the surface color: the background is set
+// at the start and after every reset, so that it also shows behind text
+// that has its own style.
+func (t theme) paint(line string) string {
+	if t.surface == "" || t.noColor {
+		return line
+	}
+	bg := lipgloss.ColorProfile().Color(string(t.surface))
+	if bg == nil {
+		return line
+	}
+	seq := termenv.CSI + bg.Sequence(true) + "m"
+	return seq + strings.ReplaceAll(line, termenv.CSI+termenv.ResetSeq+"m", termenv.CSI+termenv.ResetSeq+"m"+seq) +
+		termenv.CSI + termenv.ResetSeq + "m"
 }
 
 // badgeTier is the intensity of a badge, which follows the urgency of its

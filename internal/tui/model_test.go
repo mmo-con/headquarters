@@ -137,27 +137,27 @@ func names(m *Model) string {
 
 func TestRepoViewportKeepsContextAndLetsCursorMoveBackUp(t *testing.T) {
 	m := newModel(t)
-	m.Update(tea.WindowSizeMsg{Width: 100, Height: 16}) // seven repository rows
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 16}) // eight repository rows
 	var repos []domain.Repository
 	for i := range 24 {
 		repos = append(repos, repo(fmt.Sprintf("repo-%02d", i), "Work", false))
 	}
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: repos}})
 
-	keys(m, "j", "j", "j", "j", "j")
-	if m.current().Name != "repo-05" || m.repoTop != 1 || !strings.Contains(m.View(), "repo-07") {
+	keys(m, "j", "j", "j", "j", "j", "j")
+	if m.current().Name != "repo-06" || m.repoTop != 1 || !strings.Contains(m.View(), "repo-08") {
 		t.Fatalf("scroll should keep two rows below the cursor; cursor=%d top=%d", m.cursor, m.repoTop)
 	}
 	keys(m, "k")
-	if m.current().Name != "repo-04" || m.repoTop != 1 {
+	if m.current().Name != "repo-05" || m.repoTop != 1 {
 		t.Fatalf("reversing direction must move the cursor within the view; cursor=%d top=%d", m.cursor, m.repoTop)
 	}
 	keys(m, "G", "k")
-	if m.current().Name != "repo-22" || m.repoTop != 17 || !strings.Contains(m.View(), "repo-23") {
+	if m.current().Name != "repo-22" || m.repoTop != 16 || !strings.Contains(m.View(), "repo-23") {
 		t.Fatalf("moving up from the last repo must keep the last page in view; cursor=%d top=%d", m.cursor, m.repoTop)
 	}
-	m.Update(tea.WindowSizeMsg{Width: 140, Height: 16}) // eleven repository rows
-	if m.current().Name != "repo-22" || m.repoTop != 13 {
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 16}) // twelve repository rows
+	if m.current().Name != "repo-22" || m.repoTop != 12 {
 		t.Fatalf("resize must preserve selection and fill the view; cursor=%d top=%d", m.cursor, m.repoTop)
 	}
 	keys(m, "/", "repo-22", "enter")
@@ -1613,7 +1613,7 @@ func TestNamesStartInOneColumn(t *testing.T) {
 	col := map[string]int{}
 	for _, l := range strings.Split(ansi.Strip(m.View()), "\n") {
 		for _, name := range []string{"frontend", "dotfiles"} {
-			if _, seen := col[name]; seen || !strings.HasPrefix(l, "│") {
+			if _, seen := col[name]; seen {
 				continue
 			}
 			if i := strings.Index(l, " "+name+" "); i >= 0 {
@@ -1654,19 +1654,23 @@ func TestDetailPanelMovesToTheTable(t *testing.T) {
 		if width-need <= maxDetailWidth {
 			t.Fatalf("width %d: the test table must leave more than %d columns: need %d", width, maxDetailWidth, need)
 		}
-		found := false
-		for _, l := range strings.Split(ansi.Strip(m.View()), "\n") {
-			if i := strings.Index(l, "╮╭"); i >= 0 {
-				found = true
-				if got := runewidth.StringWidth(l[:i]) + 1; got != need || runewidth.StringWidth(l) != width {
-					t.Errorf("width %d: the repository panel is %d wide, want %d:\n%s", width, got, need, l)
-				}
-			}
-		}
-		if !found {
-			t.Fatalf("width %d: the panels must be side by side", width)
+		if got := repoPanelWidth(t, m); got != need {
+			t.Errorf("width %d: the repository panel is %d wide, want %d", width, got, need)
 		}
 	}
+}
+
+// repoPanelWidth is the width of the repository panel beside the detail
+// panel, measured at the title of the detail panel, which follows one
+// column of gap and one of padding.
+func repoPanelWidth(t *testing.T, m *Model) int {
+	t.Helper()
+	l := ansi.Strip(m.mainArea(max(m.height-2, 4))[0])
+	i := strings.Index(l, " "+m.current().Name+" ")
+	if i < 0 {
+		t.Fatalf("no detail panel beside the table: %q", l)
+	}
+	return runewidth.StringWidth(l[:i]) - 2
 }
 
 // expandedModel starts the tree with the families Personal (dotfiles) and
@@ -2970,25 +2974,14 @@ func TestDetailPanelTakesTheSpaceThatSymbolTitlesFree(t *testing.T) {
 		m.Update(tea.WindowSizeMsg{Width: width, Height: 30})
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
 			tb := m.measureTable()
-			v := strings.Split(ansi.Strip(m.View()), "\n")
-			var header string
-			for _, l := range v {
-				if strings.Contains(l, "Repository") && strings.Contains(l, "Commit") {
-					header = l
-				}
-			}
-			box := strings.Index(header, "││")
-			if box < 0 {
-				t.Fatalf("no table and panel side by side:\n%s", strings.Join(v, "\n"))
-			}
-			tableBox := runewidth.StringWidth(header[:box]) + 1
+			tableBox := repoPanelWidth(t, m)
 			cols := columns(tableBox-2, tb.natural, m.icons, m.hideFamily())
 			if cols[colStaged].title == "Staged" {
 				t.Skip("full titles fit at this width")
 			}
 			need := tableWidth(cols) + 2
 			if tableBox > need {
-				t.Errorf("table box %d cells, content needs %d: the panel must take the rest:\n%s", tableBox, need, header)
+				t.Errorf("table box %d cells, content needs %d: the panel must take the rest", tableBox, need)
 			}
 		})
 	}
@@ -3190,5 +3183,79 @@ func TestBadgeTiers(t *testing.T) {
 	th := newTheme(config.DefaultTheme())
 	if !th.badge("● dirty", tierSoft, th.dirty).style.GetBold() || th.badge("✓ clean", tierQuiet, th.clean).style.GetBold() {
 		t.Error("soft badges are bold, quiet badges are not")
+	}
+}
+
+// TestPanelsHaveNoBorders checks that the repository and detail panels are
+// drawn without borders, wide and stacked, while dialogs keep theirs.
+func TestPanelsHaveNoBorders(t *testing.T) {
+	m := newModel(t)
+	for _, width := range []int{100, 160} {
+		m.Update(tea.WindowSizeMsg{Width: width, Height: 24})
+		if main := strings.Join(m.mainArea(22), "\n"); strings.ContainsAny(ansi.Strip(main), "╭╮╰╯│") {
+			t.Errorf("width %d: panels must have no borders:\n%s", width, ansi.Strip(main))
+		}
+	}
+	keys(m, "?")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "╭") || !strings.Contains(v, "╯") {
+		t.Errorf("dialogs keep their border:\n%s", v)
+	}
+}
+
+// TestPanelTitleLine checks that a panel starts with its title, followed by
+// the position in the table.
+func TestPanelTitleLine(t *testing.T) {
+	m := newModel(t)
+	main := m.mainArea(22)
+	if l := ansi.Strip(main[0]); !strings.HasPrefix(l, "  Repositories  ") || !strings.Contains(l, "1 of 3") {
+		t.Errorf("title line = %q", l)
+	}
+	if l := ansi.Strip(main[1]); !strings.Contains(l, "Repository") || !strings.Contains(l, "Commit") {
+		t.Errorf("the table header must follow the title line: %q", l)
+	}
+}
+
+// TestTableGainsTheBorderRows checks that the table shows the rows that the
+// borders took: the height without header, footer, panel title, and table
+// header.
+func TestTableGainsTheBorderRows(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
+	if got := m.tableRows(); got != 30-2-2 {
+		t.Errorf("table rows = %d, want %d", got, 30-2-2)
+	}
+}
+
+// TestEveryLineFillsTheWidth checks that every line of the view is exactly
+// as wide as the terminal, with and without colors, stacked and side by side.
+func TestEveryLineFillsTheWidth(t *testing.T) {
+	for _, colors := range []bool{false, true} {
+		if colors {
+			withColors(t)
+		}
+		m := newModel(t)
+		for _, width := range []int{60, 129, 130, 200} {
+			m.Update(tea.WindowSizeMsg{Width: width, Height: 20})
+			for i, l := range strings.Split(m.View(), "\n") {
+				if got := ansi.StringWidth(l); got != width {
+					t.Errorf("colors %v, width %d, line %d is %d wide: %q", colors, width, i, got, ansi.Strip(l))
+				}
+			}
+		}
+	}
+}
+
+// TestPanelsHaveTheSurface checks that the surface color fills the panels,
+// also behind styled text.
+func TestPanelsHaveTheSurface(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	c := config.DefaultTheme()
+	c.Surface = "#101010"
+	m.theme = newTheme(c)
+	for i, l := range m.mainArea(22) {
+		if !strings.Contains(l, "48;2;16;16;16") {
+			t.Errorf("line %d lacks the surface: %q", i, l)
+		}
 	}
 }
