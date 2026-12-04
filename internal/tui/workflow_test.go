@@ -427,8 +427,8 @@ func TestIncomingCommitsWithRealRepositories(t *testing.T) {
 	keys(m, "U")
 	drainIncoming(t, m)
 	v := ansi.Strip(m.View())
-	for _, want := range [][]string{{"behind   behind", m.icons.behind + "5", "fetched"},
-		{"blocked  diverged", m.icons.behind + "5", "diverged"}, {"blocked  standalone", m.icons.behind + "?", "state unknown"}} {
+	for _, want := range [][]string{{"│ behind ", m.icons.behind + "5", "just now"},
+		{"│ diverged ", m.icons.behind + "5", "diverged"}, {"│ standalone ", m.icons.behind + "?", "state unknown"}} {
 		if row := lineWith(t, v, want[0]); !strings.Contains(row, want[1]+" ") || !strings.Contains(row, " "+want[2]) {
 			t.Fatalf("the confirmation must show the incoming count per repository and an unknown state as unknown:\n%s", v)
 		}
@@ -934,14 +934,18 @@ func TestUpdateReasonsWithRealRepositories(t *testing.T) {
 		t.Fatalf("mode = %v, preview = %+v", m.mode, m.preview)
 	}
 	v := ansi.Strip(m.View())
-	for _, want := range [][]string{{"blocked  corrupt", "state unknown"}, {"blocked  detached", "detached HEAD"},
-		{"blocked  diverged", "diverged"}} {
-		if row := lineWith(t, v, want[0]); !strings.HasSuffix(strings.TrimRight(row, " │"), " "+want[1]) {
+	for _, want := range [][]string{{"│ corrupt ", "state unknown"}, {"│ detached ", "detached HEAD"},
+		{"│ diverged ", "diverged"}} {
+		// A repository can also have a row of its pinned branch; the row of
+		// the repository ends with its label.
+		if !slices.ContainsFunc(strings.Split(v, "\n"), func(row string) bool {
+			return strings.Contains(row, want[0]) && strings.HasSuffix(strings.TrimRight(row, " │"), " "+want[1])
+		}) {
 			t.Fatalf("row %q must end with %q:\n%s", want[0], want[1], v)
 		}
 	}
-	m.overlayIdx = slices.IndexFunc(m.preview.skip, func(c app.UpdateCandidate) bool { return c.Repository.Name == "corrupt" })
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "Blocked: state is unknown: inspection failed: git exited with status 128") {
+	m.overlayIdx = slices.IndexFunc(m.preview.items(), func(it previewItem) bool { return it.name() == "corrupt" })
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "reason    state is unknown: inspection failed: git exited with status 128") {
 		t.Fatalf("the selected row must show the error of the inspection:\n%s", v)
 	}
 }
@@ -982,7 +986,7 @@ func TestCleanupPreviewListsAReportedUnmergedBranch(t *testing.T) {
 	keys(m, "d")
 	pump(t, m)
 	l := cleanupLine(t, m, "feature/wip")
-	if !regexp.MustCompile(`keep .*feature/wip\s+none\s+not merged\s+.*not merged`).MatchString(l) {
+	if !regexp.MustCompile(`│ clone\s+feature/wip\s+none\s+not merged\s+.*not merged`).MatchString(l) {
 		t.Fatalf("row = %q", l)
 	}
 }

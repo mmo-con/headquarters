@@ -158,13 +158,13 @@ const (
 // cleanupColumns reports whether the rows of the preview have room for the
 // server, merge, and age columns.
 func cleanupColumns(iw int) bool {
-	return iw >= runewidth.StringWidth(cleanupColumnsText("", "", "", "", "", ""))+cleanupMinReason
+	return iw >= runewidth.StringWidth(cleanupColumnsText("", "", "", "", ""))+cleanupMinReason
 }
 
-// cleanupColumnsText lays out a row with the server, merge, and age
-// columns, followed by the reason.
-func cleanupColumnsText(action, name, branch, server, merge, age string) string {
-	return fmt.Sprintf("%s%s %s  %-6s  %-10s  %-6s  ", runewidth.FillRight(action, 10),
+// cleanupColumnsText lays out the header or a row with the server, merge,
+// and age columns, followed by the reason.
+func cleanupColumnsText(name, branch, server, merge, age string) string {
+	return fmt.Sprintf("%s %s  %-6s  %-10s  %-6s  ",
 		runewidth.FillRight(runewidth.Truncate(name, cleanupNameWidth, "…"), cleanupNameWidth),
 		runewidth.FillRight(runewidth.Truncate(branch, cleanupBranchWidth, "…"), cleanupBranchWidth),
 		server, merge, age)
@@ -226,50 +226,67 @@ func cleanupKeepLabel(k app.CleanupKeep) string {
 	return ""
 }
 
-// cleanupRowText is the text of a row of the preview: with the server,
-// merge, and age columns and the short reason if columns is set and the
-// row names a branch, otherwise with the full reason.
-func (m *Model) cleanupRowText(c app.CleanupCandidate, columns bool) string {
-	action := m.icons.failed + " delete"
-	if !c.Deletable() {
-		action = "– keep"
-	}
+// cleanupRow renders a row of the preview like a row of the table: the
+// repository in the text color, the branch in its color, the server, merge,
+// and age dim, and the short reason of a kept branch as a warning. Without
+// room for the columns, the full reason follows the branch.
+func (m *Model) cleanupRow(c app.CleanupCandidate, columns, selected bool, iw int) string {
+	t := m.theme
 	name, branch := domain.Printable(c.Repository.Name), domain.Printable(c.Branch)
 	if columns && c.Branch != "" {
 		age := ""
 		if !c.CommitTime.IsZero() {
 			age = commitAge(m.now(), c.CommitTime)
 		}
-		return strings.TrimRight(cleanupColumnsText(action, name, branch, cleanupServerLabel(c.Server),
-			cleanupMergeLabel(c.Merge), age)+cleanupKeepLabel(c.Keep), " ")
+		cells := cleanupColumnsText(name, branch, cleanupServerLabel(c.Server), cleanupMergeLabel(c.Merge), age)
+		// The cells are split at their known widths, so each gets its style.
+		w := []int{cleanupNameWidth + 1, cleanupBranchWidth + 2}
+		nameCell := ansi.Cut(cells, 0, w[0])
+		branchCell := ansi.Cut(cells, w[0], w[0]+w[1])
+		rest := ansi.Cut(cells, w[0]+w[1], ansi.StringWidth(cells))
+		ss := []seg{{nameCell, t.plain}, {branchCell, t.branch}, {rest, t.dim}, {cleanupKeepLabel(c.Keep), t.warn}}
+		return m.listRow(trimSegs(ss), selected, iw)
 	}
-	name = runewidth.FillRight(runewidth.Truncate(name, 24, "…"), 24)
-	branch = runewidth.Truncate(branch, 32, "…")
-	action = runewidth.FillRight(action, 10)
-	if c.Deletable() {
-		return action + name + " " + branch
+	if columns {
+		// A repository that cannot be planned has its reason in the
+		// branch column.
+		cell := runewidth.FillRight(runewidth.Truncate(name, cleanupNameWidth, "…"), cleanupNameWidth) + " "
+		return m.listRow(trimSegs([]seg{{cell, t.plain}, {c.Reason, t.warn}}), selected, iw)
 	}
-	if branch != "" {
-		branch += "  "
+	ss := []seg{{runewidth.FillRight(runewidth.Truncate(name, 24, "…"), 24) + " ", t.plain},
+		{runewidth.Truncate(branch, 32, "…"), t.branch}}
+	if !c.Deletable() {
+		if branch != "" {
+			ss = append(ss, seg{"  ", t.plain})
+		}
+		ss = append(ss, seg{c.Reason, t.warn})
 	}
-	return action + name + " " + branch + c.Reason
+	return m.listRow(trimSegs(ss), selected, iw)
 }
 
-// viewCleanupPreview confirms deleting merged branches.
+// viewCleanupPreview confirms deleting merged branches. The branches to
+// delete and to keep are groups, like the rows of the operations view.
 func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 	t, p := m.theme, m.cleanup
 	columns := cleanupColumns(iw)
-	var list []string
+	all := p.rows()
 	deletable, repos := 0, map[domain.RepositoryID]bool{}
-	for i, c := range p.rows() {
-		style := t.warn
+	for _, c := range all {
 		if c.Deletable() {
 			deletable++
 			repos[c.Repository.ID] = true
-			style = t.key
 		}
-		list = append(list, m.selectable(m.cleanupRowText(c, columns), i == m.overlayIdx, iw, style))
 	}
+	groups := []listGroup{{title: "Delete", style: t.key}, {title: "Keep", style: t.warn}}
+	for i, c := range all {
+		g := &groups[1]
+		if c.Deletable() {
+			g = &groups[0]
+		}
+		g.rows = append(g.rows, m.cleanupRow(c, columns, i == m.overlayIdx, iw))
+		g.indices = append(g.indices, i)
+	}
+	list, selLine := m.groupedList(groups, m.overlayIdx, iw)
 	var head []string
 	switch {
 	case p.pending > 0:
@@ -281,11 +298,7 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 		head = append(head, t.bold.Render(fmt.Sprintf("Delete %d merged %s in %d %s?",
 			deletable, plural(deletable, "branch", "branches"), len(repos), plural(len(repos), "repository", "repositories"))))
 	}
-	head = append(head,
-		t.dim.Render("Deletes local branches whose changes are all in the default branch,"),
-		t.dim.Render("also after squash and rebase merges; remote branches stay untouched."),
-		t.dim.Render("Branches that are kept are listed with the reason."),
-	)
+	head = append(head, m.dimLines("Deletes merged local branches, also after squash and rebase merges; remote branches stay.", iw)...)
 	if n := notFetchedSince(p.read, m.started); n > 0 {
 		head = append(head,
 			t.warn.Render(fmt.Sprintf("%d %s not fetched since start; press f first to find", n,
@@ -298,17 +311,16 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 	if len(list) > 0 {
 		head = append(head, "")
 		if columns {
-			head = append(head, t.dim.Render(strings.TrimRight(cleanupColumnsText("", "", "", "Server", "Merge", "Age")+"Reason", " ")))
+			head = append(head, t.dim.Render(strings.TrimRight(cleanupColumnsText("Repository", "Branch", "Server", "Merge", "Age")+"Reason", " ")))
 		}
 	}
 	// While there are rows, the list leaves room for the detail block, so
 	// the dialog keeps its height while the selection moves.
 	reserve := 0
-	all := p.rows()
 	if p.pending == 0 && len(all) > 0 {
 		reserve = cleanupDetailHeight
 	}
-	body := append(head, window(list, m.overlayIdx, min(len(list), max(rows-len(head)-reserve, 3)))...)
+	body := append(head, window(list, selLine, min(len(list), max(rows-len(head)-reserve, minListLines)))...)
 	if reserve > 0 && rows-len(body) >= reserve && m.overlayIdx < len(all) {
 		body = append(body, m.cleanupDetail(all[m.overlayIdx], iw)...)
 	}
@@ -328,12 +340,12 @@ func (m *Model) cleanupDetail(c app.CleanupCandidate, iw int) []string {
 	t, now := m.theme, m.now()
 	r := c.Repository
 	label := func(name string, value ...string) string {
-		return t.dim.Render(runewidth.FillRight(name, 13)) + strings.Join(value, "")
+		return line(m.label(name)) + strings.Join(value, "")
 	}
-	decision := "keep: " + c.Reason
+	decision := "keep: " + domain.Printable(c.Reason)
 	switch {
 	case c.Deletable() && c.RefDelete:
-		decision = "delete: compare-and-delete at " + shortID(c.CommitID)
+		decision = "delete: compare-and-delete at " + t.warn.Render(shortID(c.CommitID))
 	case c.Deletable():
 		decision = "delete: git branch -d"
 	}
@@ -346,8 +358,8 @@ func (m *Model) cleanupDetail(c app.CleanupCandidate, iw int) []string {
 		fetch := m.fetchAge(now, &r)
 		lines = []string{
 			t.section(r.Name, t.heading, iw),
-			label("Remote", remote),
-			label("Fetched", fetch.style.Render(fetch.text)),
+			label("remote", remote),
+			label("fetched", fetch.style.Render(fetch.text)),
 		}
 	} else {
 		upstream := "none"
@@ -369,20 +381,20 @@ func (m *Model) cleanupDetail(c app.CleanupCandidate, iw int) []string {
 		commit += t.warn.Render(shortID(c.CommitID)) + " " + domain.Printable(c.Subject)
 		lines = []string{
 			t.section(c.Branch+" in "+r.Name, t.heading, iw),
-			label("Upstream", upstream),
-			label("Default", cleanupDefaultText(c)),
-			label("Last commit", commit),
+			label("upstream", upstream),
+			label("default", m.cleanupDefaultText(c)),
+			label("commit", commit),
 		}
 	}
 	// The decision gets the lines left below the blank line and the others.
-	wrapped := strings.Split(ansi.Wrap(domain.Printable(decision), max(iw-13, 8), ""), "\n")
+	wrapped := strings.Split(ansi.Wrap(decision, max(iw-detailLabelWidth, 8), ""), "\n")
 	if free := cleanupDetailHeight - 1 - len(lines); len(wrapped) > free {
 		wrapped = wrapped[:free]
-		wrapped[free-1] = ansi.Truncate(wrapped[free-1]+" …", max(iw-13, 8), "…")
+		wrapped[free-1] = ansi.Truncate(wrapped[free-1]+" …", max(iw-detailLabelWidth, 8), "…")
 	}
-	lines = append(lines, label("Decision", wrapped[0]))
+	lines = append(lines, label("decision", wrapped[0]))
 	for _, l := range wrapped[1:] {
-		lines = append(lines, strings.Repeat(" ", 13)+l)
+		lines = append(lines, strings.Repeat(" ", detailLabelWidth)+l)
 	}
 	lines = append([]string{""}, lines...)
 	for len(lines) < cleanupDetailHeight {
@@ -403,13 +415,13 @@ func cleanupFetchText(r *domain.Repository, age string) string {
 }
 
 // cleanupDefaultText tells how the default branch contains the branch.
-func cleanupDefaultText(c app.CleanupCandidate) string {
+func (m *Model) cleanupDefaultText(c app.CleanupCandidate) string {
 	def := domain.Printable(c.Default)
 	switch c.Merge {
 	case app.MergedByAncestry:
 		return def + " contains the branch"
 	case app.MergedByContent:
-		return def + " had all its changes at " + shortID(c.ContainedIn) + ", by content (squash or rebase merge)"
+		return def + " had all its changes at " + m.theme.warn.Render(shortID(c.ContainedIn)) + ", by content (squash or rebase merge)"
 	case app.MergeUnchecked:
 		if c.Keep == app.KeepPartialClone {
 			return def + " does not contain it by ancestry; the squash check could not run in this partial clone"

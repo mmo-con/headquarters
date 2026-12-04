@@ -48,16 +48,14 @@ func (m *Model) incomingTarget() (domain.RepositoryID, app.IncomingRange, bool) 
 	return r.ID, rng, ok
 }
 
-// previewSelected returns the selected row of the update confirmation.
+// previewSelected returns the selected repository of the update
+// confirmation; it is nil for a pinned branch.
 func (m *Model) previewSelected() *app.UpdateCandidate {
-	p := m.preview
-	switch i := m.overlayIdx; {
-	case p == nil || i < 0:
+	if m.preview == nil {
 		return nil
-	case i < len(p.ok):
-		return &p.ok[i]
-	case i < len(p.ok)+len(p.skip):
-		return &p.skip[i-len(p.ok)]
+	}
+	if items := m.preview.items(); m.overlayIdx >= 0 && m.overlayIdx < len(items) {
+		return items[m.overlayIdx].cand
 	}
 	return nil
 }

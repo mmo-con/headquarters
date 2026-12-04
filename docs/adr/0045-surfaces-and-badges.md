@@ -21,9 +21,18 @@ the only carrier of information, `NO_COLOR` is honored, and every symbol
 has a fallback.
 
 This record amends the passages of ADR 0036 on panels, emphasis, the
-header, family rows, and the sections of the detail panel, and the passage
-of [ADR 0043](0043-inspecting-the-listed-commits.md) on the content of the
-commit box.
+header, family rows, and the sections of the detail panel, the passage of
+[ADR 0043](0043-inspecting-the-listed-commits.md) on the content of the
+commit box, and the passages of
+[ADR 0038](0038-batch-fetch-and-safe-update.md) on the order of the rows
+of the update confirmation, the prefix of their reason, and the room of
+the incoming commits. The confirmation of
+[ADR 0039](0039-branch-cleanup.md) gains groups, which add to its layout.
+The confirmations still showed the old style after the panels changed:
+whole rows in one state color, an action column with `✗ delete` in the
+symbol of failures, headers without titles for the first columns, three
+or four lines of explanation, and a dialog whose height changed with the
+incoming commits of the selected row.
 
 ## Decision
 
@@ -164,6 +173,30 @@ file have a bar of their added and deleted lines, scaled to the largest
 change, and the directory of a file is dimmed. Every file starts with its
 status letter in a state color, `A`, `M`, `D`, `R`, or `C`, which the same
 `git diff-tree` process reports with `--raw`.
+
+### Confirmations
+
+The update confirmation and the branch cleanup confirmation group their
+rows by what the batch does with them, with bands like the groups of the
+operations view: `Update`, `Blocked`, and `Up to date`, each with the
+repositories before the pinned branches, and `Delete` and `Keep`. A band
+names its group and the number of rows; the group replaces the action
+column of a row. Rows look like rows of the table: the repository in the
+text color, the branch in its color, the counts in their colors, ages and
+the server and merge columns dim, and a short reason in the warning
+color. A dim header line titles every column. The question is followed by
+one dim line of explanation; the update confirmation adds one for pinned
+branches when it lists them.
+
+The reason of the update and the detail block of the cleanup have the
+lowercase labels of the detail panel, `reason`, `upstream`, `default`,
+`commit`, and `decision`, and short IDs have the warning color. The
+incoming commits of the selected row take a room of fixed height: a blank
+line, the title, and as many lines as the row with the most incoming
+commits needs, up to `[ui].incoming_commits` and a line for the rest. The
+dialog keeps its height while the selection moves, so it does not jump.
+A grouped list keeps at least six lines, three rows and the titles of two
+groups with the blank line between them.
 
 ## Consequences
 
