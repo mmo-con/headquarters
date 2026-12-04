@@ -61,7 +61,7 @@ func (m *Model) detailsBox(w, h int) []string {
 			}
 		}
 	}
-	return m.panel(r.Name, shortenHome(r.Path), lines, w, h, m.focus != nil, fullWidth(lines, sections))
+	return m.panel(r.Name, "", lines, w, h, m.focus != nil, fullWidth(lines, sections))
 }
 
 // sourceLabel describes how the repository entered the inventory.
@@ -283,7 +283,7 @@ func (m *Model) label(s string) seg {
 func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	t := m.theme
 	now := m.now()
-	d := &details{more: func(n int) string { return line(seg{fmt.Sprintf("  +%d more", n), t.dim}) },
+	d := &details{more: func(n int) string { return line(seg{fmt.Sprintf("+%d more", n), t.dim}) },
 		listMore: m.incomingMore, omitted: map[detailKind]int{}, width: width,
 		title: func(title string, style lipgloss.Style) string { return t.section(title, style, width) }}
 
@@ -391,7 +391,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		}
 		for _, rem := range r.Remotes.Value {
 			name := runewidth.FillRight(domain.Printable(rem.Name), nameWidth)
-			d.text(seg{name + "  ", t.bold}, seg{domain.RedactURL(rem.URL), t.dim})
+			d.text(seg{name + "  ", t.dim}, seg{domain.RedactURL(rem.URL), t.dim})
 		}
 		if len(r.Remotes.Value) == 0 {
 			d.text(m.label("remotes"), seg{"none", t.dim})
@@ -506,10 +506,20 @@ func (cs commitSections) listed() []panelCommit {
 	return out
 }
 
-// worktreeSegs lists the nonzero worktree counts with their symbols.
+// worktreeSegs shows the state of the worktree as a badge, followed by its
+// nonzero counts with their symbols: conflicts as a solid badge, other
+// changes as a soft one, and a clean worktree as a quiet one.
 func (m *Model) worktreeSegs(w domain.WorktreeState) []seg {
 	t, ic := m.theme, m.icons
 	var out []seg
+	switch {
+	case w.Conflicts > 0:
+		out = append(out, t.badge(ic.conflict+" conflicts", tierSolid, t.err))
+	case w.Staged+w.Renamed+w.Modified+w.Deleted+w.Untracked > 0:
+		out = append(out, t.badge(ic.modified+" dirty", tierSoft, t.dirty))
+	default:
+		out = append(out, t.badge(ic.clean+" clean", tierQuiet, t.clean))
+	}
 	for _, c := range []struct {
 		icon, label string
 		n           int
@@ -525,13 +535,11 @@ func (m *Model) worktreeSegs(w domain.WorktreeState) []seg {
 		if c.n == 0 {
 			continue
 		}
-		if len(out) > 0 {
-			out = append(out, seg{"   ", t.plain})
+		gap := "   "
+		if len(out) == 1 {
+			gap = " "
 		}
-		out = append(out, seg{fmt.Sprintf("%s%d %s", c.icon, c.n, c.label), c.style})
-	}
-	if len(out) == 0 {
-		out = append(out, t.badge(ic.clean+" clean", tierQuiet, t.clean))
+		out = append(out, seg{gap, t.plain}, seg{fmt.Sprintf("%s%d %s", c.icon, c.n, c.label), c.style})
 	}
 	if !w.UntrackedChecked {
 		out = append(out, seg{"   untracked not checked", t.dim})
