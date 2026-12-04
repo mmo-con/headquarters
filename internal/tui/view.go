@@ -100,21 +100,20 @@ func (m *Model) pageSize() int { return max(m.tableRows()-1, 1) }
 // quickFilter is a header counter that doubles as a filter shortcut.
 type quickFilter struct {
 	key, token, label string
-	symbol            func(icons) string
 	style             lipgloss.Style
 }
 
 func (m *Model) quickFilters() []quickFilter {
 	t := m.theme
 	return []quickFilter{
-		{"1", "is:dirty", "dirty", func(ic icons) string { return ic.modified }, t.dirty},
-		{"2", "is:behind", "behind", func(ic icons) string { return ic.behind }, t.behind},
-		{"3", "is:ahead", "ahead", func(ic icons) string { return ic.ahead }, t.ahead},
-		{"4", "is:diverged", "diverged", func(ic icons) string { return ic.conflict }, t.err},
-		{"5", "is:error", "errors", func(ic icons) string { return ic.failed }, t.err},
-		{"6", "is:branches", "branches", func(ic icons) string { return ic.branches }, t.warn},
-		{"7", "is:stashed", "stashed", func(ic icons) string { return ic.stash }, t.warn},
-		{"8", "is:stale", "stale", func(ic icons) string { return ic.attention }, t.warn},
+		{"1", "is:dirty", "dirty", t.dirty},
+		{"2", "is:behind", "behind", t.behind},
+		{"3", "is:ahead", "ahead", t.ahead},
+		{"4", "is:diverged", "diverged", t.err},
+		{"5", "is:error", "errors", t.err},
+		{"6", "is:branches", "branches", t.warn},
+		{"7", "is:stashed", "stashed", t.warn},
+		{"8", "is:stale", "stale", t.warn},
 	}
 }
 
@@ -125,6 +124,7 @@ func (m *Model) headerLine() string {
 	t := m.theme
 	left := " " + t.appName.Render(" headquarters ")
 	scope := app.Filter{Family: m.filter.Family}
+	prevDim := false
 	for _, q := range m.quickFilters() {
 		n := 0
 		f := app.Filter{Family: scope.Family, Text: q.token}
@@ -134,7 +134,14 @@ func (m *Model) headerLine() string {
 			}
 		}
 		c := m.counter(q, n, strings.TrimSpace(m.filter.Text) == q.token)
-		left += " " + c.style.Render(c.text)
+		// Dim counters are padded already; badges need a column between
+		// their backgrounds.
+		if dim := c.style.GetForeground() == t.dim.GetForeground() && !c.style.GetBold(); !dim || !prevDim {
+			left += " "
+		}
+		prevDim = c.style.GetForeground() == t.dim.GetForeground() && !c.style.GetBold()
+		// The key is set apart from the bold label and count.
+		left += c.style.Bold(false).Render(c.text[:3]) + c.style.Render(c.text[3:])
 	}
 	var right string
 	if text := strings.TrimSpace(m.filter.Text); text != "" {
@@ -145,18 +152,19 @@ func (m *Model) headerLine() string {
 	return t.paintOn(fitANSI(left, m.width-ansi.StringWidth(right))+right, t.band)
 }
 
-// counter is a header counter: a soft badge with symbol, label, and count
+// counter is a header counter with its key, label, and count: a soft badge
 // if it has matches, dim text otherwise, and a solid badge for the active
-// quick filter.
+// quick filter. The key takes the place of a symbol, so that the counters
+// still fit 120 columns.
 func (m *Model) counter(q quickFilter, n int, active bool) seg {
-	text := fmt.Sprintf("%s %s %d", q.symbol(m.icons), q.label, n)
+	text := fmt.Sprintf("%s %s %d", q.key, q.label, n)
 	switch {
 	case active:
 		return m.theme.badge(text, tierSolid, q.style)
 	case n > 0:
 		return m.theme.badge(text, tierSoft, q.style)
 	}
-	return seg{fmt.Sprintf(" %s %d ", q.label, n), m.theme.dim}
+	return seg{" " + text + " ", m.theme.dim}
 }
 
 // keycap renders a key as a keycap; without colors, brackets replace the

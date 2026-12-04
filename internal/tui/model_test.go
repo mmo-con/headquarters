@@ -177,8 +177,8 @@ func TestStaleFilterUsesTheClockOfTheModel(t *testing.T) {
 	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "https://example.com/svc.git"}})
 	r.LastFetch = domain.KnownValue(&fetched)
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{r}}})
-	if h := m.headerLine(); !strings.Contains(h, " stale 0 ") {
-		t.Errorf("the header must count stale fetches at the time of the model: %q", h)
+	if h := m.headerLine(); !strings.Contains(h, " 8 stale 0 ") {
+		t.Errorf("the header must count stale fetches at the time of the model, all counters must fit: %q", h)
 	}
 	keys(m, "8")
 	if got := names(m); got != "" {
@@ -191,27 +191,27 @@ func TestQuickFilterHeaderMarksActiveFilter(t *testing.T) {
 	if view := m.View(); !strings.Contains(view, "headquarters") {
 		t.Fatalf("view lacks application name: %q", view)
 	}
-	if h := m.headerLine(); !strings.Contains(h, "[● dirty 1]") || !strings.Contains(h, " behind 0 ") || strings.Contains(h, "filter") {
-		t.Fatalf("counters with matches are badges, others text: %q", h)
+	if h := m.headerLine(); !strings.Contains(h, "[1 dirty 1]") || !strings.Contains(h, " 2 behind 0 ") || strings.Contains(h, "filter") {
+		t.Fatalf("counters with matches are badges, others text, each with its key: %q", h)
 	}
 	keys(m, "1")
 	if h := m.headerLine(); !strings.HasSuffix(strings.TrimRight(h, " "), "filter is:dirty") {
 		t.Fatalf("the header must name the active filter: %q", h)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
-	if h := m.headerLine(); !strings.Contains(h, " stale 0 ") {
+	if h := m.headerLine(); !strings.Contains(h, " 8 stale 0 ") {
 		t.Fatalf("the header must count stale fetches: %q", h)
 	}
 	withColors(t)
 	m.theme = newTheme(bandTheme())
 	q := m.quickFilters()[0]
-	if s := m.counter(q, 1, false); !s.style.GetBold() || s.style.GetReverse() || s.text != " ● dirty 1 " {
+	if s := m.counter(q, 1, false); !s.style.GetBold() || s.style.GetReverse() || s.text != " 1 dirty 1 " {
 		t.Errorf("a counter with matches is a soft badge: %q %v", s.text, s.style)
 	}
 	if s := m.counter(q, 1, true); !s.style.GetReverse() && s.style.GetBackground() != m.theme.dirty.GetForeground() {
 		t.Errorf("the active quick filter is a solid badge: %v", s.style)
 	}
-	if s := m.counter(q, 0, false); s.style.GetForeground() != m.theme.dim.GetForeground() || s.text != " dirty 0 " {
+	if s := m.counter(q, 0, false); s.style.GetForeground() != m.theme.dim.GetForeground() || s.text != " 1 dirty 0 " {
 		t.Errorf("a counter without matches is dim text: %q %v", s.text, s.style)
 	}
 }
@@ -3693,5 +3693,17 @@ func TestFamilySummaryColorsOnlySymbolsAndCounts(t *testing.T) {
 				t.Errorf("symbol and count %q must have the state color without bold", s.text)
 			}
 		}
+	}
+}
+
+// TestQuickFilterKeyIsNotBold checks that the key of a header counter is
+// set apart from its bold label and count.
+func TestQuickFilterKeyIsNotBold(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	m.theme = newTheme(bandTheme())
+	c := m.counter(m.quickFilters()[0], 1, false)
+	if h := m.headerLine(); !strings.Contains(h, c.style.Bold(false).Render(" 1 ")) || !strings.Contains(h, c.style.Render("dirty 1 ")) {
+		t.Errorf("the key must not be bold: %q", h)
 	}
 }

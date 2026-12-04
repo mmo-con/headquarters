@@ -99,12 +99,16 @@ ages, paths, and labels stays dim.
 ### Header and footer
 
 The header is a band. The application name is a pill in the header
-colors. Header counters with matches are soft badges with symbol, label,
-and count, such as ` ● dirty 3 `; counters without matches are dim text.
+colors. Header counters with matches are soft badges with key, label, and
+count, such as ` 1 dirty 3 `; counters without matches are dim text, such
+as `5 errors 0`. The key is not bold, so it stands apart from label and
+count. It takes the place of a state symbol: with both, the counters would
+no longer fit 120 columns, and without the key, the filter of a counter
+beyond the first few is not obvious. Dim counters share their padding, so
+that only badges are set apart by an extra column.
 The active quick filter is a solid badge; the text filter is also named at
 the right edge of the header as `filter <text>`, so the active filter is
-recognizable without color. The keys `1` to `8` are listed in the help
-view.
+recognizable without color.
 
 The footer is a band. Keys are keycaps, in the selected foreground on the
 selection background, followed by a space and their dim description;

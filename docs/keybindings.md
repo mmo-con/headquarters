@@ -39,14 +39,14 @@ cursor moves within the current view before the list scrolls again.
 | `?` | help |
 | `q` / `Ctrl+C` | quit; while a fetch, update, or branch cleanup batch runs, asks first, because quitting cancels it; a fast-forward or branch deletion that has started finishes first |
 
-The header shows the quick filters `1` to `8` in key order with the number
-of matching repositories in the current family. A counter with matches is a
-badge in its state color, such as `● dirty 3`, a counter without matches is
-dimmed, and the active quick filter is a solid badge. The right edge of the
+The header shows the quick filters `1` to `8` in key order, each with its
+key and the number of matching repositories in the current family. A
+counter with matches is a badge in its state color, such as `1 dirty 3`, a
+counter without matches is dimmed, such as `5 errors 0`, and the active quick filter is a solid badge. The right edge of the
 header names the active text filter, for example `filter is:dirty`, so it
 is recognizable without colors; the title of the repository panel leaves
 the filter to the header. Without colors, badges are bracketed, such as
-`[● dirty 3]`.
+`[1 dirty 3]`.
 
 ## Text filter
 
