@@ -25,14 +25,15 @@ func (m *Model) detailsBox(w, h int) []string {
 			action = "collapse"
 		}
 		t := m.theme
-		lines := []string{t.section("Summary", t.heading, w-2),
+		summary, actions := t.section("Summary", t.heading, w-2), t.section("Actions", t.heading, w-2)
+		lines := []string{summary,
 			line(m.label("matching"), seg{fmt.Sprint(row.count), t.plain})}
 		if summary := m.familySummary(m.familyHealth()[row.family]); len(summary) > 0 {
 			lines = append(lines, line(append([]seg{m.label("health")}, summary...)...))
 		}
-		lines = append(lines, "", t.section("Actions", t.heading, w-2),
+		lines = append(lines, "", actions,
 			m.hints("Enter", action+" family"), m.hints("Space", "mark family"), m.hints("f / u", "fetch / update family"))
-		return m.panel(string(row.family), "", lines, w, h, false, func(i int) bool { return t.banded() && (i == 0 || i == len(lines)-4) })
+		return m.panel(string(row.family), "", lines, w, h, false, fullWidth(lines, map[string]bool{summary: t.banded(), actions: t.banded()}))
 	}
 	r := m.current()
 	if r == nil {
@@ -60,7 +61,7 @@ func (m *Model) detailsBox(w, h int) []string {
 			}
 		}
 	}
-	return m.panel(r.Name, shortenHome(r.Path), lines, w, h, m.focus != nil, func(i int) bool { return sections[lines[i]] })
+	return m.panel(r.Name, shortenHome(r.Path), lines, w, h, m.focus != nil, fullWidth(lines, sections))
 }
 
 // sourceLabel describes how the repository entered the inventory.

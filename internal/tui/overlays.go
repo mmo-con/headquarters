@@ -51,7 +51,52 @@ func (m *Model) modal(h int) []string {
 	for i, l := range lines {
 		padded[i] = " " + fitANSI(l, mw-4) + " "
 	}
-	return m.box(title, footer, padded, mw, len(padded)+2, true)
+	return m.dialogFrame(title, footer, padded, mw, len(padded)+2, true)
+}
+
+// dialogFrame draws the rounded frame of a dialog of size w×h with a title
+// embedded in the top border and optional info in the bottom border. Panels
+// have no frame; only dialogs, drawn over the dimmed view, need an edge.
+func (m *Model) dialogFrame(title, footer string, lines []string, w, h int, active bool) []string {
+	if w < 4 || h < 2 {
+		return nil
+	}
+	border := m.theme.inactiveBorder
+	titleStyle := border.Bold(true)
+	if active {
+		border = m.theme.activeBorder
+		titleStyle = border.Bold(true)
+	}
+	inner := w - 2
+	out := make([]string, 0, h)
+
+	top := ""
+	if title != "" {
+		t := ansi.Truncate(" "+domain.Printable(title)+" ", inner-2, "…")
+		top = border.Render("╭─") + titleStyle.Render(ansi.Strip(t))
+		top += border.Render(strings.Repeat("─", max(inner-1-ansi.StringWidth(t), 0)) + "╮")
+	} else {
+		top = border.Render("╭" + strings.Repeat("─", inner) + "╮")
+	}
+	out = append(out, top)
+
+	for i := 0; i < h-2; i++ {
+		line := ""
+		if i < len(lines) {
+			line = lines[i]
+		}
+		out = append(out, border.Render("│")+fitANSI(line, inner)+border.Render("│"))
+	}
+
+	bottom := ""
+	if footer != "" {
+		f := ansi.Truncate(" "+domain.Printable(footer)+" ", inner-2, "…")
+		bottom = border.Render("╰"+strings.Repeat("─", max(inner-1-ansi.StringWidth(f), 0))) +
+			m.theme.dim.Render(ansi.Strip(f)) + border.Render("─╯")
+	} else {
+		bottom = border.Render("╰" + strings.Repeat("─", inner) + "╯")
+	}
+	return append(out, bottom)
 }
 
 // window returns at most rows lines around the selected index.

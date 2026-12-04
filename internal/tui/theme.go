@@ -20,7 +20,6 @@ type theme struct {
 	title          lipgloss.Style
 	selected       lipgloss.Style
 	accent         lipgloss.Style
-	tableHeader    lipgloss.Style
 	key            lipgloss.Style
 	branch         lipgloss.Style
 	clean          lipgloss.Style
@@ -57,7 +56,6 @@ func newTheme(t config.Theme) theme {
 		title:          fg(t.Title).Bold(true),
 		selected:       lipgloss.NewStyle().Background(c(t.SelectedBackground)).Foreground(c(t.SelectedForeground)).Bold(true),
 		accent:         fg(t.SelectedAccent).Bold(true),
-		tableHeader:    fg(t.Dim),
 		key:            fg(t.Key).Bold(true),
 		branch:         fg(t.Branch),
 		clean:          fg(t.Clean),
