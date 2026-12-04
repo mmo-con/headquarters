@@ -63,10 +63,15 @@ func (m *Model) mainArea(h int) []string {
 			dw = m.width - need
 		}
 		rw := m.width - dw
-		// One column of the terminal background separates the panels.
+		// One column of the terminal background separates the panels; a
+		// rule does without surfaces, which would set them apart.
+		sep := " "
+		if m.theme.surface == "" || m.theme.noColor {
+			sep = m.theme.inactiveBorder.Render("│")
+		}
 		right := m.detailsBox(dw-1, h)
 		for i := range right {
-			right[i] = " " + right[i]
+			right[i] = sep + right[i]
 		}
 		return joinColumns(left(rw, h), right)
 	}
@@ -154,12 +159,21 @@ func (m *Model) counter(q quickFilter, n int, active bool) seg {
 	return seg{fmt.Sprintf(" %s %d ", q.label, n), m.theme.dim}
 }
 
+// keycap renders a key as a keycap; without colors, brackets replace the
+// padding, as for badges.
+func (m *Model) keycap(key string) string {
+	if m.theme.noColor {
+		return "[" + key + "]"
+	}
+	return m.theme.keycap.Render(" " + key + " ")
+}
+
 // hints renders key hints as keycaps followed by their description,
 // separated by spacing.
 func (m *Model) hints(pairs ...string) string {
 	var parts []string
 	for i := 0; i+1 < len(pairs); i += 2 {
-		parts = append(parts, m.theme.keycap.Render(" "+pairs[i]+" ")+" "+m.theme.dim.Render(pairs[i+1]))
+		parts = append(parts, m.keycap(pairs[i])+" "+m.theme.dim.Render(pairs[i+1]))
 	}
 	return strings.Join(parts, "   ")
 }
@@ -235,11 +249,18 @@ func (m *Model) footerLine() string {
 			msg = ansi.Truncate(msg, maxMsg, "…")
 		}
 		b := m.theme.badge(msg, tierSolid, style)
-		right += b.style.Render(b.text)
+		// One column of space keeps the message off the edge, like the
+		// filter in the header.
+		right += b.style.Render(b.text) + " "
 	}
 	lw := max(m.width-ansi.StringWidth(right), 0)
 	if lw == 0 {
 		return m.theme.paintOn(fitANSI(right, m.width), m.theme.band)
+	}
+	if right != "" {
+		// One column keeps shortened hints apart from the activity.
+		lw = max(lw-1, 0)
+		right = " " + right
 	}
 	return m.theme.paintOn(fitANSI(left, lw)+right, m.theme.band)
 }

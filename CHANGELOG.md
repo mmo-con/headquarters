@@ -60,18 +60,23 @@ not listed.
   instead of rounded borders, with their title as a pill and a blank line
   below it. Header and footer are bands; header counters are state badges
   such as `● dirty 3`, the active text filter is named at the right of the
-  header, and footer keys are keycaps. Loading, inspecting, and batch
-  progress moved from the header to the footer. Family rows and the section
-  titles of the detail panel are bands aligned with the labels below them,
+  header instead of in the panel title, and keys in the footer and the help
+  view are keycaps. Loading, inspecting, and batch
+  progress moved from the header to the footer. Family rows and section
+  titles are bands across the panel, aligned with the labels below them,
+  and the tree counts the repositories of collapsed families too,
   the relation to the upstream has its own `relation` line with a badge, the
-  worktree line starts with a badge for its state, the fetch age follows the
+  worktree line starts with a badge for its state, conflicts with their
+  number, the fetch age follows the
   worktree, and an operation in progress is a badge. Dialogs, the operations
   view, and the help view use the same section titles, messages in the
   footer are badges, and known zeros in the count columns are fainter. The
   commit box names its list and position, shows refs as badges, the status
   of every file (`A`, `M`, `D`, `R`, `C`), and the changes as bars. Without
-  colors, badges are bracketed and section titles stay rules. Dialogs keep
-  their border. The theme keys keep working: `active_border` and
+  colors, badges and keycaps are bracketed, section titles stay rules, and
+  a rule separates the panels side by side, as it does for presets without
+  a surface. Dialogs keep their border and, like the view behind them, the
+  surface. The theme keys keep working: `active_border` and
   `inactive_border` color the panel titles, and `header_background` and
   `header_foreground` the application name
   ([#108](https://github.com/mmo-con/headquarters/issues/108)).

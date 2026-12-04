@@ -2877,11 +2877,11 @@ func TestCommitBoxFitsItsRows(t *testing.T) {
 		head, msg, files, rows int
 		wantMsg, wantFiles     string
 	}{
-		{"fits", 2, 2, 3, 20, "m1 m2", "f1 f2 f3"},
-		{"files shortened to five", 2, 1, 8, 10, "m1", "f1 f2 f3 f4 more 4"},
-		{"then the message cut off", 2, 4, 8, 11, "m1 …", "f1 f2 f3 f4 more 4"},
-		{"small box keeps the subject and the count of hidden files", 5, 3, 8, 11, "m1", "f1 f2 more 6"},
-		{"tiny box keeps the subject only", 5, 3, 8, 8, "m1", ""},
+		{"fits", 2, 2, 3, 21, "m1 m2", "f1 f2 f3"},
+		{"files shortened to five", 2, 1, 8, 11, "m1", "f1 f2 f3 f4 more 4"},
+		{"then the message cut off", 2, 4, 8, 12, "m1 …", "f1 f2 f3 f4 more 4"},
+		{"small box keeps the subject and the count of hidden files", 5, 3, 8, 12, "m1", "f1 f2 more 6"},
+		{"tiny box keeps the subject only", 5, 3, 8, 9, "m1", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := commitBoxParts{head: numbered("h", tc.head), msg: numbered("m", tc.msg), stat: "stat", files: numbered("f", tc.files)}
@@ -2893,7 +2893,10 @@ func TestCommitBoxFitsItsRows(t *testing.T) {
 			if i < 1 || !slices.Equal(out[:tc.head], p.head) {
 				t.Fatalf("header and statistic must stay: %q", out)
 			}
-			if got := strings.Join(out[tc.head:i-1], " "); got != tc.wantMsg {
+			if out[i-2] != "" {
+				t.Errorf("a blank line must precede the title of the changes: %q", out)
+			}
+			if got := strings.Join(out[tc.head:i-2], " "); got != tc.wantMsg {
 				t.Errorf("message %q, want %q", got, tc.wantMsg)
 			}
 			if got := strings.Join(out[i+1:], " "); got != tc.wantFiles {
@@ -3203,7 +3206,7 @@ func TestPanelsHaveNoBorders(t *testing.T) {
 	m := newModel(t)
 	for _, width := range []int{100, 160} {
 		m.Update(tea.WindowSizeMsg{Width: width, Height: 24})
-		if main := strings.Join(m.mainArea(22), "\n"); strings.ContainsAny(ansi.Strip(main), "╭╮╰╯│") {
+		if main := strings.Join(m.mainArea(22), "\n"); strings.ContainsAny(ansi.Strip(main), "╭╮╰╯") {
 			t.Errorf("width %d: panels must have no borders:\n%s", width, ansi.Strip(main))
 		}
 	}
@@ -3322,8 +3325,8 @@ func TestFamilyRowIsABand(t *testing.T) {
 			header = l
 		}
 	}
-	if !strings.Contains(family, band) {
-		t.Errorf("the family row must be a band: %q", family)
+	if !strings.HasPrefix(family, "\x1b["+band) {
+		t.Errorf("the family row must be a band that reaches over the padding of the panel: %q", family)
 	}
 	if strings.Contains(header, "48;5;") {
 		t.Errorf("the table header must have no background: %q", header)
@@ -3404,8 +3407,9 @@ func TestWorktreeBadges(t *testing.T) {
 		t.Errorf("a dirty worktree is a badge followed by its counts, an operation is a badge:\n%s", v)
 	}
 	r.Worktree = domain.KnownValue(domain.WorktreeState{Conflicts: 2, Modified: 1, UntrackedChecked: true})
-	if v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n")); !strings.Contains(v, "worktree  [✘ conflicts] ✘2 conflicts") {
-		t.Errorf("conflicts are a badge of their own:\n%s", v)
+	if v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n")); !strings.Contains(v, "worktree  [✘ 2 conflicts] ●1 modified") ||
+		strings.Contains(v, "✘2") {
+		t.Errorf("conflicts are a badge with their count, which is not repeated:\n%s", v)
 	}
 	withColors(t)
 	m.theme = newTheme(bandTheme())
@@ -3434,7 +3438,7 @@ func TestHeaderAndFooterAreBands(t *testing.T) {
 // background, followed by their description and separated by spacing.
 func TestFooterKeysAreKeycaps(t *testing.T) {
 	m := newModel(t)
-	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, " Enter  lazygit   ") || strings.Contains(f, "│") {
+	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, "[Enter] lazygit   ") || strings.Contains(f, "│") {
 		t.Errorf("footer = %q", f)
 	}
 	withColors(t)
@@ -3460,10 +3464,12 @@ func TestActivityIsInTheFooter(t *testing.T) {
 	}
 }
 
-// hintText returns a rendered footer without styles and with runs of spaces
-// collapsed, so that key hints read as "key description".
+// hintText returns a rendered footer without styles, without the brackets
+// of keycaps and badges, and with runs of spaces collapsed, so that key
+// hints read as "key description".
 func hintText(l string) string {
-	return strings.Join(strings.Fields(ansi.Strip(l)), " ")
+	l = regexp.MustCompile(`\[(\[/\]|[^\[\]]+)\]`).ReplaceAllString(ansi.Strip(l), "$1")
+	return strings.Join(strings.Fields(l), " ")
 }
 
 // TestSectionTitlesAlignWithLabels checks that a section title band starts
@@ -3529,5 +3535,123 @@ func TestCommitBoxShowsTheFileStatus(t *testing.T) {
 		if !strings.Contains(v, want) {
 			t.Errorf("the commit box lacks %q:\n%s", want, v)
 		}
+	}
+}
+
+// TestDialogKeepsTheSurface checks that the view behind a dialog and the
+// dialog itself keep the surface color, so that opening a dialog does not
+// change the background.
+func TestDialogKeepsTheSurface(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	c := bandTheme()
+	c.Surface = "#101010"
+	m.theme = newTheme(c)
+	keys(m, "?")
+	for i, l := range m.overlay(m.mainArea(22), m.modal(22)) {
+		if !strings.Contains(l, "48;2;16;16;16") {
+			t.Errorf("line %d lacks the surface: %q", i, l)
+		}
+	}
+}
+
+// TestTreeCountsCollapsedRepositories checks that the tree names the
+// number of matching repositories, also of collapsed families.
+func TestTreeCountsCollapsedRepositories(t *testing.T) {
+	m := expandedModel(t)
+	if l := ansi.Strip(m.mainArea(22)[0]); !strings.Contains(l, "tree · 3 repos") || strings.Contains(l, " of ") {
+		t.Errorf("title line = %q", l)
+	}
+}
+
+// TestPanelTitleLeavesTheFilterToTheHeader checks that the text filter is
+// named in the header only.
+func TestPanelTitleLeavesTheFilterToTheHeader(t *testing.T) {
+	m := filterModel(t)
+	typeFilter(m, "is:dirty")
+	keys(m, "enter")
+	if l := ansi.Strip(m.mainArea(22)[0]); strings.Contains(l, "is:dirty") {
+		t.Errorf("the panel title must not repeat the filter: %q", l)
+	}
+	if h := ansi.Strip(m.headerLine()); !strings.Contains(h, "filter is:dirty") {
+		t.Errorf("the header must name the filter: %q", h)
+	}
+}
+
+// TestFooterMessageKeepsAMargin checks that a message keeps one column of
+// space to the right edge, like the filter in the header.
+func TestFooterMessageKeepsAMargin(t *testing.T) {
+	m := newModel(t)
+	m.message = "done"
+	if f := ansi.Strip(m.footerLine()); !strings.HasSuffix(f, "done] ") {
+		t.Errorf("footer = %q", f)
+	}
+}
+
+// TestCleanupDetailShowsTheShortIDInTheWarningColor checks that short
+// commit IDs have the warning color as in the detail panel.
+func TestCleanupDetailShowsTheShortIDInTheWarningColor(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	m.theme = newTheme(bandTheme())
+	c := app.CleanupCandidate{Repository: m.repos[0], Branch: "old", CommitID: "c0ffee1234", Subject: "old work"}
+	id := m.theme.warn.Render(shortID(c.CommitID))
+	if l := strings.Join(m.cleanupDetail(c, 80), "\n"); !strings.Contains(l, id) {
+		t.Errorf("the short ID %q must have the warning color: %q", id, l)
+	}
+}
+
+// TestSolidBadgeInTheDefaultColorStaysVisible checks that a solid badge in
+// the terminal's default color is inverted instead of drawn in the surface
+// color on the surface.
+func TestSolidBadgeInTheDefaultColorStaysVisible(t *testing.T) {
+	withColors(t)
+	c := bandTheme()
+	c.Surface, c.Error = "#101010", "default"
+	th := newTheme(c)
+	if s := th.badge("✗ error", tierSolid, th.err).style; !s.GetReverse() {
+		t.Errorf("solid badge %v must be inverted", s)
+	}
+}
+
+// TestHelpKeysAreKeycaps checks that the help view shows keys as keycaps,
+// like the footer, and symbols of the legends as text.
+func TestHelpKeysAreKeycaps(t *testing.T) {
+	m := newModel(t)
+	keys(m, "?")
+	v := ansi.Strip(m.View())
+	if !strings.Contains(v, "[j / ↓]") || strings.Contains(v, "[✓]") {
+		t.Errorf("keys must be keycaps, symbols not:\n%s", v)
+	}
+}
+
+// TestPanelsAreSeparatedWithoutSurface checks that side by side panels are
+// separated by a rule when no surface sets them apart, and by an empty
+// column otherwise.
+func TestPanelsAreSeparatedWithoutSurface(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 24})
+	for i, l := range m.mainArea(22) {
+		if !strings.Contains(ansi.Strip(l), "│") {
+			t.Errorf("without a surface, line %d lacks the rule: %q", i, ansi.Strip(l))
+		}
+	}
+	withColors(t)
+	m.theme = newTheme(config.DefaultTheme())
+	for i, l := range m.mainArea(22) {
+		if strings.Contains(ansi.Strip(l), "│") {
+			t.Errorf("with a surface, line %d must have no rule: %q", i, ansi.Strip(l))
+		}
+	}
+}
+
+// TestShortenedHintsKeepApartFromTheActivity checks that shortened key
+// hints end one column before the activity at the right of the footer.
+func TestShortenedHintsKeepApartFromTheActivity(t *testing.T) {
+	m := newModel(t)
+	m.message, m.loadingInventory = "", true
+	m.Update(tea.WindowSizeMsg{Width: 70, Height: 24})
+	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, "…") || regexp.MustCompile(`…\S`).MatchString(f) {
+		t.Errorf("footer = %q", f)
 	}
 }

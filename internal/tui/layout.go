@@ -139,16 +139,18 @@ func (m *Model) overlay(background, modal []string) []string {
 	x := max((m.width-mw)/2, 0)
 	y := max((len(background)-len(modal))/2, 0)
 	out := make([]string, len(background))
+	// The dimmed view and the dialog stay on the surface, so that opening
+	// a dialog does not change the background.
 	for i, line := range background {
 		bg := ansi.Strip(line)
 		j := i - y
 		if j < 0 || j >= len(modal) {
-			out[i] = m.theme.backdrop.Render(bg)
+			out[i] = m.theme.paint(m.theme.backdrop.Render(bg))
 			continue
 		}
 		left := runewidth.FillRight(runewidth.Truncate(bg, x, ""), x)
 		right := skipWidth(bg, x+mw)
-		out[i] = m.theme.backdrop.Render(left) + modal[j] + m.theme.backdrop.Render(right)
+		out[i] = m.theme.paint(m.theme.backdrop.Render(left) + modal[j] + m.theme.backdrop.Render(right))
 	}
 	return out
 }

@@ -411,8 +411,8 @@ func (m *Model) changeBar(added, deleted, most, w int) string {
 }
 
 // commitBoxParts are the lines of the commit box: the header, the wrapped
-// message, the statistic after the title of the changes, and the changed
-// files.
+// message, the statistic after a blank line and the title of the changes,
+// and the changed files.
 type commitBoxParts struct {
 	head, msg     []string
 	changes, stat string
@@ -426,7 +426,7 @@ type commitBoxParts struct {
 // than the box is left to the box to cut.
 func (p commitBoxParts) fit(rows int, more func(n int) string, cut string) []string {
 	head, msg, files := p.head, p.msg, p.files
-	room := rows - len(head) - 2 // the title of the changes and the statistic
+	room := rows - len(head) - 3 // the blank line, the title of the changes, and the statistic
 	if len(msg)+len(files) > room {
 		fileRoom := max(room-len(msg), min(len(files), commitBoxFiles))
 		fileRoom = max(min(fileRoom, room-min(len(msg), 1)), 0)
@@ -450,7 +450,7 @@ func (p commitBoxParts) fit(rows int, more func(n int) string, cut string) []str
 			}
 		}
 	}
-	return slices.Concat(head, msg, []string{p.changes, p.stat}, files)
+	return slices.Concat(head, msg, []string{"", p.changes, p.stat}, files)
 }
 
 // fileLines lists changed files with their line counts aligned, a bar

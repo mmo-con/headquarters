@@ -507,14 +507,15 @@ func (cs commitSections) listed() []panelCommit {
 }
 
 // worktreeSegs shows the state of the worktree as a badge, followed by its
-// nonzero counts with their symbols: conflicts as a solid badge, other
-// changes as a soft one, and a clean worktree as a quiet one.
+// other nonzero counts with their symbols: conflicts with their count as a
+// solid badge, other changes as a soft one, and a clean worktree as a quiet
+// one.
 func (m *Model) worktreeSegs(w domain.WorktreeState) []seg {
 	t, ic := m.theme, m.icons
 	var out []seg
 	switch {
 	case w.Conflicts > 0:
-		out = append(out, t.badge(ic.conflict+" conflicts", tierSolid, t.err))
+		out = append(out, t.badge(fmt.Sprintf("%s %d conflicts", ic.conflict, w.Conflicts), tierSolid, t.err))
 	case w.Staged+w.Renamed+w.Modified+w.Deleted+w.Untracked > 0:
 		out = append(out, t.badge(ic.modified+" dirty", tierSoft, t.dirty))
 	default:
@@ -525,7 +526,6 @@ func (m *Model) worktreeSegs(w domain.WorktreeState) []seg {
 		n           int
 		style       lipgloss.Style
 	}{
-		{ic.conflict, "conflicts", w.Conflicts, t.err},
 		{ic.staged, "staged", w.Staged, t.ahead},
 		{"", "renamed", w.Renamed, t.dim},
 		{ic.modified, "modified", w.Modified, t.dirty},
