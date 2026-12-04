@@ -286,6 +286,13 @@ func TestCommitDetails(t *testing.T) {
 	if d.Added != 1 || d.Deleted != 1 {
 		t.Errorf("totals = +%d -%d, want +1 -1", d.Added, d.Deleted)
 	}
+	var status []string
+	for _, f := range d.Files {
+		status = append(status, f.Path+" "+f.Status)
+	}
+	if got := strings.Join(status, "|"); got != "b.txt M|image.bin A|new name.txt R" {
+		t.Errorf("status = %q, want modified, added, and renamed", got)
+	}
 	if _, err := c.CommitDetails(context.Background(), loc, "HEAD"); err == nil {
 		t.Error("a commit that is not an object ID must be refused")
 	}

@@ -73,11 +73,12 @@ The details are read with one process in the detail pool, without lock or
 fetch:
 
 ```text
-git diff-tree -z -r --root -M --numstat --always --diff-merges=first-parent --no-color --no-ext-diff --no-textconv --format=%H%x00%P%x00%an%x00%ct%x00%D%x00%B%x00 <commit> --
+git diff-tree -z -r --root -M --raw --numstat --always --diff-merges=first-parent --no-color --no-ext-diff --no-textconv --format=%H%x00%P%x00%an%x00%ct%x00%D%x00%B%x00 <commit> --
 ```
 
-`diff-tree` is plumbing: it starts no pager, external diff, or textconv
-driver. A merge is counted against its first parent, which is what it
+`--raw` adds the status of every file
+([ADR 0045](0045-surfaces-and-badges.md)). `diff-tree` is plumbing: it
+starts no pager, external diff, or textconv driver. A merge is counted against its first parent, which is what it
 brought into the branch; a root commit against the empty tree. `--always`
 keeps the header of a commit without changes. Like the commit lists, a
 request for another commit cancels the pending one, so moving through the

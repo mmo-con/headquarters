@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
 
@@ -473,14 +474,27 @@ func (m *Model) fileLines(files []domain.FileChange) []string {
 			dir, name = f.Path[:j+1], f.Path[j+1:]
 		}
 		path := line(seg{"  " + dir, t.dim}, seg{name, t.plain})
+		status := m.fileStatus(f.Status)
 		if f.Binary {
-			out[i] = line(seg{"  " + runewidth.FillRight("bin", aw+dw+1+2+fileBarWidth), t.dim}) + path
+			out[i] = status + line(seg{runewidth.FillRight("bin", aw+dw+1+2+fileBarWidth), t.dim}) + path
 			continue
 		}
-		out[i] = line(seg{"  " + runewidth.FillLeft(added[i], aw), t.success}, seg{" " + runewidth.FillLeft(deleted[i], dw), t.err},
+		out[i] = status + line(seg{runewidth.FillLeft(added[i], aw), t.success}, seg{" " + runewidth.FillLeft(deleted[i], dw), t.err},
 			seg{"  ", t.plain}) + m.changeBar(f.Added, f.Deleted, most, fileBarWidth) + path
 	}
 	return out
+}
+
+// fileStatus renders the status letter of a changed file in its color,
+// indented and followed by two spaces; an unknown status leaves the room
+// empty.
+func (m *Model) fileStatus(s string) string {
+	t := m.theme
+	style := map[string]lipgloss.Style{"A": t.success, "M": t.dirty, "D": t.err, "R": t.key, "C": t.key}[s]
+	if s == "" {
+		s = " "
+	}
+	return line(seg{"  ", t.plain}, seg{s[:1], style.Bold(true)}, seg{"  ", t.plain})
 }
 
 // fileBarWidth is the width of the change bar of a file.
