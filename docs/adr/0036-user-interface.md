@@ -36,9 +36,9 @@ with a count or text in each icon set; the help view has a legend.
 inapplicable count is empty
 ([ADR 0006](0006-domain-state-and-errors.md)).
 
-Use lazygit-style panels with rounded borders and titles; dialogs are
-centered over a dimmed main view. Panels have surfaces instead of borders
-([ADR 0045](0045-surfaces-and-badges.md)). The footer shows only actions applicable
+Use lazygit-style panels with titles; panels stand on surfaces instead of
+borders ([ADR 0045](0045-surfaces-and-badges.md)). Dialogs have rounded
+borders and are centered over a dimmed main view. The footer shows only actions applicable
 to the current mode, row, and selection; `?` shows all keys. The version
 appears only in the bottom border of the help view: headquarters does not
 check for updates
@@ -92,10 +92,10 @@ unknown fetch time is not reported.
 
 ### Header
 
-The header has its own colors. Header counters with matches are text in
-their state color; counters without matches are dim. Only the active quick
-filter has a background, and it is bracketed, so it is recognizable without
-color. Counters are badges and the text filter is named in the header
+The application name in the header has its own colors. Header counters
+with matches are badges in their state color; counters without matches are
+dim. The active quick filter is a solid badge, and the header names the
+active text filter, so it is recognizable without color
 ([ADR 0045](0045-surfaces-and-badges.md)).
 
 ### Family rows
@@ -111,14 +111,15 @@ symbol.
 
 ### Detail panel
 
-The detail panel consists of labeled lines in sections with titled rules.
-Section titles are bands, and states are badges
+The detail panel consists of labeled lines in titled sections. Section
+titles are bands, or titled rules without colors, and states are badges
 ([ADR 0045](0045-surfaces-and-badges.md)).
 A section is shown only when it has content. The sections run from what
 needs action to what is static:
 
-1. **Status**: the branch with its upstream and relation, the fetch age, an
-   operation in progress, the worktree, and stash entries. A remote
+1. **Status**: the branch with its upstream, the relation to the
+   upstream, an operation in progress, the worktree, stash entries, and the
+   fetch age ([ADR 0045](0045-surfaces-and-badges.md)). A remote
    mismatch is a line of the status in the warning color. The result of a
    successful fetch or update is not repeated; the fetch age shows it, and
    failures appear in the error section.

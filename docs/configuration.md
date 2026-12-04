@@ -341,8 +341,8 @@ own colors are.
 | Key | Default (dark / light) | Used for |
 |---|---|---|
 | `active_border` | `#7aa7ff` / `#2f5fd0` | title of the focused panel, border of dialogs |
-| `inactive_border` | `#d6dae4` / `#1d2130` | titles of other panels, and section rules where no band is drawn |
-| `title` | `#c0a6ff` / `#6b3fc4` | family names |
+| `inactive_border` | `#d6dae4` / `#1d2130` | titles of other panels; section rules where no band is drawn, and the rule between panels side by side where no surface is drawn |
+| `title` | `#c0a6ff` / `#6b3fc4` | family names, the merge badge of the commit box |
 | `selected_background` | `#262c3f` / `#dde3f3` | selected row, background of key hints in the footer and of inactive panel titles |
 | `selected_foreground` | `#f2f4f8` / `#1d2130` | names, secondary text, and text in the terminal's default color in the selected row, key hints in the footer; other semantic colors are kept |
 | `selected_accent` | `#7aa7ff` / `#2f5fd0` | cursor of the selected row |
