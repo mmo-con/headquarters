@@ -17,6 +17,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
+	"github.com/muesli/termenv"
 
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/config"
@@ -3109,5 +3110,85 @@ func TestFilterPromptReportsInvalidTokens(t *testing.T) {
 	keys(m, "enter")
 	if m.messageErr || strings.Contains(m.message, "unknown") {
 		t.Errorf("a valid filter must not report an error: %q", m.message)
+	}
+}
+
+// withColors renders with true colors for the rest of the test; tests
+// otherwise run without a terminal and therefore without colors.
+func withColors(t *testing.T) {
+	t.Helper()
+	old := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+}
+
+// TestBadgePadsTextByOneCell checks that a badge pads its symbol and word by
+// one cell on each side and has a background.
+func TestBadgePadsTextByOneCell(t *testing.T) {
+	withColors(t)
+	th := newTheme(config.DefaultTheme())
+	b := th.badge("✓ clean", tierQuiet, th.clean)
+	if b.text != " ✓ clean " {
+		t.Errorf("badge text = %q, want one cell of padding on each side", b.text)
+	}
+	if _, ok := b.style.GetBackground().(lipgloss.NoColor); ok {
+		t.Error("a badge needs a background")
+	}
+}
+
+// TestBadgeWithoutColorIsBracketed checks that brackets replace the padding
+// without colors, so a badge keeps its width.
+func TestBadgeWithoutColorIsBracketed(t *testing.T) {
+	th := newTheme(config.DefaultTheme())
+	b := th.badge("✓ clean", tierQuiet, th.clean)
+	if b.text != "[✓ clean]" {
+		t.Errorf("badge text = %q, want brackets", b.text)
+	}
+}
+
+// TestBadgeTintMixesStateIntoBand checks the background of soft and quiet
+// badges: a mix of state color and band for #rrggbb colors, the band for
+// other colors, and brackets without a band.
+func TestBadgeTintMixesStateIntoBand(t *testing.T) {
+	withColors(t)
+	hex := config.DefaultTheme()
+	hex.Dirty, hex.Band = "#ff0000", "#000000"
+	th := newTheme(hex)
+	bg, ok := th.badge("● dirty", tierSoft, th.dirty).style.GetBackground().(lipgloss.Color)
+	if !ok || bg == "#ff0000" || bg == "#000000" || !strings.HasPrefix(string(bg), "#") {
+		t.Errorf("tint = %v, want a mix of state color and band", bg)
+	}
+	ansiTheme := config.DefaultTheme()
+	th = newTheme(ansiTheme)
+	if bg := th.badge("● dirty", tierSoft, th.dirty).style.GetBackground(); bg != lipgloss.Color(config.ResolveColor(ansiTheme.Band)) {
+		t.Errorf("background = %v, want the band %s", bg, ansiTheme.Band)
+	}
+	noBand := config.DefaultTheme()
+	noBand.Band = "default"
+	th = newTheme(noBand)
+	if b := th.badge("● dirty", tierSoft, th.dirty); b.text != "[● dirty]" {
+		t.Errorf("without a band, badge text = %q, want brackets", b.text)
+	}
+}
+
+// TestBadgeTiers checks that a solid badge has the state color as its
+// background, as text in the surface color or inverted on the terminal
+// background, and that only quiet badges are not bold.
+func TestBadgeTiers(t *testing.T) {
+	withColors(t)
+	for _, surface := range []string{"default", "#101010"} {
+		c := config.DefaultTheme()
+		c.Surface = surface
+		th := newTheme(c)
+		s := th.badge("✗ error", tierSolid, th.err).style
+		filled := s.GetBackground() == th.err.GetForeground() && s.GetForeground() == th.surface
+		inverted := s.GetReverse() && s.GetForeground() == th.err.GetForeground()
+		if !(filled || inverted) || !s.GetBold() {
+			t.Errorf("surface %s: solid badge %v must show the error color as background and be bold", surface, s)
+		}
+	}
+	th := newTheme(config.DefaultTheme())
+	if !th.badge("● dirty", tierSoft, th.dirty).style.GetBold() || th.badge("✓ clean", tierQuiet, th.clean).style.GetBold() {
+		t.Error("soft badges are bold, quiet badges are not")
 	}
 }
