@@ -21,10 +21,6 @@ const maxDetailWidth = 70
 
 func (m *Model) View() string {
 	main := m.mainArea(m.mainHeight())
-	if m.spaced() {
-		blank := strings.Repeat(" ", max(m.width, 0))
-		main = append(append([]string{blank}, main...), blank)
-	}
 	if modal := m.modal(len(main)); modal != nil {
 		main = m.overlay(main, modal)
 	}
@@ -33,18 +29,9 @@ func (m *Model) View() string {
 	return strings.Join(lines, "\n")
 }
 
-// spaced reports whether the terminal is tall enough for a blank line
-// below the header and above the footer.
-func (m *Model) spaced() bool { return m.height >= 24 }
-
-// mainHeight is the height of the panels between header and footer.
-func (m *Model) mainHeight() int {
-	h := m.height - 2
-	if m.spaced() {
-		h -= 2
-	}
-	return max(h, 4)
-}
+// mainHeight is the height of the panels between header and footer, which
+// are bands and need no blank line to set them apart.
+func (m *Model) mainHeight() int { return max(m.height-2, 4) }
 
 // panelGap is the blank line below the title of a panel of height h, which
 // small panels leave out.

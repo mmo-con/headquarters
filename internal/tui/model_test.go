@@ -3222,11 +3222,10 @@ func TestPanelTitleLine(t *testing.T) {
 }
 
 // TestTableRowsFollowTheSpacing checks the rows of the table: the height
-// without header, footer, the blank lines around the panels in a tall
-// terminal, panel title, its blank line, and table header.
+// without header, footer, panel title, its blank line, and table header.
 func TestTableRowsFollowTheSpacing(t *testing.T) {
 	m := newModel(t)
-	for _, c := range []struct{ height, rows int }{{30, 30 - 2 - 2 - 3}, {20, 20 - 2 - 3}} {
+	for _, c := range []struct{ height, rows int }{{30, 30 - 2 - 3}, {20, 20 - 2 - 3}} {
 		m.Update(tea.WindowSizeMsg{Width: 160, Height: c.height})
 		if got := m.tableRows(); got != c.rows {
 			t.Errorf("height %d: table rows = %d, want %d", c.height, got, c.rows)
