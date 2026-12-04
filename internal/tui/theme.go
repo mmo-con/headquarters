@@ -1,7 +1,11 @@
 package tui
 
 import (
+	"fmt"
+	"strconv"
+
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/mmo-con/headquarters/internal/config"
 )
@@ -31,6 +35,11 @@ type theme struct {
 	backdrop       lipgloss.Style
 
 	dimColor, selectedFg lipgloss.Color
+	// surface and band are the backgrounds of panels and bands; empty means
+	// the terminal background. noColor is set when the terminal shows no
+	// colors, such as with NO_COLOR.
+	surface, band lipgloss.Color
+	noColor       bool
 }
 
 func newTheme(t config.Theme) theme {
@@ -60,6 +69,9 @@ func newTheme(t config.Theme) theme {
 		backdrop:       fg(t.Dim).Faint(true),
 		dimColor:       c(t.Dim),
 		selectedFg:     c(t.SelectedForeground),
+		surface:        c(t.Surface),
+		band:           c(t.Band),
+		noColor:        lipgloss.ColorProfile() == termenv.Ascii,
 	}
 }
 
@@ -72,4 +84,69 @@ func (t theme) onSelected(s lipgloss.Style) lipgloss.Style {
 		s = s.Foreground(t.selectedFg)
 	}
 	return s
+}
+
+// badgeTier is the intensity of a badge, which follows the urgency of its
+// state.
+type badgeTier int
+
+const (
+	tierSolid badgeTier = iota
+	tierSoft
+	tierQuiet
+)
+
+// badge shows text, a symbol and a word, in the color of state with one
+// cell of padding on each side. A solid badge has the state color as its
+// background; soft and quiet badges have the band tinted with the state
+// color, or the band alone unless both are #rrggbb colors. Without colors
+// or a band, brackets replace the padding, so the badge keeps its width.
+func (t theme) badge(text string, tier badgeTier, state lipgloss.Style) seg {
+	if t.noColor {
+		return seg{"[" + text + "]", t.plain}
+	}
+	fg := state.GetForeground()
+	style := lipgloss.NewStyle().Bold(tier != tierQuiet)
+	if tier == tierSolid {
+		style = style.Background(fg).Foreground(t.surface)
+		if t.surface == "" {
+			style = lipgloss.NewStyle().Foreground(fg).Reverse(true).Bold(true)
+		}
+		return seg{" " + text + " ", style}
+	}
+	if t.band == "" {
+		return seg{"[" + text + "]", style.Foreground(fg)}
+	}
+	bg := t.band
+	if c, ok := fg.(lipgloss.Color); ok {
+		if tint, ok := mix(string(c), string(t.band), 0.25); ok {
+			bg = lipgloss.Color(tint)
+		}
+	}
+	return seg{" " + text + " ", style.Foreground(fg).Background(bg)}
+}
+
+// mix blends f of color a into color b; both must be #rrggbb colors.
+func mix(a, b string, f float64) (string, bool) {
+	ra, ok1 := rgb(a)
+	rb, ok2 := rgb(b)
+	if !ok1 || !ok2 {
+		return "", false
+	}
+	var out [3]int
+	for i := range out {
+		out[i] = int(float64(ra[i])*f + float64(rb[i])*(1-f) + 0.5)
+	}
+	return fmt.Sprintf("#%02x%02x%02x", out[0], out[1], out[2]), true
+}
+
+func rgb(c string) ([3]int, bool) {
+	if len(c) != 7 || c[0] != '#' {
+		return [3]int{}, false
+	}
+	n, err := strconv.ParseUint(c[1:], 16, 32)
+	if err != nil {
+		return [3]int{}, false
+	}
+	return [3]int{int(n >> 16 & 0xff), int(n >> 8 & 0xff), int(n & 0xff)}, true
 }
