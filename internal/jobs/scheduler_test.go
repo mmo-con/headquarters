@@ -191,6 +191,24 @@ func TestErrorAfterTimeoutKeepsItsMessage(t *testing.T) {
 	}
 }
 
+func TestFinishedJobFailureAfterCancelIsFailed(t *testing.T) {
+	s := NewScheduler(map[Kind]int{KindUpdate: 1})
+	realFailure := errors.New("untracked working tree files would be overwritten")
+	started := make(chan struct{})
+	job := Job{Kind: KindUpdate, Run: func(ctx context.Context) (any, error) {
+		close(started)
+		<-ctx.Done()
+		return nil, realFailure
+	}}
+	id := s.Submit([]Job{job})
+	<-started
+	s.Cancel(id)
+	e := collect(t, s, 1)[0]
+	if e.Result.Status != domain.StatusFailed || !errors.Is(e.Result.Error, realFailure) {
+		t.Fatalf("result = %s %v, want failed with %v", e.Result.Status, e.Result.Error, realFailure)
+	}
+}
+
 func TestQueueNeverBlocksProducers(t *testing.T) {
 	q := NewQueue()
 	done := make(chan struct{})
