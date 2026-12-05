@@ -392,9 +392,10 @@ The bottom border of the help view shows the version of headquarters.
 | Commit | age of the latest commit: `now`, minutes, hours up to two days, days up to two months, then months and years, such as `15 h` or `21 d`; the commit lists of the detail panel show the same age |
 
 In the count columns, `–` is a known zero and `?` an unknown value. A cell
-is empty while the repository loads and where the count does not apply,
-such as ahead and behind without an upstream; the State column names the
-reason. `off` means that untracked files are not checked (`untracked = "no"`).
+is empty while the repository loads and where the count does not apply:
+ahead and behind without an upstream, for which the State column names the
+reason, and Branches if other branches are not read
+(`[branches] enabled = false`). `off` means that untracked files are not checked (`untracked = "no"`).
 If the full titles would abbreviate a name, branch, state, or family in any
 row, the count columns are titled with their symbols, for example `✚` for
 Staged; full titles appear only when every such cell fits unabbreviated.

@@ -47,12 +47,13 @@ unchecked.
 
 `D` across many repositories lists these rows like other kept branches,
 after the deletable ones, without a summary per repository. Their number
-is bounded by the `⎇` counts that the table already shows.
+is bounded by the counts of the Branches column
+([ADR 0046](0046-bounded-table-columns.md)).
 
 ## Consequences
 
-- The `⎇` marker of a row and the cleanup preview agree: each reported
-  branch is either deleted or explained.
+- The Branches count of a row and the cleanup preview agree: each
+  reported branch is either deleted or explained.
 - The preview can list kept branches while nothing can be deleted; its
   summary still says that no merged branch can be deleted, and its footer
   then offers no deletion.
