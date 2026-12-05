@@ -37,19 +37,23 @@ This amends ADR 0001.
 
 ### Focus
 
-`c` moves the focus from the table into the detail panel, onto the newest
-commit of the first commit section. Only commit lines are selectable.
+`c` or `Tab` moves the focus from the table into the detail panel, onto the
+newest commit of the first commit section; `Shift+Tab` moves it onto the
+first commit of the last section. Only commit lines are selectable.
 `j`/`k` move across sections, `g`/`G` and `PgUp`/`PgDn` as in the table,
-`[`/`]` and `Shift+Tab`/`Tab` jump to the previous or next section. `Esc`,
+`[`/`]` and `Shift+Tab`/`Tab` jump to the previous or next section. `[`
+and `]` stop at the first and the last section; `Shift+Tab` and `Tab`
+return to the table there, so that they move in a ring through the table
+and the sections, as `Tab` moves between the parts of a dialog. `Esc`,
 `c`, or `q` return to the table. The footer and help show the keys of the
 focused panel, and the panel has the active border.
 
-In the table, `Tab` and `Shift+Tab` still cycle through the families. That
-use predates the detail panel and is deprecated: the family picker `t`
-reaches any family by a few letters, and with many families cycling was
-slower than picking. Keys are part of the public interface, so the use
-keeps working until 2.0.0, where `Tab` and `Shift+Tab` will move the focus
-into the panel like `c`; their first use in a session says so.
+`Tab` and `Shift+Tab` cycled through the families before 2.0.0. That use
+predates the detail panel and became redundant with the family picker `t`,
+which reaches any family by a few letters, and with `[`/`]`, which move
+between the families of the tree; with many families, cycling was slower
+than picking. Keys are part of the public interface, so the change waited
+for a major release.
 
 While focused, the panel scrolls around the selected commit and drops no
 commit line; other lines scroll out of view. The unfocused panel keeps the

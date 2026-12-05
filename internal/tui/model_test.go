@@ -231,13 +231,9 @@ func TestFilterFamilyAndSelection(t *testing.T) {
 	if names(m) != "api dotfiles frontend" {
 		t.Fatalf("Esc must clear the filter: %q", names(m))
 	}
-	keys(m, "tab")
+	keys(m, "t", "pers", "enter")
 	if m.filter.Family != "Personal" || names(m) != "dotfiles" {
 		t.Fatalf("family: %q %q", m.filter.Family, names(m))
-	}
-	keys(m, "tab", "tab")
-	if m.filter.Family != "" {
-		t.Fatalf("family cycle must return to All: %q", m.filter.Family)
 	}
 }
 
@@ -473,15 +469,15 @@ func TestFamilyPickerCombinesWithFiltersAndPreservesMarks(t *testing.T) {
 	if _, hidden := m.targets(false); len(m.marks) != 3 || hidden != 2 {
 		t.Fatalf("picking a family must preserve all marks: marks=%v hidden=%d", m.marks, hidden)
 	}
-	keys(m, "tab")
+	keys(m, "t", "all", "enter")
 	if m.filter.Family != "" || m.filter.Text != "is:dirty" {
-		t.Fatalf("Tab must cycle from the chosen family to All without clearing text: %+v", m.filter)
+		t.Fatalf("choosing All families must keep the text filter: %+v", m.filter)
 	}
 }
 
 func TestFamilyPickerCancelAndClear(t *testing.T) {
 	m := newModel(t)
-	keys(m, "tab", "t", "does not match", "enter")
+	keys(m, "t", "pers", "enter", "t", "does not match", "enter")
 	if m.mode != modeFamily || !strings.Contains(m.View(), "No matching families") {
 		t.Fatal("Enter with no matches must leave the picker open")
 	}
@@ -849,7 +845,7 @@ func TestFamilyFilterHidesFamilyColumn(t *testing.T) {
 	if !strings.Contains(viewLine(m, "Repository"), "Family") {
 		t.Fatal("the flat list must show the family column")
 	}
-	keys(m, "tab")
+	keys(m, "t", "pers", "enter")
 	if h := viewLine(m, "Repository"); m.filter.Family == "" || strings.Contains(h, "Family") {
 		t.Errorf("with a family filter, every row has the same family: %q", h)
 	}
@@ -4214,18 +4210,41 @@ func TestFooterKeepsTheMarkKeysDuringABatch(t *testing.T) {
 	}
 }
 
-// TestTabForFamiliesIsDeprecated checks that Tab still cycles through the
-// families and says once per session that t replaces it.
-func TestTabForFamiliesIsDeprecated(t *testing.T) {
-	m := newModel(t)
+// TestTabMovesTheFocusIntoTheCommitSections checks that Tab and Shift+Tab
+// focus the commits of the detail panel from the table, from the first and
+// the last section, and leave the family filter alone.
+func TestTabMovesTheFocusIntoTheCommitSections(t *testing.T) {
+	m, _ := focusModel(t)
 	keys(m, "tab")
-	if m.filter.Family != "Personal" || !strings.Contains(m.message, "deprecated") || !strings.Contains(m.message, "use t") {
-		t.Fatalf("Tab must cycle and announce its deprecation: family %q, message %q", m.filter.Family, m.message)
+	if m.mode != modeDetail || focused(m) != in1.ID || m.filter.Family != "" {
+		t.Fatalf("Tab must focus the newest incoming commit: mode %v, commit %q, family %q", m.mode, focused(m), m.filter.Family)
 	}
-	m.setMessage("")
-	keys(m, "tab")
+	keys(m, "esc")
 	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
-	if m.filter.Family != "Personal" || m.message != "" {
-		t.Errorf("the notice must appear once per session: family %q, message %q", m.filter.Family, m.message)
+	if m.mode != modeDetail || focused(m) != old1.ID {
+		t.Fatalf("Shift+Tab must focus the first commit of the last section: mode %v, commit %q", m.mode, focused(m))
+	}
+}
+
+// TestTabLeavesTheCommitSectionsAtTheirEnds checks that Tab after the last
+// section and Shift+Tab before the first return to the table, while ] and
+// [ stop there.
+func TestTabLeavesTheCommitSectionsAtTheirEnds(t *testing.T) {
+	m, _ := focusModel(t)
+	keys(m, "c", "]", "]", "]")
+	if m.mode != modeDetail || focused(m) != old1.ID {
+		t.Fatalf("] must stop in the last section: mode %v, commit %q", m.mode, focused(m))
+	}
+	keys(m, "tab")
+	if m.mode != modeNormal || m.focus != nil {
+		t.Fatalf("Tab in the last section must return to the table: mode %v", m.mode)
+	}
+	keys(m, "c", "[")
+	if m.mode != modeDetail || focused(m) != in1.ID {
+		t.Fatalf("[ must stop in the first section: mode %v, commit %q", m.mode, focused(m))
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	if m.mode != modeNormal || m.focus != nil {
+		t.Fatalf("Shift+Tab in the first section must return to the table: mode %v", m.mode)
 	}
 }
