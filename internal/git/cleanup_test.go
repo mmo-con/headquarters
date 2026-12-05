@@ -235,6 +235,25 @@ func TestDeleteBranch(t *testing.T) {
 	}
 }
 
+func TestDeleteBranchRefRemovesBranchConfig(t *testing.T) {
+	tu.IsolateGit(t)
+	dir := tu.Canonical(t, t.TempDir())
+	tu.Git(t, "", "init", "-q", "-b", "main", dir)
+	tu.Commit(t, dir, "a", "a\n", "init")
+	c := git.New("git")
+	loc := validate(t, c, dir)
+	tu.Git(t, dir, "branch", "feat")
+	tu.Git(t, dir, "config", "branch.feat.remote", "origin")
+	tu.Git(t, dir, "config", "branch.feat.merge", "refs/heads/feat")
+	commit := tu.Git(t, dir, "rev-parse", "feat")
+	if err := c.DeleteBranchRef(context.Background(), loc, "feat", commit); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := tu.TryGit(dir, "config", "--get-regexp", `^branch\.feat\.`); err == nil {
+		t.Fatalf("branch config remains: %s", out)
+	}
+}
+
 // serverMergedFixture returns a clone with branches whose upstreams were
 // deleted after the server merged them in different ways:
 //

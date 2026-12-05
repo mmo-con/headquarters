@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -576,7 +577,25 @@ func (c *Client) DeleteBranchRef(ctx context.Context, loc domain.Location, name,
 		return fmt.Errorf("invalid commit %q", commit)
 	}
 	_, err := c.run.change(ctx, loc.WorktreeRoot, "update-ref", "-d", "refs/heads/"+name, commit)
-	return err
+	if err != nil {
+		return err
+	}
+	_, err = c.run.runWith(ctx, loc.WorktreeRoot, false, runOptions{
+		finish: true,
+		env:    map[string]string{"LC_ALL": "C", "LANG": "C"},
+	}, "config", "--remove-section", "branch."+name)
+	if err == nil {
+		return nil
+	}
+	_, checkErr := c.run.run(ctx, loc.WorktreeRoot, true,
+		"config", "--get-regexp", "^branch\\."+regexp.QuoteMeta(name)+`\\.`)
+	if checkErr != nil {
+		var ce *CommandError
+		if errors.As(checkErr, &ce) && ce.ExitCode == 1 {
+			return nil
+		}
+	}
+	return fmt.Errorf("branch ref deleted, but branch configuration could not be removed: %w", err)
 }
 
 // DeleteBranch deletes a merged local branch with git branch -d, which
