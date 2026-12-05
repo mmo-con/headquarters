@@ -510,8 +510,8 @@ func TestMarksTargetsAndHiddenCount(t *testing.T) {
 	if len(targets) != 2 || hidden != 2 {
 		t.Fatalf("targets=%d hidden=%d", len(targets), hidden)
 	}
-	if !strings.Contains(m.View(), "2 marked · A: clear marks") {
-		t.Fatal("repository panel must show the count and shortcut even when all marks are hidden")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, m.icons.mark+" 2 marked") || strings.Contains(v, "A: clear marks") {
+		t.Fatal("repository panel must show the count as a badge, without the key of the footer, even when all marks are hidden")
 	}
 	keys(m, "u")
 	if m.mode != modeUpdatePreview || m.preview.hidden != 2 {
@@ -524,8 +524,8 @@ func TestMarksTargetsAndHiddenCount(t *testing.T) {
 	if t2, _ := m.targets(false); len(t2) != 1 || len(m.marks) != 0 {
 		t.Fatalf("without marks the cursor row is the target: %d", len(t2))
 	}
-	if strings.Contains(m.View(), "A: clear marks") {
-		t.Fatal("repository panel must hide the shortcut once marks are cleared")
+	if strings.Contains(m.View(), "marked") {
+		t.Fatal("repository panel must hide the count once marks are cleared")
 	}
 }
 
@@ -4018,5 +4018,19 @@ func TestMarkDiffersFromRowSymbols(t *testing.T) {
 				t.Errorf("%s: the mark %q is also a row symbol", name, ic.mark)
 			}
 		}
+	}
+}
+
+// TestFooterKeepsTheMarkKeysDuringABatch checks that with marks the footer
+// leads with their keys, so that clearing them stays visible at 120
+// columns while the progress of a batch takes the right side.
+func TestFooterKeepsTheMarkKeysDuringABatch(t *testing.T) {
+	m := newModel(t)
+	keys(m, " ")
+	fetchBatch(t, m, "/r/frontend", "/r/dotfiles")
+	setRow(m, 0, domain.StatusRunning, nil)
+	m.setMessage("fetching 2 repositories")
+	if f := hintText(m.footerLine()); !strings.Contains(f, "A clear marks") || !strings.Contains(f, "0/2") {
+		t.Errorf("footer = %q, want the key to clear marks beside the progress", f)
 	}
 }

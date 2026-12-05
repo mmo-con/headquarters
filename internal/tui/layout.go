@@ -62,7 +62,7 @@ func fitANSI(s string, w int) string {
 }
 
 // panel draws a panel of size w×h without a border: a title line with the
-// title as a pill and dim info after it, a blank line if the panel is tall
+// title as a pill and the rendered info after it, a blank line if the panel is tall
 // enough, and the lines, with one cell of padding on each side, on the
 // surface color. Lines for which full reports true are bands that reach
 // over the padding.
@@ -74,7 +74,7 @@ func (m *Model) panel(title, info string, lines []string, w, h int, active bool,
 	inner := w - 2
 	head := m.pill(title, active)
 	if info != "" {
-		head += t.dim.Render("  " + domain.Printable(info))
+		head += "  " + info
 	}
 	out := make([]string, 0, h)
 	out = append(out, t.paint(" "+fitANSI(head, inner)+" "))

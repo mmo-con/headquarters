@@ -340,10 +340,14 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	if matching != len(m.repos) {
 		info = append(info, fmt.Sprintf("%d total", len(m.repos)))
 	}
+	head := m.theme.dim.Render(domain.Printable(strings.Join(info, " · ")))
+	// The marks are a badge in their color; the footer names the key that
+	// clears them.
 	if n := len(m.marks); n > 0 {
-		info = append(info, fmt.Sprintf("%d marked · A: clear marks", n))
+		b := m.theme.badge(fmt.Sprintf("%s %d marked", m.icons.mark, n), tierSoft, m.theme.accent)
+		head += "  " + b.style.Render(b.text)
 	}
-	return m.panel("Repositories", strings.Join(info, " · "), lines, w, h, active, func(i int) bool { return bands[i] })
+	return m.panel("Repositories", head, lines, w, h, active, func(i int) bool { return bands[i] })
 }
 
 // colGap is the space before column j. Columns are separated by three
