@@ -56,18 +56,35 @@ func (m *Model) panelCommits(r *domain.Repository) []panelCommit {
 // focusCommits moves the focus into the detail panel, onto the first
 // listed commit.
 func (m *Model) focusCommits() {
+	if r, listed := m.focusable(); len(listed) > 0 {
+		m.setFocus(r, listed[0])
+		m.mode = modeDetail
+	}
+}
+
+// focusLastSection moves the focus onto the first commit of the last
+// section of the detail panel, the way back of Tab.
+func (m *Model) focusLastSection() {
+	if r, listed := m.focusable(); len(listed) > 0 {
+		last := listed[len(listed)-1].section
+		m.setFocus(r, listed[slices.IndexFunc(listed, func(pc panelCommit) bool { return pc.section == last })])
+		m.mode = modeDetail
+	}
+}
+
+// focusable returns the repository under the cursor and the commits of its
+// detail panel; without commits it says why the focus stays in the table.
+func (m *Model) focusable() (*domain.Repository, []panelCommit) {
 	r := m.current()
 	if r == nil || m.currentRow().count > 0 {
 		m.setMessage("select a repository to inspect its commits")
-		return
+		return nil, nil
 	}
 	listed := m.panelCommits(r)
 	if len(listed) == 0 {
 		m.setMessage("no commits to inspect")
-		return
 	}
-	m.setFocus(r, listed[0])
-	m.mode = modeDetail
+	return r, listed
 }
 
 func (m *Model) setFocus(r *domain.Repository, pc panelCommit) {
@@ -212,17 +229,27 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 	case "pgup":
 		move(i - max(m.detailRows()-1, 1))
 	case "]", "tab":
+		// ] stops in the last section; Tab goes on to the table, which
+		// closes the ring of Tab and Shift+Tab.
+		next := -1
 		for j := i + 1; i >= 0 && j < len(listed); j++ {
 			if listed[j].section != listed[i].section {
-				move(j)
+				next = j
 				break
 			}
 		}
+		switch {
+		case next >= 0:
+			move(next)
+		case key == "tab":
+			m.leaveFocus()
+		}
 	case "[", "shift+tab":
-		if i >= 0 {
-			if start := sectionStart(i); start > 0 {
-				move(sectionStart(start - 1))
-			}
+		switch {
+		case i >= 0 && sectionStart(i) > 0:
+			move(sectionStart(sectionStart(i) - 1))
+		case key == "shift+tab":
+			m.leaveFocus()
 		}
 	case "esc", "c", "q":
 		m.leaveFocus()

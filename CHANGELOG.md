@@ -98,6 +98,11 @@ not listed.
   shares `*` with modified entries. The repository panel counts the
   marks as a badge, such as `■ 12 marked`, and leaves `A` to the footer,
   which leads with the keys for marks while any are set.
+- `Tab` moves the focus into the commits of the detail panel, like `c`,
+  and `Shift+Tab` onto the last commit section; in the panel they move
+  between the sections and back to the table. They no longer cycle
+  through the families; `t` chooses a family by a few letters
+  ([#122](https://github.com/mmo-con/headquarters/issues/122)).
 - The count columns of the table are titled with words only if no name,
   branch, state, or family is abbreviated for them; otherwise they show
   their symbols. Before, full titles could shorten these cells in most
@@ -127,14 +132,6 @@ not listed.
   session while neither the branch nor the default branch moved. The
   recheck before each deletion still runs the check
   ([#125](https://github.com/mmo-con/headquarters/issues/125)).
-
-### Deprecated
-
-- `Tab` and `Shift+Tab` for cycling through the families. They still
-  work, and their first use in a session says that `t`, which chooses a
-  family by a few letters, replaces them. They will not change before
-  2.0.0, where they will move the focus into the commits of the detail
-  panel.
 
 ### Fixed
 
