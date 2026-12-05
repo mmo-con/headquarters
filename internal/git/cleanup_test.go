@@ -254,6 +254,41 @@ func TestDeleteBranchRefRemovesBranchConfig(t *testing.T) {
 	}
 }
 
+func TestDeleteBranchRefWithoutBranchConfig(t *testing.T) {
+	tu.IsolateGit(t)
+	dir := tu.Canonical(t, t.TempDir())
+	tu.Git(t, "", "init", "-q", "-b", "main", dir)
+	tu.Commit(t, dir, "a", "a\n", "init")
+	c := git.New("git")
+	loc := validate(t, c, dir)
+	tu.Git(t, dir, "branch", "feat")
+	commit := tu.Git(t, dir, "rev-parse", "feat")
+	if err := c.DeleteBranchRef(context.Background(), loc, "feat", commit); err != nil {
+		t.Fatalf("a branch without configuration must be deleted without error: %v", err)
+	}
+}
+
+func TestDeleteBranchRefFailsIfBranchConfigStays(t *testing.T) {
+	tu.IsolateGit(t)
+	dir := tu.Canonical(t, t.TempDir())
+	tu.Git(t, "", "init", "-q", "-b", "main", dir)
+	tu.Commit(t, dir, "a", "a\n", "init")
+	c := git.New("git")
+	loc := validate(t, c, dir)
+	tu.Git(t, dir, "branch", "feat")
+	tu.Git(t, dir, "config", "branch.feat.remote", "origin")
+	commit := tu.Git(t, dir, "rev-parse", "feat")
+	// Another process holds the lock of the configuration.
+	tu.WriteFile(t, filepath.Join(dir, ".git", "config.lock"), "")
+	err := c.DeleteBranchRef(context.Background(), loc, "feat", commit)
+	if err == nil || !strings.Contains(err.Error(), "git config --remove-section branch.feat") {
+		t.Fatalf("error = %v, want a failure naming the remedy", err)
+	}
+	if _, err := tu.TryGit(dir, "rev-parse", "--verify", "-q", "refs/heads/feat"); err == nil {
+		t.Fatal("the ref must be deleted before the configuration")
+	}
+}
+
 // serverMergedFixture returns a clone with branches whose upstreams were
 // deleted after the server merged them in different ways:
 //
