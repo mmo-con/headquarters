@@ -248,8 +248,12 @@ the preview, or if a rule no longer holds.
   still change nothing.
   After the ref is gone, `git config --remove-section branch.<branch>`
   removes the upstream and push configuration that `git update-ref -d`
-  does not remove. If the section is already absent, that cleanup succeeds;
-  any other failure fails the deletion row after the ref was deleted.
+  does not remove, as `git branch -d` does. If the section is already
+  absent (status 128, "no such section"), that cleanup succeeds; any other
+  failure, such as a locked configuration file, fails the deletion row
+  after the ref was deleted, and its message names the command that
+  removes the section. Retrying the row does not repeat it: the recheck
+  finds the branch gone and skips the row.
 
 Branch deletion uses the operations view of ADR 0038 with one row per
 branch; a failure does not stop the batch. Its results do not change the

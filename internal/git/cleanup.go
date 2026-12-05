@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -568,7 +567,10 @@ func (c *Client) markMerged(ctx context.Context, dir, rev string, branches []Cle
 
 // DeleteBranchRef deletes the branch name only if it still points to commit.
 // Unlike git branch -d, it does not check whether the branch is merged; the
-// caller must have verified that.
+// caller must have verified that. Like git branch -d, it then removes the
+// section branch.<name> of the repository configuration, so that a branch
+// of the same name created later does not inherit the upstream; a missing
+// section is no error.
 func (c *Client) DeleteBranchRef(ctx context.Context, loc domain.Location, name, commit string) error {
 	if name == "" || strings.HasPrefix(name, "-") {
 		return fmt.Errorf("invalid branch name %q", name)
@@ -580,22 +582,22 @@ func (c *Client) DeleteBranchRef(ctx context.Context, loc domain.Location, name,
 	if err != nil {
 		return err
 	}
+	// LC_ALL=C keeps the message that names a missing section untranslated.
 	_, err = c.run.runWith(ctx, loc.WorktreeRoot, false, runOptions{
 		finish: true,
-		env:    map[string]string{"LC_ALL": "C", "LANG": "C"},
+		env:    map[string]string{"LC_ALL": "C"},
 	}, "config", "--remove-section", "branch."+name)
-	if err == nil {
+	if err == nil || missingSection(err) {
 		return nil
 	}
-	_, checkErr := c.run.run(ctx, loc.WorktreeRoot, true,
-		"config", "--get-regexp", "^branch\\."+regexp.QuoteMeta(name)+`\\.`)
-	if checkErr != nil {
-		var ce *CommandError
-		if errors.As(checkErr, &ce) && ce.ExitCode == 1 {
-			return nil
-		}
-	}
-	return fmt.Errorf("branch ref deleted, but branch configuration could not be removed: %w", err)
+	return fmt.Errorf("branch deleted, but its configuration was kept; remove it with git config --remove-section branch.%s: %w", name, err)
+}
+
+// missingSection reports whether git config --remove-section failed
+// because the section does not exist: status 128 and "no such section".
+func missingSection(err error) bool {
+	var ce *CommandError
+	return errors.As(err, &ce) && ce.ExitCode == 128 && strings.Contains(ce.Stderr, "no such section")
 }
 
 // DeleteBranch deletes a merged local branch with git branch -d, which
