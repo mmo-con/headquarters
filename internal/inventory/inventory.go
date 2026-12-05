@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/mmo-con/headquarters/internal/config"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -28,6 +29,65 @@ type candidate struct {
 	id        identity
 	explicit  *config.Repository
 	discovery *config.Discovery
+}
+
+type discoverFunc func(context.Context, config.Discovery) ([]string, []string)
+
+var discoverDiscovery discoverFunc = Discover
+
+func discoverRoots(ctx context.Context, roots []config.Discovery, timeout time.Duration, discover discoverFunc) ([]string, []string) {
+	results := discoverRootResults(ctx, roots, timeout, discover)
+	var paths, warnings []string
+	for _, result := range results {
+		paths = append(paths, result.paths...)
+		warnings = append(warnings, result.warnings...)
+	}
+	return paths, warnings
+}
+
+type discoveryRootResult struct {
+	root     *config.Discovery
+	paths    []string
+	warnings []string
+}
+
+func discoverRootResults(ctx context.Context, roots []config.Discovery, timeout time.Duration, discover discoverFunc) []discoveryRootResult {
+	if timeout <= 0 {
+		timeout = config.DefaultInspectionTimeout
+	}
+	type rawResult struct {
+		paths    []string
+		warnings []string
+		timedOut bool
+	}
+	results := make([]chan rawResult, len(roots))
+	for i := range roots {
+		results[i] = make(chan rawResult, 1)
+		go func(i int) {
+			rootCtx, cancel := context.WithTimeout(ctx, timeout*10)
+			defer cancel()
+			p, w := discover(rootCtx, roots[i])
+			results[i] <- rawResult{paths: p, warnings: w, timedOut: rootCtx.Err() == context.DeadlineExceeded}
+		}(i)
+	}
+	out := make([]discoveryRootResult, len(roots))
+	for i, result := range results {
+		timer := time.NewTimer(timeout * 10)
+		out[i].root = &roots[i]
+		select {
+		case got := <-result:
+			timer.Stop()
+			if got.timedOut {
+				out[i].warnings = []string{fmt.Sprintf("discovery root %s did not respond", roots[i].Root)}
+			} else {
+				out[i].paths = got.paths
+				out[i].warnings = got.warnings
+			}
+		case <-timer.C:
+			out[i].warnings = []string{fmt.Sprintf("discovery root %s did not respond", roots[i].Root)}
+		}
+	}
+	return out
 }
 
 // Build resolves the inventory according to the precedence rules: explicit
@@ -55,9 +115,9 @@ func Build(ctx context.Context, cfg *config.Config, v Validator) Result {
 		cands = append(cands, &candidate{id: id, explicit: r})
 	}
 
-	for i := range cfg.Discovery {
-		d := &cfg.Discovery[i]
-		paths, warns := Discover(ctx, *d)
+	for _, discovered := range discoverRootResults(ctx, cfg.Discovery, cfg.Git.InspectionTimeout, discoverDiscovery) {
+		d := discovered.root
+		paths, warns := discovered.paths, discovered.warnings
 		res.Warnings = append(res.Warnings, warns...)
 		for _, p := range paths {
 			id := newIdentity(p)
