@@ -24,7 +24,9 @@ type column struct {
 // even for shorter content (so transient states do not shift the table), and
 // cap the maximum, beyond which content is abbreviated even if space is left
 // over, so that a single long cell does not widen the table.
-// A count column has a short title, its symbol, for narrow tables.
+// A count column has a short title, its symbol, for narrow tables, and
+// reserves two digits, so that the spacing of the columns stays even and a
+// count that reaches 10 does not shift the table.
 type colSpec struct {
 	title          string
 	min, pref, cap int
@@ -54,13 +56,13 @@ var colSpecs = []colSpec{
 	colName:   {title: "Repository", min: 4, pref: 8, cap: 38},
 	colFamily: {title: "Family", min: 4, pref: 6, cap: 20}, colBranch: {title: "Branch", min: 6, pref: 10, cap: 20},
 	colState:     {title: "State", min: 6, pref: 16, cap: 32},
-	colStaged:    {title: "Staged", min: 1, cap: 9, short: func(ic icons) string { return ic.staged }},
-	colModified:  {title: "Modified", min: 1, cap: 9, short: func(ic icons) string { return ic.modified }},
-	colUntracked: {title: "Untracked", min: 1, cap: 9, short: func(ic icons) string { return ic.untracked }},
-	colStashed:   {title: "Stashed", min: 1, cap: 9, short: func(ic icons) string { return ic.stash }},
-	colBranches:  {title: "Branches", min: 1, cap: 9, short: func(ic icons) string { return ic.branches }},
-	colAhead:     {title: "Ahead", min: 1, cap: 9, short: func(ic icons) string { return ic.ahead }},
-	colBehind:    {title: "Behind", min: 1, cap: 9, short: func(ic icons) string { return ic.behind }},
+	colStaged:    {title: "Staged", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.staged }},
+	colModified:  {title: "Modified", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.modified }},
+	colUntracked: {title: "Untracked", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.untracked }},
+	colStashed:   {title: "Stashed", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.stash }},
+	colBranches:  {title: "Branches", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.branches }},
+	colAhead:     {title: "Ahead", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.ahead }},
+	colBehind:    {title: "Behind", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.behind }},
 	colCommit:    {title: "Commit", min: 6, pref: 6, cap: 6},
 }
 
