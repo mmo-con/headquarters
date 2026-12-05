@@ -22,7 +22,8 @@ type column struct {
 
 // colSpec bounds a column: min is the hard minimum, pref the width reserved
 // even for shorter content (so transient states do not shift the table), and
-// cap the width beyond which content is only shown if space is left over.
+// cap the maximum, beyond which content is abbreviated even if space is left
+// over, so that a single long cell does not widen the table.
 // A count column has a short title, its symbol, for narrow tables.
 type colSpec struct {
 	title          string
@@ -50,8 +51,8 @@ const (
 var colSpecs = []colSpec{
 	colMark: {title: "", min: 3, pref: 3, cap: 3}, colHealth: {title: "", min: 1, pref: 1, cap: 6},
 	colName:   {title: "Repository", min: 4, pref: 8, cap: 38},
-	colFamily: {title: "Family", min: 4, pref: 6, cap: 20}, colBranch: {title: "Branch", min: 6, pref: 10, cap: 40},
-	colState:     {title: "State", min: 6, pref: 16, cap: 40},
+	colFamily: {title: "Family", min: 4, pref: 6, cap: 20}, colBranch: {title: "Branch", min: 6, pref: 10, cap: 32},
+	colState:     {title: "State", min: 6, pref: 16, cap: 32},
 	colStaged:    {title: "Staged", min: 1, cap: 9, short: func(ic icons) string { return ic.staged }},
 	colModified:  {title: "Modified", min: 1, cap: 9, short: func(ic icons) string { return ic.modified }},
 	colUntracked: {title: "Untracked", min: 1, cap: 9, short: func(ic icons) string { return ic.untracked }},
@@ -95,14 +96,6 @@ func layoutColumns(iw int, natural []int, ic icons, hideFamily, short bool) (col
 		cols[colFamily] = column{hidden: true}
 	}
 	free := iw - tableWidth(cols)
-	for _, i := range []int{colBranch, colName, colState, colFamily} {
-		if cols[i].hidden {
-			continue
-		}
-		add := max(min(free, want[i]-cols[i].width), 0)
-		cols[i].width += add
-		free -= add
-	}
 	for _, s := range []struct{ col, floor int }{
 		{colBranch, 20}, {colName, 18}, {colFamily, 10}, {colBranch, 14}, {colName, 12}, {colState, 14},
 		{colFamily, 6}, {colBranch, 8}, {colName, 8}, {colFamily, 4}, {colBranch, 6},

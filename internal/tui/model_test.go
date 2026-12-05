@@ -1615,6 +1615,20 @@ func TestCountTitlesGiveWayToContent(t *testing.T) {
 	}
 }
 
+// TestColumnsKeepTheirMaximum checks that a cell longer than the maximum of
+// its column is abbreviated even if space is left over, so that a single
+// long name, family, branch, or state does not widen the table.
+func TestColumnsKeepTheirMaximum(t *testing.T) {
+	ic := iconSet("unicode")
+	natural := []int{0, 1, 50, 30, 54, 45, 1, 1, 1, 1, 2, 1, 6}
+	cols := columns(300, natural, ic, false)
+	for _, c := range []struct{ col, want int }{{colName, 38}, {colFamily, 20}, {colBranch, 32}, {colState, 32}} {
+		if got := cols[c.col].width; got != c.want {
+			t.Errorf("%s: width %d, want %d", cols[c.col].title, got, c.want)
+		}
+	}
+}
+
 // TestNamesStartInOneColumn checks that health symbols of different widths
 // do not shift the names.
 func TestNamesStartInOneColumn(t *testing.T) {
@@ -1675,6 +1689,32 @@ func TestDetailPanelMovesToTheTable(t *testing.T) {
 		if got := repoPanelWidth(t, m); got != need {
 			t.Errorf("width %d: the repository panel is %d wide, want %d", width, got, need)
 		}
+	}
+}
+
+// TestLongBranchLeavesSpaceToDetails checks that on a wide terminal a
+// branch longer than its column is abbreviated in the table, and the
+// detail panel, which gets the space left over, shows it in full.
+func TestLongBranchLeavesSpaceToDetails(t *testing.T) {
+	m := newModel(t)
+	const branch = "release/2026.11-hotfix-for-the-payment-provider-timeout"
+	r := &m.repos[m.index[m.current().ID]]
+	r.Availability = domain.Available
+	r.Head = domain.KnownValue(domain.HeadState{Branch: branch})
+	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true})
+	m.Update(tea.WindowSizeMsg{Width: 260, Height: 30})
+	pw := repoPanelWidth(t, m)
+	var table, details string
+	for _, l := range m.mainArea(max(m.height-2, 4)) {
+		l = ansi.Strip(l)
+		table += runewidth.Truncate(l, pw, "") + "\n"
+		details += strings.TrimPrefix(l, runewidth.Truncate(l, pw, "")) + "\n"
+	}
+	if strings.Contains(table, branch) || !strings.Contains(table, branch[:20]) || !strings.Contains(table, "…") {
+		t.Errorf("the table must abbreviate the branch:\n%s", table)
+	}
+	if !strings.Contains(details, branch) {
+		t.Errorf("the detail panel must show the full branch:\n%s", details)
 	}
 }
 
