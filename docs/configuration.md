@@ -397,7 +397,31 @@ uses the remote host and repository path, dropping the SSH user and port.
 This assumes the web interface is available on that host at the same path;
 SSH host aliases are not resolved.
 
-### Pull requests and CI
+### Recipes
+
+These launchers connect headquarters to other tools; each needs the tools
+it names. headquarters returns as soon as a command ends, so a command that
+only prints and exits needs a pause before it ends, as in some examples
+below. Placeholders must be complete arguments, so a shell script receives
+`{path}` as `$1`: `["sh", "-c", "script", "sh", "{path}"]`.
+
+#### Terminal and files
+
+```toml
+# Open a new tmux window in the repository. headquarters stays open in the
+# current window; this works only inside a tmux session.
+[[launchers]]
+name = "tmux window"
+command = ["tmux", "new-window", "-c", "{path}"]
+
+# Browse the files of the repository with yazi; quitting yazi returns to
+# headquarters.
+[[launchers]]
+name = "Files"
+command = ["yazi"]
+```
+
+#### Pull requests and CI
 
 headquarters shows the local Git state, not pull requests, CI runs, or
 reviews, and does not integrate forges itself. Forge CLIs such as
@@ -411,11 +435,22 @@ launchers start, and use their own credentials:
 name = "Pull request in browser"
 command = ["gh", "pr", "view", "--web"]
 
+# Create a pull request for the current branch in the browser.
+[[launchers]]
+name = "Create pull request"
+command = ["gh", "pr", "create", "--web"]
+
 # Pull requests and CI runs of the repository; waits for Enter before
 # returning to headquarters.
 [[launchers]]
 name = "Pull requests and CI"
 command = ["sh", "-c", "export GH_PAGER=cat; gh pr status; gh run list --limit 5; printf 'Press Enter to return'; read -r _"]
+
+# Follow the checks of the current branch's pull request until they finish,
+# then wait for Enter, so the result stays visible.
+[[launchers]]
+name = "Watch checks"
+command = ["sh", "-c", "gh pr checks --watch; printf 'Press Enter to return'; read -r _"]
 
 # Interactive dashboard of pull requests and issues (gh-dash extension).
 [[launchers]]
@@ -423,7 +458,39 @@ name = "gh-dash"
 command = ["gh", "dash"]
 ```
 
-The GitLab equivalents are `["glab", "mr", "view", "--web"]` and
+The GitLab equivalents of the first and third example are
+`["glab", "mr", "view", "--web"]` and
 `["sh", "-c", "glab mr list; glab ci status; printf 'Press Enter to return'; read -r _"]`.
-headquarters returns as soon as the command ends, so a command that only
-prints and exits needs a pause, as in the second example.
+
+#### Cloning from GitHub
+
+headquarters does not clone repositories, but a launcher can. This one asks
+for an owner, a user or an organization; Enter accepts the owner of the
+selected repository, or your own account if it has no GitHub remote. You
+then pick one of the owner's repositories with
+[`fzf`](https://github.com/junegunn/fzf), and it is cloned next to the
+selected repository. `Esc` in `fzf` cancels without cloning.
+
+```toml
+[[launchers]]
+name = "Clone from GitHub"
+command = ["sh", "-c", '''
+pause() { printf 'Press Enter to return'; read -r _; }
+owner=$(gh repo view --json owner --jq .owner.login 2>/dev/null) ||
+  owner=$(gh api user --jq .login) || { pause; exit 1; }
+printf 'Owner [%s]: ' "$owner"; read -r input
+owner=${input:-$owner}
+list=$(gh repo list "$owner" --limit 1000 --json nameWithOwner,description \
+  --jq '.[] | [.nameWithOwner, .description // ""] | @tsv') || { pause; exit 1; }
+repo=$(printf '%s\n' "$list" | fzf --delimiter='\t' --prompt="$owner> " | cut -f1)
+[ -n "$repo" ] || exit 0
+dest=$(dirname "$1")/${repo#*/}
+gh repo clone "$repo" "$dest" && printf 'Cloned to %s; press R to show it.\n' "$dest"
+pause
+''', "sh", "{path}"]
+```
+
+Afterward, `R` rebuilds the inventory; the clone appears if it lies below a
+`[[discovery]]` root. To clone into a fixed directory instead, replace
+`$(dirname "$1")` with it, for example `"$HOME/src"`. Other forge CLIs can
+be used the same way.

@@ -155,6 +155,17 @@ command = ["nvim", "."]
 name = "VS Code"
 command = ["code", "--new-window", "{workspace}"]
 
+# A new tmux window in the repository; headquarters stays open in the
+# current window. Works only inside a tmux session.
+# [[launchers]]
+# name = "tmux window"
+# command = ["tmux", "new-window", "-c", "{path}"]
+#
+# Browse the files of the repository with yazi.
+# [[launchers]]
+# name = "Files"
+# command = ["yazi"]
+
 # Pull requests and CI with a forge CLI. headquarters does not integrate
 # forges itself; these launchers start in the worktree root, where the CLI
 # detects the repository and the checked-out branch, and use the CLI's own
@@ -165,12 +176,22 @@ command = ["code", "--new-window", "{workspace}"]
 # name = "Pull request in browser"
 # command = ["gh", "pr", "view", "--web"]
 #
+# Create a pull request for the current branch in the browser.
+# [[launchers]]
+# name = "Create pull request"
+# command = ["gh", "pr", "create", "--web"]
+#
 # Pull requests and CI runs of the repository. A command that only prints
 # and exits needs a pause, since launchers take over the terminal and
 # headquarters returns when the command ends.
 # [[launchers]]
 # name = "Pull requests and CI"
 # command = ["sh", "-c", "export GH_PAGER=cat; gh pr status; gh run list --limit 5; printf 'Press Enter to return'; read -r _"]
+#
+# Follow the checks of the current branch's pull request until they finish.
+# [[launchers]]
+# name = "Watch checks"
+# command = ["sh", "-c", "gh pr checks --watch; printf 'Press Enter to return'; read -r _"]
 #
 # Interactive dashboard of pull requests and issues (gh-dash extension).
 # [[launchers]]
@@ -186,3 +207,24 @@ command = ["code", "--new-window", "{workspace}"]
 # [[launchers]]
 # name = "Merge requests and CI"
 # command = ["sh", "-c", "glab mr list; glab ci status; printf 'Press Enter to return'; read -r _"]
+
+# Clone a repository from GitHub next to the selected one: asks for an
+# owner (Enter accepts the owner of the selected repository), offers the
+# owner's repositories in fzf, and clones the chosen one. R then rebuilds the
+# inventory, so the clone appears if it lies below a [[discovery]] root.
+# [[launchers]]
+# name = "Clone from GitHub"
+# command = ["sh", "-c", '''
+# pause() { printf 'Press Enter to return'; read -r _; }
+# owner=$(gh repo view --json owner --jq .owner.login 2>/dev/null) ||
+#   owner=$(gh api user --jq .login) || { pause; exit 1; }
+# printf 'Owner [%s]: ' "$owner"; read -r input
+# owner=${input:-$owner}
+# list=$(gh repo list "$owner" --limit 1000 --json nameWithOwner,description \
+#   --jq '.[] | [.nameWithOwner, .description // ""] | @tsv') || { pause; exit 1; }
+# repo=$(printf '%s\n' "$list" | fzf --delimiter='\t' --prompt="$owner> " | cut -f1)
+# [ -n "$repo" ] || exit 0
+# dest=$(dirname "$1")/${repo#*/}
+# gh repo clone "$repo" "$dest" && printf 'Cloned to %s; press R to show it.\n' "$dest"
+# pause
+# ''', "sh", "{path}"]
