@@ -24,13 +24,13 @@ type column struct {
 // even for shorter content (so transient states do not shift the table), and
 // cap the maximum, beyond which content is abbreviated even if space is left
 // over, so that a single long cell does not widen the table.
-// A count column has a short title, its symbol, for narrow tables, and
-// reserves two digits, so that the spacing of the columns stays even and a
-// count that reaches 10 does not shift the table.
+// A count column is titled with its symbol, so that its width does not
+// depend on a word, and reserves two digits, so that the spacing of the
+// columns stays even and a count that reaches 10 does not shift the table.
 type colSpec struct {
 	title          string
 	min, pref, cap int
-	short          func(icons) string
+	symbol         func(icons) string
 }
 
 // Column indexes of the repository table.
@@ -56,45 +56,31 @@ var colSpecs = []colSpec{
 	colName:   {title: "Repository", min: 4, pref: 8, cap: 38},
 	colFamily: {title: "Family", min: 4, pref: 6, cap: 20}, colBranch: {title: "Branch", min: 6, pref: 10, cap: 20},
 	colState:     {title: "State", min: 6, pref: 16, cap: 32},
-	colStaged:    {title: "Staged", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.staged }},
-	colModified:  {title: "Modified", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.modified }},
-	colUntracked: {title: "Untracked", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.untracked }},
-	colStashed:   {title: "Stashed", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.stash }},
-	colBranches:  {title: "Branches", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.branches }},
-	colAhead:     {title: "Ahead", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.ahead }},
-	colBehind:    {title: "Behind", min: 1, pref: 2, cap: 9, short: func(ic icons) string { return ic.behind }},
+	colStaged:    {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.staged }},
+	colModified:  {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.modified }},
+	colUntracked: {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.untracked }},
+	colStashed:   {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.stash }},
+	colBranches:  {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.branches }},
+	colAhead:     {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.ahead }},
+	colBehind:    {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.behind }},
 	colCommit:    {title: "Commit", min: 6, pref: 6, cap: 6},
 }
 
 // columns sizes the columns of a table of inner width iw to their content.
 // natural holds the widest cell of each column. The family column is hidden
 // if hideFamily is set: in the tree, whose family rows name it, and with a
-// family filter, which gives every row the same family. Count columns use their full
-// titles if no cell of the other columns is abbreviated for them, otherwise
-// their symbols.
+// family filter, which gives every row the same family. Space left over
+// stays empty at the end of a row; if space is short, columns shrink in
+// stages so that the state shrinks last.
 func columns(iw int, natural []int, ic icons, hideFamily bool) []column {
-	cols, comfortable := layoutColumns(iw, natural, ic, hideFamily, false)
-	if comfortable {
-		return cols
-	}
-	cols, _ = layoutColumns(iw, natural, ic, hideFamily, true)
-	return cols
-}
-
-// layoutColumns sizes the columns with full or short count titles. Space left
-// over stays empty at the end of a row; if space is short, columns shrink in
-// stages so that the state shrinks last. comfortable reports whether the
-// table fits without abbreviating a cell of name, branch, state, or family.
-func layoutColumns(iw int, natural []int, ic icons, hideFamily, short bool) (cols []column, comfortable bool) {
-	cols = make([]column, len(colSpecs))
-	want := make([]int, len(colSpecs))
+	cols := make([]column, len(colSpecs))
 	for i, s := range colSpecs {
 		title := s.title
-		if short && s.short != nil {
-			title = s.short(ic)
+		if s.symbol != nil {
+			title = s.symbol(ic)
 		}
-		want[i] = max(natural[i], runewidth.StringWidth(title), s.pref)
-		cols[i] = column{title: title, width: min(want[i], s.cap), right: s.short != nil}
+		want := max(natural[i], runewidth.StringWidth(title), s.pref)
+		cols[i] = column{title: title, width: min(want, s.cap), right: s.symbol != nil}
 	}
 	if hideFamily {
 		cols[colFamily] = column{hidden: true}
@@ -110,16 +96,7 @@ func layoutColumns(iw int, natural []int, ic icons, hideFamily, short bool) (col
 			free++
 		}
 	}
-	// Comfortable means that no cell is abbreviated: every column keeps its
-	// widest cell up to its maximum width; a longer cell is abbreviated
-	// with either title and does not count.
-	comfortable = free >= 0
-	for _, i := range []int{colName, colBranch, colState, colFamily} {
-		if !cols[i].hidden && cols[i].width < min(want[i], colSpecs[i].cap) {
-			comfortable = false
-		}
-	}
-	return cols, comfortable
+	return cols
 }
 
 // rowCells returns the cells of r without the cursor and mark column. The
@@ -211,9 +188,8 @@ func (m *Model) measureTable() repoTable {
 }
 
 // tableNeed is the width of a repository panel of at most w cells that
-// shows the table without space left over: with the count titles that a
-// panel of w cells uses, so that the space that symbol titles free goes to
-// the detail panel.
+// shows the table without space left over, so that the rest goes to the
+// detail panel.
 func (m *Model) tableNeed(t repoTable, w int) int {
 	cols := columns(w-2, t.natural, m.icons, m.hideFamily())
 	return max(tableWidth(cols), t.familyWidth) + 2
@@ -363,7 +339,7 @@ func colGap(j int) int {
 		return 0
 	case j == colHealth, j == colName:
 		return 1
-	case colSpecs[j].short != nil:
+	case colSpecs[j].symbol != nil:
 		return 2
 	}
 	return 3

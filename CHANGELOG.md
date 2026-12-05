@@ -28,8 +28,9 @@ not listed.
   and the detail panel gets the space and shows it in full.
 - The number of other branches has its own column, Branches, instead of
   the `⎇n` marker in the State column.
-- Count columns titled with symbols are two cells wide, so their spacing
-  stays even and a count reaching 10 does not shift the table.
+- Count columns are always titled with their symbols, such as `✚` for
+  staged entries, and are two cells wide, so their spacing stays even and
+  neither a wide terminal nor a count reaching 10 shifts the table.
 
 ## [2.0.0] – 2026-12-05
 

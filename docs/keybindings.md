@@ -383,22 +383,22 @@ The bottom border of the help view shows the version of headquarters.
 | Family | family of the repository; hidden in the tree, whose family rows name it, and under a family filter |
 | Branch | checked-out branch, or the commit of a detached HEAD |
 | State | what the counts do not show: an unavailable entry, a queued, running, or failed fetch or update, unknown state, an operation in progress, conflicts, no commits, a detached HEAD, no or a gone upstream, a remote mismatch, a repository with remotes that was never fetched or not within seven days (`never fetched`, `stale fetch`); empty when there is nothing to report |
-| Staged | staged entries |
-| Modified | entries modified or deleted in the worktree and not staged, and files added with `git add -N` |
-| Untracked | untracked entries |
-| Stashed | number of stash entries of the repository; linked worktrees share them |
-| Branches | other local branches that need attention, in the warning color if one holds unpublished work; empty if other branches are not read (`[branches] enabled = false`) |
-| Ahead / Behind | commits ahead of / behind the upstream as of the last fetch; both in the error color if the branch diverged |
+| `✚` Staged | staged entries |
+| `●` Modified | entries modified or deleted in the worktree and not staged, and files added with `git add -N` |
+| `?` Untracked | untracked entries |
+| `≡` Stashed | number of stash entries of the repository; linked worktrees share them |
+| `⎇` Branches | other local branches that need attention, in the warning color if one holds unpublished work; empty if other branches are not read (`[branches] enabled = false`) |
+| `↑` Ahead / `↓` Behind | commits ahead of / behind the upstream as of the last fetch; both in the error color if the branch diverged |
 | Commit | age of the latest commit: `now`, minutes, hours up to two days, days up to two months, then months and years, such as `15 h` or `21 d`; the commit lists of the detail panel show the same age |
 
 In the count columns, `–` is a known zero and `?` an unknown value. A cell
 is empty while the repository loads and where the count does not apply:
 ahead and behind without an upstream, for which the State column names the
 reason, and Branches if other branches are not read
-(`[branches] enabled = false`). `off` means that untracked files are not checked (`untracked = "no"`).
-If the full titles would abbreviate a name, branch, state, or family in any
-row, the count columns are titled with their symbols, for example `✚` for
-Staged; full titles appear only when every such cell fits unabbreviated.
+(`[branches] enabled = false`). `off` means that untracked files are not
+checked (`untracked = "no"`). The count columns are titled with their
+symbols, shown above for the `unicode` icon set; the status symbols below
+list their ASCII forms.
 
 ## Status symbols
 
