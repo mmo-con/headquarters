@@ -2,11 +2,15 @@ package git_test
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -481,6 +485,34 @@ func gitVersion(t *testing.T) git.Version {
 }
 
 func testPartialClone(t *testing.T, c *git.Client, noLazyFetch bool) {
+	clone, marker := partialCloneFixture(t)
+	st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", nil)
+	assertNotRun(t, marker, "the containment check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.PartialClone {
+		t.Fatal("the partial clone must be reported")
+	}
+	i := slices.IndexFunc(st.Branches, func(b git.CleanupBranch) bool { return b.Name == "feat" })
+	if i < 0 || !st.Branches[i].Gone {
+		t.Fatalf("feat must have a gone upstream: %+v", st.Branches)
+	}
+	if noLazyFetch {
+		if !st.ContainmentChecked || !st.Branches[i].MissingObjects {
+			t.Fatalf("feat must be unchecked for missing objects: %+v", st.Branches[i])
+		}
+	} else if st.ContainmentChecked {
+		t.Fatal("without GIT_NO_LAZY_FETCH, the check must not run in a partial clone")
+	}
+}
+
+// partialCloneFixture returns a blobless clone whose branch feat has a gone
+// upstream and was squash-merged into origin/main; the merges of its
+// containment check need blobs that the clone lacks. A fetch from the
+// promisor remote would create marker.
+func partialCloneFixture(t *testing.T) (clone, marker string) {
+	t.Helper()
 	tu.IsolateGit(t)
 	dir := tu.Canonical(t, t.TempDir())
 	up := filepath.Join(dir, "up.git")
@@ -501,7 +533,7 @@ func testPartialClone(t *testing.T, c *git.Client, noLazyFetch bool) {
 	tu.Commit(t, work, "g", "one\ntwo\n3\n4\n5\n6\nseven\n8\n", "m3")
 	tu.Git(t, work, "push", "-q", "origin", "main")
 
-	clone := filepath.Join(dir, "clone")
+	clone = filepath.Join(dir, "clone")
 	tu.Git(t, "", "clone", "-q", "--filter=blob:none", "file://"+up, clone)
 	tu.Git(t, clone, "remote", "set-head", "origin", "--auto")
 	tu.Git(t, clone, "branch", "-q", "--track", "feat", "origin/feat")
@@ -512,26 +544,7 @@ func testPartialClone(t *testing.T, c *git.Client, noLazyFetch bool) {
 	ssh, marker := markerProgram(t)
 	tu.Git(t, clone, "remote", "set-url", "origin", "ssh://example.invalid/up.git")
 	tu.Git(t, clone, "config", "core.sshCommand", ssh)
-
-	st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", nil)
-	assertNotRun(t, marker, "the containment check")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !st.PartialClone {
-		t.Fatal("the partial clone must be reported")
-	}
-	i := slices.IndexFunc(st.Branches, func(b git.CleanupBranch) bool { return b.Name == "feat" })
-	if i < 0 || !st.Branches[i].Gone {
-		t.Fatalf("feat must have a gone upstream: %+v", st.Branches)
-	}
-	if noLazyFetch {
-		if !st.ContainmentChecked || !st.Branches[i].MissingObjects {
-			t.Fatalf("feat must be unchecked for missing objects: %+v", st.Branches[i])
-		}
-	} else if st.ContainmentChecked {
-		t.Fatal("without GIT_NO_LAZY_FETCH, the check must not run in a partial clone")
-	}
+	return clone, marker
 }
 
 func TestReadBranchCleanupStopsAtTheLimit(t *testing.T) {
@@ -663,6 +676,175 @@ func TestReadBranchCleanupWithoutMergeTree(t *testing.T) {
 		if b.ContainedIn != "" {
 			t.Fatalf("%s must not be contained without a check", b.Name)
 		}
+	}
+}
+
+// mergeTreeCounting opens a client with the features of the installed Git
+// whose executable counts the merge-tree processes it starts, and returns a
+// function that returns and resets the count. It needs merge-tree --stdin
+// (Git 2.40), with which the check of one branch is one process.
+func mergeTreeCounting(t *testing.T) (*git.Client, func() int) {
+	t.Helper()
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	exe := filepath.Join(dir, "git")
+	script := fmt.Sprintf("#!/bin/sh\ncase \" $* \" in *\" merge-tree \"*) echo x >> '%s' ;; esac\nexec '%s' \"$@\"\n", log, real)
+	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c, v, err := git.Open(context.Background(), exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !git.MergeTreeStdin(c) {
+		t.Skipf("git %s has no merge-tree --stdin", v.Raw)
+	}
+	return c, func() int {
+		data, _ := os.ReadFile(log)
+		os.Remove(log)
+		return strings.Count(string(data), "\n")
+	}
+}
+
+func readCleanup(t *testing.T, c *git.Client, loc domain.Location, recheck *git.Recheck) git.BranchCleanup {
+	t.Helper()
+	st, err := c.ReadBranchCleanup(context.Background(), loc, "origin", recheck)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+// containment returns the containment result of every branch of st.
+func containment(st git.BranchCleanup) map[string]string {
+	out := map[string]string{}
+	for _, b := range st.Branches {
+		out[b.Name] = fmt.Sprintf("%q limited=%v missing=%v", b.ContainedIn, b.SearchLimited, b.MissingObjects)
+	}
+	return out
+}
+
+func TestReadBranchCleanupReusesContainmentResults(t *testing.T) {
+	clone := serverMergedFixture(t)
+	c, merges := mergeTreeCounting(t)
+	loc := validate(t, c, clone)
+	first := readCleanup(t, c, loc, nil)
+	if merges() == 0 {
+		t.Fatal("the first preview must check the containment")
+	}
+	second := readCleanup(t, c, loc, nil)
+	if n := merges(); n != 0 {
+		t.Errorf("the second preview started %d merge-tree processes, want 0", n)
+	}
+	if !reflect.DeepEqual(second, first) {
+		t.Errorf("second preview:\n%+v\nfirst:\n%+v", second, first)
+	}
+}
+
+func TestReadBranchCleanupChecksAMovedBranchAgain(t *testing.T) {
+	clone := serverMergedFixture(t)
+	c, merges := mergeTreeCounting(t)
+	loc := validate(t, c, clone)
+	before := containment(readCleanup(t, c, loc, nil))
+	merges()
+	tu.Git(t, clone, "switch", "-q", "reworked")
+	tu.Commit(t, clone, "w2", "more rework\n", "more rework")
+	tu.Git(t, clone, "switch", "-q", "main")
+
+	after := containment(readCleanup(t, c, loc, nil))
+	if n := merges(); n != 1 {
+		t.Errorf("the preview started %d merge-tree processes, want 1 for the moved branch", n)
+	}
+	if want := fmt.Sprintf("%q limited=false missing=false", ""); after["reworked"] != want {
+		t.Errorf("reworked: %s, want %s", after["reworked"], want)
+	}
+	delete(before, "reworked")
+	delete(after, "reworked")
+	if !reflect.DeepEqual(after, before) {
+		t.Errorf("unchanged branches: %v, want %v", after, before)
+	}
+}
+
+func TestReadBranchCleanupChecksAgainWhenTheDefaultBranchMoved(t *testing.T) {
+	clone := serverMergedFixture(t)
+	c := openMergeTree(t)
+	loc := validate(t, c, clone)
+	if got := containment(readCleanup(t, c, loc, nil))["dropped"]; !strings.HasPrefix(got, `""`) {
+		t.Fatalf("dropped must not be contained before its squash merge: %s", got)
+	}
+	tree := tu.Git(t, clone, "merge-tree", "--write-tree", "origin/main", "dropped")
+	squash := tu.Git(t, clone, "commit-tree", tree, "-p", "origin/main", "-m", "squash dropped")
+	tu.Git(t, clone, "update-ref", "refs/remotes/origin/main", squash)
+
+	st := readCleanup(t, c, loc, nil)
+	i := slices.IndexFunc(st.Branches, func(b git.CleanupBranch) bool { return b.Name == "dropped" })
+	if i < 0 || st.Branches[i].ContainedIn != squash {
+		t.Fatalf("dropped must be contained in its squash merge %s: %+v", squash, st.Branches)
+	}
+}
+
+func TestReadBranchCleanupRecheckMergesDespiteAnEarlierPreview(t *testing.T) {
+	clone := serverMergedFixture(t)
+	c, merges := mergeTreeCounting(t)
+	loc := validate(t, c, clone)
+	readCleanup(t, c, loc, nil)
+	merges()
+	squash := onMain(t, clone, "squash reworked")
+	st := readCleanup(t, c, loc, &git.Recheck{Branch: "reworked",
+		CommitID: tu.Git(t, clone, "rev-parse", "reworked"), ContainedIn: squash})
+	if n := merges(); n != 1 {
+		t.Errorf("the recheck started %d merge-tree processes, want 1", n)
+	}
+	if got := containment(st)["reworked"]; !strings.HasPrefix(got, strconv.Quote(squash)) {
+		t.Errorf("reworked: %s, want contained in %s", got, squash)
+	}
+}
+
+func TestReadBranchCleanupChecksAFailedCheckAgain(t *testing.T) {
+	clone, marker := partialCloneFixture(t)
+	c, merges := mergeTreeCounting(t)
+	if !gitVersion(t).AtLeast(git.Version{Major: 2, Minor: 44}) {
+		t.Skip("older Git does not check containment in a partial clone")
+	}
+	loc := validate(t, c, clone)
+	for _, read := range []string{"first", "second"} {
+		st := readCleanup(t, c, loc, nil)
+		assertNotRun(t, marker, "the containment check")
+		if n := merges(); n != 1 {
+			t.Errorf("the %s preview started %d merge-tree processes, want 1", read, n)
+		}
+		if got := containment(st)["feat"]; !strings.HasSuffix(got, "missing=true") {
+			t.Errorf("the %s preview: feat: %s, want missing objects", read, got)
+		}
+	}
+}
+
+func TestReadBranchCleanupConcurrently(t *testing.T) {
+	clone := serverMergedFixture(t)
+	c := openMergeTree(t)
+	loc := validate(t, c, clone)
+	const reads = 4
+	results := make([]git.BranchCleanup, reads)
+	errs := make([]error, reads)
+	var wg sync.WaitGroup
+	for i := range reads {
+		wg.Go(func() { results[i], errs[i] = c.ReadBranchCleanup(context.Background(), loc, "origin", nil) })
+	}
+	wg.Wait()
+	for i := range reads {
+		if errs[i] != nil {
+			t.Fatal(errs[i])
+		}
+		if !reflect.DeepEqual(results[i], results[0]) {
+			t.Errorf("read %d:\n%+v\nread 0:\n%+v", i, results[i], results[0])
+		}
+	}
+	if again := readCleanup(t, c, loc, nil); !reflect.DeepEqual(again, results[0]) {
+		t.Errorf("read after the concurrent reads:\n%+v\nwant:\n%+v", again, results[0])
 	}
 }
 

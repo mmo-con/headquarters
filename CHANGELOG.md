@@ -120,6 +120,12 @@ not listed.
   and the preview could be empty while the row showed `⎇`. Which branches
   are deleted is unchanged
   ([#111](https://github.com/mmo-con/headquarters/issues/111)).
+- A repeated branch cleanup preview, for example after a deletion or `Esc`,
+  is ready at once for branches whose upstream is gone: the result of the
+  check whether the default branch contains their changes is kept for the
+  session while neither the branch nor the default branch moved. The
+  recheck before each deletion still runs the check
+  ([#125](https://github.com/mmo-con/headquarters/issues/125)).
 
 ### Deprecated
 
