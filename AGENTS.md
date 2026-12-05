@@ -19,6 +19,8 @@ make perf               # local performance benchmark
 ## Tests
 
 - Add focused tests for new or fixed behavior to the existing test files.
+- A bug fix starts with a test that reproduces the bug and fails before the
+  fix.
 - For temporary Git repositories, use the helpers in `internal/testutil`
   (`IsolateGit`, `InitRepo`, `Commit`, `Git`).
 - TUI tests use `newModel`, `keys`, and `pump` (see
@@ -34,7 +36,9 @@ Check every change against these; each comes from an accepted ADR.
 - Unknown is not zero: an inspection failure must not yield a clean worktree
   or `Behind = 0`
   ([ADR 0006](docs/adr/0006-domain-state-and-errors.md)).
-- External text is sanitized before display
+- Text from repositories, such as commit subjects, names, stderr, and
+  directory names, passes through `domain.Printable` before display, and
+  remote URLs through `domain.RedactURL`
   ([ADR 0006](docs/adr/0006-domain-state-and-errors.md)).
 - Only `internal/git` builds Git commands, and `internal/tui` does not import
   it; `internal/domain` depends on no other internal package
@@ -66,6 +70,16 @@ Keep documentation consistent with the change:
 | user-visible change, fix, or deprecation | `CHANGELOG.md` under `Unreleased` |
 
 Documentation and code comments are written in English.
+
+## Commits
+
+- Each commit holds one logically complete change, and every commit passes
+  the tests on its own.
+- Commit subjects have the form `<area>: <summary>`. The area is usually the
+  package, such as `tui`, `app`, or `git`, or `docs`, `ci`, or `deps` for
+  changes outside the code; for example
+  `tui: name a sort order other than name in the repository panel` or
+  `docs: update the screenshot and the demo`.
 
 ## Definition of done
 
