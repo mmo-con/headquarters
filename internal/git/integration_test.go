@@ -1044,6 +1044,9 @@ func submoduleFixture(t *testing.T) (repo, sub string) {
 
 func TestInspectionRejectsSubmodulesBeyondMaxDepth(t *testing.T) {
 	tu.IsolateGit(t)
+	// Like submoduleFixture, the paths avoid the words of the test name,
+	// such as submodule, which would make the inspection read the
+	// configuration of every submodule with Git.
 	base, err := os.MkdirTemp("", "hq")
 	if err != nil {
 		t.Fatal(err)

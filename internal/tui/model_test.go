@@ -1486,6 +1486,14 @@ func TestNewInventoryKeepsQuitConfirmation(t *testing.T) {
 	if m.mode != modeConfirmQuit || m.cleanup != nil {
 		t.Fatalf("inventory must close cleanup but preserve quit confirmation: mode=%v cleanup=%v", m.mode, m.cleanup)
 	}
+	// Esc must not return to the closed preview, whose keys need m.cleanup.
+	if m.quitReturn != modeNormal {
+		t.Fatalf("quitReturn = %v, want modeNormal", m.quitReturn)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.mode != modeNormal {
+		t.Fatalf("mode after Esc = %v, want modeNormal", m.mode)
+	}
 }
 
 func TestMonochromeSelectionKeepsDefaultColorsReadable(t *testing.T) {
