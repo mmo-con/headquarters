@@ -468,6 +468,23 @@ func TestErrorFilterIncludesFailedLastResult(t *testing.T) {
 	}
 }
 
+// TestSelectReposMatchesFailedLastResult checks that the status command
+// selects a repository whose fetch failed with is:error, like --fail-on
+// error and the dashboard, also when its inspection succeeds again.
+func TestSelectReposMatchesFailedLastResult(t *testing.T) {
+	repos := []domain.Repository{{ID: "a"}, {ID: "b"}}
+	last := func(id domain.RepositoryID) (domain.OperationResult, bool) {
+		if id == "a" {
+			return domain.OperationResult{Status: domain.StatusFailed}, true
+		}
+		return domain.OperationResult{}, false
+	}
+	sel := selectRepos(repos, Filter{Text: "is:error"}, last)
+	if len(sel) != 1 || sel[0].ID != "a" {
+		t.Fatalf("selected %v, want the repository with the failed fetch", sel)
+	}
+}
+
 func TestValidateFilter(t *testing.T) {
 	for _, text := range []string{"", "api is:dirty", "family:Work is:stale", "is:marked", "branch:feature/ is:dirty"} {
 		if err := ValidateFilter(text, true); err != nil {

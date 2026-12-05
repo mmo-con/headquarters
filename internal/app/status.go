@@ -72,20 +72,14 @@ func Known(r *domain.Repository) bool {
 }
 
 // Is reports whether r is in a state of StatusStates: "unknown" means that
-// the state is not completely known (see Known), "error" also matches a
-// failed fetch, and every other state matches like its "is:" filter token.
-// All states use the time of the status, like Health.
+// the state is not completely known (see Known), and every other state
+// matches like its "is:" filter token, so "error" also matches a failed
+// fetch. All states use the time of the status, like Health.
 func (s *Status) Is(r *domain.Repository, state string) bool {
-	switch state {
-	case "unknown":
+	if state == "unknown" {
 		return !Known(r)
-	case "error":
-		if res, ok := s.FetchResult(r); ok && res.Status == domain.StatusFailed {
-			return true
-		}
 	}
-	last, _ := s.FetchResult(r)
-	return Filter{Text: "is:" + state, Now: s.now, LastResult: &last}.Matches(r, false)
+	return withLastResult(Filter{Text: "is:" + state, Now: s.now}, r, s.ops.LastResult).Matches(r, false)
 }
 
 // CollectStatus loads the inventory, inspects every available entry, and
@@ -129,7 +123,7 @@ func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) Sta
 	inspect(repos)
 	st := Status{Warnings: inv.Warnings, ops: ops}
 	if opts.Fetch && ctx.Err() == nil {
-		if _, ok := ops.Fetch(repos, selectRepos(repos, opts.Filter)); ok {
+		if _, ok := ops.Fetch(repos, selectRepos(repos, opts.Filter, ops.LastResult)); ok {
 			st.Fetched = true
 			d.wait(ops.Batch().Done)
 			if ctx.Err() != nil {
@@ -146,7 +140,7 @@ func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) Sta
 	st.now = time.Now()
 	final := opts.Filter
 	final.Now = st.now
-	sel := selectRepos(repos, final)
+	sel := selectRepos(repos, final, ops.LastResult)
 	ptrs := make([]*domain.Repository, len(sel))
 	for i := range sel {
 		ptrs[i] = &sel[i]
@@ -159,14 +153,25 @@ func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) Sta
 	return st
 }
 
-func selectRepos(repos []domain.Repository, f Filter) []domain.Repository {
+// selectRepos returns the repositories that pass f; last returns the latest
+// operation result of a repository, which is:error takes into account.
+func selectRepos(repos []domain.Repository, f Filter, last func(domain.RepositoryID) (domain.OperationResult, bool)) []domain.Repository {
 	var out []domain.Repository
 	for i := range repos {
-		if f.Matches(&repos[i], false) {
+		if withLastResult(f, &repos[i], last).Matches(&repos[i], false) {
 			out = append(out, repos[i])
 		}
 	}
 	return out
+}
+
+// withLastResult returns f with the latest operation result of r, if it has
+// one.
+func withLastResult(f Filter, r *domain.Repository, last func(domain.RepositoryID) (domain.OperationResult, bool)) Filter {
+	if res, ok := last(r.ID); ok {
+		f.LastResult = &res
+	}
+	return f
 }
 
 // driver delivers the scheduler events of the batches it started to their
