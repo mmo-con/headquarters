@@ -31,60 +31,77 @@ type candidate struct {
 	discovery *config.Discovery
 }
 
-type discoverFunc func(context.Context, config.Discovery) ([]string, []string)
+// discoverFunc walks one discovery root; Discover outside of tests.
+type discoverFunc func(context.Context, config.Discovery) (paths, warnings []string)
 
-var discoverDiscovery discoverFunc = Discover
+// discoveryLimit is the time all discovery roots together have: ten
+// inspection timeouts, far beyond the walk of a responsive root.
+func discoveryLimit(timeout time.Duration) time.Duration { return timeout * 10 }
 
-func discoverRoots(ctx context.Context, roots []config.Discovery, timeout time.Duration, discover discoverFunc) ([]string, []string) {
-	results := discoverRootResults(ctx, roots, timeout, discover)
-	var paths, warnings []string
-	for _, result := range results {
-		paths = append(paths, result.paths...)
-		warnings = append(warnings, result.warnings...)
-	}
-	return paths, warnings
-}
-
+// discoveryRootResult is what the walk of one discovery root found.
 type discoveryRootResult struct {
 	root     *config.Discovery
 	paths    []string
 	warnings []string
 }
 
+// discoverRootResults walks the roots concurrently with one deadline, so
+// that a root on an unreachable mount cannot keep the inventory loading
+// (ADR 0002). A walk that stops at the deadline keeps what it found; a
+// root whose walk does not return, such as one blocked in a stat, is left
+// out. Either is reported as a warning. The results are in the order of
+// roots.
 func discoverRootResults(ctx context.Context, roots []config.Discovery, timeout time.Duration, discover discoverFunc) []discoveryRootResult {
 	if timeout <= 0 {
 		timeout = config.DefaultInspectionTimeout
 	}
-	type rawResult struct {
-		paths    []string
-		warnings []string
-		timedOut bool
+	limit := discoveryLimit(timeout)
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	type walked struct {
+		paths, warnings []string
+		stopped         bool
 	}
-	results := make([]chan rawResult, len(roots))
+	results := make([]chan walked, len(roots))
 	for i := range roots {
-		results[i] = make(chan rawResult, 1)
+		results[i] = make(chan walked, 1)
 		go func(i int) {
-			rootCtx, cancel := context.WithTimeout(ctx, timeout*10)
-			defer cancel()
-			p, w := discover(rootCtx, roots[i])
-			results[i] <- rawResult{paths: p, warnings: w, timedOut: rootCtx.Err() == context.DeadlineExceeded}
+			p, w := discover(ctx, roots[i])
+			results[i] <- walked{paths: p, warnings: w, stopped: ctx.Err() != nil}
 		}(i)
 	}
+	// A walk notices the deadline only between directories, so the roots
+	// get a grace period to return what they found.
+	wait := time.NewTimer(limit + limit/20)
+	defer wait.Stop()
+	expired := false
 	out := make([]discoveryRootResult, len(roots))
 	for i, result := range results {
-		timer := time.NewTimer(timeout * 10)
 		out[i].root = &roots[i]
-		select {
-		case got := <-result:
-			timer.Stop()
-			if got.timedOut {
-				out[i].warnings = []string{fmt.Sprintf("discovery root %s did not respond", roots[i].Root)}
-			} else {
-				out[i].paths = got.paths
-				out[i].warnings = got.warnings
+		var got walked
+		var ok bool
+		if expired {
+			select {
+			case got = <-result:
+				ok = true
+			default:
 			}
-		case <-timer.C:
-			out[i].warnings = []string{fmt.Sprintf("discovery root %s did not respond", roots[i].Root)}
+		} else {
+			select {
+			case got = <-result:
+				ok = true
+			case <-wait.C:
+				expired = true
+			}
+		}
+		switch {
+		case !ok:
+			out[i].warnings = []string{fmt.Sprintf("discovery root %s did not respond within %v; its repositories are left out", roots[i].Root, limit)}
+		case got.stopped:
+			out[i].paths = got.paths
+			out[i].warnings = append(got.warnings, fmt.Sprintf("discovery of %s stopped after %v; its repositories may be incomplete", roots[i].Root, limit))
+		default:
+			out[i].paths, out[i].warnings = got.paths, got.warnings
 		}
 	}
 	return out
@@ -115,7 +132,7 @@ func Build(ctx context.Context, cfg *config.Config, v Validator) Result {
 		cands = append(cands, &candidate{id: id, explicit: r})
 	}
 
-	for _, discovered := range discoverRootResults(ctx, cfg.Discovery, cfg.Git.InspectionTimeout, discoverDiscovery) {
+	for _, discovered := range discoverRootResults(ctx, cfg.Discovery, cfg.Git.InspectionTimeout, Discover) {
 		d := discovered.root
 		paths, warns := discovered.paths, discovered.warnings
 		res.Warnings = append(res.Warnings, warns...)

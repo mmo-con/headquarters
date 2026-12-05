@@ -56,9 +56,13 @@ first root supplies defaults and a warning is reported.
 - The walk does not descend into repositories. Nested repositories,
   submodules, and vendored checkouts require explicit entries. Bare
   repositories lack a `.git` entry and are not discovered.
-- Discovery roots run concurrently with a deadline derived from the
-  inspection timeout. A root that does not respond in time is left out and
-  reported as a warning so that it cannot keep the dashboard loading.
+- Discovery roots are walked concurrently and share one deadline of ten
+  inspection timeouts, so that a root on an unreachable mount cannot keep
+  the dashboard loading. A walk that reaches the deadline keeps the
+  repositories it found so far; a root whose walk does not return, such as
+  one blocked in a `stat`, is left out. Both are reported as warnings. The
+  deadline covers the walk only: an explicit repository on an unreachable
+  mount still blocks its validation.
 - Doublestar patterns match slash-separated paths relative to the root,
   case-sensitively. Excluded directories are pruned; a pattern ending in
   `/**` also matches the directory itself.

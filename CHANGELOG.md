@@ -136,8 +136,10 @@ not listed.
   old gone-upstream state.
 - A job that finishes with a real Git or local-change failure after its
   batch was cancelled is reported as failed rather than cancelled.
-- Dashboard inventory discovery gives each discovery root a deadline derived
-  from the inspection timeout and reports stalled roots as warnings.
+- Discovery roots share one deadline of ten inspection timeouts, so a root
+  on an unreachable mount no longer keeps the dashboard loading; a stalled
+  root is left out and an interrupted walk keeps what it found, both with a
+  warning.
 - The `is:error` quick filter includes repositories with a failed fetch.
 - The branch cleanup preview no longer offers `Enter/y delete` in its
   footer when it lists no branch that can be deleted.
