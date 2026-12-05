@@ -27,7 +27,7 @@ cursor moves within the current view before the list scrolls again.
 | `/` | text filter with suggestions and `Tab` completion; see [Text filter](#text-filter) |
 | `1` … `8` | quick filter: dirty, behind, ahead, diverged, errors, other branches, stashed, stale fetch; press again to clear |
 | `Esc` | clear the text filter or close the current overlay; in overlays with a list, `j` / `k` wrap around at the ends |
-| `Tab` / `Shift+Tab` | next / previous family |
+| `Tab` / `Shift+Tab` | next / previous family; deprecated, use `t`. The first use in a session says so in the footer. From 2.0.0, `Tab` and `Shift+Tab` move the focus into the commits of the detail panel |
 | `t` | search and choose a family |
 | `v` | switch between the flat list and the family tree |
 | `z` | in the tree: collapse all families if any is expanded, otherwise expand all |

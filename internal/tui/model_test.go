@@ -4034,3 +4034,19 @@ func TestFooterKeepsTheMarkKeysDuringABatch(t *testing.T) {
 		t.Errorf("footer = %q, want the key to clear marks beside the progress", f)
 	}
 }
+
+// TestTabForFamiliesIsDeprecated checks that Tab still cycles through the
+// families and says once per session that t replaces it.
+func TestTabForFamiliesIsDeprecated(t *testing.T) {
+	m := newModel(t)
+	keys(m, "tab")
+	if m.filter.Family != "Personal" || !strings.Contains(m.message, "deprecated") || !strings.Contains(m.message, "use t") {
+		t.Fatalf("Tab must cycle and announce its deprecation: family %q, message %q", m.filter.Family, m.message)
+	}
+	m.setMessage("")
+	keys(m, "tab")
+	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	if m.filter.Family != "Personal" || m.message != "" {
+		t.Errorf("the notice must appear once per session: family %q, message %q", m.filter.Family, m.message)
+	}
+}

@@ -44,6 +44,13 @@ commit of the first commit section. Only commit lines are selectable.
 `c`, or `q` return to the table. The footer and help show the keys of the
 focused panel, and the panel has the active border.
 
+In the table, `Tab` and `Shift+Tab` still cycle through the families. That
+use predates the detail panel and is deprecated: the family picker `t`
+reaches any family by a few letters, and with many families cycling was
+slower than picking. Keys are part of the public interface, so the use
+keeps working until 2.0.0, where `Tab` and `Shift+Tab` will move the focus
+into the panel like `c`; their first use in a session says so.
+
 While focused, the panel scrolls around the selected commit and drops no
 commit line; other lines scroll out of view. The unfocused panel keeps the
 drop order of ADR 0036. This amends ADR 0036.

@@ -165,6 +165,9 @@ type Model struct {
 	warnings    []string
 	message     string
 	messageErr  bool
+	// tabDeprecated is set once the deprecation of Tab for families has
+	// been announced in this session.
+	tabDeprecated bool
 
 	// ops runs the fetch and update batches.
 	ops *app.Operations
@@ -336,6 +339,16 @@ func (m *Model) lastOp(id domain.RepositoryID) *domain.OperationResult {
 func (m *Model) setMessage(msg string) {
 	m.message, m.messageErr = domain.Printable(msg), false
 	m.msgSeq++
+}
+
+// deprecateTab announces once per session that Tab and Shift+Tab will no
+// longer cycle through the families: from 2.0.0 they move the focus into
+// the commits of the detail panel.
+func (m *Model) deprecateTab() {
+	if !m.tabDeprecated {
+		m.tabDeprecated = true
+		m.setMessage("Tab for families is deprecated; use t")
+	}
 }
 
 func (m *Model) setError(msg string) {
