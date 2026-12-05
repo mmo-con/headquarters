@@ -103,45 +103,30 @@ func TestRejectsInvalidConfiguration(t *testing.T) {
 }
 
 func TestGitClient(t *testing.T) {
-	tests := []struct {
-		name, data string
-		want       GitClient
-		warning    string
-	}{
-		{
-			name:    "new block",
-			data:    "[git_client]\ncommand = \"tig\"\nargs = [\"--all\"]\nenabled = false\n",
-			want:    GitClient{Command: "tig", Args: []string{"--all"}, Enabled: false},
-			warning: "",
-		},
-		{
-			name:    "deprecated block",
-			data:    "[lazygit]\ncommand = \"gitui\"\nargs = [\"-l\"]\nenabled = false\n",
-			want:    GitClient{Command: "gitui", Args: []string{"-l"}, Enabled: false},
-			warning: "[lazygit] is deprecated; rename it to [git_client]",
-		},
-		{
-			name:    "both blocks",
-			data:    "[git_client]\ncommand = \"tig\"\n[lazygit]\ncommand = \"gitui\"\nargs = [\"-l\"]\nenabled = false\n",
-			want:    GitClient{Command: "tig", Enabled: true},
-			warning: "[lazygit] is ignored because [git_client] is set",
-		},
+	cfg, err := Parse([]byte("version = 1\n[git_client]\ncommand = \"tig\"\nargs = [\"--all\"]\nenabled = false\n"), "/x", env(nil))
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cfg, err := Parse([]byte("version = 1\n"+tt.data), "/x", env(nil))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(cfg.GitClient, tt.want) {
-				t.Errorf("git client = %+v; want %+v", cfg.GitClient, tt.want)
-			}
-			var want []string
-			if tt.warning != "" {
-				want = []string{tt.warning}
-			}
-			if !reflect.DeepEqual(cfg.Warnings, want) {
-				t.Errorf("warnings = %q; want %q", cfg.Warnings, want)
+	if want := (GitClient{Command: "tig", Args: []string{"--all"}, Enabled: false}); !reflect.DeepEqual(cfg.GitClient, want) {
+		t.Errorf("git client = %+v; want %+v", cfg.GitClient, want)
+	}
+	if len(cfg.Warnings) != 0 {
+		t.Errorf("warnings = %q; want none", cfg.Warnings)
+	}
+}
+
+// TestRemovedLazygitBlock checks that the block removed in 2.0.0 fails with
+// an error that names its replacement, also next to [git_client].
+func TestRemovedLazygitBlock(t *testing.T) {
+	tests := map[string]string{
+		"only [lazygit]": "[lazygit]\ncommand = \"gitui\"\nargs = [\"-l\"]\nenabled = false\n",
+		"both blocks":    "[git_client]\ncommand = \"tig\"\n[lazygit]\ncommand = \"gitui\"\n",
+	}
+	for name, data := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := Parse([]byte("version = 1\n"+data), "/x", env(nil))
+			if err == nil || !strings.Contains(err.Error(), "[lazygit]") || !strings.Contains(err.Error(), "[git_client]") {
+				t.Fatalf("error = %v; want one that names [lazygit] and [git_client]", err)
 			}
 		})
 	}
@@ -162,11 +147,9 @@ func TestCommitViewer(t *testing.T) {
 }
 
 func TestGitClientErrorNamesTheBlock(t *testing.T) {
-	for _, block := range []string{"git_client", "lazygit"} {
-		_, err := Parse([]byte("version = 1\n["+block+"]\ncommand = \"${NOPE}/tig\"\n"), "/x", env(nil))
-		if err == nil || !strings.Contains(err.Error(), "["+block+"].command") {
-			t.Errorf("error for [%s] must name the block: %v", block, err)
-		}
+	_, err := Parse([]byte("version = 1\n[git_client]\ncommand = \"${NOPE}/tig\"\n"), "/x", env(nil))
+	if err == nil || !strings.Contains(err.Error(), "[git_client].command") {
+		t.Errorf("error for [git_client] must name the block: %v", err)
 	}
 }
 

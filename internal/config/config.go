@@ -199,7 +199,7 @@ type file struct {
 	Git          fileGit           `toml:"git"`
 	Branches     fileBranches      `toml:"branches"`
 	GitClient    *fileGitClient    `toml:"git_client"`
-	Lazygit      *fileGitClient    `toml:"lazygit"` // deprecated name of [git_client]
+	Lazygit      any               `toml:"lazygit"` // removed in 2.0.0; read only to name [git_client]
 	CommitViewer *fileCommitViewer `toml:"commit_viewer"`
 	Launchers    []fileLauncher    `toml:"launchers"`
 	UI           fileUI            `toml:"ui"`
