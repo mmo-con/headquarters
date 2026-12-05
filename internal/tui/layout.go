@@ -177,8 +177,9 @@ var barOrder = []domain.OperationStatus{
 }
 
 // progressBar renders the rows of a batch, counted by status, as a bar of
-// width w in the order of barOrder, each status in its color. A light runs
-// over the running rows with the spinner.
+// width w in the order of barOrder. Outcomes have their state colors; the
+// running rows are dim, with a light that runs over them with the spinner,
+// so that they differ from the outcomes and the track by lightness.
 func (m *Model) progressBar(counts map[domain.OperationStatus]int, w int) string {
 	n := make([]int, len(barOrder))
 	for i, s := range barOrder {
@@ -196,7 +197,7 @@ func (m *Model) progressBar(counts map[domain.OperationStatus]int, w int) string
 			// that a single running cell blinks instead of glowing.
 			light := m.frame % (cells + 3)
 			for c := range cells {
-				style := t.key
+				style := t.dim
 				if c == light {
 					style = t.glow
 				}

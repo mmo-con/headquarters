@@ -142,14 +142,15 @@ func faint(t config.Theme) string {
 	return config.ResolveColor(t.Dim)
 }
 
-// glow mixes the key color halfway into the foreground, or into the
-// selected foreground, so that the light stands out from the running rows
-// on dark and light surfaces alike; without colors to mix, it is the
-// selected foreground.
+// glow mixes the dim color halfway into the foreground, or into the
+// selected foreground, so that the light stands out from the dim running
+// rows by lightness alone, on dark and light surfaces alike, and competes
+// with no state color; without colors to mix, it is the selected
+// foreground.
 func glow(t config.Theme) string {
-	key := config.ResolveColor(t.Key)
+	dim := config.ResolveColor(t.Dim)
 	for _, to := range []string{t.Foreground, t.SelectedForeground} {
-		if c, ok := mix(key, config.ResolveColor(to), 0.5); ok {
+		if c, ok := mix(dim, config.ResolveColor(to), 0.5); ok {
 			return c
 		}
 	}
