@@ -16,6 +16,12 @@ not listed.
 
 ## [Unreleased]
 
+### Changed
+
+- A queued or running fetch, update, or branch deletion is shown in the
+  health column instead of the State column, which no longer reserves room
+  for it and is only as wide as its findings.
+
 ### Added
 
 - The title line of the repository panel names the current sort order,

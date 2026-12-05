@@ -50,7 +50,7 @@ var colSpecs = []colSpec{
 	colMark: {title: "", min: 3, pref: 3, cap: 3}, colHealth: {title: "", min: 1, pref: 1, cap: 6},
 	colName:   {title: "Repository", min: 4, pref: 8, cap: 38},
 	colFamily: {title: "Family", min: 4, pref: 6, cap: 20}, colBranch: {title: "Branch", min: 6, pref: 10, cap: 40},
-	colState:     {title: "State", min: 6, pref: 16, cap: 40},
+	colState:     {title: "State", min: 5, cap: 40},
 	colStaged:    {title: "Staged", min: 1, cap: 9, short: func(ic icons) string { return ic.staged }},
 	colModified:  {title: "Modified", min: 1, cap: 9, short: func(ic icons) string { return ic.modified }},
 	colUntracked: {title: "Untracked", min: 1, cap: 9, short: func(ic icons) string { return ic.untracked }},
@@ -135,6 +135,9 @@ func (m *Model) rowCells(r *domain.Repository, now time.Time) [][]seg {
 		age.text = commitAge(now, r.LastCommit.Value.Time)
 	}
 	health, _ := m.health(r)
+	if op, ok := m.opSeg(r); ok {
+		health = op
+	}
 	name := m.theme.plain
 	if l := m.healthOf(r); l == healthError || l == healthCritical {
 		name = m.theme.bold

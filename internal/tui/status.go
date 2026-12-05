@@ -17,12 +17,14 @@ func loaded(r *domain.Repository) bool {
 }
 
 // stateSegs describes what the count columns cannot show: unavailable
-// entries, loading and running operations, unknown state, conflicts and
+// entries, loading, a failed fetch, unknown state, conflicts and
 // operations in progress, a missing or gone upstream, a remote mismatch, a
 // stale fetch, and other branches. Divergence is shown by the ahead and
 // behind counts in the error color and by the health symbol. It is empty for
-// a repository without findings. Every symbol carries a count or text, so
-// color is never the only carrier of information.
+// a repository without findings. Queued and running operations are shown
+// in the health column (opSeg), so the column reserves no room for them.
+// Every symbol carries a count or text, so color is never the only carrier
+// of information.
 func (m *Model) stateSegs(r *domain.Repository) []seg {
 	t, ic := m.theme, m.icons
 	if !r.IsAvailable() {
@@ -38,18 +40,12 @@ func (m *Model) stateSegs(r *domain.Repository) []seg {
 		}
 		out = append(out, ss...)
 	}
-	if op, status := m.runningOp(r); op != "" {
-		if status == domain.StatusRunning {
-			verb := runningVerbs[op]
-			add(seg{m.spinnerFrame() + " " + verb, t.key})
-		} else {
-			add(seg{ic.queued + " queued", t.dim})
-		}
-	} else if last := m.lastOp(r.ID); last != nil && last.Operation == domain.OperationFetch && last.Status == domain.StatusFailed {
+	op, _ := m.runningOp(r)
+	if last := m.lastOp(r.ID); op == "" && last != nil && last.Operation == domain.OperationFetch && last.Status == domain.StatusFailed {
 		add(seg{ic.failed + " fetch failed", t.err})
 	}
 	if !loaded(r) {
-		if len(out) == 0 {
+		if len(out) == 0 && op == "" {
 			add(seg{m.spinnerFrame(), t.dim})
 		}
 		return out
@@ -135,7 +131,23 @@ func (m *Model) countSegs(r *domain.Repository) [][]seg {
 	return out
 }
 
-// runningVerbs names a running operation in the state of a row.
+// opSeg is the queued or running operation of the store of r for the
+// health column, which it takes while the operation lasts: the spinner
+// while it runs, the queued symbol while it waits. ok is false without an
+// operation. The footer names the operation of the batch.
+func (m *Model) opSeg(r *domain.Repository) (s seg, ok bool) {
+	op, status := m.runningOp(r)
+	switch {
+	case op == "":
+		return seg{}, false
+	case status == domain.StatusRunning:
+		return seg{m.spinnerFrame(), m.theme.key}, true
+	}
+	return seg{m.icons.queued, m.theme.dim}, true
+}
+
+// runningVerbs names a running operation in the relation of the detail
+// panel.
 var runningVerbs = map[domain.OperationType]string{
 	domain.OperationFetch:   "fetching",
 	domain.OperationUpdate:  "updating",

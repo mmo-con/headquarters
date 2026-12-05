@@ -1,7 +1,8 @@
 # ADR 0036: User interface
 
-Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md) and
-[ADR 0045](0045-surfaces-and-badges.md)
+Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md),
+[ADR 0045](0045-surfaces-and-badges.md), and
+[ADR 0046](0046-compact-table-and-optional-detail-panel.md)
 
 ## Context
 
@@ -59,7 +60,9 @@ Badges, panel titles, and section titles are bold as well
 ### Table
 
 A health symbol stands in a separate left column, ordered by priority:
-errors, critical states, dirty, behind, ahead, and other attention. Only
+errors, critical states, dirty, behind, ahead, and other attention. While
+an operation of its store runs or waits, the column shows it instead
+([ADR 0046](0046-compact-table-and-optional-detail-panel.md)). Only
 the names of repositories with errors or critical states are bold.
 
 Each count has its own column: staged, modified, untracked, stashed, ahead,
@@ -78,7 +81,8 @@ The Family column is hidden under a family filter and in the tree, where
 it would repeat the same family in every row.
 
 Column widths use all visible rows, avoiding shifts while scrolling. State
-reserves room for transient states and shrinks last. Count titles become
+is as wide as its widest cell and shrinks last
+([ADR 0046](0046-compact-table-and-optional-detail-panel.md)). Count titles become
 symbols if full titles do not fit, that is, if they would abbreviate a cell
 of another column; titles give way to content
 ([#113](https://github.com/mmo-con/headquarters/issues/113)).

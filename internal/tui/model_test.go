@@ -1421,29 +1421,43 @@ func TestNewInventoryCancelsInspections(t *testing.T) {
 	}
 }
 
-// TestRowsNameTheOperationOfTheirStore checks the state column of a row
-// whose store has a queued or running job, for every kind of batch.
-func TestRowsNameTheOperationOfTheirStore(t *testing.T) {
+// TestRowsShowTheOperationOfTheirStoreInTheHealthColumn checks that a row
+// whose store has a queued or running job shows it in the health column, for
+// every kind of batch, and leaves the State column to the findings.
+func TestRowsShowTheOperationOfTheirStoreInTheHealthColumn(t *testing.T) {
 	m := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
 	m.repos[0].Availability = domain.Available
 	r := m.repos[0]
-	// The row of api is the first line with its family.
+	cells := func() (health, state string) {
+		c := m.rowCells(m.repo(r.ID), m.now())
+		return plain(c[0]), plain(c[colState-colHealth])
+	}
 	fetchBatch(t, m, r.ID)
-	if !strings.Contains(cleanupLine(t, m, "Work"), "queued") {
-		t.Fatalf("a queued fetch must be shown:\n%s", ansi.Strip(m.View()))
+	if h, s := cells(); h != m.icons.queued || strings.Contains(s, "queued") {
+		t.Fatalf("a queued fetch: health %q, state %q", h, s)
 	}
 	setRow(m, 0, domain.StatusRunning, nil)
-	if !strings.Contains(cleanupLine(t, m, "Work"), "fetching") {
-		t.Fatalf("a running fetch must be shown:\n%s", ansi.Strip(m.View()))
+	if h, s := cells(); h != m.spinnerFrame() || strings.Contains(s, "fetching") {
+		t.Fatalf("a running fetch: health %q, state %q", h, s)
 	}
 	setRow(m, 0, domain.StatusSucceeded, nil)
 	if n, ok := m.ops.ConfirmCleanup(m.repos, []app.CleanupCandidate{{Repository: r, Branch: "old", CommitID: "c1"}}); !ok {
 		t.Fatal(n.Text)
 	}
 	setRow(m, 0, domain.StatusRunning, nil)
-	if !strings.Contains(cleanupLine(t, m, "Work"), "deleting") {
-		t.Fatalf("a running branch deletion must be shown:\n%s", ansi.Strip(m.View()))
+	if h, s := cells(); h != m.spinnerFrame() || strings.Contains(s, "deleting") {
+		t.Fatalf("a running branch deletion: health %q, state %q", h, s)
+	}
+}
+
+// TestStateColumnReservesNoRoom checks that a State column without findings
+// is as narrow as its title: running operations take the health column.
+func TestStateColumnReservesNoRoom(t *testing.T) {
+	natural := []int{0, 1, 24, 13, 26, 0, 1, 1, 1, 1, 2, 1, 6}
+	cols := columns(200, natural, iconSet("unicode"), false)
+	if w := cols[colState].width; w != len("State") {
+		t.Errorf("state width %d, want %d", w, len("State"))
 	}
 }
 
@@ -1543,11 +1557,11 @@ func TestOperationsKeepGroupTitleWhenScrolled(t *testing.T) {
 func TestColumnsFollowContent(t *testing.T) {
 	// The longest name, "Engine Portal" and a long branch fit without
 	// truncation; the remaining space is not given to the name column. Count
-	// columns are as wide as their full titles.
+	// columns are as wide as their full titles, the state as its widest cell.
 	ic := iconSet("unicode")
 	natural := []int{0, 1, 24, 13, 26, 7, 1, 1, 1, 1, 2, 1, 6}
 	cols := columns(166, natural, ic, false)
-	for i, want := range []int{3, 1, 24, 13, 26, 16, 6, 8, 9, 7, 5, 6, 6} {
+	for i, want := range []int{3, 1, 24, 13, 26, 7, 6, 8, 9, 7, 5, 6, 6} {
 		if cols[i].width != want {
 			t.Errorf("%s: width %d, want %d", cols[i].title, cols[i].width, want)
 		}
@@ -1979,7 +1993,7 @@ func TestHelpShowsEveryEntryOnOneLineInAWideTerminal(t *testing.T) {
 		m.icons = iconSet(set)
 		lines := helpBox(t, m, 120)
 		for _, l := range lines {
-			if strings.Contains(strings.ReplaceAll(l, "1 … 8", ""), "…") {
+			if strings.Contains(strings.NewReplacer("1 … 8", "", " / "+m.icons.queued, "").Replace(l), "…") {
 				t.Errorf("%s: truncated help line %q", set, l)
 			}
 		}
@@ -1997,7 +2011,7 @@ func TestHelpWrapsInsteadOfTruncatingInANarrowTerminal(t *testing.T) {
 		m.icons = iconSet(set)
 		lines := helpBox(t, m, 60)
 		for _, l := range lines {
-			if strings.Contains(strings.ReplaceAll(l, "1 … 8", ""), "…") {
+			if strings.Contains(strings.NewReplacer("1 … 8", "", " / "+m.icons.queued, "").Replace(l), "…") {
 				t.Errorf("%s: truncated help line %q", set, l)
 			}
 		}

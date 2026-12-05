@@ -60,6 +60,7 @@ func (ic icons) healthLegend() []Binding {
 		{ic.ahead, "ahead of upstream"},
 		{ic.attention, "other attention, see State"},
 		{ic.clean, "healthy"},
+		{ic.spinner[0] + " / " + ic.queued, "operation running / queued"},
 		{"(empty)", "not inspected yet"},
 	}
 }

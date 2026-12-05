@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-A review of the main view found two small gaps in
+A review of the main view found three small gaps in
 [ADR 0036](0036-user-interface.md) and
 [ADR 0045](0045-surfaces-and-badges.md):
 
@@ -12,10 +12,14 @@ A review of the main view found two small gaps in
   at a column header does not work: the worktree order spans the staged,
   modified, and untracked columns, the upstream order the ahead and behind
   columns, and the health column has no title.
+- The State column reserved 16 cells for `⠋ fetching` and `… queued`, so
+  that it did not widen when a batch started. In a collection where most
+  rows have no findings, it was mostly empty space.
 - The detail panel always took 40 % of the width, or nine lines below a
   narrow table, also when the user only scans the table.
 
-The title line of ADR 0045 and the reads of
+This record amends the passages of ADR 0036 on the health column and the
+width of the State column. The title line of ADR 0045 and the reads of
 [ADR 0037](0037-commit-lists-of-the-selection.md) gain additions; those
 records are not changed.
 
@@ -27,6 +31,16 @@ The title line of the repository panel ends its dim information with the
 sort order, such as `by health`, after the position and the total, before
 the marks badge. It is always shown, also for the configured order, so the
 title does not change its meaning with the configuration.
+
+### Operations in the health column
+
+While a fetch, update, or branch deletion of its store runs, a row shows
+the spinner in the health column in place of its health symbol; while it
+waits, the queued symbol. The State column no longer names them, and it
+reserves no room: it is as wide as its widest cell, at least its title. A
+failed fetch stays in the State column, since it remains a finding after
+the batch. The footer names the operation of the batch, so the verb of the
+row is not needed; the health symbol returns when the operation ends.
 
 ### Detail panel
 
@@ -51,6 +65,10 @@ of another repository.
 ## Consequences
 
 - The table shows how it is sorted without a key press.
+- The State column takes only the room its findings need. Starting a batch
+  does not widen it, because the operations take the health column.
+- While an operation runs, its rows do not show their health; it returns
+  with the reinspection after the operation.
 - Users who scan many repositories get the full width or height for the
   table and start no Git processes for the selection.
 - A user who always works without the panel sets `[ui].details = false`.

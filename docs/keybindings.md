@@ -384,7 +384,7 @@ The bottom border of the help view shows the version of headquarters.
 | Repository | name |
 | Family | family of the repository; hidden in the tree, whose family rows name it, and under a family filter |
 | Branch | checked-out branch, or the commit of a detached HEAD |
-| State | what the counts do not show: an unavailable entry, a queued, running, or failed fetch or update, unknown state, an operation in progress, conflicts, no commits, a detached HEAD, no or a gone upstream, a remote mismatch, a repository with remotes that was never fetched or not within seven days (`never fetched`, `stale fetch`), and other branches; empty when there is nothing to report |
+| State | what the counts do not show: an unavailable entry, a failed fetch, unknown state, an operation in progress, conflicts, no commits, a detached HEAD, no or a gone upstream, a remote mismatch, a repository with remotes that was never fetched or not within seven days (`never fetched`, `stale fetch`), and other branches; empty when there is nothing to report |
 | Staged | staged entries |
 | Modified | entries modified or deleted in the worktree and not staged, and files added with `git add -N` |
 | Untracked | untracked entries |
@@ -433,6 +433,7 @@ the rest.
 | `↑` | `^` | ahead of the upstream |
 | `!` | `~` | other attention: other branches, stash entries, a remote mismatch, a detached HEAD, a gone upstream, a checked-out branch without upstream in a repository with a remote, or a stale fetch; the State column names it |
 | `✓` | `ok` | healthy |
+| `⠋` / `…` | `\|` / `...` | while a fetch, update, or branch deletion of its store runs or is queued, in place of the state; the footer names the operation |
 | empty | empty | not inspected yet |
 
 Sorting by health uses the same priority, most urgent first. Repositories
