@@ -4333,14 +4333,14 @@ func selectionModel(t *testing.T, details bool) *Model {
 // process reads the commit lists of a detail panel that is not shown.
 func TestHiddenDetailPanelReadsNothingForTheSelection(t *testing.T) {
 	m := selectionModel(t, true)
-	if m.historyPending == nil || m.incomingPending == nil || m.outgoingPending == nil {
-		t.Fatalf("a shown panel must read its lists: history %v, incoming %v, outgoing %v",
-			m.historyPending != nil, m.incomingPending != nil, m.outgoingPending != nil)
+	if m.historyPending == nil || m.incomingPending == nil || m.outgoingPending == nil || m.sizePending == nil {
+		t.Fatalf("a shown panel must read its lists and the size: history %v, incoming %v, outgoing %v, size %v",
+			m.historyPending != nil, m.incomingPending != nil, m.outgoingPending != nil, m.sizePending != nil)
 	}
 	m = selectionModel(t, false)
-	if m.historyPending != nil || m.incomingPending != nil || m.outgoingPending != nil {
-		t.Errorf("a hidden panel must read nothing: history %v, incoming %v, outgoing %v",
-			m.historyPending != nil, m.incomingPending != nil, m.outgoingPending != nil)
+	if m.historyPending != nil || m.incomingPending != nil || m.outgoingPending != nil || m.sizePending != nil {
+		t.Errorf("a hidden panel must read nothing: history %v, incoming %v, outgoing %v, size %v",
+			m.historyPending != nil, m.incomingPending != nil, m.outgoingPending != nil, m.sizePending != nil)
 	}
 }
 
@@ -4372,5 +4372,54 @@ func TestReloadKeepsTheToggledDetailPanel(t *testing.T) {
 	reload(true)
 	if !m.details {
 		t.Error("a changed default must take effect")
+	}
+}
+
+func TestStoreSizeText(t *testing.T) {
+	for _, c := range []struct {
+		bytes int64
+		want  string
+	}{
+		{0, "0 B"}, {1023, "1023 B"}, {4 << 10, "4.0 KiB"}, {512 << 10, "512 KiB"},
+		{13*(1<<20) + 400<<10, "13.4 MiB"}, {1229 << 20, "1.2 GiB"}, {3 << 40, "3.0 TiB"},
+	} {
+		if got := storeSizeText(c.bytes); got != c.want {
+			t.Errorf("storeSizeText(%d) = %q, want %q", c.bytes, got, c.want)
+		}
+	}
+}
+
+// TestStoreSizeIsReadOncePerInspection checks that the size of the selected
+// repository is cached for its inspection and read again after the next
+// one, such as after a refresh or a fetch.
+func TestStoreSizeIsReadOncePerInspection(t *testing.T) {
+	m := selectionModel(t, true)
+	p := m.sizePending
+	if p == nil {
+		t.Fatal("the size of the selection must be read")
+	}
+	m.forget(p.batch)
+	m.sizePending = nil
+	id := m.current().ID
+	m.sizes[id] = sizeEntry{generation: m.current().Inspected.Generation, size: 1 << 20}
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
+	if m.sizePending != nil {
+		t.Fatal("a cached size must not be read again")
+	}
+	m.repo(id).Inspected.Generation++
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
+	if m.sizePending == nil {
+		t.Error("a new inspection must read the size again")
+	}
+}
+
+// TestDetailPanelNamesAnUnknownStoreSize checks the line of a size that
+// could not be read.
+func TestDetailPanelNamesAnUnknownStoreSize(t *testing.T) {
+	m := selectionModel(t, true)
+	r := m.current()
+	m.sizes[r.ID] = sizeEntry{generation: r.Inspected.Generation, err: errors.New("boom")}
+	if l := lineWith(t, strings.Join(m.detailLines(r, 80).fit(100), "\n"), "objects"); !strings.Contains(l, "unknown") {
+		t.Errorf("line = %q", l)
 	}
 }

@@ -22,7 +22,10 @@ not listed.
   such as `by health`.
 - `p` shows or hides the detail panel, and `[ui].details` sets whether it
   is shown at startup. The table takes its width or height; while it is
-  hidden, no commit lists are read for the selection.
+  hidden, no commit lists or store size are read for the selection.
+- The repository section of the detail panel shows the size of the object
+  store, such as `objects  13.4 MiB`, read with `git count-objects` for the
+  selected repository after each inspection.
 
 ## [2.0.0] – 2026-12-05
 

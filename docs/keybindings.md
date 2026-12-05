@@ -30,7 +30,7 @@ cursor moves within the current view before the list scrolls again.
 | `t` | search and choose a family |
 | `v` | switch between the flat list and the family tree |
 | `z` | in the tree: collapse all families if any is expanded, otherwise expand all |
-| `p` | show or hide the detail panel; the table takes its width or height. While the panel is hidden, no commit lists are read for the selection |
+| `p` | show or hide the detail panel; the table takes its width or height. While the panel is hidden, no commit lists or store size are read for the selection |
 | `s` | choose sorting: name, family, latest commit, worktree state, upstream state, or health; name and path break ties. In the menu, `n`, `f`, `c`, `w`, `u`, or `h` sorts at once |
 | `r` | refresh visible repository state |
 | `R` | reload configuration, rebuild inventory, refresh all; a new Git executable, parallelism limits, the Git client, and launchers take effect at once. When started with a path, the same path is scanned again |

@@ -388,6 +388,9 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		d.text(m.label("workspace"), seg{shortenHome(r.Workspace), t.dim})
 	}
 	d.text(m.label("source"), seg{sourceLabel(r), t.dim})
+	if size := m.storeSize(r); size != "" {
+		d.text(m.label("objects"), seg{size, t.dim})
+	}
 	if inspected && r.Remotes.Valid {
 		// Remote names take the label column, unless one is longer.
 		nameWidth := detailLabelWidth - 2

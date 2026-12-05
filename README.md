@@ -55,7 +55,8 @@ shortcuts.
   upstream state, stash entries, remotes, latest commit, and last fetch time;
   the detail panel lists the most recent commits (three by default), the
   incoming upstream commits as of the last fetch, and the outgoing commits
-  that the upstream lacks. `c` focuses these commits: the full message,
+  that the upstream lacks, and shows the size of the object store. `c`
+  focuses these commits: the full message,
   author, commit time, `+added −removed`, and changed files of the selected commit
   appear in place of the table, and `Enter` opens it in `git show` or a
   configured commit viewer; `p` hides the panel and gives its space to the

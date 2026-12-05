@@ -303,12 +303,12 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 	}
 }
 
-// drainIncoming applies events until the pending incoming, outgoing, and
-// history requests are done.
+// drainIncoming applies events until the pending incoming, outgoing,
+// history, and size requests are done.
 func drainIncoming(t *testing.T, m *Model) {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
-	for m.incomingPending != nil || m.outgoingPending != nil || m.historyPending != nil {
+	for m.incomingPending != nil || m.outgoingPending != nil || m.historyPending != nil || m.sizePending != nil {
 		if time.Now().After(deadline) {
 			t.Fatal("timed out waiting for commit lists")
 		}
@@ -1052,5 +1052,25 @@ func TestInspectingCommitsShowsTheHiddenDetailPanel(t *testing.T) {
 	drainIncoming(t, m)
 	if m.mode != modeDetail || m.focus == nil || m.focus.summary.Subject != "commit third" {
 		t.Fatalf("the focus must move onto the latest commit once it is read: mode %v focus %+v", m.mode, m.focus)
+	}
+}
+
+// TestDetailPanelShowsTheStoreSize checks that the detail panel shows the
+// size of the object store of the selected repository.
+func TestDetailPanelShowsTheStoreSize(t *testing.T) {
+	tu.IsolateGit(t)
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "a.txt", "a\n", "add a")
+	cfg := config.Default()
+	cfg.Repositories = []config.Repository{{Path: repo, Enabled: true}}
+	a := app.New("", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	m := New(a, testVersion)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
+	pump(t, m)
+	drainIncoming(t, m)
+	if s := panelSection(m, "Repository"); !regexp.MustCompile(`objects\s+\d+\.\d KiB`).MatchString(s) {
+		t.Fatalf("the repository section must show the store size:\n%s", s)
 	}
 }

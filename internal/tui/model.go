@@ -189,6 +189,10 @@ type Model struct {
 	// repository is ever requested, one at a time.
 	history        map[domain.RepositoryID]historyEntry
 	historyPending *historyRequest
+	// sizes caches the store size of repositories by inspection;
+	// sizePending is the read for the selection.
+	sizes       map[domain.RepositoryID]sizeEntry
+	sizePending *sizeRequest
 	// incoming caches the incoming commits of the selected repository, the
 	// selected confirmation row, or the selected batch row; one at a time.
 	incoming        map[incomingKey]incomingEntry
@@ -230,6 +234,7 @@ func New(a *app.Application, version string) *Model {
 		incoming:         map[incomingKey]incomingEntry{},
 		outgoing:         map[outgoingKey]incomingEntry{},
 		commits:          map[commitKey]commitEntry{},
+		sizes:            map[domain.RepositoryID]sizeEntry{},
 		routes:           map[uint64]route{},
 		loadingInventory: true,
 		started:          time.Now(),
