@@ -3898,7 +3898,8 @@ func barStatuses(ok, failed, skipped, running, queued int) map[domain.OperationS
 
 // TestProgressBarShowsTheOutcomeInOrder checks that the bar shows completed,
 // failed, skipped, running, and queued rows in this order, in proportion to
-// their number, across the whole width.
+// their number, across the whole width. Only outcomes have state colors;
+// running rows are dim, so that they do not compete with them.
 func TestProgressBarShowsTheOutcomeInOrder(t *testing.T) {
 	withColors(t)
 	m := newModel(t)
@@ -3912,7 +3913,7 @@ func TestProgressBarShowsTheOutcomeInOrder(t *testing.T) {
 		styles []lipgloss.Style
 	}{
 		{6, []lipgloss.Style{th.success}}, {2, []lipgloss.Style{th.err}}, {2, []lipgloss.Style{th.warn}},
-		{4, []lipgloss.Style{th.key, th.glow}}, {10, []lipgloss.Style{th.faint}},
+		{4, []lipgloss.Style{th.dim, th.glow}}, {10, []lipgloss.Style{th.faint}},
 	}
 	i := 0
 	for _, part := range want {

@@ -84,12 +84,13 @@ not listed.
   `inactive_border` color the panel titles, and `header_background` and
   `header_foreground` the application name
   ([#108](https://github.com/mmo-con/headquarters/issues/108)).
-- The progress bar of a batch shows completed, failed, skipped, and
-  queued rows in their colors, with a light running over the running rows,
-  so that a failure stays visible and a failed batch no longer ends in a
-  green bar. The operations view counts the finished rows, such as
-  `5/12 · 41%`, and leaves the counts per status to its group titles; the
-  footer leaves the progress to the open operations view.
+- The progress bar of a batch shows completed, failed, and skipped rows in
+  their colors, the running rows dim with a light running over them, and
+  the queued rows as a faint track, so that a failure stays visible and a
+  failed batch no longer ends in a green bar. The operations view counts
+  the finished rows, such as `5/12 · 41%`, and leaves the counts per status
+  to its group titles; the footer leaves the progress to the open
+  operations view.
 - Marked repositories show `■` (`nerd`: a checked box, `ascii`: `#`) in
   the color of the cursor instead of `◆` in the key color, which also
   colors running operations. In the `ascii` set, the mark no longer

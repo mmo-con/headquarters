@@ -210,7 +210,10 @@ groups with the blank line between them.
 The progress bar of a batch, in the head of the operations view and in the
 footer, shows the outcome as well as the progress: completed, failed,
 skipped, and cancelled rows in their state colors, then the running rows
-in the key color, then the queued rows as a faint track. A failed row
+in the dim color, then the queued rows as a faint track. Only outcomes
+have state colors: running rows in the key color, which is cyan in most
+presets, were hard to tell from the green of completed rows, so rows that
+are not finished differ by lightness alone. A failed row
 stays visible however wide the bar is, and a batch that failed does not
 end in a green bar. Every status with rows takes at least one cell, taken
 from the widest part, so that a single failure among many rows shows even
@@ -223,7 +226,7 @@ draw block elements themselves, so the eighth that stays empty leaves a
 fine seam between the cells, the texture of the design. The track uses
 the same symbol in the faint color; without colors, it is `░`, so that the
 progress stays visible. A light runs over the running rows with the
-spinner, the key color mixed halfway into the foreground, and pauses for
+spinner, the dim color mixed halfway into the foreground, and pauses for
 three frames before it starts over, so that a single running cell blinks
 instead of glowing. While the operations view is open, the footer leaves
 the progress to it. The change bars of the commit box use the same symbols.
