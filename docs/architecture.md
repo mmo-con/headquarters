@@ -61,6 +61,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Pinned actions and release provenance | [ADR 0044](adr/0044-pinned-actions-and-release-provenance.md) |
 | Surfaces and badges | [ADR 0045](adr/0045-surfaces-and-badges.md) |
 | Bounded table columns | [ADR 0046](adr/0046-bounded-table-columns.md) |
+| Symbol state and count titles | [ADR 0047](adr/0047-symbol-state-and-count-titles.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

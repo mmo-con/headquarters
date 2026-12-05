@@ -1569,20 +1569,23 @@ func TestOperationsKeepGroupTitleWhenScrolled(t *testing.T) {
 func TestColumnsFollowContent(t *testing.T) {
 	// The longest name, "Engine Portal" and a long branch fit without
 	// truncation; the remaining space is not given to the name column. Count
-	// columns are as wide as their full titles.
+	// columns have their symbols as titles even with space left over, so the
+	// layout does not depend on the space.
 	ic := iconSet("unicode")
 	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
 	cols := columns(166, natural, ic, false)
-	for i, want := range []int{3, 1, 24, 13, 18, 16, 6, 8, 9, 7, 8, 5, 6, 6} {
+	for i, want := range []int{3, 1, 24, 13, 18, 16, 2, 2, 2, 2, 2, 2, 2, 6} {
 		if cols[i].width != want {
 			t.Errorf("%s: width %d, want %d", cols[i].title, cols[i].width, want)
 		}
 	}
+	if cols[colStaged].title != "✚" || cols[colBehind].title != "↓" {
+		t.Errorf("count columns must use their symbols: %q, %q", cols[colStaged].title, cols[colBehind].title)
+	}
 	if !cols[colStaged].right || cols[colName].right {
 		t.Error("only count columns are right-aligned")
 	}
-	// If space is short, count columns switch to their symbols, the table
-	// still fits, and the state shrinks last.
+	// If space is short, the table still fits, and the state shrinks last.
 	for _, iw := range []int{72, 80, 100} {
 		cols := columns(iw, natural, ic, false)
 		if w := tableWidth(cols); w > iw {
@@ -1595,49 +1598,10 @@ func TestColumnsFollowContent(t *testing.T) {
 			t.Errorf("iw %d: state shrinks last: %+v", iw, cols)
 		}
 	}
-	// The tree names the family in its family rows, so the column is hidden
-	// and its space goes to the full count titles: at 142 cells they fit
-	// without abbreviating a cell, which they would not with the family.
-	cols = columns(142, natural, ic, true)
-	if !cols[colFamily].hidden || cols[colStaged].title != "Staged" || tableWidth(cols) > 142 {
+	// The tree names the family in its family rows, so the column is hidden.
+	cols = columns(166, natural, ic, true)
+	if !cols[colFamily].hidden || tableWidth(cols) > 166 {
 		t.Errorf("tree: %+v", cols)
-	}
-}
-
-// TestCountTitlesGiveWayToContent checks that the count columns are titled
-// with words only if no cell of the other columns is abbreviated for them
-// (#113).
-func TestCountTitlesGiveWayToContent(t *testing.T) {
-	ic := iconSet("unicode")
-	// With full titles the table needs 158 cells, with symbols 123.
-	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
-	for _, tc := range []struct {
-		name    string
-		iw      int
-		natural []int
-		words   bool
-	}{
-		{"room for every cell and the full titles", 158, natural, true},
-		// Full titles would shorten the name and the branch.
-		{"full titles would abbreviate cells", 140, natural, false},
-		{"symbols abbreviate cells too", 100, natural, false},
-		// A name longer than the column's maximum of 38 is abbreviated with
-		// either title, so it does not decide.
-		{"a cell beyond the column maximum", 172, []int{0, 1, 50, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}, true},
-	} {
-		cols := columns(tc.iw, tc.natural, ic, false)
-		if words := cols[colStaged].title == "Staged"; words != tc.words {
-			t.Errorf("%s: count title %q, want words: %v", tc.name, cols[colStaged].title, tc.words)
-		}
-		if tableWidth(cols) > tc.iw {
-			t.Errorf("%s: table width %d exceeds %d", tc.name, tableWidth(cols), tc.iw)
-		}
-	}
-	// With symbols, the cells that full titles would have abbreviated stay
-	// whole.
-	cols := columns(140, natural, ic, false)
-	if cols[colName].width != 24 || cols[colBranch].width != 18 {
-		t.Errorf("name %d, branch %d, want 24 and 18", cols[colName].width, cols[colBranch].width)
 	}
 }
 
@@ -1650,8 +1614,8 @@ func TestCountColumnsReserveTwoDigits(t *testing.T) {
 	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
 	cols := columns(100, natural, ic, false)
 	for i := colStaged; i <= colBehind; i++ {
-		if cols[i].title == colSpecs[i].title || cols[i].width != 2 {
-			t.Errorf("%s: width %d, want 2 with a symbol title", cols[i].title, cols[i].width)
+		if cols[i].width != 2 {
+			t.Errorf("%s: width %d, want 2", cols[i].title, cols[i].width)
 		}
 	}
 	natural[colBehind] = 3
@@ -3075,8 +3039,8 @@ func TestCommitCopyAndWebPage(t *testing.T) {
 }
 
 // TestDetailPanelTakesTheSpaceThatSymbolTitlesFree checks that the table
-// beside the detail panel is only as wide as the columns it shows: when the
-// count columns use their symbols, the panel takes the rest (#113).
+// beside the detail panel is only as wide as the columns it shows: the count
+// columns use their symbols, and the panel takes the rest (#113).
 func TestDetailPanelTakesTheSpaceThatSymbolTitlesFree(t *testing.T) {
 	m := newModel(t)
 	r := repo("a-repository-with-a-rather-long-name", "Work", false)
@@ -3087,9 +3051,6 @@ func TestDetailPanelTakesTheSpaceThatSymbolTitlesFree(t *testing.T) {
 			tb := m.measureTable()
 			tableBox := repoPanelWidth(t, m)
 			cols := columns(tableBox-2, tb.natural, m.icons, m.hideFamily())
-			if cols[colStaged].title == "Staged" {
-				t.Skip("full titles fit at this width")
-			}
 			need := tableWidth(cols) + 2
 			if tableBox > need {
 				t.Errorf("table box %d cells, content needs %d: the panel must take the rest", tableBox, need)

@@ -1,8 +1,9 @@
 # ADR 0036: User interface
 
 Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md),
-[ADR 0045](0045-surfaces-and-badges.md), and
-[ADR 0046](0046-bounded-table-columns.md)
+[ADR 0045](0045-surfaces-and-badges.md),
+[ADR 0046](0046-bounded-table-columns.md), and
+[ADR 0047](0047-symbol-state-and-count-titles.md)
 
 ## Context
 
@@ -80,10 +81,9 @@ The Family column is hidden under a family filter and in the tree, where
 it would repeat the same family in every row.
 
 Column widths use all visible rows, avoiding shifts while scrolling. State
-reserves room for transient states and shrinks last. Count titles become
-symbols if full titles do not fit, that is, if they would abbreviate a cell
-of another column; titles give way to content
-([#113](https://github.com/mmo-con/headquarters/issues/113)).
+reserves room for transient states and shrinks last. Count columns are
+titled with their symbols
+([ADR 0047](0047-symbol-state-and-count-titles.md)).
 
 A repository with remotes that was never fetched, or not fetched for more
 than seven days, has a stale fetch. It shows `never fetched` or

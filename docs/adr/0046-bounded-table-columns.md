@@ -1,6 +1,6 @@
 # ADR 0046: Bounded table columns
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0047](0047-symbol-state-and-count-titles.md)
 
 ## Context
 
@@ -44,14 +44,17 @@ and be hard to predict.
 
 The number of other branches moves from the State column to a count column
 of its own, Branches, between Stashed and Ahead, since other branches are
-local work. Narrow tables title it with the symbol `⎇`. Like the marker
+local work. It is titled with the symbol `⎇`
+([ADR 0047](0047-symbol-state-and-count-titles.md)). Like the marker
 before, it is in the warning color if a branch holds unpublished work,
 otherwise in the color of behind; a known zero is `–`. With
 `[branches] enabled = false`, other branches are not read and the cell
 stays empty, since `?` would mark every row; if reading them fails, the
 count is unknown and the cell shows `?`.
 
-Count columns reserve two cells. With symbol titles, a column was as wide
+Count columns reserve two cells. With symbol titles, which
+[ADR 0047](0047-symbol-state-and-count-titles.md) makes permanent, a
+column was as wide
 as its widest count, so single-digit and double-digit columns alternated
 and the spacing of the counts was uneven; a count reaching 10 after a fetch
 shifted the table. Two digits cover almost every count; a longer one
@@ -64,8 +67,7 @@ widens its column.
 - A cell longer than its column's maximum is abbreviated even if the
   terminal could show it; the detail panel names it in full.
 - The State column holds only findings without counts. The table gains a
-  count column: full titles need 10 more cells, symbol titles 3, or 4 with
-  ASCII symbols.
+  count column of 3 cells, or 4 with ASCII symbols.
 - With two cells per count column, the narrowest table needs 72 cells
   instead of 63; in a terminal narrower than 74 columns, the end of the
   Commit column is cut.
