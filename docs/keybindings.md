@@ -154,7 +154,8 @@ A fetch starts at once. An update and deleting branches ask for
 confirmation first.
 
 The view at startup is set with `[ui].view` in the configuration, the sort
-order with `[ui].sort`. When the first inventory is loaded and inspected,
+order with `[ui].sort`. The title line of the repository panel names the
+current sort order, such as `by health`. When the first inventory is loaded and inspected,
 the status line shows once how long it took, unless it shows a configuration
 warning. In the
 tree, families are listed alphabetically, with the current sort order

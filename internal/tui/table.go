@@ -310,8 +310,8 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		lines = append(lines, b.String())
 	}
 
-	// The title line names the view, the family, the position, and the
-	// marks; the header names the text filter.
+	// The title line names the view, the family, the position, the sort
+	// order, and the marks; the header names the text filter.
 	var info []string
 	if m.tree {
 		info = append(info, "tree")
@@ -340,6 +340,9 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	if matching != len(m.repos) {
 		info = append(info, fmt.Sprintf("%d total", len(m.repos)))
 	}
+	// The sort order has no single column to mark: worktree, upstream, and
+	// health span several columns or none with a title.
+	info = append(info, "by "+m.sortKey.String())
 	head := m.theme.dim.Render(domain.Printable(strings.Join(info, " · ")))
 	// The marks are a badge in their color; the footer names the key that
 	// clears them.

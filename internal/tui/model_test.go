@@ -3743,6 +3743,29 @@ func TestTreeCountsCollapsedRepositories(t *testing.T) {
 	}
 }
 
+// TestPanelTitleNamesTheConfiguredSort checks that the title line names the
+// sort order from the start.
+func TestPanelTitleNamesTheConfiguredSort(t *testing.T) {
+	m := newModel(t)
+	if l := ansi.Strip(m.mainArea(22)[0]); !strings.HasSuffix(strings.TrimSpace(l), "1 of 3 · by name") {
+		t.Errorf("title line = %q", l)
+	}
+}
+
+// TestPanelTitleNamesTheChosenSort checks that the title line follows the
+// sort order chosen with s.
+func TestPanelTitleNamesTheChosenSort(t *testing.T) {
+	m := newModel(t)
+	keys(m, "s", "h")
+	if l := ansi.Strip(m.mainArea(22)[0]); !strings.Contains(l, "· by health") || strings.Contains(l, "by name") {
+		t.Errorf("title line = %q", l)
+	}
+	keys(m, "s", "c")
+	if l := ansi.Strip(m.mainArea(22)[0]); !strings.Contains(l, "· by latest commit") {
+		t.Errorf("title line = %q", l)
+	}
+}
+
 // TestPanelTitleLeavesTheFilterToTheHeader checks that the text filter is
 // named in the header only.
 func TestPanelTitleLeavesTheFilterToTheHeader(t *testing.T) {

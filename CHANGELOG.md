@@ -16,6 +16,11 @@ not listed.
 
 ## [Unreleased]
 
+### Added
+
+- The title line of the repository panel names the current sort order,
+  such as `by health`.
+
 ## [2.0.0] – 2026-12-05
 
 ### Upgrading from 1.x
