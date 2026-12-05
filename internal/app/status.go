@@ -84,7 +84,8 @@ func (s *Status) Is(r *domain.Repository, state string) bool {
 			return true
 		}
 	}
-	return Filter{Text: "is:" + state, Now: s.now}.Matches(r, false)
+	last, _ := s.FetchResult(r)
+	return Filter{Text: "is:" + state, Now: s.now, LastResult: &last}.Matches(r, false)
 }
 
 // CollectStatus loads the inventory, inspects every available entry, and

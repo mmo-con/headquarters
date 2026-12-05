@@ -18,6 +18,8 @@ type Filter struct {
 	// Now is the time against which is:stale is evaluated; zero means the
 	// current time.
 	Now time.Time
+	// LastResult includes the latest operation result for a repository.
+	LastResult *domain.OperationResult
 }
 
 // StateKeywords lists the supported "is:" filter tokens.
@@ -90,6 +92,9 @@ func (f Filter) matchState(tok string, r *domain.Repository, marked bool) bool {
 	case "is:noremote":
 		return r.NoRemote()
 	case "is:error":
+		if f.LastResult != nil && f.LastResult.Status == domain.StatusFailed {
+			return true
+		}
 		return r.EntryError != nil || r.Inspected.Err != nil
 	case "is:unavailable":
 		return !r.IsAvailable()
