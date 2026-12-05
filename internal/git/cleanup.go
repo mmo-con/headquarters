@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -94,10 +95,12 @@ type Recheck struct {
 // ReadBranchCleanup reads the local branches of the store of loc and whether
 // they are merged into the default branch of remote and into HEAD. It reads
 // local refs only and never fetches. With recheck nil, it searches the
-// containment of every gone branch, for a preview. With recheck set, it
-// checks only recheck.Branch, for the recheck before deleting it: every
-// other gone branch is left with an empty ContainedIn, which is not a
-// result, so only the row of recheck.Branch may be planned from it.
+// containment of every gone branch, for a preview, and reuses the result of
+// an earlier preview of c for the same store and commits. With recheck
+// set, it checks only recheck.Branch, for the recheck before deleting it,
+// and always merges: every other gone branch is left with an empty
+// ContainedIn, which is not a result, so only the row of recheck.Branch may
+// be planned from it.
 func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string, recheck *Recheck) (BranchCleanup, error) {
 	st := BranchCleanup{Remote: remote}
 	dir := loc.WorktreeRoot
@@ -204,6 +207,15 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 				}
 				at = recheck.ContainedIn
 			}
+			// A preview reuses an earlier result; the recheck before a
+			// deletion always merges.
+			key := containmentKey{loc.CommonDir, st.DefaultID, b.CommitID, c.containmentLimit}
+			if recheck == nil {
+				if r, ok := c.containment.get(key); ok {
+					b.ContainedIn, b.SearchLimited = r.found, r.limited
+					continue
+				}
+			}
 			if scratch == nil {
 				// Without GIT_NO_LAZY_FETCH, the merges would fetch the
 				// objects that a partial clone lacks.
@@ -235,9 +247,58 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			if err != nil {
 				return BranchCleanup{}, err
 			}
+			if recheck == nil {
+				c.containment.put(key, containmentResult{b.ContainedIn, b.SearchLimited})
+			}
 		}
 	}
 	return st, nil
+}
+
+// containmentKey identifies a containment check. Its result depends only on
+// the objects of the two commits, which never change, and on the search
+// limit; the store is part of the key because replace refs and the
+// configuration of merge-tree belong to it.
+type containmentKey struct {
+	commonDir, defaultID, commitID string
+	limit                          int
+}
+
+type containmentResult struct {
+	found   string
+	limited bool
+}
+
+// containmentCache keeps the results of complete containment checks in
+// memory (ADR 0012). Concurrent preview jobs share it.
+type containmentCache struct {
+	mu      sync.Mutex
+	results map[containmentKey]containmentResult
+}
+
+func newContainmentCache() *containmentCache {
+	return &containmentCache{results: map[containmentKey]containmentResult{}}
+}
+
+// get returns the result for k; a nil cache has none.
+func (cc *containmentCache) get(k containmentKey) (containmentResult, bool) {
+	if cc == nil {
+		return containmentResult{}, false
+	}
+	cc.mu.Lock()
+	defer cc.mu.Unlock()
+	r, ok := cc.results[k]
+	return r, ok
+}
+
+// put stores the result for k; a nil cache keeps nothing.
+func (cc *containmentCache) put(k containmentKey, r containmentResult) {
+	if cc == nil {
+		return
+	}
+	cc.mu.Lock()
+	defer cc.mu.Unlock()
+	cc.results[k] = r
 }
 
 // partialClone reports whether the repository has a promisor remote, from

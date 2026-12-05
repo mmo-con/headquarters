@@ -196,6 +196,18 @@ entry, would make the check fail for every older branch.
   variable, so the preview reads whether the store is a partial clone
   before the first check; if it is, no check runs and gone branches that are
   not merged by ancestry are kept.
+- **Reuse.** The result of a check depends only on the objects of the
+  default commit and the branch commit, which never change, and on the
+  search limit. A preview therefore reuses the result of an earlier preview
+  in the same session for the same store and commits, so that pressing `d`
+  or `D` again, for example after a deletion or `Esc`, merges only for
+  branches whose commit or default commit changed. The results live in
+  memory only ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md));
+  a check that failed, also for missing objects, is not kept. The recheck
+  before a deletion never uses them and always merges, so a result that is
+  out of date, for example after a change to the configuration or the
+  attributes that `merge-tree` reads, can change the preview but never
+  delete a branch.
 
 ### Rebases and bisects
 
@@ -324,8 +336,10 @@ selection starts no process.
   gone branch that is not merged by ancestry up to three with Git 2.40 and
   up to 202 with Git 2.38 and 2.39. With Git older than 2.44, a store with
   such branches starts one more to read whether it is a partial clone. The
-  reftable backend needs one per only-created candidate. Deleting a branch
-  by content costs one merge.
+  reftable backend needs one per only-created candidate. A preview in the
+  same session starts none of the containment processes for a branch whose
+  commit and default commit are unchanged. Deleting a branch by content
+  costs one merge.
 - The containment check runs merge drivers named in the configuration and
   in `.gitattributes`, and the deletion starts the
   `reference-transaction` hook; both happen only after `d` or `D`

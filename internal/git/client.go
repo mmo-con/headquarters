@@ -24,6 +24,9 @@ type Client struct {
 	// containmentLimit is the number of commits that the containment check
 	// searches.
 	containmentLimit int
+	// containment keeps the results of the containment checks of previews
+	// for the lifetime of the client.
+	containment *containmentCache
 }
 
 // New returns a client that runs the given Git executable without checking
@@ -32,7 +35,8 @@ func New(executable string) *Client {
 	if executable == "" {
 		executable = "git"
 	}
-	return &Client{run: runner{executable: executable}, containmentLimit: defaultContainmentLimit}
+	return &Client{run: runner{executable: executable}, containmentLimit: defaultContainmentLimit,
+		containment: newContainmentCache()}
 }
 
 // Executable returns the configured Git executable.
