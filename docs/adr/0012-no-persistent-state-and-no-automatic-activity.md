@@ -36,7 +36,9 @@ inspected only:
 - for the stores affected by an operation or a terminal handover
   ([ADR 0005](0005-terminal-handover-and-job-coordination.md));
 - for the recent, incoming, and outgoing commits of the selected
-  repository or row ([ADR 0037](0037-commit-lists-of-the-selection.md));
+  repository or row ([ADR 0037](0037-commit-lists-of-the-selection.md)),
+  and for the store size of the selected repository
+  ([ADR 0047](0047-store-size-of-the-selection.md));
 - for the branches of the target stores when the branch cleanup preview
   opens on `d` or `D` ([ADR 0039](0039-branch-cleanup.md)).
 

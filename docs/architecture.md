@@ -60,6 +60,8 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Inspecting the listed commits | [ADR 0043](adr/0043-inspecting-the-listed-commits.md) |
 | Pinned actions and release provenance | [ADR 0044](adr/0044-pinned-actions-and-release-provenance.md) |
 | Surfaces and badges | [ADR 0045](adr/0045-surfaces-and-badges.md) |
+| Compact table and optional detail panel | [ADR 0046](adr/0046-compact-table-and-optional-detail-panel.md) |
+| Store size of the selection | [ADR 0047](adr/0047-store-size-of-the-selection.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
