@@ -136,13 +136,6 @@ type panelCommit struct {
 	commit  domain.CommitSummary
 }
 
-// all returns every line without dropping any commit; only the other
-// branches list is limited, as always.
-func (d *details) all() []string {
-	lines, _ := d.allTitled()
-	return lines
-}
-
 // allTitled returns the lines of all and whether each is a section title.
 func (d *details) allTitled() ([]string, []bool) {
 	count := map[detailKind]int{}

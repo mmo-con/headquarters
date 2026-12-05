@@ -640,19 +640,6 @@ func previewColumns(iw int, branches bool) (name, branch int) {
 	return name, branch
 }
 
-// counts joins the ahead and behind counts of a row; behind is the text of
-// the behind count, which may be "?" or empty.
-func (m *Model) counts(ahead int, behind string) string {
-	var parts []string
-	if ahead > 0 {
-		parts = append(parts, fmt.Sprintf("%s%d", m.icons.ahead, ahead))
-	}
-	if behind != "" {
-		parts = append(parts, behind)
-	}
-	return strings.Join(parts, " ")
-}
-
 // viewUpdatePreview confirms an update. The list shows the state before the
 // fetch, grouped by what the update does with a row; which repositories are
 // fast-forwarded is decided after the fetch.

@@ -473,20 +473,6 @@ func (m *Model) followUp(row app.BatchRow) (text string, resolved bool) {
 	return "", false
 }
 
-// fetchSeg describes the last fetch; old or missing fetches are highlighted.
-func (m *Model) fetchSeg(now time.Time, r *domain.Repository) seg {
-	s := m.fetchAge(now, r)
-	switch {
-	case !r.LastFetch.Valid:
-		s.text = "fetch time unknown"
-	case r.LastFetch.Value == nil:
-		s.text = "never fetched"
-	default:
-		s.text = "fetched " + s.text
-	}
-	return s
-}
-
 // fetchAge is the age of the last fetch for the labeled detail line; old or
 // missing fetches are highlighted.
 func (m *Model) fetchAge(now time.Time, r *domain.Repository) seg {

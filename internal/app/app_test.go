@@ -456,6 +456,18 @@ func TestStateTokens(t *testing.T) {
 	}
 }
 
+func TestErrorFilterIncludesFailedLastResult(t *testing.T) {
+	r := &domain.Repository{}
+	failed := domain.OperationResult{Status: domain.StatusFailed}
+	if !(Filter{Text: "is:error", LastResult: &failed}).Matches(r, false) {
+		t.Fatal("is:error must match a failed latest operation")
+	}
+	succeeded := domain.OperationResult{Status: domain.StatusSucceeded}
+	if (Filter{Text: "is:error", LastResult: &succeeded}).Matches(r, false) {
+		t.Fatal("is:error must not match a successful latest operation")
+	}
+}
+
 func TestValidateFilter(t *testing.T) {
 	for _, text := range []string{"", "api is:dirty", "family:Work is:stale", "is:marked", "branch:feature/ is:dirty"} {
 		if err := ValidateFilter(text, true); err != nil {

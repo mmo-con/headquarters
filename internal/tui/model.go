@@ -453,6 +453,9 @@ func (m *Model) moveRepoCursor(to int) {
 // that also decides the health and the fetch hints.
 func (m *Model) matches(f app.Filter, r *domain.Repository, marked bool) bool {
 	f.Now = m.now()
+	if last, ok := m.ops.LastResult(r.ID); ok {
+		f.LastResult = &last
+	}
 	return f.Matches(r, marked)
 }
 

@@ -455,7 +455,7 @@ create. State tokens:
 | `is:behind` / `is:ahead` / `is:diverged` | upstream state |
 | `is:noupstream` | no upstream or upstream gone |
 | `is:noremote` | the repository has no remote |
-| `is:error` | configuration, inspection, or validation errors |
+| `is:error` | configuration, inspection, validation, or fetch errors |
 | `is:unavailable` | missing, invalid, or unsupported entries |
 | `is:mismatch` | expected remote differs |
 | `is:marked` | marked repositories |
