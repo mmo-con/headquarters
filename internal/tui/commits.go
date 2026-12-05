@@ -292,7 +292,7 @@ func (m *Model) commitBox(w, h int) []string {
 		return m.panel("Commit", "", nil, w, h, false, nil)
 	}
 	lines, titles := m.commitBoxLines(r, w-2, h-1-panelGap(h))
-	return m.panel("Commit "+f.summary.ShortID, m.focusPosition(r), lines, w, h, false, m.bands(titles...))
+	return m.panel("Commit "+f.summary.ShortID, m.theme.dim.Render(domain.Printable(m.focusPosition(r))), lines, w, h, false, m.bands(titles...))
 }
 
 // focusPosition names the list of the focused commit and its position in

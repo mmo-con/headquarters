@@ -173,8 +173,10 @@ when filters change or families collapse. A batch on marked repositories
 includes all of them; the update confirmation and the fetch message state
 how many are hidden. Without marks, `f`, `u`, and `d` on a family row act on all
 its matching repositories, also when the family is collapsed.
-The repository panel shows the total number of marks and the `A` shortcut
-whenever any marks are set, including when all marked rows are hidden.
+The title of the repository panel shows the total number of marks as a
+badge, such as `■ 12 marked`, whenever any marks are set, including when
+all marked rows are hidden. With marks, the footer starts with `f`, `u`, and
+`A`, which clears them.
 
 ## Update confirmation
 

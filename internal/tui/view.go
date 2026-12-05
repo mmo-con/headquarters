@@ -280,6 +280,11 @@ func (m *Model) footerLine() string {
 // selection; all others are in the help view.
 func (m *Model) normalHints() []string {
 	var pairs []string
+	// With marks, their keys lead, so that the key that clears them stays
+	// visible beside the progress of a batch.
+	if len(m.marks) > 0 {
+		pairs = append(pairs, "f", "fetch marked", "u", "update marked", "A", "clear marks")
+	}
 	if row := m.currentRow(); row.count > 0 {
 		action := "expand"
 		if m.isExpanded(row.family) {
@@ -289,9 +294,7 @@ func (m *Model) normalHints() []string {
 	} else if m.current() != nil {
 		pairs = append(pairs, "Enter", m.app.GitClient.Name(), "y", "copy")
 	}
-	if len(m.marks) > 0 {
-		pairs = append(pairs, "f", "fetch marked", "u", "update marked", "A", "clear marks")
-	} else {
+	if len(m.marks) == 0 {
 		pairs = append(pairs, "f", "fetch", "F", "fetch shown", "u", "update", "U", "update shown")
 	}
 	pairs = append(pairs, "/", "filter")

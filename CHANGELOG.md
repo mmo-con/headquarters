@@ -93,7 +93,9 @@ not listed.
 - Marked repositories show `■` (`nerd`: a checked box, `ascii`: `#`) in
   the color of the cursor instead of `◆` in the key color, which also
   colors running operations. In the `ascii` set, the mark no longer
-  shares `*` with modified entries.
+  shares `*` with modified entries. The repository panel counts the
+  marks as a badge, such as `■ 12 marked`, and leaves `A` to the footer,
+  which leads with the keys for marks while any are set.
 - The count columns of the table are titled with words only if no name,
   branch, state, or family is abbreviated for them; otherwise they show
   their symbols. Before, full titles could shorten these cells in most

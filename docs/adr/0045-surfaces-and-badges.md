@@ -45,8 +45,12 @@ width as before. The title is a pill: the active panel's title in the
 active-border color on a tint of it, an inactive title on the selection
 background. Dim information follows the title: in the repository panel the
 view, the family, the position in the list or, in the tree, the number of
-matching repositories, also in collapsed families, the total if a filter
-hides repositories, and marks. The header names the text filter, so the
+matching repositories, also in collapsed families, and the total if a filter
+hides repositories. The number of marks follows as a soft badge in the
+color of the mark, such as `■ 12 marked`; it names no key, because keys are
+keycaps in the footer, which starts with the keys for marks while any are
+set, so that `A`, which clears them, is not cut off beside the progress of
+a batch. The header names the text filter, so the
 title does not repeat it. A blank line follows the title of a panel of at
 least eight lines. Header and footer are bands and need no blank line to
 set them apart from the panels. Side by side, one empty column separates
