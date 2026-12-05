@@ -62,9 +62,9 @@ var oldBranches = []benchBranch{
 }
 
 // BenchmarkReadBranchCleanup measures the read of the branch cleanup preview
-// of one store whose gone branches are not merged by ancestry, which runs
-// the containment check of ADR 0039 for each of them. Store creation is not
-// measured. Run it with
+// of one store whose gone branches are not merged by ancestry: first, when
+// it runs the containment check of ADR 0039 for each of them, and repeated,
+// when it reuses their results. Store creation is not measured. Run it with
 //
 //	go test -run '^$' -bench ReadBranchCleanup ./internal/git/
 func BenchmarkReadBranchCleanup(b *testing.B) {
@@ -79,11 +79,21 @@ func BenchmarkReadBranchCleanup(b *testing.B) {
 	for _, s := range cleanupScenarios {
 		loc := s.create(b, filepath.Join(b.TempDir(), s.name))
 		s.check(b, c, loc)
-		b.Run(s.name, func(b *testing.B) {
+		read := func(b *testing.B) {
+			if _, err := c.ReadBranchCleanup(context.Background(), loc, "origin", nil); err != nil {
+				b.Fatal(err)
+			}
+		}
+		b.Run(s.name+"/first", func(b *testing.B) {
 			for b.Loop() {
-				if _, err := c.ReadBranchCleanup(context.Background(), loc, "origin", nil); err != nil {
-					b.Fatal(err)
-				}
+				c.containment = newContainmentCache()
+				read(b)
+			}
+		})
+		b.Run(s.name+"/repeated", func(b *testing.B) {
+			read(b)
+			for b.Loop() {
+				read(b)
 			}
 		})
 	}
