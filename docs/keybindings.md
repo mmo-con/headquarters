@@ -384,17 +384,17 @@ The bottom border of the help view shows the version of headquarters.
 | Repository | name |
 | Family | family of the repository; hidden in the tree, whose family rows name it, and under a family filter |
 | Branch | checked-out branch, or the commit of a detached HEAD |
-| State | what the counts do not show: an unavailable entry, a failed fetch, unknown state, an operation in progress, conflicts, no commits, a detached HEAD, no or a gone upstream, a remote mismatch, a repository with remotes that was never fetched or not within seven days (`never fetched`, `stale fetch`), and other branches; empty when there is nothing to report |
+| State | what the counts do not show: an unavailable entry, a failed fetch, unknown state, an operation in progress, conflicts, no commits, a detached HEAD, a gone upstream, a remote mismatch, a repository with remotes that was never fetched or not within seven days (`never fetched`, `stale fetch`), and other branches; empty when there is nothing to report |
 | Staged | staged entries |
 | Modified | entries modified or deleted in the worktree and not staged, and files added with `git add -N` |
 | Untracked | untracked entries |
 | Stashed | number of stash entries of the repository; linked worktrees share them |
-| Ahead / Behind | commits ahead of / behind the upstream as of the last fetch; both in the error color if the branch diverged |
+| Ahead / Behind | commits ahead of / behind the upstream as of the last fetch; both in the error color if the branch diverged; `∅` (ASCII `-`) if the branch has no upstream |
 | Commit | age of the latest commit: `now`, minutes, hours up to two days, days up to two months, then months and years, such as `15 h` or `21 d`; the commit lists of the detail panel show the same age |
 
 In the count columns, `–` is a known zero and `?` an unknown value. A cell
 is empty while the repository loads and where the count does not apply,
-such as ahead and behind without an upstream; the State column names the
+such as ahead and behind of a detached HEAD; the State column names the
 reason. `off` means that untracked files are not checked (`untracked = "no"`).
 If the full titles would abbreviate a name, branch, state, or family in any
 row, the count columns are titled with their symbols, for example `✚` for
@@ -431,7 +431,7 @@ the rest.
 | `●` | `*` | local changes in the worktree |
 | `↓` | `v` | behind the upstream |
 | `↑` | `^` | ahead of the upstream |
-| `!` | `~` | other attention: other branches, stash entries, a remote mismatch, a detached HEAD, a gone upstream, a checked-out branch without upstream in a repository with a remote, or a stale fetch; the State column names it |
+| `!` | `~` | other attention: other branches, stash entries, a remote mismatch, a detached HEAD, a gone upstream, a checked-out branch without upstream in a repository with a remote (`∅` in the Ahead and Behind columns), or a stale fetch; the State column names the others |
 | `✓` | `ok` | healthy |
 | `⠋` / `…` | `\|` / `...` | while a fetch, update, or branch deletion of its store runs or is queued, in place of the state; the footer names the operation |
 | empty | empty | not inspected yet |

@@ -18,7 +18,7 @@ func loaded(r *domain.Repository) bool {
 
 // stateSegs describes what the count columns cannot show: unavailable
 // entries, loading, a failed fetch, unknown state, conflicts and
-// operations in progress, a missing or gone upstream, a remote mismatch, a
+// operations in progress, a gone upstream, a remote mismatch, a
 // stale fetch, and other branches. Divergence is shown by the ahead and
 // behind counts in the error color and by the health symbol. It is empty for
 // a repository without findings. Queued and running operations are shown
@@ -66,8 +66,6 @@ func (m *Model) stateSegs(r *domain.Repository) []seg {
 			add(seg{"no commits", t.dim})
 		case h.Detached:
 			add(seg{ic.detached + " detached", t.warn})
-		case !u.Configured:
-			add(seg{ic.noUpstream + " no upstream", t.dim})
 		case u.Gone:
 			add(seg{ic.noUpstream + " upstream gone", t.warn})
 		}
@@ -84,9 +82,11 @@ func (m *Model) stateSegs(r *domain.Repository) []seg {
 
 // countSegs returns the cells of the count columns: staged, modified
 // (including deletions in the worktree), untracked, stash entries, ahead, and
-// behind; local work comes before the relation to the upstream. "–" is a known zero and "?" an unknown value. A cell stays empty
-// while the repository loads and where the count does not apply, such as
-// ahead and behind without an upstream; the state column names the reason.
+// behind; local work comes before the relation to the upstream. "–" is a
+// known zero and "?" an unknown value. Ahead and behind of a branch without
+// upstream show the no-upstream symbol. A cell stays empty while the
+// repository loads and where the count does not apply otherwise, such as
+// ahead and behind of a detached HEAD; the state column names the reason.
 func (m *Model) countSegs(r *domain.Repository) [][]seg {
 	t := m.theme
 	out := make([][]seg, colBehind-colStaged+1)
@@ -120,7 +120,13 @@ func (m *Model) countSegs(r *domain.Repository) [][]seg {
 		return out
 	}
 	h, u := r.Head.Value, r.Upstream.Value
-	if h.Unborn || h.Detached || !u.Configured || u.Gone {
+	if h.Unborn || h.Detached || u.Gone {
+		return out
+	}
+	if !u.Configured {
+		// The cells name the missing upstream, so the State column does not.
+		none := []seg{{m.icons.noUpstream, t.dim}}
+		out[4], out[5] = none, none
 		return out
 	}
 	ahead, behind := t.ahead, t.behind

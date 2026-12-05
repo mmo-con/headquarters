@@ -14,12 +14,15 @@ A review of the main view found three small gaps in
   columns, and the health column has no title.
 - The State column reserved 16 cells for `⠋ fetching` and `… queued`, so
   that it did not widen when a batch started. In a collection where most
-  rows have no findings, it was mostly empty space.
+  rows have no findings, it was mostly empty space. One row with a long
+  finding, such as `∅ no upstream`, widened it for every row.
 - The detail panel always took 40 % of the width, or nine lines below a
   narrow table, also when the user only scans the table.
 
 This record amends the passages of ADR 0036 on the health column and the
-width of the State column. The title line of ADR 0045 and the reads of
+width of the State column, and the passage of
+[ADR 0040](0040-unpublished-checked-out-branch-and-local-only-repositories.md)
+on where a missing upstream is shown. The title line of ADR 0045 and the reads of
 [ADR 0037](0037-commit-lists-of-the-selection.md) gain additions; those
 records are not changed.
 
@@ -41,6 +44,15 @@ reserves no room: it is as wide as its widest cell, at least its title. A
 failed fetch stays in the State column, since it remains a finding after
 the batch. The footer names the operation of the batch, so the verb of the
 row is not needed; the health symbol returns when the operation ends.
+
+### Missing upstream
+
+The ahead and behind cells of a branch without upstream show the
+no-upstream symbol `∅` in the dim color instead of staying empty, and the
+State column no longer names `no upstream`. A gone upstream keeps its text
+`upstream gone` in the State column: it is rarer, asks for action, and
+would otherwise differ from a missing upstream only by color. The detail
+panel still names both.
 
 ### Detail panel
 
@@ -67,6 +79,8 @@ of another repository.
 - The table shows how it is sorted without a key press.
 - The State column takes only the room its findings need. Starting a batch
   does not widen it, because the operations take the health column.
+- A missing upstream no longer costs State width; in the ASCII icon set,
+  its symbol `-` is close to the known zero `–`.
 - While an operation runs, its rows do not show their health; it returns
   with the reinspection after the operation.
 - Users who scan many repositories get the full width or height for the

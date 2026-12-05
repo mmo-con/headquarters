@@ -601,8 +601,8 @@ func TestStatusTexts(t *testing.T) {
 		t.Errorf("a healthy repository has no state, known zeros are dashes, and unchecked untracked files are off: %q", got)
 	}
 	r.Upstream = domain.KnownValue(domain.UpstreamState{})
-	if got := m.stateText(&r) + "#" + countText(m, &r); got != "∅ no upstream#–|–|off|–||" {
-		t.Errorf("without an upstream, ahead and behind do not apply: %q", got)
+	if got := m.stateText(&r) + "#" + countText(m, &r); got != "#–|–|off|–|∅|∅" {
+		t.Errorf("without an upstream, ahead and behind show its absence instead of the state: %q", got)
 	}
 	r.Worktree = domain.Known[domain.WorktreeState]{}
 	r.Upstream = domain.Known[domain.UpstreamState]{}

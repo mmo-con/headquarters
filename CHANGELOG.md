@@ -21,6 +21,8 @@ not listed.
 - A queued or running fetch, update, or branch deletion is shown in the
   health column instead of the State column, which no longer reserves room
   for it and is only as wide as its findings.
+- A branch without upstream shows `∅` in the Ahead and Behind columns
+  instead of `no upstream` in the State column; `upstream gone` stays.
 
 ### Added
 

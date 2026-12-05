@@ -1,6 +1,6 @@
 # ADR 0040: Unpublished checked-out branch and local-only repositories
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0046](0046-compact-table-and-optional-detail-panel.md)
 
 ## Context
 
@@ -29,8 +29,10 @@ looked healthy.
 ## Decision
 
 A repository with at least one remote whose checked-out branch has no
-upstream needs attention, like one whose upstream is gone. The State column
-keeps `no upstream`; the health column shows the attention symbol. The rule
+upstream needs attention, like one whose upstream is gone. The ahead and
+behind cells show the missing upstream
+([ADR 0046](0046-compact-table-and-optional-detail-panel.md)); the health
+column shows the attention symbol. The rule
 applies regardless of commits: a branch just created with `git switch -c`
 is flagged as well, as other branches are, because deciding whether it has
 commits of its own would need a comparison with the default branch on every
