@@ -16,6 +16,23 @@ not listed.
 
 ## [Unreleased]
 
+## [2.0.0] – 2026-12-05
+
+### Upgrading from 1.x
+
+- Rename `[lazygit]` to `[git_client]` in the configuration file; 2.0.0
+  does not start, and `headquarters status` exits with status 2, while the
+  old name is present. The fields are the same.
+- `Tab` and `Shift+Tab` no longer cycle through the families; `t` chooses
+  a family by a few letters, and `[` and `]` move between the families of
+  the tree. In the table, `Tab` now moves the focus into the commits of
+  the detail panel, like `c`.
+- The default colors changed; `preset = "ansi"` in `[ui.theme]` restores
+  the colors of 1.x.
+- Scripts that read the `health` field of `headquarters status` see
+  `attention` instead of `ok` for repositories with a remote whose
+  checked-out branch has no upstream.
+
 ### Added
 
 - The theme family `headquarters`, with `headquarters-dark` and
@@ -476,7 +493,8 @@ status overview, families, list and tree views, filters and sorting,
 concurrent fetch, safe fast-forward updates after one confirmation, and
 handover to lazygit.
 
-[Unreleased]: https://github.com/mmo-con/headquarters/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/mmo-con/headquarters/compare/v1.3.0...v2.0.0
 [1.3.0]: https://github.com/mmo-con/headquarters/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/mmo-con/headquarters/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/mmo-con/headquarters/compare/v1.0.10...v1.1.0
