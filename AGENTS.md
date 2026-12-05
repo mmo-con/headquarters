@@ -27,6 +27,29 @@ make perf               # local performance benchmark
 - Follow the testing decisions in
   [ADR 0008](docs/adr/0008-compatibility-performance-and-testing.md).
 
+## Invariants
+
+Check every change against these; each comes from an accepted ADR.
+
+- Unknown is not zero: an inspection failure must not yield a clean worktree
+  or `Behind = 0`
+  ([ADR 0006](docs/adr/0006-domain-state-and-errors.md)).
+- External text is sanitized before display
+  ([ADR 0006](docs/adr/0006-domain-state-and-errors.md)).
+- Only `internal/git` builds Git commands, and `internal/tui` does not import
+  it; `internal/domain` depends on no other internal package
+  ([ADR 0006](docs/adr/0006-domain-state-and-errors.md)).
+- A change that adds Git processes stays within the process budget and
+  updates the tests that use `countingGit` in
+  `internal/git/integration_test.go`
+  ([ADR 0008](docs/adr/0008-compatibility-performance-and-testing.md)).
+- No state is kept between runs, and network access and inspection happen
+  only on the triggers that
+  [ADR 0012](docs/adr/0012-no-persistent-state-and-no-automatic-activity.md)
+  lists.
+- No new module dependency without the checks of
+  [ADR 0014](docs/adr/0014-dependency-security-and-go-toolchain.md).
+
 ## Documentation
 
 Keep documentation consistent with the change:
@@ -43,3 +66,15 @@ Keep documentation consistent with the change:
 | user-visible change, fix, or deprecation | `CHANGELOG.md` under `Unreleased` |
 
 Documentation and code comments are written in English.
+
+## Definition of done
+
+A change is done when:
+
+- `make lint` and `go test -race ./...` pass; `make shellcheck` too if
+  `scripts/` changed.
+- Every new or fixed behavior has a focused test.
+- The invariants above still hold.
+- The documentation table above is satisfied.
+- A user-visible TUI change was checked in the running application, not only
+  through `m.View()`.
