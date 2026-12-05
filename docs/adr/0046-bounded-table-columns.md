@@ -14,7 +14,10 @@ was mostly empty, and the detail panel, which gets only the space that the
 table leaves, was held at 70 columns and abbreviated paths and remotes.
 
 Branch names have no typical length; a column sized to the longest one is
-decided by an outlier.
+decided by an outlier. A maximum of 32 cells still let a single
+`feature/table-column-widths` widen the column to 27 cells beside
+branches named `main`; 20 cells show the prefix and the start of the name,
+enough to recognize a branch.
 
 The State column held a count as well: the number of other local branches
 that need attention, such as `⎇2`, after the textual findings. ADR 0036
@@ -27,7 +30,7 @@ count columns.
 
 ## Decision
 
-The maximum of a text column is hard: Repository 38, Family 20, Branch 32,
+The maximum of a text column is hard: Repository 38, Family 20, Branch 20,
 and State 32 cells. A longer cell is abbreviated with `…` at its end, so
 the prefix of a branch, such as `release/` or a ticket number, stays
 visible. The detail panel shows the full value. Space left over goes to
