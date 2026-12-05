@@ -582,10 +582,10 @@ func TestStatusTexts(t *testing.T) {
 	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:c.git"}})
 	r.Branches = domain.KnownValue([]domain.BranchState{{Name: "wip"}})
 	r.Stashes = domain.KnownValue(3)
-	if got := m.stateText(&r); got != "merging  ✘1 conflicts  ≠remote  ⎇1" {
+	if got := m.stateText(&r); got != "merging  ✘1 conflicts  ≠remote" {
 		t.Errorf("state = %q; divergence is shown by the red counts and the health symbol", got)
 	}
-	if got := countText(m, &r); got != "2|4|4|3|1|2" {
+	if got := countText(m, &r); got != "2|4|4|3|1|1|2" {
 		t.Errorf("counts = %q; modified includes deletions", got)
 	}
 	if got := m.upstreamText(&r); got != "↑1 ↓2 diverged" {
@@ -593,25 +593,36 @@ func TestStatusTexts(t *testing.T) {
 	}
 
 	r.Operation = domain.KnownValue(domain.NoOperation)
-	r.ExpectedRemote, r.Branches = nil, domain.Known[[]domain.BranchState]{}
+	r.ExpectedRemote, r.Branches = nil, domain.KnownValue([]domain.BranchState(nil))
 	r.Worktree = domain.KnownValue(domain.WorktreeState{})
 	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true})
 	r.Stashes = domain.KnownValue(0)
-	if got := m.stateText(&r) + "#" + countText(m, &r); got != "#–|–|off|–|–|–" {
+	if got := m.stateText(&r) + "#" + countText(m, &r); got != "#–|–|off|–|–|–|–" {
 		t.Errorf("a healthy repository has no state, known zeros are dashes, and unchecked untracked files are off: %q", got)
 	}
 	r.Upstream = domain.KnownValue(domain.UpstreamState{})
-	if got := m.stateText(&r) + "#" + countText(m, &r); got != "∅ no upstream#–|–|off|–||" {
+	if got := m.stateText(&r) + "#" + countText(m, &r); got != "∅ no upstream#–|–|off|–|–||" {
 		t.Errorf("without an upstream, ahead and behind do not apply: %q", got)
 	}
 	r.Worktree = domain.Known[domain.WorktreeState]{}
 	r.Upstream = domain.Known[domain.UpstreamState]{}
 	r.Stashes = domain.Known[int]{}
-	if got := m.stateText(&r) + "#" + countText(m, &r); got != "? unknown#?|?|?|?|?|?" {
+	if got := m.stateText(&r) + "#" + countText(m, &r); got != "? unknown#?|?|?|?|–|?|?" {
 		t.Errorf("unknown state must not be shown as zero: %q", got)
 	}
+	// With [branches] enabled = false, other branches are not read, so the
+	// cell stays empty instead of showing an unknown value in every row; if
+	// reading them failed, the count is unknown.
+	r.Branches = domain.Known[[]domain.BranchState]{}
+	if got := countText(m, &r); got != "?|?|?|?||?|?" {
+		t.Errorf("branches that are not read must leave the cell empty: %q", got)
+	}
+	r.BranchPolicy.Enabled = true
+	if got := countText(m, &r); got != "?|?|?|?|?|?|?" {
+		t.Errorf("branches that could not be read must be unknown: %q", got)
+	}
 	r.Availability = domain.Missing
-	if got := m.stateText(&r) + "#" + countText(m, &r); got != "✗ missing#|||||" {
+	if got := m.stateText(&r) + "#" + countText(m, &r); got != "✗ missing#||||||" {
 		t.Errorf("missing = %q", got)
 	}
 
@@ -620,7 +631,7 @@ func TestStatusTexts(t *testing.T) {
 	r.Worktree = domain.KnownValue(domain.WorktreeState{Modified: 1, UntrackedChecked: true})
 	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Gone: true})
 	r.Stashes = domain.KnownValue(1)
-	if got := m.stateText(&r) + "#" + countText(m, &r); got != "- upstream gone#–|1|–|1||" {
+	if got := m.stateText(&r) + "#" + countText(m, &r); got != "- upstream gone#–|1|–|1|?||" {
 		t.Errorf("ascii = %q", got)
 	}
 }
@@ -652,7 +663,7 @@ func TestStashHints(t *testing.T) {
 	if v := detail(); strings.Contains(v, "stash") {
 		t.Fatalf("an unknown count must not be reported as a number of stash entries:\n%s", v)
 	}
-	if got := countText(m, api); got != "–|1|–|?|–|–" {
+	if got := countText(m, api); got != "–|1|–|?||–|–" {
 		t.Fatalf("the table must show an unknown count as ?: %q", got)
 	}
 }
@@ -1212,15 +1223,27 @@ func TestViewRendersAllModes(t *testing.T) {
 	}
 }
 
-func TestOtherBranchesMarkerAndDetails(t *testing.T) {
+func TestOtherBranchesCountAndDetails(t *testing.T) {
 	m := newModel(t)
 	r := repo("svc", "Work", false)
 	r.Availability = domain.Available
 	var bs []domain.BranchState
 	bs = append(bs, domain.BranchState{Name: "main", Upstream: "origin/main", Behind: 2, CommitTime: time.Now()})
-	if got := plain(m.branchesMarker(&domain.Repository{Availability: domain.Available,
-		Inspection: domain.Inspection{Branches: domain.KnownValue(bs)}})); got != "⎇1" {
-		t.Fatalf("marker = %q", got)
+	// branchesCell is the cell of the Branches column of r.
+	branchesCell := func() seg {
+		t.Helper()
+		c := m.countSegs(&r)[colBranches-colStaged]
+		if len(c) != 1 {
+			t.Fatalf("branches cell = %q", plain(c))
+		}
+		return c[0]
+	}
+	r.Branches = domain.KnownValue(bs)
+	if c := branchesCell(); c.text != "1" || c.style.GetForeground() != m.theme.behind.GetForeground() {
+		t.Fatalf("a published branch is counted in the color of behind: %q", c.text)
+	}
+	if strings.Contains(m.stateText(&r), "1") {
+		t.Errorf("the State column must not count other branches: %q", m.stateText(&r))
 	}
 	for i := 0; i < 11; i++ {
 		bs = append(bs, domain.BranchState{Name: fmt.Sprintf("wip-%d", i), CommitTime: time.Now()})
@@ -1228,6 +1251,9 @@ func TestOtherBranchesMarkerAndDetails(t *testing.T) {
 	r.Branches = domain.KnownValue(bs)
 	if r.UnpublishedBranches() != 11 {
 		t.Fatalf("unpublished = %d", r.UnpublishedBranches())
+	}
+	if c := branchesCell(); c.text != "12" || c.style.GetForeground() != m.theme.warn.GetForeground() {
+		t.Errorf("unpublished work is counted in the warning color: %q", c.text)
 	}
 	lines := m.otherBranchLines(&r)
 	if len(lines) != 12 || !strings.Contains(lines[0], "↓2") {
@@ -1545,9 +1571,9 @@ func TestColumnsFollowContent(t *testing.T) {
 	// truncation; the remaining space is not given to the name column. Count
 	// columns are as wide as their full titles.
 	ic := iconSet("unicode")
-	natural := []int{0, 1, 24, 13, 26, 7, 1, 1, 1, 1, 2, 1, 6}
+	natural := []int{0, 1, 24, 13, 26, 7, 1, 1, 1, 1, 1, 2, 1, 6}
 	cols := columns(166, natural, ic, false)
-	for i, want := range []int{3, 1, 24, 13, 26, 16, 6, 8, 9, 7, 5, 6, 6} {
+	for i, want := range []int{3, 1, 24, 13, 26, 16, 6, 8, 9, 7, 8, 5, 6, 6} {
 		if cols[i].width != want {
 			t.Errorf("%s: width %d, want %d", cols[i].title, cols[i].width, want)
 		}
@@ -1557,12 +1583,12 @@ func TestColumnsFollowContent(t *testing.T) {
 	}
 	// If space is short, count columns switch to their symbols, the table
 	// still fits, and the state shrinks last.
-	for _, iw := range []int{64, 80, 100} {
+	for _, iw := range []int{66, 80, 100} {
 		cols := columns(iw, natural, ic, false)
 		if w := tableWidth(cols); w > iw {
 			t.Errorf("iw %d: table width %d", iw, w)
 		}
-		if cols[colStaged].title != "✚" || cols[colBehind].title != "↓" || cols[colAhead].width != 2 {
+		if cols[colStaged].title != "✚" || cols[colBranches].title != "⎇" || cols[colBehind].title != "↓" || cols[colAhead].width != 2 {
 			t.Errorf("iw %d: count columns must use their symbols: %+v", iw, cols)
 		}
 		if cols[colState].width < 6 {
@@ -1570,10 +1596,10 @@ func TestColumnsFollowContent(t *testing.T) {
 		}
 	}
 	// The tree names the family in its family rows, so the column is hidden
-	// and its space goes to the full count titles: at 140 cells they fit
+	// and its space goes to the full count titles: at 150 cells they fit
 	// without abbreviating a cell, which they would not with the family.
-	cols = columns(140, natural, ic, true)
-	if !cols[colFamily].hidden || cols[colStaged].title != "Staged" || tableWidth(cols) > 140 {
+	cols = columns(150, natural, ic, true)
+	if !cols[colFamily].hidden || cols[colStaged].title != "Staged" || tableWidth(cols) > 150 {
 		t.Errorf("tree: %+v", cols)
 	}
 }
@@ -1583,21 +1609,21 @@ func TestColumnsFollowContent(t *testing.T) {
 // (#113).
 func TestCountTitlesGiveWayToContent(t *testing.T) {
 	ic := iconSet("unicode")
-	// With full titles the table needs 156 cells, with symbols 122.
-	natural := []int{0, 1, 24, 13, 26, 7, 1, 1, 1, 1, 2, 1, 6}
+	// With full titles the table needs 166 cells, with symbols 125.
+	natural := []int{0, 1, 24, 13, 26, 7, 1, 1, 1, 1, 1, 2, 1, 6}
 	for _, tc := range []struct {
 		name    string
 		iw      int
 		natural []int
 		words   bool
 	}{
-		{"room for every cell and the full titles", 156, natural, true},
+		{"room for every cell and the full titles", 166, natural, true},
 		// Full titles would shorten the name and the branch.
 		{"full titles would abbreviate cells", 140, natural, false},
 		{"symbols abbreviate cells too", 100, natural, false},
 		// A name longer than the column's maximum of 38 is abbreviated with
 		// either title, so it does not decide.
-		{"a cell beyond the column maximum", 170, []int{0, 1, 50, 13, 26, 7, 1, 1, 1, 1, 2, 1, 6}, true},
+		{"a cell beyond the column maximum", 180, []int{0, 1, 50, 13, 26, 7, 1, 1, 1, 1, 1, 2, 1, 6}, true},
 	} {
 		cols := columns(tc.iw, tc.natural, ic, false)
 		if words := cols[colStaged].title == "Staged"; words != tc.words {
@@ -1620,7 +1646,7 @@ func TestCountTitlesGiveWayToContent(t *testing.T) {
 // long name, family, branch, or state does not widen the table.
 func TestColumnsKeepTheirMaximum(t *testing.T) {
 	ic := iconSet("unicode")
-	natural := []int{0, 1, 50, 30, 54, 45, 1, 1, 1, 1, 2, 1, 6}
+	natural := []int{0, 1, 50, 30, 54, 45, 1, 1, 1, 1, 1, 2, 1, 6}
 	cols := columns(300, natural, ic, false)
 	for _, c := range []struct{ col, want int }{{colName, 38}, {colFamily, 20}, {colBranch, 32}, {colState, 32}} {
 		if got := cols[c.col].width; got != c.want {

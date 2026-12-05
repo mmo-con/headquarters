@@ -43,6 +43,7 @@ const (
 	colModified
 	colUntracked
 	colStashed
+	colBranches
 	colAhead
 	colBehind
 	colCommit
@@ -57,6 +58,7 @@ var colSpecs = []colSpec{
 	colModified:  {title: "Modified", min: 1, cap: 9, short: func(ic icons) string { return ic.modified }},
 	colUntracked: {title: "Untracked", min: 1, cap: 9, short: func(ic icons) string { return ic.untracked }},
 	colStashed:   {title: "Stashed", min: 1, cap: 9, short: func(ic icons) string { return ic.stash }},
+	colBranches:  {title: "Branches", min: 1, cap: 9, short: func(ic icons) string { return ic.branches }},
 	colAhead:     {title: "Ahead", min: 1, cap: 9, short: func(ic icons) string { return ic.ahead }},
 	colBehind:    {title: "Behind", min: 1, cap: 9, short: func(ic icons) string { return ic.behind }},
 	colCommit:    {title: "Commit", min: 6, pref: 6, cap: 6},

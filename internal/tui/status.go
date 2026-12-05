@@ -18,10 +18,10 @@ func loaded(r *domain.Repository) bool {
 
 // stateSegs describes what the count columns cannot show: unavailable
 // entries, loading and running operations, unknown state, conflicts and
-// operations in progress, a missing or gone upstream, a remote mismatch, a
-// stale fetch, and other branches. Divergence is shown by the ahead and
-// behind counts in the error color and by the health symbol. It is empty for
-// a repository without findings. Every symbol carries a count or text, so
+// operations in progress, a missing or gone upstream, a remote mismatch, and
+// a stale fetch. Divergence is shown by the ahead and behind counts in the
+// error color and by the health symbol. It is empty for a repository without
+// findings. Every symbol carries a count or text, so
 // color is never the only carrier of information.
 func (m *Model) stateSegs(r *domain.Repository) []seg {
 	t, ic := m.theme, m.icons
@@ -82,13 +82,13 @@ func (m *Model) stateSegs(r *domain.Repository) []seg {
 	if f := m.fetchFinding(r); f != "" {
 		add(seg{f, t.warn})
 	}
-	add(m.branchesMarker(r)...)
 	return out
 }
 
 // countSegs returns the cells of the count columns: staged, modified
-// (including deletions in the worktree), untracked, stash entries, ahead, and
-// behind; local work comes before the relation to the upstream. "–" is a known zero and "?" an unknown value. A cell stays empty
+// (including deletions in the worktree), untracked, stash entries, other
+// branches, ahead, and behind; local work comes before the relation to the
+// upstream. "–" is a known zero and "?" an unknown value. A cell stays empty
 // while the repository loads and where the count does not apply, such as
 // ahead and behind without an upstream; the state column names the reason.
 func (m *Model) countSegs(r *domain.Repository) [][]seg {
@@ -108,6 +108,18 @@ func (m *Model) countSegs(r *domain.Repository) [][]seg {
 	if r.Stashes.Valid {
 		out[3] = num(r.Stashes.Value, t.warn)
 	}
+	// With [branches] enabled = false, other branches are not read; the cell
+	// stays empty rather than marking every row as unknown.
+	switch {
+	case r.Branches.Valid:
+		style := t.behind
+		if r.UnpublishedBranches() > 0 {
+			style = t.warn
+		}
+		out[4] = num(len(r.Branches.Value), style)
+	case r.BranchPolicy.Enabled:
+		out[4] = unknown
+	}
 	if r.Worktree.Valid {
 		w := r.Worktree.Value
 		out[0] = num(w.Staged, t.ahead)
@@ -120,7 +132,7 @@ func (m *Model) countSegs(r *domain.Repository) [][]seg {
 		out[0], out[1], out[2] = unknown, unknown, unknown
 	}
 	if !r.Head.Valid || !r.Upstream.Valid {
-		out[4], out[5] = unknown, unknown
+		out[5], out[6] = unknown, unknown
 		return out
 	}
 	h, u := r.Head.Value, r.Upstream.Value
@@ -131,7 +143,7 @@ func (m *Model) countSegs(r *domain.Repository) [][]seg {
 	if u.Diverged() {
 		ahead, behind = t.err, t.err
 	}
-	out[4], out[5] = num(u.Ahead, ahead), num(u.Behind, behind)
+	out[5], out[6] = num(u.Ahead, ahead), num(u.Behind, behind)
 	return out
 }
 
@@ -230,20 +242,6 @@ func (m *Model) relation(r *domain.Repository) (s seg, tier badgeTier, badge boo
 		return seg{fmt.Sprintf("%s%d ahead", ic.ahead, u.Ahead), t.ahead}, tierSoft, true
 	}
 	return seg{ic.upToDate + " up to date", t.clean}, tierQuiet, true
-}
-
-// branchesMarker counts the other local branches that need attention. It is
-// highlighted if any of them holds unpublished work.
-func (m *Model) branchesMarker(r *domain.Repository) []seg {
-	n := len(r.Branches.Value)
-	if !r.IsAvailable() || n == 0 {
-		return nil
-	}
-	style := m.theme.behind
-	if r.UnpublishedBranches() > 0 {
-		style = m.theme.warn
-	}
-	return []seg{{fmt.Sprintf("%s%d", m.icons.branches, n), style}}
 }
 
 // healthLevel is the health classification of the application (see
