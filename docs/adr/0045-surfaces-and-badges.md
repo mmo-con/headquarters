@@ -44,10 +44,13 @@ with one cell of padding on the left and right, so a panel needs the same
 width as before. The title is a pill: the active panel's title in the
 active-border color on a tint of it, an inactive title on the selection
 background. Dim information follows the title: in the repository panel the
-view, the family, the position in the list or, in the tree, the number of
-matching repositories, also in collapsed families, and the total if a filter
-hides repositories. The number of marks follows as a soft badge in the
-color of the mark, such as `■ 12 marked`; it names no key, because keys are
+view, the sort order, the family, the position in the list or, in the tree,
+the number of matching repositories, also in collapsed families, and the
+total if a filter hides repositories. Like the list view, sorting by name is
+evident and not named; another sort order is named, such as `by health`, so
+that an order set with `[ui].sort` explains itself. The number of marks
+follows as a soft badge in the color of the mark, such as `■ 12 marked`; it
+names no key, because keys are
 keycaps in the footer, which starts with the keys for marks while any are
 set, so that `A`, which clears them, is not cut off beside the progress of
 a batch. The header names the text filter, so the
