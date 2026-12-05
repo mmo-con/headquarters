@@ -1571,9 +1571,9 @@ func TestColumnsFollowContent(t *testing.T) {
 	// truncation; the remaining space is not given to the name column. Count
 	// columns are as wide as their full titles.
 	ic := iconSet("unicode")
-	natural := []int{0, 1, 24, 13, 26, 7, 1, 1, 1, 1, 1, 2, 1, 6}
+	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
 	cols := columns(166, natural, ic, false)
-	for i, want := range []int{3, 1, 24, 13, 26, 16, 6, 8, 9, 7, 8, 5, 6, 6} {
+	for i, want := range []int{3, 1, 24, 13, 18, 16, 6, 8, 9, 7, 8, 5, 6, 6} {
 		if cols[i].width != want {
 			t.Errorf("%s: width %d, want %d", cols[i].title, cols[i].width, want)
 		}
@@ -1596,10 +1596,10 @@ func TestColumnsFollowContent(t *testing.T) {
 		}
 	}
 	// The tree names the family in its family rows, so the column is hidden
-	// and its space goes to the full count titles: at 150 cells they fit
+	// and its space goes to the full count titles: at 142 cells they fit
 	// without abbreviating a cell, which they would not with the family.
-	cols = columns(150, natural, ic, true)
-	if !cols[colFamily].hidden || cols[colStaged].title != "Staged" || tableWidth(cols) > 150 {
+	cols = columns(142, natural, ic, true)
+	if !cols[colFamily].hidden || cols[colStaged].title != "Staged" || tableWidth(cols) > 142 {
 		t.Errorf("tree: %+v", cols)
 	}
 }
@@ -1609,21 +1609,21 @@ func TestColumnsFollowContent(t *testing.T) {
 // (#113).
 func TestCountTitlesGiveWayToContent(t *testing.T) {
 	ic := iconSet("unicode")
-	// With full titles the table needs 166 cells, with symbols 125.
-	natural := []int{0, 1, 24, 13, 26, 7, 1, 1, 1, 1, 1, 2, 1, 6}
+	// With full titles the table needs 158 cells, with symbols 117.
+	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
 	for _, tc := range []struct {
 		name    string
 		iw      int
 		natural []int
 		words   bool
 	}{
-		{"room for every cell and the full titles", 166, natural, true},
+		{"room for every cell and the full titles", 158, natural, true},
 		// Full titles would shorten the name and the branch.
 		{"full titles would abbreviate cells", 140, natural, false},
 		{"symbols abbreviate cells too", 100, natural, false},
 		// A name longer than the column's maximum of 38 is abbreviated with
 		// either title, so it does not decide.
-		{"a cell beyond the column maximum", 180, []int{0, 1, 50, 13, 26, 7, 1, 1, 1, 1, 1, 2, 1, 6}, true},
+		{"a cell beyond the column maximum", 172, []int{0, 1, 50, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}, true},
 	} {
 		cols := columns(tc.iw, tc.natural, ic, false)
 		if words := cols[colStaged].title == "Staged"; words != tc.words {
@@ -1636,8 +1636,8 @@ func TestCountTitlesGiveWayToContent(t *testing.T) {
 	// With symbols, the cells that full titles would have abbreviated stay
 	// whole.
 	cols := columns(140, natural, ic, false)
-	if cols[colName].width != 24 || cols[colBranch].width != 26 {
-		t.Errorf("name %d, branch %d, want 24 and 26", cols[colName].width, cols[colBranch].width)
+	if cols[colName].width != 24 || cols[colBranch].width != 18 {
+		t.Errorf("name %d, branch %d, want 24 and 18", cols[colName].width, cols[colBranch].width)
 	}
 }
 
@@ -1648,7 +1648,7 @@ func TestColumnsKeepTheirMaximum(t *testing.T) {
 	ic := iconSet("unicode")
 	natural := []int{0, 1, 50, 30, 54, 45, 1, 1, 1, 1, 1, 2, 1, 6}
 	cols := columns(300, natural, ic, false)
-	for _, c := range []struct{ col, want int }{{colName, 38}, {colFamily, 20}, {colBranch, 32}, {colState, 32}} {
+	for _, c := range []struct{ col, want int }{{colName, 38}, {colFamily, 20}, {colBranch, 20}, {colState, 32}} {
 		if got := cols[c.col].width; got != c.want {
 			t.Errorf("%s: width %d, want %d", cols[c.col].title, got, c.want)
 		}
@@ -1736,7 +1736,7 @@ func TestLongBranchLeavesSpaceToDetails(t *testing.T) {
 		table += runewidth.Truncate(l, pw, "") + "\n"
 		details += strings.TrimPrefix(l, runewidth.Truncate(l, pw, "")) + "\n"
 	}
-	if strings.Contains(table, branch) || !strings.Contains(table, branch[:20]) || !strings.Contains(table, "…") {
+	if strings.Contains(table, branch) || !strings.Contains(table, branch[:19]+"…") || !strings.Contains(table, "…") {
 		t.Errorf("the table must abbreviate the branch:\n%s", table)
 	}
 	if !strings.Contains(details, branch) {
