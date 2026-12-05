@@ -58,7 +58,7 @@ func (ic icons) healthLegend() []Binding {
 		{ic.modified, "local changes"},
 		{ic.behind, "behind upstream"},
 		{ic.ahead, "ahead of upstream"},
-		{ic.attention, "other attention, see State"},
+		{ic.attention, "other attention, see State and counts"},
 		{ic.clean, "healthy"},
 		{"(empty)", "not inspected yet"},
 	}
@@ -74,7 +74,7 @@ func (ic icons) legend() []Binding {
 		{ic.untracked + "n", "untracked entries"},
 		{ic.conflict + "n", "conflicting entries"},
 		{ic.ahead + "n / " + ic.behind + "n", "ahead of / behind upstream"},
-		{ic.branches + "n", "other local branches need attention"},
+		{ic.branches, "other local branches need attention"},
 		{ic.stash + "n", "stash entries"},
 		{ic.mismatch + "remote", "unexpected remote URL"},
 		{ic.unavailable, "unavailable or failed"},

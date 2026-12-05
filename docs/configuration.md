@@ -168,9 +168,10 @@ Durations use Go syntax, for example `"500ms"`, `"10s"`, or `"2m"`.
 ## `[branches]`
 
 Besides the checked-out branch, headquarters reports other local branches
-(`refs/heads`) that need attention. The table shows only their number, for
-example `⎇2`; the detail panel lists them. Row state, header counters `1`–`5`,
-and sorting keep referring to the checked-out branch only. The safe update
+(`refs/heads`) that need attention. The table shows only their number in
+the Branches column; the detail panel lists them. Row state, header
+counters `1`–`5`, and sorting keep referring to the checked-out branch
+only. The safe update
 also fast-forwards pinned branches that no worktree has checked out; with
 `enabled = false`, it updates only the checked-out branch.
 

@@ -26,6 +26,8 @@ not listed.
 - Text columns of the repository table no longer grow beyond their maximum
   on wide terminals: a long branch, name, or state is abbreviated with `…`,
   and the detail panel gets the space and shows it in full.
+- The number of other branches has its own column, Branches, instead of
+  the `⎇n` marker in the State column.
 
 ## [2.0.0] – 2026-12-05
 

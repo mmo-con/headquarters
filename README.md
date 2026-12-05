@@ -109,9 +109,10 @@ shortcuts.
   URL (HTTPS, also for SSH remotes) of the selected repository to the
   clipboard.
 - Panels on color surfaces instead of borders: one column per count
-  (staged, modified, untracked, stashed, ahead, behind) plus a State column,
-  state badges in the header and the detail panel, header counters that
-  double as quick filters, footer keys as keycaps, and dialogs as overlays.
+  (staged, modified, untracked, stashed, other branches, ahead, behind) plus
+  a State column, state badges in the header and the detail panel, header
+  counters that double as quick filters, footer keys as keycaps, and dialogs
+  as overlays.
 - Configurable colors, theme presets (such as high contrast, Catppuccin,
   Dracula, Gruvbox, Monokai, One, and Tokyo Night; Catppuccin, Gruvbox,
   One, and Tokyo Night follow the terminal's light or dark background), and symbol sets (Unicode, Nerd

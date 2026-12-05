@@ -382,11 +382,12 @@ The bottom border of the help view shows the version of headquarters.
 | Repository | name |
 | Family | family of the repository; hidden in the tree, whose family rows name it, and under a family filter |
 | Branch | checked-out branch, or the commit of a detached HEAD |
-| State | what the counts do not show: an unavailable entry, a queued, running, or failed fetch or update, unknown state, an operation in progress, conflicts, no commits, a detached HEAD, no or a gone upstream, a remote mismatch, a repository with remotes that was never fetched or not within seven days (`never fetched`, `stale fetch`), and other branches; empty when there is nothing to report |
+| State | what the counts do not show: an unavailable entry, a queued, running, or failed fetch or update, unknown state, an operation in progress, conflicts, no commits, a detached HEAD, no or a gone upstream, a remote mismatch, a repository with remotes that was never fetched or not within seven days (`never fetched`, `stale fetch`); empty when there is nothing to report |
 | Staged | staged entries |
 | Modified | entries modified or deleted in the worktree and not staged, and files added with `git add -N` |
 | Untracked | untracked entries |
 | Stashed | number of stash entries of the repository; linked worktrees share them |
+| Branches | other local branches that need attention, in the warning color if one holds unpublished work; empty if other branches are not read (`[branches] enabled = false`) |
 | Ahead / Behind | commits ahead of / behind the upstream as of the last fetch; both in the error color if the branch diverged |
 | Commit | age of the latest commit: `now`, minutes, hours up to two days, days up to two months, then months and years, such as `15 h` or `21 d`; the commit lists of the detail panel show the same age |
 
@@ -409,7 +410,7 @@ Staged; full titles appear only when every such cell fits unabbreviated.
 | `?n` | `?n` | untracked entries |
 | `✘n conflicts` | `!n conflicts` | conflicting entries |
 | `↑n` / `↓n` | `^n` / `vn` | commits ahead of / behind the upstream |
-| `⎇n` | `brn` | other local branches that need attention |
+| `⎇` | `br` | title of the Branches column in narrow tables: other local branches that need attention |
 | `≡n` | `$n` | stash entries |
 | `≠remote` | `!=remote` | remote URL differs from the configured `remote` |
 | `✗` | `x` | unavailable entry or failed fetch |
@@ -429,7 +430,7 @@ the rest.
 | `●` | `*` | local changes in the worktree |
 | `↓` | `v` | behind the upstream |
 | `↑` | `^` | ahead of the upstream |
-| `!` | `~` | other attention: other branches, stash entries, a remote mismatch, a detached HEAD, a gone upstream, a checked-out branch without upstream in a repository with a remote, or a stale fetch; the State column names it |
+| `!` | `~` | other attention: other branches, stash entries, a remote mismatch, a detached HEAD, a gone upstream, a checked-out branch without upstream in a repository with a remote, or a stale fetch; the State, Stashed, or Branches column names it |
 | `✓` | `ok` | healthy |
 | empty | empty | not inspected yet |
 

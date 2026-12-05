@@ -1,7 +1,8 @@
 # ADR 0036: User interface
 
-Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md) and
-[ADR 0045](0045-surfaces-and-badges.md)
+Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md),
+[ADR 0045](0045-surfaces-and-badges.md), and
+[ADR 0046](0046-bounded-table-columns.md)
 
 ## Context
 
@@ -62,9 +63,10 @@ A health symbol stands in a separate left column, ordered by priority:
 errors, critical states, dirty, behind, ahead, and other attention. Only
 the names of repositories with errors or critical states are bold.
 
-Each count has its own column: staged, modified, untracked, stashed, ahead,
-and behind. Local work comes first, relation to upstream last. Findings
-without counts share a textual State column. Colors apply per cell; success
+Each count has its own column: staged, modified, untracked, stashed, other
+branches ([ADR 0046](0046-bounded-table-columns.md)), ahead, and behind.
+Local work comes first, relation to upstream last. Findings without counts
+share a textual State column. Colors apply per cell; success
 has its own color, distinct from ahead. The State column does not name
 divergence; the ahead and behind counts in the error color and the critical
 health symbol show it.
