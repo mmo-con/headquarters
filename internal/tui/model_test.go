@@ -538,11 +538,11 @@ func TestBatchEventsAreApplied(t *testing.T) {
 	if !b.Done() || m.ops.StoreBusy(r.StoreID) || m.routes[b.ID] != nil {
 		t.Fatal("batch must be finished")
 	}
-	if got := m.upstreamText(m.repo(r.ID)); got != "✗ fetch failed" {
-		t.Fatalf("upstream = %q", got)
+	if got := plain(m.fetchSegs(m.now(), m.repo(r.ID))); !strings.Contains(got, "✗ fetch failed") {
+		t.Fatalf("fetch line = %q", got)
 	}
 	m.repo(r.ID).Availability = domain.Available
-	if got := m.stateText(m.repo(r.ID)); !strings.HasPrefix(got, "✗ fetch failed") {
+	if got := m.stateText(m.repo(r.ID)); !strings.HasSuffix(got, "✗") {
 		t.Fatalf("state column = %q", got)
 	}
 	if !m.messageErr {
@@ -570,6 +570,223 @@ func countText(m *Model, r *domain.Repository) string {
 	return strings.Join(out, "|")
 }
 
+// stateCase is a finding of the State column and the slots it fills with
+// the unicode icon set: operation, HEAD and upstream, remote, and fetch.
+type stateCase struct {
+	name  string
+	setup func(t *testing.T, m *Model, r *domain.Repository)
+	want  string
+}
+
+// slots joins the four State slots of the unicode icon set.
+func slots(op, head, remote, fetch string) string {
+	return strings.Join([]string{op, head, remote, fetch}, " ")
+}
+
+func stateCases() []stateCase {
+	fetch := func(s domain.OperationStatus) func(*testing.T, *Model, *domain.Repository) {
+		return func(t *testing.T, m *Model, r *domain.Repository) {
+			fetchBatch(t, m, r.ID)
+			if s != domain.StatusQueued {
+				setRow(m, 0, s, nil)
+			}
+		}
+	}
+	return []stateCase{
+		{"none", func(*testing.T, *Model, *domain.Repository) {}, slots(" ", " ", " ", " ")},
+		{"conflicts", func(_ *testing.T, _ *Model, r *domain.Repository) { r.Worktree.Value.Conflicts = 1 }, slots("✘", " ", " ", " ")},
+		{"operation", func(_ *testing.T, _ *Model, r *domain.Repository) { r.Operation = domain.KnownValue(domain.Rebasing) }, slots("↻", " ", " ", " ")},
+		{"conflicts before operation", func(_ *testing.T, _ *Model, r *domain.Repository) {
+			r.Worktree.Value.Conflicts = 1
+			r.Operation = domain.KnownValue(domain.Merging)
+		}, slots("✘", " ", " ", " ")},
+		{"no commits", func(_ *testing.T, _ *Model, r *domain.Repository) {
+			r.Head = domain.KnownValue(domain.HeadState{Unborn: true})
+		}, slots(" ", "○", " ", " ")},
+		{"detached", func(_ *testing.T, _ *Model, r *domain.Repository) {
+			r.Head = domain.KnownValue(domain.HeadState{Detached: true, CommitID: "abc1234def"})
+		}, slots(" ", "⌀", " ", " ")},
+		{"no upstream", func(_ *testing.T, _ *Model, r *domain.Repository) {
+			r.Upstream = domain.KnownValue(domain.UpstreamState{})
+		}, slots(" ", "∅", " ", " ")},
+		{"upstream gone", func(_ *testing.T, _ *Model, r *domain.Repository) {
+			r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main", Gone: true})
+		}, slots(" ", "⊘", " ", " ")},
+		{"remote mismatch", func(_ *testing.T, _ *Model, r *domain.Repository) {
+			r.ExpectedRemote = &domain.ExpectedRemote{URL: "git@a:other.git"}
+		}, slots(" ", " ", "≠", " ")},
+		{"stale fetch", func(_ *testing.T, m *Model, r *domain.Repository) {
+			at := m.now().Add(-8 * 24 * time.Hour)
+			r.LastFetch = domain.KnownValue(&at)
+		}, slots(" ", " ", " ", "◷")},
+		{"never fetched", func(_ *testing.T, _ *Model, r *domain.Repository) { r.LastFetch = domain.KnownValue[*time.Time](nil) }, slots(" ", " ", " ", "◷")},
+		{"running fetch", fetch(domain.StatusRunning), slots(" ", " ", " ", "⠋")},
+		{"queued fetch", fetch(domain.StatusQueued), slots(" ", " ", " ", "…")},
+		{"failed fetch", fetch(domain.StatusFailed), slots(" ", " ", " ", "✗")},
+		{"operation with an unknown worktree", func(_ *testing.T, _ *Model, r *domain.Repository) {
+			r.Worktree = domain.Known[domain.WorktreeState]{}
+			r.Operation = domain.KnownValue(domain.Rebasing)
+		}, slots("↻", " ", " ", " ")},
+		{"several findings", func(_ *testing.T, m *Model, r *domain.Repository) {
+			r.Operation = domain.KnownValue(domain.Bisecting)
+			r.Head = domain.KnownValue(domain.HeadState{Detached: true, CommitID: "abc1234def"})
+			r.LastFetch = domain.KnownValue[*time.Time](nil)
+		}, slots("↻", "⌀", " ", "◷")},
+	}
+}
+
+// stateModel returns a model whose first repository, api, is inspected,
+// clean, on main, up to date with its upstream, and fetched recently.
+func stateModel(t *testing.T) (*Model, *domain.Repository) {
+	t.Helper()
+	m := newModel(t)
+	r := &m.repos[m.index["/r/api"]]
+	r.Availability = domain.Available
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main"})
+	r.Operation = domain.KnownValue(domain.NoOperation)
+	r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
+	r.Stashes = domain.KnownValue(0)
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:api.git"}})
+	at := m.now().Add(-time.Hour)
+	r.LastFetch = domain.KnownValue(&at)
+	return m, r
+}
+
+// TestStateSlots checks that every finding of the State column has its
+// symbol in its own slot, so that a finding stands in the same place in
+// every row.
+func TestStateSlots(t *testing.T) {
+	for _, c := range stateCases() {
+		t.Run(c.name, func(t *testing.T) {
+			m, r := stateModel(t)
+			c.setup(t, m, r)
+			if got := m.stateText(r); got != c.want {
+				t.Errorf("state = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// TestStateSymbolsInDetails checks that the detail panel shows every symbol
+// of the State column with its text, so that the table explains itself.
+func TestStateSymbolsInDetails(t *testing.T) {
+	for _, c := range stateCases() {
+		t.Run(c.name, func(t *testing.T) {
+			m, r := stateModel(t)
+			c.setup(t, m, r)
+			d := ansi.Strip(strings.Join(m.detailLines(r, 60).fit(100), "\n"))
+			for _, s := range strings.Fields(m.stateText(r)) {
+				if !strings.Contains(d, s+" ") {
+					t.Errorf("the detail panel must show %q with its text:\n%s", s, d)
+				}
+			}
+		})
+	}
+}
+
+// TestActivityInFetchLine checks that the detail panel shows a running,
+// queued, or failed operation in its fetch line, like the fetch slot of
+// the table, and that the relation line keeps the relation.
+func TestActivityInFetchLine(t *testing.T) {
+	m, r := stateModel(t)
+	fetchBatch(t, m, r.ID)
+	var fetched, relation string
+	for _, l := range m.detailLines(r, 60).fit(100) {
+		l = ansi.Strip(l)
+		switch {
+		case strings.Contains(l, "fetched"):
+			fetched = l
+		case strings.Contains(l, "relation"):
+			relation = l
+		}
+	}
+	if !strings.Contains(fetched, "… queued") {
+		t.Errorf("fetch line = %q, want the queued fetch", fetched)
+	}
+	if !strings.Contains(relation, "up to date") || strings.Contains(relation, "queued") {
+		t.Errorf("relation line = %q, want the relation alone", relation)
+	}
+}
+
+// TestUnknownStateSlots checks that a slot whose data is unknown shows "?",
+// as the count columns do, instead of an empty slot.
+func TestUnknownStateSlots(t *testing.T) {
+	m, r := stateModel(t)
+	r.Worktree = domain.Known[domain.WorktreeState]{}
+	if got := m.stateText(r); got != slots("?", " ", " ", " ") {
+		t.Errorf("unknown worktree: state = %q", got)
+	}
+	r.Upstream = domain.Known[domain.UpstreamState]{}
+	if got := m.stateText(r); got != slots("?", "?", " ", " ") {
+		t.Errorf("unknown worktree and upstream: state = %q", got)
+	}
+}
+
+// TestStateSlotWidth checks that the State column has a fixed width, the
+// slots of the icon set with their gaps, whatever the rows hold.
+func TestStateSlotWidth(t *testing.T) {
+	for _, c := range []struct {
+		set  string
+		want int
+	}{{"unicode", 7}, {"nerd", 7}, {"ascii", 10}} {
+		for _, n := range []int{1, 30} {
+			natural := []int{0, 1, 24, 13, 18, n, 1, 1, 1, 1, 1, 2, 1, 6}
+			if got := columns(200, natural, iconSet(c.set), false)[colState].width; got != c.want {
+				t.Errorf("%s, widest state %d: width %d, want %d", c.set, n, got, c.want)
+			}
+		}
+	}
+}
+
+// TestStateSlotSymbolsDiffer checks that in every icon set the symbols of
+// one slot differ from each other and from "?", which marks an unknown
+// slot.
+func TestStateSlotSymbolsDiffer(t *testing.T) {
+	for name, ic := range iconSets {
+		for _, slot := range [][]string{
+			{ic.conflict, ic.operation},
+			{ic.noCommits, ic.detached, ic.noUpstream, ic.gone},
+			{ic.mismatch},
+			append([]string{ic.queued, ic.failed, ic.stale}, ic.spinner...),
+		} {
+			seen := map[string]bool{"?": true}
+			for _, s := range slot {
+				if seen[s] {
+					t.Errorf("%s: %q is used twice in a slot or means unknown", name, s)
+				}
+				seen[s] = true
+			}
+		}
+	}
+}
+
+// TestUnavailableReasonSpansCounts checks that the reason of an unavailable
+// entry runs from the State column over the count columns, which such a row
+// leaves empty, instead of being abbreviated to the slots.
+func TestUnavailableReasonSpansCounts(t *testing.T) {
+	m := newModel(t)
+	v := ansi.Strip(m.View())
+	var header, row string
+	for _, l := range strings.Split(v, "\n") {
+		switch {
+		case strings.Contains(l, "State") && header == "":
+			header = l
+		case strings.Contains(l, "dotfiles"):
+			row = l
+		}
+	}
+	if !strings.Contains(row, "✗ not a repository") {
+		t.Errorf("the reason must be whole:\n%s", v)
+	}
+	state := strings.Index(header, "State")
+	// The slots, the gap, and the right-aligned symbol of the first count
+	// column, which is two cells wide.
+	if got := runewidth.StringWidth(header[:strings.Index(header, m.icons.staged)]) - runewidth.StringWidth(header[:state]); got != 7+2+1 {
+		t.Errorf("the State column reaches %d cells to the first count title, want 10:\n%s", got, header)
+	}
+}
+
 func TestStatusTexts(t *testing.T) {
 	m := newModel(t)
 	r := repo("x", "", false)
@@ -582,7 +799,7 @@ func TestStatusTexts(t *testing.T) {
 	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:c.git"}})
 	r.Branches = domain.KnownValue([]domain.BranchState{{Name: "wip"}})
 	r.Stashes = domain.KnownValue(3)
-	if got := m.stateText(&r); got != "merging  ✘1 conflicts  ≠remote" {
+	if got := m.stateText(&r); got != slots("✘", " ", "≠", " ") {
 		t.Errorf("state = %q; divergence is shown by the red counts and the health symbol", got)
 	}
 	if got := countText(m, &r); got != "2|4|4|3|1|1|2" {
@@ -597,17 +814,17 @@ func TestStatusTexts(t *testing.T) {
 	r.Worktree = domain.KnownValue(domain.WorktreeState{})
 	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true})
 	r.Stashes = domain.KnownValue(0)
-	if got := m.stateText(&r) + "#" + countText(m, &r); got != "#–|–|off|–|–|–|–" {
+	if got := m.stateText(&r) + "#" + countText(m, &r); got != slots(" ", " ", " ", " ")+"#–|–|off|–|–|–|–" {
 		t.Errorf("a healthy repository has no state, known zeros are dashes, and unchecked untracked files are off: %q", got)
 	}
 	r.Upstream = domain.KnownValue(domain.UpstreamState{})
-	if got := m.stateText(&r) + "#" + countText(m, &r); got != "∅ no upstream#–|–|off|–|–||" {
+	if got := m.stateText(&r) + "#" + countText(m, &r); got != slots(" ", "∅", " ", " ")+"#–|–|off|–|–||" {
 		t.Errorf("without an upstream, ahead and behind do not apply: %q", got)
 	}
 	r.Worktree = domain.Known[domain.WorktreeState]{}
 	r.Upstream = domain.Known[domain.UpstreamState]{}
 	r.Stashes = domain.Known[int]{}
-	if got := m.stateText(&r) + "#" + countText(m, &r); got != "? unknown#?|?|?|?|–|?|?" {
+	if got := m.stateText(&r) + "#" + countText(m, &r); got != slots("?", "?", " ", " ")+"#?|?|?|?|–|?|?" {
 		t.Errorf("unknown state must not be shown as zero: %q", got)
 	}
 	// With [branches] enabled = false, other branches are not read, so the
@@ -631,7 +848,7 @@ func TestStatusTexts(t *testing.T) {
 	r.Worktree = domain.KnownValue(domain.WorktreeState{Modified: 1, UntrackedChecked: true})
 	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Gone: true})
 	r.Stashes = domain.KnownValue(1)
-	if got := m.stateText(&r) + "#" + countText(m, &r); got != "- upstream gone#–|1|–|1|?||" {
+	if got := m.stateText(&r) + "#" + countText(m, &r); got != "  /       #–|1|–|1|?||" {
 		t.Errorf("ascii = %q", got)
 	}
 }
@@ -884,8 +1101,8 @@ func TestStaleFetchNeedsAttention(t *testing.T) {
 		want    string
 	}{
 		{"recent", at(6 * 24 * time.Hour), true, ""},
-		{"stale", at(8 * 24 * time.Hour), true, "stale fetch"},
-		{"never", domain.KnownValue[*time.Time](nil), true, "never fetched"},
+		{"stale", at(8 * 24 * time.Hour), true, "◷"},
+		{"never", domain.KnownValue[*time.Time](nil), true, "◷"},
 		{"unknown", domain.Known[*time.Time]{}, true, ""},
 		{"no remote", domain.KnownValue[*time.Time](nil), false, ""},
 	} {
@@ -895,7 +1112,7 @@ func TestStaleFetchNeedsAttention(t *testing.T) {
 			r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
 		}
 		s, healthy := m.health(&r)
-		if got := m.stateText(&r); got != c.want {
+		if got := strings.TrimSpace(m.stateText(&r)); got != c.want {
 			t.Errorf("%s: state = %q, want %q", c.name, got, c.want)
 		}
 		if c.want == "" && !healthy {
@@ -1454,13 +1671,18 @@ func TestRowsNameTheOperationOfTheirStore(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
 	m.repos[0].Availability = domain.Available
 	r := m.repos[0]
-	// The row of api is the first line with its family.
+	// The row shows the symbol in its fetch slot, the fetch line of the
+	// detail panel names the operation.
+	shows := func(symbol, verb string) bool {
+		return strings.HasSuffix(m.stateText(m.repo(r.ID)), symbol) &&
+			strings.Contains(plain(m.fetchSegs(m.now(), m.repo(r.ID))), verb)
+	}
 	fetchBatch(t, m, r.ID)
-	if !strings.Contains(cleanupLine(t, m, "Work"), "queued") {
+	if !shows(m.icons.queued, "queued") {
 		t.Fatalf("a queued fetch must be shown:\n%s", ansi.Strip(m.View()))
 	}
 	setRow(m, 0, domain.StatusRunning, nil)
-	if !strings.Contains(cleanupLine(t, m, "Work"), "fetching") {
+	if !shows(m.spinnerFrame(), "fetching") {
 		t.Fatalf("a running fetch must be shown:\n%s", ansi.Strip(m.View()))
 	}
 	setRow(m, 0, domain.StatusSucceeded, nil)
@@ -1468,7 +1690,7 @@ func TestRowsNameTheOperationOfTheirStore(t *testing.T) {
 		t.Fatal(n.Text)
 	}
 	setRow(m, 0, domain.StatusRunning, nil)
-	if !strings.Contains(cleanupLine(t, m, "Work"), "deleting") {
+	if !shows(m.spinnerFrame(), "deleting") {
 		t.Fatalf("a running branch deletion must be shown:\n%s", ansi.Strip(m.View()))
 	}
 }
@@ -1574,7 +1796,7 @@ func TestColumnsFollowContent(t *testing.T) {
 	ic := iconSet("unicode")
 	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
 	cols := columns(166, natural, ic, false)
-	for i, want := range []int{3, 1, 24, 13, 18, 16, 2, 2, 2, 2, 2, 2, 2, 6} {
+	for i, want := range []int{3, 1, 24, 13, 18, 7, 2, 2, 2, 2, 2, 2, 2, 6} {
 		if cols[i].width != want {
 			t.Errorf("%s: width %d, want %d", cols[i].title, cols[i].width, want)
 		}
@@ -1585,8 +1807,8 @@ func TestColumnsFollowContent(t *testing.T) {
 	if !cols[colStaged].right || cols[colName].right {
 		t.Error("only count columns are right-aligned")
 	}
-	// If space is short, the table still fits, and the state shrinks last.
-	for _, iw := range []int{72, 80, 100} {
+	// If space is short, the table still fits.
+	for _, iw := range []int{73, 80, 100} {
 		cols := columns(iw, natural, ic, false)
 		if w := tableWidth(cols); w > iw {
 			t.Errorf("iw %d: table width %d", iw, w)
@@ -1594,9 +1816,10 @@ func TestColumnsFollowContent(t *testing.T) {
 		if cols[colStaged].title != "✚" || cols[colBranches].title != "⎇" || cols[colBehind].title != "↓" || cols[colAhead].width != 2 {
 			t.Errorf("iw %d: count columns must use their symbols: %+v", iw, cols)
 		}
-		if cols[colState].width < 6 {
-			t.Errorf("iw %d: state shrinks last: %+v", iw, cols)
-		}
+	}
+	// With ASCII symbols, the State column is 10 cells wide.
+	if w := tableWidth(columns(76, natural, iconSet("ascii"), false)); w > 76 {
+		t.Errorf("ascii: table width %d", w)
 	}
 	// The tree names the family in its family rows, so the column is hidden.
 	cols = columns(166, natural, ic, true)
@@ -1626,12 +1849,12 @@ func TestCountColumnsReserveTwoDigits(t *testing.T) {
 
 // TestColumnsKeepTheirMaximum checks that a cell longer than the maximum of
 // its column is abbreviated even if space is left over, so that a single
-// long name, family, branch, or state does not widen the table.
+// long name, family, or branch does not widen the table.
 func TestColumnsKeepTheirMaximum(t *testing.T) {
 	ic := iconSet("unicode")
 	natural := []int{0, 1, 50, 30, 54, 45, 1, 1, 1, 1, 1, 2, 1, 6}
 	cols := columns(300, natural, ic, false)
-	for _, c := range []struct{ col, want int }{{colName, 38}, {colFamily, 20}, {colBranch, 20}, {colState, 32}} {
+	for _, c := range []struct{ col, want int }{{colName, 38}, {colFamily, 20}, {colBranch, 20}} {
 		if got := cols[c.col].width; got != c.want {
 			t.Errorf("%s: width %d, want %d", cols[c.col].title, got, c.want)
 		}
@@ -3663,7 +3886,7 @@ func TestWorktreeBadges(t *testing.T) {
 	r.Worktree = domain.KnownValue(domain.WorktreeState{Modified: 1, UntrackedChecked: true})
 	r.Operation = domain.KnownValue(domain.Rebasing)
 	v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n"))
-	if !strings.Contains(v, "worktree  [● dirty] ●1 modified") || !strings.Contains(v, "operation [rebasing in progress]") {
+	if !strings.Contains(v, "worktree  [● dirty] ●1 modified") || !strings.Contains(v, "operation [↻ rebasing in progress]") {
 		t.Errorf("a dirty worktree is a badge followed by its counts, an operation is a badge:\n%s", v)
 	}
 	r.Worktree = domain.KnownValue(domain.WorktreeState{Conflicts: 2, Modified: 1, UntrackedChecked: true})
@@ -4269,7 +4492,8 @@ func TestMarkDiffersFromRowSymbols(t *testing.T) {
 	for name, ic := range iconSets {
 		for _, s := range []string{ic.clean, ic.staged, ic.modified, ic.deleted, ic.conflict, ic.untracked,
 			ic.ahead, ic.behind, ic.upToDate, ic.detached, ic.noUpstream, ic.unavailable, ic.failed,
-			ic.mismatch, ic.queued, ic.branches, ic.attention, ic.stash, ic.cursor, ic.collapsed, ic.expanded} {
+			ic.mismatch, ic.queued, ic.branches, ic.attention, ic.stash, ic.cursor, ic.collapsed, ic.expanded,
+			ic.operation, ic.noCommits, ic.gone, ic.stale} {
 			if ic.mark == s {
 				t.Errorf("%s: the mark %q is also a row symbol", name, ic.mark)
 			}

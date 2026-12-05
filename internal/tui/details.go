@@ -302,10 +302,12 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		d.text(b...)
 		d.text(append([]seg{m.label("relation")}, t.rounded(m.relationSeg(r))...)...)
 
+		// The operation is read from markers of the store, so it is known
+		// even if the status of the worktree is not.
+		if r.Operation.Valid && r.Operation.Value != domain.NoOperation {
+			d.text(append([]seg{m.label("operation")}, t.rounded(t.badge(m.icons.operation+" "+r.Operation.Value.String()+" in progress", tierSolid, t.err))...)...)
+		}
 		if r.Worktree.Valid {
-			if r.Operation.Valid && r.Operation.Value != domain.NoOperation {
-				d.text(append([]seg{m.label("operation")}, t.rounded(t.badge(r.Operation.Value.String()+" in progress", tierSolid, t.err))...)...)
-			}
 			d.text(append([]seg{m.label("worktree")}, m.worktreeSegs(r.Worktree.Value)...)...)
 			// An unknown count is shown as "?" in the table; a failed
 			// inspection has its own section.
@@ -317,7 +319,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 				d.text(s...)
 			}
 		}
-		d.text(m.label("fetched"), m.fetchAge(now, r))
+		d.text(append([]seg{m.label("fetched")}, m.fetchSegs(now, r)...)...)
 		if r.RemoteMismatch() {
 			d.text(m.label("remote"), seg{m.icons.mismatch + " expected " + remoteName(r.ExpectedRemote) + ": " +
 				domain.RedactURL(r.ExpectedRemote.URL), t.warn})

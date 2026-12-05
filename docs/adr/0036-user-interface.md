@@ -33,7 +33,9 @@ passages of ADR 0025; their text is in the tree of tag `v1.3.0`.
 ### Principles
 
 Color is never the only carrier of information. Every state has a symbol
-with a count or text in each icon set; the help view has a legend.
+in each icon set; the help view has a legend. The table may show a state
+symbol alone if the detail panel shows it with its text
+([ADR 0047](0047-symbol-state-and-count-titles.md)).
 `NO_COLOR` is honored. Known zero is `–`, unknown is `?`, and an
 inapplicable count is empty
 ([ADR 0006](0006-domain-state-and-errors.md)).
@@ -67,7 +69,8 @@ the names of repositories with errors or critical states are bold.
 Each count has its own column: staged, modified, untracked, stashed, other
 branches ([ADR 0046](0046-bounded-table-columns.md)), ahead, and behind.
 Local work comes first, relation to upstream last. Findings without counts
-share a textual State column. Colors apply per cell; success
+share the State column, as symbols in fixed slots
+([ADR 0047](0047-symbol-state-and-count-titles.md)). Colors apply per cell; success
 has its own color, distinct from ahead. The State column does not name
 divergence; the ahead and behind counts in the error color and the critical
 health symbol show it.
@@ -80,14 +83,15 @@ backs sorting by commit time. Fetch and branch ages are relative as well.
 The Family column is hidden under a family filter and in the tree, where
 it would repeat the same family in every row.
 
-Column widths use all visible rows, avoiding shifts while scrolling. State
-reserves room for transient states and shrinks last. Count columns are
-titled with their symbols
-([ADR 0047](0047-symbol-state-and-count-titles.md)).
+Column widths use all visible rows, avoiding shifts while scrolling. The
+State column is as wide as its slots, and count columns are titled with
+their symbols ([ADR 0047](0047-symbol-state-and-count-titles.md)).
 
 A repository with remotes that was never fetched, or not fetched for more
-than seven days, has a stale fetch. It shows `never fetched` or
-`stale fetch` in the State column, counts as other attention highlighted as
+than seven days, has a stale fetch. It shows `◷` in the State column and
+the fetch line of the detail panel
+([ADR 0047](0047-symbol-state-and-count-titles.md)), counts as other
+attention highlighted as
 a warning, and has a header counter and the quick filter `is:stale`, so the
 table does not show outdated ahead and behind counts without a hint. An
 unknown fetch time is not reported.
@@ -121,7 +125,9 @@ needs action to what is static:
 
 1. **Status**: the branch with its upstream, the relation to the
    upstream, an operation in progress, the worktree, stash entries, and the
-   fetch age ([ADR 0045](0045-surfaces-and-badges.md)). A remote
+   fetch age ([ADR 0045](0045-surfaces-and-badges.md)); the fetch line
+   also shows a running, queued, or failed operation
+   ([ADR 0047](0047-symbol-state-and-count-titles.md)). A remote
    mismatch is a line of the status in the warning color. The result of a
    successful fetch or update is not repeated; the fetch age shows it, and
    failures appear in the error section.

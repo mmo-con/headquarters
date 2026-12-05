@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -16,73 +17,131 @@ func loaded(r *domain.Repository) bool {
 	return !r.Inspected.FinishedAt.IsZero()
 }
 
-// stateSegs describes what the count columns cannot show: unavailable
-// entries, loading and running operations, unknown state, conflicts and
-// operations in progress, a missing or gone upstream, a remote mismatch, and
-// a stale fetch. Divergence is shown by the ahead and behind counts in the
-// error color and by the health symbol. It is empty for a repository without
-// findings. Every symbol carries a count or text, so
-// color is never the only carrier of information.
+// stateSegs describes what the count columns cannot show, as symbols in
+// four slots, so that a finding stands in the same place in every row:
+// a conflict or an operation in progress; no commits, a detached HEAD, or
+// a missing or gone upstream; a remote mismatch; and a running, queued, or
+// failed operation, or else a stale fetch. A slot whose data is unknown
+// shows "?". The detail panel shows each symbol with its text. An
+// unavailable entry has no slots but its reason, which the table lets run
+// over the empty count columns.
 func (m *Model) stateSegs(r *domain.Repository) []seg {
 	t, ic := m.theme, m.icons
 	if !r.IsAvailable() {
 		return []seg{{ic.unavailable + " " + r.Availability.String(), t.err}}
 	}
-	var out []seg
-	add := func(ss ...seg) {
-		if len(ss) == 0 {
-			return
-		}
-		if len(out) > 0 {
-			out = append(out, seg{"  ", t.plain})
-		}
-		out = append(out, ss...)
-	}
-	if op, status := m.runningOp(r); op != "" {
-		if status == domain.StatusRunning {
-			verb := runningVerbs[op]
-			add(seg{m.spinnerFrame() + " " + verb, t.key})
-		} else {
-			add(seg{ic.queued + " queued", t.dim})
-		}
-	} else if last := m.lastOp(r.ID); last != nil && last.Operation == domain.OperationFetch && last.Status == domain.StatusFailed {
-		add(seg{ic.failed + " fetch failed", t.err})
-	}
-	if !loaded(r) {
-		if len(out) == 0 {
-			add(seg{m.spinnerFrame(), t.dim})
-		}
-		return out
-	}
-	if !r.Worktree.Valid || !r.Head.Valid || !r.Upstream.Valid {
-		add(seg{"? unknown", t.warn})
-	}
-	if r.Operation.Valid && r.Operation.Value != domain.NoOperation {
-		add(seg{r.Operation.Value.String(), t.err.Bold(true)})
-	}
-	if r.Worktree.Valid && r.Worktree.Value.Conflicts > 0 {
-		add(seg{fmt.Sprintf("%s%d conflicts", ic.conflict, r.Worktree.Value.Conflicts), t.err})
-	}
-	if r.Head.Valid && r.Upstream.Valid {
-		h, u := r.Head.Value, r.Upstream.Value
+	var slots [4]seg
+	unknown := seg{"?", t.warn}
+	if loaded(r) {
+		// An operation in progress is known even if the worktree is not.
 		switch {
-		case h.Unborn:
-			add(seg{"no commits", t.dim})
-		case h.Detached:
-			add(seg{ic.detached + " detached", t.warn})
-		case !u.Configured:
-			add(seg{ic.noUpstream + " no upstream", t.dim})
-		case u.Gone:
-			add(seg{ic.noUpstream + " upstream gone", t.warn})
+		case r.Worktree.Valid && r.Worktree.Value.Conflicts > 0:
+			slots[0] = seg{ic.conflict, t.err}
+		case r.Operation.Valid && r.Operation.Value != domain.NoOperation:
+			slots[0] = seg{ic.operation, t.err.Bold(true)}
+		case !r.Worktree.Valid:
+			slots[0] = unknown
+		}
+		if s, ok := m.headSlot(r); ok {
+			slots[1] = s
+		}
+		if r.RemoteMismatch() {
+			slots[2] = seg{ic.mismatch, t.warn}
 		}
 	}
-	if r.RemoteMismatch() {
-		add(seg{ic.mismatch + "remote", t.warn})
-	}
-	if f := m.fetchFinding(r); f != "" {
-		add(seg{f, t.warn})
+	slots[3] = m.fetchSlot(r)
+	widths := stateSlotWidths(ic)
+	var out []seg
+	for i, s := range slots {
+		if i > 0 {
+			out = append(out, seg{" ", t.plain})
+		}
+		s.text += strings.Repeat(" ", max(widths[i]-runewidth.StringWidth(s.text), 0))
+		out = append(out, s)
 	}
 	return out
+}
+
+// headSlot is the symbol of the HEAD and upstream slot: no commits, a
+// detached HEAD, no upstream, a gone upstream, or "?" if HEAD or upstream
+// are unknown; ok is false if there is nothing to report.
+func (m *Model) headSlot(r *domain.Repository) (s seg, ok bool) {
+	t, ic := m.theme, m.icons
+	if !r.Head.Valid || !r.Upstream.Valid {
+		return seg{"?", t.warn}, true
+	}
+	h, u := r.Head.Value, r.Upstream.Value
+	switch {
+	case h.Unborn:
+		return seg{ic.noCommits, t.dim}, true
+	case h.Detached:
+		return seg{ic.detached, t.warn}, true
+	case !u.Configured:
+		return seg{ic.noUpstream, t.dim}, true
+	case u.Gone:
+		return seg{ic.gone, t.warn}, true
+	}
+	return seg{}, false
+}
+
+// fetchSlot is the symbol of the fetch slot: a running or queued operation,
+// a failed fetch, the spinner while the repository loads, or a stale fetch.
+func (m *Model) fetchSlot(r *domain.Repository) seg {
+	if s, _, ok := m.repoActivity(r); ok {
+		text, _, _ := strings.Cut(s.text, " ")
+		return seg{text, s.style}
+	}
+	switch {
+	case !loaded(r):
+		return seg{m.spinnerFrame(), m.theme.dim}
+	case r.FetchStale(m.now()):
+		return seg{m.icons.stale, m.theme.warn}
+	}
+	return seg{}
+}
+
+// repoActivity describes a running or queued operation or a failed fetch of r
+// with its symbol and text, and the tier of its badge; ok is false if there
+// is none.
+func (m *Model) repoActivity(r *domain.Repository) (s seg, tier badgeTier, ok bool) {
+	t, ic := m.theme, m.icons
+	if op, status := m.runningOp(r); op != "" {
+		if status == domain.StatusRunning {
+			return seg{m.spinnerFrame() + " " + runningVerbs[op], t.key}, tierQuiet, true
+		}
+		return seg{ic.queued + " queued", t.dim}, tierQuiet, true
+	}
+	if last := m.lastOp(r.ID); last != nil && last.Operation == domain.OperationFetch && last.Status == domain.StatusFailed {
+		return seg{ic.failed + " fetch failed", t.err}, tierSolid, true
+	}
+	return seg{}, tierQuiet, false
+}
+
+// stateSlotWidths returns the widths of the four state slots: the widest
+// symbol that each slot can show in the icon set.
+func stateSlotWidths(ic icons) [4]int {
+	widest := func(ss ...string) int {
+		w := 1
+		for _, s := range ss {
+			w = max(w, runewidth.StringWidth(s))
+		}
+		return w
+	}
+	return [4]int{
+		widest(ic.conflict, ic.operation),
+		widest(ic.noCommits, ic.detached, ic.noUpstream, ic.gone),
+		widest(ic.mismatch),
+		widest(append([]string{ic.queued, ic.failed, ic.stale}, ic.spinner...)...),
+	}
+}
+
+// stateWidth is the width of the State column: its slots and their gaps.
+func stateWidth(ic icons) int {
+	w := 0
+	for _, s := range stateSlotWidths(ic) {
+		w += s
+	}
+	return w + 3
 }
 
 // countSegs returns the cells of the count columns: staged, modified
@@ -202,19 +261,9 @@ func (m *Model) relationSeg(r *domain.Repository) seg {
 }
 
 // relation describes the relation of the checked-out branch to its
-// upstream, including running and failed operations.
+// upstream.
 func (m *Model) relation(r *domain.Repository) (s seg, tier badgeTier, badge bool) {
 	t, ic := m.theme, m.icons
-	if op, status := m.runningOp(r); op != "" {
-		if status == domain.StatusRunning {
-			verb := runningVerbs[op]
-			return seg{m.spinnerFrame() + " " + verb, t.key}, tierQuiet, true
-		}
-		return seg{ic.queued + " queued", t.dim}, tierQuiet, true
-	}
-	if last := m.lastOp(r.ID); last != nil && last.Operation == domain.OperationFetch && last.Status == domain.StatusFailed {
-		return seg{ic.failed + " fetch failed", t.err}, tierSolid, true
-	}
 	if !r.IsAvailable() {
 		return seg{"–", t.dim}, tierQuiet, false
 	}
@@ -227,13 +276,13 @@ func (m *Model) relation(r *domain.Repository) (s seg, tier badgeTier, badge boo
 	h, u := r.Head.Value, r.Upstream.Value
 	switch {
 	case h.Unborn:
-		return seg{"no commits", t.dim}, tierQuiet, true
+		return seg{ic.noCommits + " no commits", t.dim}, tierQuiet, true
 	case h.Detached:
 		return seg{ic.detached + " detached", t.warn}, tierSoft, true
 	case !u.Configured:
 		return seg{ic.noUpstream + " no upstream", t.dim}, tierQuiet, true
 	case u.Gone:
-		return seg{ic.noUpstream + " upstream gone", t.warn}, tierSoft, true
+		return seg{ic.gone + " upstream gone", t.warn}, tierSoft, true
 	case u.Diverged():
 		return seg{fmt.Sprintf("%s%d %s%d diverged", ic.ahead, u.Ahead, ic.behind, u.Behind), t.err}, tierSoft, true
 	case u.Behind > 0:
@@ -295,7 +344,7 @@ func (m *Model) healthSeg(l healthLevel, warn bool) (s seg, label string) {
 // available, inspected repository without findings.
 func (m *Model) health(r *domain.Repository) (s seg, healthy bool) {
 	l := m.healthOf(r)
-	warn := r.UnpublishedBranches() > 0 || r.RemoteMismatch() || stashed(r) || m.fetchFinding(r) != "" ||
+	warn := r.UnpublishedBranches() > 0 || r.RemoteMismatch() || stashed(r) || r.FetchStale(m.now()) ||
 		(r.Head.Valid && r.Head.Value.Detached) || (r.Upstream.Valid && r.Upstream.Value.Gone)
 	s, _ = m.healthSeg(l, warn)
 	return s, l == healthOK
@@ -471,6 +520,21 @@ func (m *Model) followUp(row app.BatchRow) (text string, resolved bool) {
 	return "", false
 }
 
+// fetchSegs is the fetch line of the detail panel, which explains the fetch
+// slot of the State column: a running, queued, or failed operation as a
+// badge, or the age of the last fetch, with the stale symbol if it is stale.
+func (m *Model) fetchSegs(now time.Time, r *domain.Repository) []seg {
+	t := m.theme
+	if s, tier, ok := m.repoActivity(r); ok {
+		return t.rounded(t.badge(s.text, tier, s.style))
+	}
+	age := m.fetchAge(now, r)
+	if r.FetchStale(now) {
+		age.text = m.icons.stale + " " + age.text
+	}
+	return []seg{age}
+}
+
 // fetchAge is the age of the last fetch for the labeled detail line; old or
 // missing fetches are highlighted.
 func (m *Model) fetchAge(now time.Time, r *domain.Repository) seg {
@@ -483,18 +547,6 @@ func (m *Model) fetchAge(now time.Time, r *domain.Repository) seg {
 		return seg{ago(now, *r.LastFetch.Value), m.theme.warn}
 	}
 	return seg{ago(now, *r.LastFetch.Value), m.theme.dim}
-}
-
-// fetchFinding names a stale fetch (see domain.Repository.FetchStale); it is
-// empty otherwise.
-func (m *Model) fetchFinding(r *domain.Repository) string {
-	switch {
-	case !r.FetchStale(m.now()):
-		return ""
-	case r.LastFetch.Value == nil:
-		return "never fetched"
-	}
-	return "stale fetch"
 }
 
 func firstLine(s string) string {

@@ -31,6 +31,12 @@ not listed.
 - Count columns are always titled with their symbols, such as `✚` for
   staged entries, and are two cells wide, so their spacing stays even and
   neither a wide terminal nor a count reaching 10 shifts the table.
+- The State column shows its findings as symbols in four fixed slots, so
+  each kind of finding stands in its own column and the State column is 7
+  cells wide (10 with ASCII symbols); the detail panel shows each symbol with its text. A gone
+  upstream has its own symbol, `⊘`, a stale fetch shows `◷`, and a running,
+  queued, or failed operation moved from the relation line of the detail
+  panel to its fetch line.
 
 ## [2.0.0] – 2026-12-05
 

@@ -382,7 +382,7 @@ The bottom border of the help view shows the version of headquarters.
 | Repository | name |
 | Family | family of the repository; hidden in the tree, whose family rows name it, and under a family filter |
 | Branch | checked-out branch, or the commit of a detached HEAD |
-| State | what the counts do not show: an unavailable entry, a queued, running, or failed fetch or update, unknown state, an operation in progress, conflicts, no commits, a detached HEAD, no or a gone upstream, a remote mismatch, a repository with remotes that was never fetched or not within seven days (`never fetched`, `stale fetch`); empty when there is nothing to report |
+| State | what the counts do not show, as symbols in four slots, so that each finding has its own place: conflicts `✘` or an operation in progress `↻`; no commits `○`, a detached HEAD `⌀`, no upstream `∅`, or a gone upstream `⊘`; a remote mismatch `≠`; and a running or queued `…` fetch, update, or branch deletion, a failed fetch `✗`, or else a repository with remotes that was never fetched or not within seven days `◷`. The first slot shows `?` if the worktree is unknown, the second if HEAD or the upstream is. The fetch line, relation line, and other status lines of the detail panel show each symbol with its text. An unavailable entry shows its reason instead, across the count columns |
 | `✚` Staged | staged entries |
 | `●` Modified | entries modified or deleted in the worktree and not staged, and files added with `git add -N` |
 | `?` Untracked | untracked entries |
@@ -409,11 +409,17 @@ list their ASCII forms.
 | `●n` | `*n` | modified entries |
 | `−n` | `-n` | deleted entries |
 | `?n` | `?n` | untracked entries |
-| `✘n conflicts` | `!n conflicts` | conflicting entries |
+| `✘` | `!` | conflicting entries; the detail panel shows their count, such as `✘ 2 conflicts` |
 | `↑n` / `↓n` | `^n` / `vn` | commits ahead of / behind the upstream |
-| `⎇` | `br` | title of the Branches column in narrow tables: other local branches that need attention |
+| `⎇` | `br` | title of the Branches column: other local branches that need attention |
 | `≡n` | `$n` | stash entries |
-| `≠remote` | `!=remote` | remote URL differs from the configured `remote` |
+| `↻` | `%` | operation in progress, such as a rebase; the detail panel names it |
+| `○` | `0` | the branch has no commits yet |
+| `⌀` | `@` | detached HEAD |
+| `∅` / `⊘` | `-` / `/` | no upstream / upstream gone |
+| `≠` | `!=` | remote URL differs from the configured `remote` |
+| `…` | `...` | fetch, update, or branch deletion queued |
+| `◷` | `t` | stale fetch: a repository with remotes that was never fetched or not within seven days |
 | `✗` | `x` | unavailable entry or failed fetch |
 | `■` | `#` | marked for batch operations, in the color of the cursor |
 | `▸` / `▾` | `[+]` / `[-]` | collapsed / expanded family in the tree |
@@ -431,7 +437,7 @@ the rest.
 | `●` | `*` | local changes in the worktree |
 | `↓` | `v` | behind the upstream |
 | `↑` | `^` | ahead of the upstream |
-| `!` | `~` | other attention: other branches, stash entries, a remote mismatch, a detached HEAD, a gone upstream, a checked-out branch without upstream in a repository with a remote, or a stale fetch; the State, Stashed, or Branches column names it |
+| `!` | `~` | other attention: other branches, stash entries, a remote mismatch, a detached HEAD, a gone upstream, a checked-out branch without upstream in a repository with a remote, or a stale fetch; the State, Stashed, or Branches column shows it |
 | `✓` | `ok` | healthy |
 | empty | empty | not inspected yet |
 
