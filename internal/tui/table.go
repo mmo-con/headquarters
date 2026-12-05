@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
 
+	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/domain"
 )
 
@@ -310,11 +311,15 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		lines = append(lines, b.String())
 	}
 
-	// The title line names the view, the family, the position, and the
-	// marks; the header names the text filter.
+	// The title line names the view, the sort order, the family, the
+	// position, and the marks; the header names the text filter. Like the
+	// list, sorting by name is evident and not named.
 	var info []string
 	if m.tree {
 		info = append(info, "tree")
+	}
+	if m.sortKey != app.SortName {
+		info = append(info, "by "+m.sortKey.String())
 	}
 	if m.filter.Family != "" {
 		info = append(info, string(m.filter.Family))

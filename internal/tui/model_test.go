@@ -3411,6 +3411,41 @@ func TestPanelTitleLine(t *testing.T) {
 	}
 }
 
+// TestPanelTitleNamesTheSortOrder checks that the title line names a sort
+// order other than name before the position.
+func TestPanelTitleNamesTheSortOrder(t *testing.T) {
+	m := newModel(t)
+	for _, c := range []struct{ key, want string }{
+		{"h", " by health · 1 of 3"},
+		{"c", " by latest commit · 1 of 3"},
+	} {
+		keys(m, "s", c.key)
+		if l := ansi.Strip(m.mainArea(22)[0]); !strings.Contains(l, c.want) {
+			t.Errorf("sort %s: title line = %q, want %q", c.key, l, c.want)
+		}
+	}
+}
+
+// TestPanelTitleNamesTheSortOrderAfterTheTree checks that the tree names the
+// sort order after the view.
+func TestPanelTitleNamesTheSortOrderAfterTheTree(t *testing.T) {
+	m := newModel(t)
+	keys(m, "v", "s", "h")
+	if l := ansi.Strip(m.mainArea(22)[0]); !strings.Contains(l, " tree · by health · ") {
+		t.Errorf("title line = %q", l)
+	}
+}
+
+// TestPanelTitleOmitsTheNameOrder checks that sorting by name, which is
+// evident, is not named.
+func TestPanelTitleOmitsTheNameOrder(t *testing.T) {
+	m := newModel(t)
+	keys(m, "s", "h", "s", "n")
+	if l := ansi.Strip(m.mainArea(22)[0]); strings.Contains(l, "by ") {
+		t.Errorf("sorting by name must not be named: %q", l)
+	}
+}
+
 // TestTableRowsFollowTheSpacing checks the rows of the table: the height
 // without header, footer, panel title, its blank line, and table header.
 func TestTableRowsFollowTheSpacing(t *testing.T) {
