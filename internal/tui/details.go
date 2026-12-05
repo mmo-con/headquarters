@@ -300,11 +300,11 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 			b = append(b, seg{" → " + r.Upstream.Value.Ref, t.dim})
 		}
 		d.text(b...)
-		d.text(m.label("relation"), m.relationSeg(r))
+		d.text(append([]seg{m.label("relation")}, t.rounded(m.relationSeg(r))...)...)
 
 		if r.Worktree.Valid {
 			if r.Operation.Valid && r.Operation.Value != domain.NoOperation {
-				d.text(m.label("operation"), t.badge(r.Operation.Value.String()+" in progress", tierSolid, t.err))
+				d.text(append([]seg{m.label("operation")}, t.rounded(t.badge(r.Operation.Value.String()+" in progress", tierSolid, t.err))...)...)
 			}
 			d.text(append([]seg{m.label("worktree")}, m.worktreeSegs(r.Worktree.Value)...)...)
 			// An unknown count is shown as "?" in the table; a failed
@@ -517,15 +517,16 @@ func (cs commitSections) listed() []panelCommit {
 // one.
 func (m *Model) worktreeSegs(w domain.WorktreeState) []seg {
 	t, ic := m.theme, m.icons
-	var out []seg
+	var b seg
 	switch {
 	case w.Conflicts > 0:
-		out = append(out, t.badge(fmt.Sprintf("%s %d conflicts", ic.conflict, w.Conflicts), tierSolid, t.err))
+		b = t.badge(fmt.Sprintf("%s %d conflicts", ic.conflict, w.Conflicts), tierSolid, t.err)
 	case w.Staged+w.Renamed+w.Modified+w.Deleted+w.Untracked > 0:
-		out = append(out, t.badge(ic.modified+" dirty", tierSoft, t.dirty))
+		b = t.badge(ic.modified+" dirty", tierSoft, t.dirty)
 	default:
-		out = append(out, t.badge(ic.clean+" clean", tierQuiet, t.clean))
+		b = t.badge(ic.clean+" clean", tierQuiet, t.clean)
 	}
+	out := t.rounded(b)
 	for _, c := range []struct {
 		icon, label string
 		n           int

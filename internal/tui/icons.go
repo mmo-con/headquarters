@@ -10,6 +10,9 @@ type icons struct {
 	cursor, collapsed, expanded, treeItem, treeLast       string
 	spinner                                               []string
 	barFull, barEmpty                                     string
+	// capLeft and capRight round the ends of badges, pills, and keycaps;
+	// only Nerd Fonts have them.
+	capLeft, capRight string
 }
 
 var iconSets = map[string]icons{
@@ -28,6 +31,7 @@ var iconSets = map[string]icons{
 		cursor: "▌", collapsed: "\uf105", expanded: "\uf107", treeItem: "├─ ", treeLast: "└─ ",
 		spinner: []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"},
 		barFull: "▉", barEmpty: "░",
+		capLeft: "\ue0b6", capRight: "\ue0b4",
 	},
 	"ascii": {
 		clean: "ok", staged: "+", modified: "*", deleted: "-", conflict: "!", untracked: "?",

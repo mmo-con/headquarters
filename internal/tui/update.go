@@ -139,8 +139,7 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 		}
 		m.app.Activate(msg.loaded)
 	}
-	m.theme = newTheme(m.app.Config.UI.ThemeFor(m.dark))
-	m.icons = iconSet(m.app.Config.UI.Icons)
+	m.restyle()
 	m.repos = msg.result.Repositories
 	m.warnings = append(slices.Clone(msg.result.Warnings), m.app.ExpandedFamilyWarnings(msg.result.Repositories)...)
 	m.index = make(map[domain.RepositoryID]int, len(m.repos))

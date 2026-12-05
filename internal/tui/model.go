@@ -235,13 +235,12 @@ func New(a *app.Application, version string) *Model {
 		height:           30,
 		now:              time.Now,
 		dark:             true,
-		theme:            newTheme(a.Config.UI.ThemeFor(true)),
-		icons:            iconSet(a.Config.UI.Icons),
 		tree:             a.Config.UI.View == "tree",
 		sortKey:          configuredSort(a.Config.UI),
 		clipboard:        clipboard.System().Copy,
 		version:          version,
 	}
+	m.restyle()
 	m.ops = app.NewOperations(a, func(js []jobs.Job) uint64 { return m.submit(js, m.applyBatchEvent) },
 		func() time.Time { return m.now() })
 	m.inspections = app.NewInspections(a, func(js []jobs.Job) uint64 { return m.submit(js, m.applyInspection) })
@@ -252,7 +251,16 @@ func New(a *app.Application, version string) *Model {
 // selects the variant of a theme family. The default is dark.
 func (m *Model) SetDarkBackground(dark bool) {
 	m.dark = dark
-	m.theme = newTheme(m.app.Config.UI.ThemeFor(dark))
+	m.restyle()
+}
+
+// restyle derives the theme and the symbols from the configuration and the
+// terminal background; the caps of the icon set round badges, pills, and
+// keycaps.
+func (m *Model) restyle() {
+	m.icons = iconSet(m.app.Config.UI.Icons)
+	m.theme = newTheme(m.app.Config.UI.ThemeFor(m.dark))
+	m.theme.capLeft, m.theme.capRight = m.icons.capLeft, m.icons.capRight
 }
 
 // configuredSort returns the sort order of [ui].sort; the configuration
