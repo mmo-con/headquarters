@@ -131,6 +131,14 @@ not listed.
 
 ### Fixed
 
+- Ref-based branch cleanup removes the deleted branch's `branch.<name>`
+  configuration, preventing a newly recreated branch from inheriting the
+  old gone-upstream state.
+- A job that finishes with a real Git or local-change failure after its
+  batch was cancelled is reported as failed rather than cancelled.
+- Dashboard inventory discovery gives each discovery root a deadline derived
+  from the inspection timeout and reports stalled roots as warnings.
+- The `is:error` quick filter includes repositories with a failed fetch.
 - The branch cleanup preview no longer offers `Enter/y delete` in its
   footer when it lists no branch that can be deleted.
 

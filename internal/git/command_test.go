@@ -125,6 +125,23 @@ func TestCancelKillsAfterGrace(t *testing.T) {
 	}
 }
 
+func TestTailBufferTruncatesWithEllipsis(t *testing.T) {
+	var b tailBuffer
+	b.limit = 4
+	if _, err := b.Write([]byte("abcdef")); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.String(); got != "…cdef" {
+		t.Fatalf("tail = %q, want %q", got, "…cdef")
+	}
+	if _, err := b.Write([]byte("gh")); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.String(); got != "…efgh" {
+		t.Fatalf("tail after append = %q, want %q", got, "…efgh")
+	}
+}
+
 func TestGrandchildHoldingPipesDoesNotBlock(t *testing.T) {
 	old := pipeDelay
 	pipeDelay = 100 * time.Millisecond
