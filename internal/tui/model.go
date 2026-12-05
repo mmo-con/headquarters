@@ -140,6 +140,11 @@ type Model struct {
 	familyIdx   int
 	familyQuery string
 	sortKey     app.SortKey
+	// details reports whether the detail panel is shown. focusOnLoad is the
+	// focus that c, Tab, or Shift+Tab asked for while the panel was hidden;
+	// it is taken once the commit lists are read.
+	details     bool
+	focusOnLoad focusRequest
 
 	mode mode
 	// overlayIdx is the selected line of the open list overlay or the scroll
@@ -234,6 +239,7 @@ func New(a *app.Application, version string) *Model {
 		dark:             true,
 		tree:             a.Config.UI.View == "tree",
 		sortKey:          configuredSort(a.Config.UI),
+		details:          a.Config.UI.Details,
 		clipboard:        clipboard.System().Copy,
 		version:          version,
 	}
@@ -705,7 +711,7 @@ func (m *Model) historyCount() int { return m.app.Config.UI.DetailCommits }
 func (m *Model) requestHistory() {
 	n := m.historyCount()
 	r := m.current()
-	if n <= 1 || r == nil || !r.IsAvailable() || !r.Head.Valid || r.Head.Value.Unborn || r.Head.Value.CommitID == "" {
+	if !m.details || n <= 1 || r == nil || !r.IsAvailable() || !r.Head.Valid || r.Head.Value.Unborn || r.Head.Value.CommitID == "" {
 		return
 	}
 	head := r.Head.Value.CommitID

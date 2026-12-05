@@ -37,7 +37,7 @@ func (m *Model) incomingTarget() (domain.RepositoryID, app.IncomingRange, bool) 
 	case modeOperations:
 		return m.opIncoming()
 	}
-	if m.currentRow().count > 0 {
+	if !m.details || m.currentRow().count > 0 {
 		return "", app.IncomingRange{}, false
 	}
 	r := m.current()

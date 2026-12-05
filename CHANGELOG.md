@@ -20,6 +20,9 @@ not listed.
 
 - The title line of the repository panel names the current sort order,
   such as `by health`.
+- `p` shows or hides the detail panel, and `[ui].details` sets whether it
+  is shown at startup. The table takes its width or height; while it is
+  hidden, no commit lists are read for the selection.
 
 ## [2.0.0] – 2026-12-05
 

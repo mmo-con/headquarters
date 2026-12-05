@@ -33,7 +33,7 @@ func (m *Model) outgoingTarget() (*domain.Repository, app.OutgoingRange, bool) {
 func (m *Model) requestOutgoing() {
 	n := m.outgoingCount()
 	r, rng, ok := m.outgoingTarget()
-	if n < 1 || !ok || !rng.Listable() || !r.IsAvailable() {
+	if !m.details || n < 1 || !ok || !rng.Listable() || !r.IsAvailable() {
 		return
 	}
 	key := outgoingKey{repo: r.ID, rng: rng}

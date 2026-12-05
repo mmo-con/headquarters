@@ -4271,3 +4271,106 @@ func TestTabLeavesTheCommitSectionsAtTheirEnds(t *testing.T) {
 		t.Fatalf("Shift+Tab in the first section must return to the table: mode %v", m.mode)
 	}
 }
+
+// TestDetailPanelToggles checks that p hides the detail panel beside the
+// table and shows it again.
+func TestDetailPanelToggles(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
+	pill := " " + m.current().Name + " "
+	if l := ansi.Strip(m.mainArea(28)[0]); !strings.Contains(l, pill) {
+		t.Fatalf("the detail panel must be shown at first: %q", l)
+	}
+	keys(m, "p")
+	if l := ansi.Strip(m.mainArea(28)[0]); strings.Contains(l, pill) {
+		t.Errorf("p must hide the detail panel: %q", l)
+	}
+	keys(m, "p")
+	if l := ansi.Strip(m.mainArea(28)[0]); !strings.Contains(l, pill) {
+		t.Errorf("a second p must show the detail panel: %q", l)
+	}
+}
+
+// TestHiddenDetailPanelLeavesTheHeightToTheTable checks that the table
+// takes the height of the detail panel below it when the panel is hidden.
+func TestHiddenDetailPanelLeavesTheHeightToTheTable(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	stacked := m.tableRows()
+	keys(m, "p")
+	if got, want := m.tableRows(), stacked+stackedDetailsHeight(m.mainHeight()); got != want {
+		t.Errorf("table rows = %d, want %d", got, want)
+	}
+	if n := len(m.mainArea(m.mainHeight())); n != m.mainHeight() {
+		t.Errorf("main area has %d lines, want %d", n, m.mainHeight())
+	}
+	if v := ansi.Strip(m.View()); strings.Count(v, " "+m.current().Name+" ") > 1 {
+		t.Errorf("the detail panel must not be drawn below the table:\n%s", v)
+	}
+}
+
+// selectionModel returns a model whose only repository is available, ahead
+// of and behind its upstream, so the detail panel reads recent, incoming,
+// and outgoing commits; details sets [ui].details.
+func selectionModel(t *testing.T, details bool) *Model {
+	t.Helper()
+	cfg := config.Default()
+	cfg.UI.Details = details
+	a := app.New("/none", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	m := New(a, testVersion)
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
+	r := repo("api", "Work", false)
+	r.Availability = domain.Available
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main", CommitID: strings.Repeat("a", 40)})
+	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main",
+		CommitID: strings.Repeat("b", 40), Ahead: 1, Behind: 1})
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{r}}})
+	return m
+}
+
+// TestHiddenDetailPanelReadsNothingForTheSelection checks that no Git
+// process reads the commit lists of a detail panel that is not shown.
+func TestHiddenDetailPanelReadsNothingForTheSelection(t *testing.T) {
+	m := selectionModel(t, true)
+	if m.historyPending == nil || m.incomingPending == nil || m.outgoingPending == nil {
+		t.Fatalf("a shown panel must read its lists: history %v, incoming %v, outgoing %v",
+			m.historyPending != nil, m.incomingPending != nil, m.outgoingPending != nil)
+	}
+	m = selectionModel(t, false)
+	if m.historyPending != nil || m.incomingPending != nil || m.outgoingPending != nil {
+		t.Errorf("a hidden panel must read nothing: history %v, incoming %v, outgoing %v",
+			m.historyPending != nil, m.incomingPending != nil, m.outgoingPending != nil)
+	}
+}
+
+// TestConfiguredHiddenDetailPanel checks that [ui].details = false starts
+// without the detail panel.
+func TestConfiguredHiddenDetailPanel(t *testing.T) {
+	m := selectionModel(t, false)
+	if l := ansi.Strip(m.mainArea(28)[0]); strings.Contains(l, " api ") {
+		t.Errorf("the detail panel must start hidden: %q", l)
+	}
+}
+
+// TestReloadKeepsTheToggledDetailPanel checks that a reload keeps the
+// panel the user toggled unless the configured default changes.
+func TestReloadKeepsTheToggledDetailPanel(t *testing.T) {
+	m := newModel(t)
+	reload := func(details bool) {
+		c := config.Default()
+		c.UI.Details = details
+		m.Update(inventoryMsg{loaded: &app.Loaded{Config: c, Git: m.app.Git}, result: inventory.Result{Repositories: []domain.Repository{repo("api", "Work", true)}}})
+	}
+	keys(m, "p")
+	reload(true)
+	if m.details {
+		t.Error("a reload with the same default must keep the hidden panel")
+	}
+	reload(false)
+	keys(m, "p")
+	reload(true)
+	if !m.details {
+		t.Error("a changed default must take effect")
+	}
+}

@@ -1026,3 +1026,31 @@ func TestCommitBoxWithRealRepository(t *testing.T) {
 		}
 	}
 }
+
+// TestInspectingCommitsShowsTheHiddenDetailPanel checks that c shows a
+// hidden detail panel and moves the focus into its commits once they are
+// read.
+func TestInspectingCommitsShowsTheHiddenDetailPanel(t *testing.T) {
+	tu.IsolateGit(t)
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	for _, s := range []string{"first", "second", "third"} {
+		tu.Commit(t, repo, s+".txt", s+"\n", "commit "+s)
+	}
+	cfg := config.Default()
+	cfg.UI.Details = false
+	cfg.Repositories = []config.Repository{{Path: repo, Enabled: true}}
+	a := app.New("", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	m := New(a, testVersion)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
+	pump(t, m)
+	keys(m, "c")
+	if !m.details {
+		t.Fatal("c must show the detail panel")
+	}
+	drainIncoming(t, m)
+	if m.mode != modeDetail || m.focus == nil || m.focus.summary.Subject != "commit third" {
+		t.Fatalf("the focus must move onto the latest commit once it is read: mode %v focus %+v", m.mode, m.focus)
+	}
+}

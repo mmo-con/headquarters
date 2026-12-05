@@ -31,6 +31,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.requestIncoming()
 	m.requestOutgoing()
 	m.syncFocus()
+	m.takeFocusOnLoad()
 	m.requestCommit()
 	return m, tea.Batch(cmd, m.housekeeping())
 }
@@ -132,6 +133,10 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 		// Likewise for the sort order chosen with s.
 		if sort := msg.loaded.Config.UI.Sort; sort != m.app.Config.UI.Sort {
 			m.sortKey = configuredSort(msg.loaded.Config.UI)
+		}
+		// And for the detail panel toggled with p.
+		if details := msg.loaded.Config.UI.Details; details != m.app.Config.UI.Details {
+			m.details = details
 		}
 		// And for the families expanded at runtime.
 		if !sameFamilies(msg.loaded.Config.UI.ExpandedFamilies, m.app.Config.UI.ExpandedFamilies) {
@@ -249,6 +254,7 @@ func (m *Model) closePreview() {
 
 func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	key := msg.String()
+	m.focusOnLoad = noFocusRequest
 	if key == "ctrl+c" {
 		return m.quit()
 	}
@@ -314,9 +320,11 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 			m.recompute()
 		}
 	case "tab":
-		m.focusCommits()
+		m.inspectCommits(focusFirst)
 	case "shift+tab":
-		m.focusLastSection()
+		m.inspectCommits(focusLast)
+	case "p":
+		m.details = !m.details
 	case "t":
 		m.mode, m.overlayIdx, m.familyQuery = modeFamily, m.familyIdx, ""
 	case "v":
@@ -401,7 +409,7 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 	case "y":
 		m.openCopy()
 	case "c":
-		m.focusCommits()
+		m.inspectCommits(focusFirst)
 	case " ":
 		if row := m.currentRow(); row.count > 0 {
 			m.toggleFamilyMarks(row.family)

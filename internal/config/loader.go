@@ -328,6 +328,9 @@ func (b *builder) ui(u fileUI) {
 			b.errorf("[ui].sort must be one of %s, not %q", strings.Join(SortOrders, ", "), u.Sort)
 		}
 	}
+	if u.Details != nil {
+		cfg.Details = *u.Details
+	}
 	for _, f := range u.ExpandedFamilies {
 		if f == "" {
 			b.errorf("[ui].expanded_families must not contain an empty family name")

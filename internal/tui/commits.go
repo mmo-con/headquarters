@@ -53,6 +53,48 @@ func (m *Model) panelCommits(r *domain.Repository) []panelCommit {
 	return m.commitSections(r).listed()
 }
 
+// focusRequest names the commit that c, Tab, or Shift+Tab focuses.
+type focusRequest int
+
+const (
+	noFocusRequest focusRequest = iota
+	focusFirst
+	focusLast
+)
+
+// inspectCommits moves the focus into the commits of the detail panel. A
+// hidden panel is shown first; its commit lists were not read while it was
+// hidden, so the focus follows once they are.
+func (m *Model) inspectCommits(f focusRequest) {
+	if !m.details {
+		m.details = true
+		m.focusOnLoad = f
+		return
+	}
+	m.focusOn(f)
+}
+
+// focusOn moves the focus onto the first commit of the first or the last
+// section.
+func (m *Model) focusOn(f focusRequest) {
+	if f == focusLast {
+		m.focusLastSection()
+	} else {
+		m.focusCommits()
+	}
+}
+
+// takeFocusOnLoad takes the focus asked for while the panel was hidden once
+// the lists of the selection are read.
+func (m *Model) takeFocusOnLoad() {
+	if m.focusOnLoad == noFocusRequest || m.historyPending != nil || m.incomingPending != nil || m.outgoingPending != nil {
+		return
+	}
+	f := m.focusOnLoad
+	m.focusOnLoad = noFocusRequest
+	m.focusOn(f)
+}
+
 // focusCommits moves the focus into the detail panel, onto the first
 // listed commit.
 func (m *Model) focusCommits() {

@@ -471,3 +471,22 @@ func TestDefaultThemeFollowsBackground(t *testing.T) {
 		t.Errorf("the ansi preset keeps the previous colors: %+v", th)
 	}
 }
+
+// TestUIDetails checks that [ui].details sets whether the detail panel is
+// shown at startup, which it is by default.
+func TestUIDetails(t *testing.T) {
+	if !Default().UI.Details {
+		t.Error("the detail panel must be shown by default")
+	}
+	cfg, err := Parse([]byte("version = 1\n[ui]\ndetails = false\n"), "/x", env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.UI.Details {
+		t.Error("details = false must hide the detail panel")
+	}
+	cfg, err = Parse([]byte("version = 1\n[ui]\nview = \"tree\"\n"), "/x", env(nil))
+	if err != nil || !cfg.UI.Details {
+		t.Errorf("an omitted details must keep the default: %v %v", cfg.UI.Details, err)
+	}
+}

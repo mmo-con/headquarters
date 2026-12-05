@@ -57,6 +57,9 @@ func (m *Model) mainArea(h int) []string {
 		}
 		return m.reposBox(t, w, h, active)
 	}
+	if !m.details {
+		return left(m.width, h)
+	}
 	if m.width >= wideLayout {
 		dw := min(m.width*40/100, maxDetailWidth)
 		if need := m.tableNeed(t, m.width-dw); need < m.width-dw {
@@ -89,7 +92,7 @@ func stackedDetailsHeight(h int) int {
 // tableRows is the number of repository rows that fit into the table.
 func (m *Model) tableRows() int {
 	h := m.mainHeight()
-	if m.width < wideLayout {
+	if m.details && m.width < wideLayout {
 		h -= stackedDetailsHeight(h)
 	}
 	return max(h-2-panelGap(h), 1)
