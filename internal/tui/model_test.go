@@ -1478,6 +1478,16 @@ func TestNewInventoryClosesCleanupPreview(t *testing.T) {
 	}
 }
 
+func TestNewInventoryKeepsQuitConfirmation(t *testing.T) {
+	m := cleanupModel(t, 120, 30)
+	m.mode = modeConfirmQuit
+	m.quitReturn = modeCleanupPreview
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: slices.Clone(m.repos)}})
+	if m.mode != modeConfirmQuit || m.cleanup != nil {
+		t.Fatalf("inventory must close cleanup but preserve quit confirmation: mode=%v cleanup=%v", m.mode, m.cleanup)
+	}
+}
+
 func TestMonochromeSelectionKeepsDefaultColorsReadable(t *testing.T) {
 	th := newTheme(config.ThemePresets["monochrome"])
 	for _, s := range []lipgloss.Style{th.err, th.key, th.branch, th.dim} {

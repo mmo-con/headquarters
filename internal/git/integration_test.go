@@ -1042,6 +1042,30 @@ func submoduleFixture(t *testing.T) (repo, sub string) {
 	return repo, filepath.Join(repo, "lib")
 }
 
+func TestInspectionRejectsSubmodulesBeyondMaxDepth(t *testing.T) {
+	tu.IsolateGit(t)
+	base, err := os.MkdirTemp("", "hq")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(base) })
+	base = tu.Canonical(t, base)
+	child := tu.InitRepo(t, filepath.Join(base, "level-0"))
+	tu.Commit(t, child, "f", "leaf\n", "leaf")
+	for i := 1; i <= 9; i++ {
+		parent := tu.InitRepo(t, filepath.Join(base, fmt.Sprintf("level-%d", i)))
+		tu.Git(t, parent, "-c", "protocol.file.allow=always", "submodule", "add", "-q", child, "child")
+		tu.Git(t, parent, "commit", "-q", "-m", "add child")
+		child = parent
+	}
+	tu.Git(t, child, "-c", "protocol.file.allow=always", "submodule", "update", "--init", "--recursive")
+	c := git.New("git")
+	_, err = c.Inspect(context.Background(), validate(t, c, child), git.InspectOptions{})
+	if err == nil || !strings.Contains(err.Error(), "nested too deeply") {
+		t.Fatalf("inspection error = %v, want max submodule depth", err)
+	}
+}
+
 // TestInspectionIgnoresSubmoduleFilters checks that git status does not run
 // a clean filter that the configuration of a submodule defines, also for a
 // submodule that .gitmodules does not list.
