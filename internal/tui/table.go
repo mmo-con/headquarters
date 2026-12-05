@@ -280,7 +280,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		}
 		mark := seg{" ", m.theme.plain}
 		if m.marks[entry.id] {
-			mark = seg{m.icons.mark, m.theme.key}
+			mark = seg{m.icons.mark, m.theme.accent}
 		}
 		row := append([][]seg{{{cursor, m.theme.accent}, {" ", m.theme.plain}, mark}}, cells[i]...)
 		if i == m.cursor {

@@ -407,7 +407,7 @@ Staged; full titles appear only when every such cell fits unabbreviated.
 | `≡n` | `$n` | stash entries |
 | `≠remote` | `!=remote` | remote URL differs from the configured `remote` |
 | `✗` | `x` | unavailable entry or failed fetch |
-| `◆` | `*` | marked for batch operations |
+| `■` | `#` | marked for batch operations, in the color of the cursor |
 | `▸` / `▾` | `[+]` / `[-]` | collapsed / expanded family in the tree |
 
 ## Health column

@@ -345,10 +345,10 @@ own colors are.
 | `title` | `#c0a6ff` / `#6b3fc4` | family names, the merge badge of the commit box |
 | `selected_background` | `#262c3f` / `#dde3f3` | selected row, background of key hints in the footer and of inactive panel titles |
 | `selected_foreground` | `#f2f4f8` / `#1d2130` | names, secondary text, and text in the terminal's default color in the selected row, key hints in the footer; other semantic colors are kept |
-| `selected_accent` | `#7aa7ff` / `#2f5fd0` | cursor of the selected row |
+| `selected_accent` | `#7aa7ff` / `#2f5fd0` | cursor of the selected row, marks |
 | `header_background` | `#7aa7ff` / `#2f5fd0` | background of the application name |
 | `header_foreground` | `#101219` / `#ffffff` | application name |
-| `key` | `#7aa7ff` / `#2f5fd0` | key hints, marks, running operations and their part of progress bars, whose running light mixes it into the foreground |
+| `key` | `#7aa7ff` / `#2f5fd0` | key hints, running operations and their part of progress bars, whose running light mixes it into the foreground |
 | `branch` | `#8fb8ff` / `#2f5fd0` | branch names |
 | `clean` | `#79d28f` / `#1f6b35` | clean and up-to-date states |
 | `dirty` | `#e6b65c` / `#8a5d00` | modified and deleted entries |

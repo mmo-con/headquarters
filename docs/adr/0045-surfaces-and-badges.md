@@ -97,7 +97,10 @@ Badges appear in the header and the detail panel. The table keeps the
 colored health symbol in its own column: a badge in every row made the
 table restless and hid the family rows between the states. In the tree,
 the symbol follows the tree guide and precedes the name, so the left edge
-belongs to the family rows.
+belongs to the family rows. The mark of a row, `■`, a checked box, has the
+color of the cursor beside it: both select rows, while the key color
+stands for running operations. No state symbol is square, and the `ascii`
+mark `#` is no state symbol either.
 
 ### Emphasis
 
