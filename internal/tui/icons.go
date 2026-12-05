@@ -7,6 +7,7 @@ type icons struct {
 	ahead, behind, upToDate, detached, noUpstream         string
 	unavailable, failed, mark, mismatch, branch, queued   string
 	branches, attention, stash                            string
+	operation, noCommits, gone, stale                     string
 	cursor, collapsed, expanded, treeItem, treeLast       string
 	spinner                                               []string
 	barFull, barEmpty                                     string
@@ -20,6 +21,7 @@ var iconSets = map[string]icons{
 		clean: "✓", staged: "✚", modified: "●", deleted: "−", conflict: "✘", untracked: "?",
 		ahead: "↑", behind: "↓", upToDate: "✓", detached: "⌀", noUpstream: "∅",
 		unavailable: "✗", failed: "✗", mark: "■", mismatch: "≠", branch: "", queued: "…", branches: "⎇", attention: "!", stash: "≡",
+		operation: "↻", noCommits: "○", gone: "⊘", stale: "◷",
 		cursor: "▌", collapsed: "▸", expanded: "▾", treeItem: "├─ ", treeLast: "└─ ",
 		spinner: []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"},
 		barFull: "▉", barEmpty: "░",
@@ -28,6 +30,7 @@ var iconSets = map[string]icons{
 		clean: "\uf00c", staged: "\uf067", modified: "\uf111", deleted: "\uf068", conflict: "\uf071", untracked: "\uf128",
 		ahead: "\uf062", behind: "\uf063", upToDate: "\uf00c", detached: "\uf417", noUpstream: "\uf127",
 		unavailable: "\uf00d", failed: "\uf00d", mark: "\uf14a", mismatch: "\uf0ec", branch: "\ue725 ", queued: "\uf252", branches: "\uf126", attention: "\uf12a", stash: "\uf187",
+		operation: "\uf021", noCommits: "\uf10c", gone: "\uf05e", stale: "\uf017",
 		cursor: "▌", collapsed: "\uf105", expanded: "\uf107", treeItem: "├─ ", treeLast: "└─ ",
 		spinner: []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"},
 		barFull: "▉", barEmpty: "░",
@@ -37,6 +40,7 @@ var iconSets = map[string]icons{
 		clean: "ok", staged: "+", modified: "*", deleted: "-", conflict: "!", untracked: "?",
 		ahead: "^", behind: "v", upToDate: "ok", detached: "@", noUpstream: "-",
 		unavailable: "x", failed: "x", mark: "#", mismatch: "!=", branch: "", queued: "...", branches: "br", attention: "~", stash: "$",
+		operation: "%", noCommits: "0", gone: "/", stale: "t",
 		cursor: ">", collapsed: "[+]", expanded: "[-]", treeItem: "|- ", treeLast: "`- ",
 		spinner: []string{"|", "/", "-", "\\"},
 		barFull: "#", barEmpty: ".",
@@ -72,11 +76,18 @@ func (ic icons) legend() []Binding {
 		{ic.modified + "n", "modified entries"},
 		{ic.deleted + "n", "deleted entries"},
 		{ic.untracked + "n", "untracked entries"},
-		{ic.conflict + "n", "conflicting entries"},
+		{ic.conflict, "conflicting entries"},
+		{ic.operation, "operation in progress, such as a rebase"},
 		{ic.ahead + "n / " + ic.behind + "n", "ahead of / behind upstream"},
 		{ic.branches, "other local branches need attention"},
 		{ic.stash + "n", "stash entries"},
-		{ic.mismatch + "remote", "unexpected remote URL"},
+		{ic.noCommits, "no commits"},
+		{ic.detached, "detached HEAD"},
+		{ic.noUpstream + " / " + ic.gone, "no upstream / upstream gone"},
+		{ic.mismatch, "unexpected remote URL"},
+		{ic.stale, "not fetched within seven days, or never"},
+		{ic.spinner[0], "fetch, update, or cleanup running"},
+		{"?", "unknown state or count"},
 		{ic.unavailable, "unavailable or failed"},
 		{ic.mark, "marked"},
 		{ic.collapsed + " / " + ic.expanded, "collapsed / expanded family"},

@@ -31,7 +31,8 @@ count columns.
 ## Decision
 
 The maximum of a text column is hard: Repository 38, Family 20, Branch 20,
-and State 32 cells. A longer cell is abbreviated with `…` at its end, so
+and State 32 cells; the State column has since become a column of symbols
+with a fixed width ([ADR 0047](0047-symbol-state-and-count-titles.md)). A longer cell is abbreviated with `…` at its end, so
 the prefix of a branch, such as `release/` or a ticket number, stays
 visible. The detail panel shows the full value. Space left over goes to
 the detail panel beside the table, which takes the remaining width as

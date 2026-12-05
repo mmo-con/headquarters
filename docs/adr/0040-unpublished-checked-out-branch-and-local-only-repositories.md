@@ -30,7 +30,9 @@ looked healthy.
 
 A repository with at least one remote whose checked-out branch has no
 upstream needs attention, like one whose upstream is gone. The State column
-keeps `no upstream`; the health column shows the attention symbol. The rule
+keeps its no-upstream symbol `∅`
+([ADR 0047](0047-symbol-state-and-count-titles.md)); the health column
+shows the attention symbol. The rule
 applies regardless of commits: a branch just created with `git switch -c`
 is flagged as well, as other branches are, because deciding whether it has
 commits of its own would need a comparison with the default branch on every

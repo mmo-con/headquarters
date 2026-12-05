@@ -55,7 +55,8 @@ var colSpecs = []colSpec{
 	colMark: {title: "", min: 3, pref: 3, cap: 3}, colHealth: {title: "", min: 1, pref: 1, cap: 6},
 	colName:   {title: "Repository", min: 4, pref: 8, cap: 38},
 	colFamily: {title: "Family", min: 4, pref: 6, cap: 20}, colBranch: {title: "Branch", min: 6, pref: 10, cap: 20},
-	colState:     {title: "State", min: 6, pref: 16, cap: 32},
+	// The State column is as wide as its slots (see stateWidth).
+	colState:     {title: "State"},
 	colStaged:    {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.staged }},
 	colModified:  {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.modified }},
 	colUntracked: {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.untracked }},
@@ -71,7 +72,7 @@ var colSpecs = []colSpec{
 // if hideFamily is set: in the tree, whose family rows name it, and with a
 // family filter, which gives every row the same family. Space left over
 // stays empty at the end of a row; if space is short, columns shrink in
-// stages so that the state shrinks last.
+// stages; the State column keeps the width of its slots.
 func columns(iw int, natural []int, ic icons, hideFamily bool) []column {
 	cols := make([]column, len(colSpecs))
 	for i, s := range colSpecs {
@@ -82,14 +83,15 @@ func columns(iw int, natural []int, ic icons, hideFamily bool) []column {
 		want := max(natural[i], runewidth.StringWidth(title), s.pref)
 		cols[i] = column{title: title, width: min(want, s.cap), right: s.symbol != nil}
 	}
+	cols[colState].width = stateWidth(ic)
 	if hideFamily {
 		cols[colFamily] = column{hidden: true}
 	}
 	free := iw - tableWidth(cols)
 	for _, s := range []struct{ col, floor int }{
-		{colBranch, 20}, {colName, 18}, {colFamily, 10}, {colBranch, 14}, {colName, 12}, {colState, 14},
+		{colBranch, 20}, {colName, 18}, {colFamily, 10}, {colBranch, 14}, {colName, 12},
 		{colFamily, 6}, {colBranch, 8}, {colName, 8}, {colFamily, 4}, {colBranch, 6},
-		{colName, 4}, {colState, 8}, {colState, 6},
+		{colName, 4},
 	} {
 		for free < 0 && !cols[s.col].hidden && cols[s.col].width > max(s.floor, colSpecs[s.col].min) {
 			cols[s.col].width--
@@ -134,6 +136,9 @@ type repoTable struct {
 	cells   [][][]seg
 	family  [][]seg
 	summary [][]seg
+	// span marks the rows of unavailable entries, whose reason runs from the
+	// State column over the count columns, which such a row leaves empty.
+	span    []bool
 	natural []int
 	// familyWidth is the width of the widest family row with its cursor.
 	familyWidth int
@@ -141,7 +146,7 @@ type repoTable struct {
 
 func (m *Model) measureTable() repoTable {
 	t := repoTable{now: m.now(), cells: make([][][]seg, len(m.rows)), family: make([][]seg, len(m.rows)),
-		summary: make([][]seg, len(m.rows)), natural: make([]int, len(colSpecs))}
+		summary: make([][]seg, len(m.rows)), span: make([]bool, len(m.rows)), natural: make([]int, len(colSpecs))}
 	m.tableOps = m.storeOps()
 	defer func() { m.tableOps = nil }()
 	var health map[domain.FamilyID][]healthLevel
@@ -173,6 +178,7 @@ func (m *Model) measureTable() repoTable {
 			continue
 		}
 		t.cells[i] = m.rowCells(m.repo(row.id), t.now)
+		t.span[i] = !m.repo(row.id).IsAvailable()
 		if m.tree {
 			guide := m.icons.treeItem
 			if i+1 == len(m.rows) || m.rows[i+1].count > 0 {
@@ -266,13 +272,16 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		}
 		var b strings.Builder
 		for j, c := range cols {
-			if c.hidden {
+			if c.hidden || t.span[i] && j > colState && j <= colBehind {
 				continue
 			}
 			if gap := colGap(j); gap > 0 {
 				b.WriteString(base.Render(strings.Repeat(" ", gap)))
 			}
 			w := c.width
+			if t.span[i] && j == colState {
+				w = tableWidth(cols[:colBehind+1]) - stateStart(cols)
+			}
 			if c.right {
 				if pad := w - runewidth.StringWidth(domain.Printable(plain(row[j]))); pad > 0 {
 					b.WriteString(base.Render(strings.Repeat(" ", pad)))
