@@ -21,6 +21,12 @@ not listed.
 - The title line of the repository panel names the sort order, such as
   `by health`, unless the repositories are sorted by name.
 
+### Changed
+
+- Text columns of the repository table no longer grow beyond their maximum
+  on wide terminals: a long branch, name, or state is abbreviated with `…`,
+  and the detail panel gets the space and shows it in full.
+
 ## [2.0.0] – 2026-12-05
 
 ### Upgrading from 1.x
