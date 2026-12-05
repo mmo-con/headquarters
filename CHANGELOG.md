@@ -90,6 +90,10 @@ not listed.
   green bar. The operations view counts the finished rows, such as
   `5/12 · 41%`, and leaves the counts per status to its group titles; the
   footer leaves the progress to the open operations view.
+- Marked repositories show `■` (`nerd`: a checked box, `ascii`: `#`) in
+  the color of the cursor instead of `◆` in the key color, which also
+  colors running operations. In the `ascii` set, the mark no longer
+  shares `*` with modified entries.
 - The count columns of the table are titled with words only if no name,
   branch, state, or family is abbreviated for them; otherwise they show
   their symbols. Before, full titles could shorten these cells in most

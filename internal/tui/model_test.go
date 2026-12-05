@@ -4006,3 +4006,17 @@ func TestFooterLeavesTheProgressToTheOperationsView(t *testing.T) {
 		t.Errorf("the operations view shows the progress; the footer must not repeat it: %q", f)
 	}
 }
+
+// TestMarkDiffersFromRowSymbols checks that in every icon set the mark
+// differs from the symbols that a row shows next to it.
+func TestMarkDiffersFromRowSymbols(t *testing.T) {
+	for name, ic := range iconSets {
+		for _, s := range []string{ic.clean, ic.staged, ic.modified, ic.deleted, ic.conflict, ic.untracked,
+			ic.ahead, ic.behind, ic.upToDate, ic.detached, ic.noUpstream, ic.unavailable, ic.failed,
+			ic.mismatch, ic.queued, ic.branches, ic.attention, ic.stash, ic.cursor, ic.collapsed, ic.expanded} {
+			if ic.mark == s {
+				t.Errorf("%s: the mark %q is also a row symbol", name, ic.mark)
+			}
+		}
+	}
+}
