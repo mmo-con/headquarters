@@ -369,9 +369,10 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 	}
 	total := len(b.Rows)
 	done := counts[domain.StatusSucceeded] + counts[domain.StatusFailed] + counts[domain.StatusSkipped] + counts[domain.StatusCancelled]
-	summary := fmt.Sprintf(" %3d%% · %d/%d · %d ok · %d failed · %d skipped", done*100/max(total, 1), done, total,
-		counts[domain.StatusSucceeded], counts[domain.StatusFailed], counts[domain.StatusSkipped])
-	bar := m.progressBar(done, total, max(iw-ansi.StringWidth(summary), 10))
+	// The group titles count the rows by status; the head counts the
+	// finished rows.
+	summary := fmt.Sprintf("  %d/%d · %d%%", done, total, done*100/max(total, 1))
+	bar := m.progressBar(counts, max(iw-ansi.StringWidth(summary), 10))
 	head := []string{bar + summary}
 	op := string(b.Op)
 	if m.ops.FetchForUpdate() {

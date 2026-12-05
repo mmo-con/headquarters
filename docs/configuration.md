@@ -348,13 +348,13 @@ own colors are.
 | `selected_accent` | `#7aa7ff` / `#2f5fd0` | cursor of the selected row |
 | `header_background` | `#7aa7ff` / `#2f5fd0` | background of the application name |
 | `header_foreground` | `#101219` / `#ffffff` | application name |
-| `key` | `#7aa7ff` / `#2f5fd0` | key hints, marks, running operations |
+| `key` | `#7aa7ff` / `#2f5fd0` | key hints, marks, running operations and their part of progress bars, whose running light mixes it into the foreground |
 | `branch` | `#8fb8ff` / `#2f5fd0` | branch names |
 | `clean` | `#79d28f` / `#1f6b35` | clean and up-to-date states |
 | `dirty` | `#e6b65c` / `#8a5d00` | modified and deleted entries |
 | `ahead` | `#b79cff` / `#6b3fc4` | commits ahead, staged entries |
 | `behind` | `#63c7d6` / `#0d6470` | commits behind |
-| `success` | `#79d28f` / `#1f6b35` | finished operations, progress bars, confirmations |
+| `success` | `#79d28f` / `#1f6b35` | finished operations and their part of progress bars, confirmations |
 | `error` | `#ff7a85` / `#c8243b` | conflicts, divergence, failures |
 | `warning` | `#d9c27a` / `#7a5f00` | warnings, stale fetches, remote mismatch |
 | `dim` | `#737b90` / `#5b6275` | secondary text and table titles; known zeros in the count columns are fainter, mixed into the panel background |

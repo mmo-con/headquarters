@@ -198,6 +198,29 @@ dialog keeps its height while the selection moves, so it does not jump.
 A grouped list keeps at least six lines, three rows and the titles of two
 groups with the blank line between them.
 
+### Progress bars
+
+The progress bar of a batch, in the head of the operations view and in the
+footer, shows the outcome as well as the progress: completed, failed,
+skipped, and cancelled rows in their state colors, then the running rows
+in the key color, then the queued rows as a faint track. A failed row
+stays visible however wide the bar is, and a batch that failed does not
+end in a green bar. Every status with rows takes at least one cell, taken
+from the widest part, so that a single failure among many rows shows even
+in the twelve cells of the footer. The head of the operations view counts
+only the finished rows and their percentage; the group titles count the
+rows by status.
+
+Bars are drawn with `▉`, which fills seven eighths of a cell: terminals
+draw block elements themselves, so the eighth that stays empty leaves a
+fine seam between the cells, the texture of the design. The track uses
+the same symbol in the faint color; without colors, it is `░`, so that the
+progress stays visible. A light runs over the running rows with the
+spinner, the key color mixed halfway into the foreground, and pauses for
+three frames before it starts over, so that a single running cell blinks
+instead of glowing. While the operations view is open, the footer leaves
+the progress to it. The change bars of the commit box use the same symbols.
+
 ## Consequences
 
 - Panels gain no width but lose two lines of border; the table shows one

@@ -19,7 +19,7 @@ var iconSets = map[string]icons{
 		unavailable: "✗", failed: "✗", mark: "◆", mismatch: "≠", branch: "", queued: "…", branches: "⎇", attention: "!", stash: "≡",
 		cursor: "▌", collapsed: "▸", expanded: "▾", treeItem: "├─ ", treeLast: "└─ ",
 		spinner: []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"},
-		barFull: "█", barEmpty: "░",
+		barFull: "▉", barEmpty: "░",
 	},
 	"nerd": {
 		clean: "\uf00c", staged: "\uf067", modified: "\uf111", deleted: "\uf068", conflict: "\uf071", untracked: "\uf128",
@@ -27,7 +27,7 @@ var iconSets = map[string]icons{
 		unavailable: "\uf00d", failed: "\uf00d", mark: "\uf005", mismatch: "\uf0ec", branch: "\ue725 ", queued: "\uf252", branches: "\uf126", attention: "\uf12a", stash: "\uf187",
 		cursor: "▌", collapsed: "\uf105", expanded: "\uf107", treeItem: "├─ ", treeLast: "└─ ",
 		spinner: []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"},
-		barFull: "█", barEmpty: "░",
+		barFull: "▉", barEmpty: "░",
 	},
 	"ascii": {
 		clean: "ok", staged: "+", modified: "*", deleted: "-", conflict: "!", untracked: "?",

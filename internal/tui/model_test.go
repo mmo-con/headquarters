@@ -3860,3 +3860,149 @@ func TestCleanupDetailShortIDsHaveTheWarningColor(t *testing.T) {
 		}
 	}
 }
+
+// sgrPattern matches one SGR escape sequence.
+var sgrPattern = regexp.MustCompile(`^\x1b\[[0-9;]*m`)
+
+// cellStyles returns for every cell of s the SGR sequences in effect.
+func cellStyles(s string) []string {
+	var out []string
+	cur := ""
+	for s != "" {
+		if seq := sgrPattern.FindString(s); seq != "" {
+			if seq == "\x1b[0m" || seq == "\x1b[m" {
+				cur = ""
+			} else {
+				cur += seq
+			}
+			s = s[len(seq):]
+			continue
+		}
+		r := []rune(s)[0]
+		out = append(out, cur)
+		s = s[len(string(r)):]
+	}
+	return out
+}
+
+// sgrOf returns the SGR sequences with which style starts its text.
+func sgrOf(style lipgloss.Style) string {
+	return strings.Join(cellStyles(style.Render("x")), "")
+}
+
+// barStatuses counts batch rows by status for the progress bar tests.
+func barStatuses(ok, failed, skipped, running, queued int) map[domain.OperationStatus]int {
+	return map[domain.OperationStatus]int{domain.StatusSucceeded: ok, domain.StatusFailed: failed,
+		domain.StatusSkipped: skipped, domain.StatusRunning: running, domain.StatusQueued: queued}
+}
+
+// TestProgressBarShowsTheOutcomeInOrder checks that the bar shows completed,
+// failed, skipped, running, and queued rows in this order, in proportion to
+// their number, across the whole width.
+func TestProgressBarShowsTheOutcomeInOrder(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	th := m.theme
+	cells := cellStyles(m.progressBar(barStatuses(3, 1, 1, 2, 5), 24))
+	if len(cells) != 24 {
+		t.Fatalf("the bar must be 24 cells wide, got %d", len(cells))
+	}
+	want := []struct {
+		n      int
+		styles []lipgloss.Style
+	}{
+		{6, []lipgloss.Style{th.success}}, {2, []lipgloss.Style{th.err}}, {2, []lipgloss.Style{th.warn}},
+		{4, []lipgloss.Style{th.key, th.glow}}, {10, []lipgloss.Style{th.faint}},
+	}
+	i := 0
+	for _, part := range want {
+		for range part.n {
+			if !slices.ContainsFunc(part.styles, func(s lipgloss.Style) bool { return sgrOf(s) == cells[i] }) {
+				t.Fatalf("cell %d has %q, want one of the styles of its part", i, cells[i])
+			}
+			i++
+		}
+	}
+}
+
+// TestProgressBarShowsEveryOutcome checks that a status with few rows still
+// gets one cell, so that a single failure stays visible in a narrow bar.
+func TestProgressBarShowsEveryOutcome(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	cells := cellStyles(m.progressBar(barStatuses(199, 1, 0, 0, 0), 12))
+	if len(cells) != 12 {
+		t.Fatalf("the bar must be 12 cells wide, got %d", len(cells))
+	}
+	if n := strings.Count(strings.Join(cells, "|")+"|", sgrOf(m.theme.err)+"|"); n != 1 {
+		t.Errorf("one failure among 200 rows must take one cell, got %d", n)
+	}
+}
+
+// TestProgressBarLightRunsOverTheRunningRows checks that one cell of the
+// running rows lights up and that the light moves with the spinner.
+func TestProgressBarLightRunsOverTheRunningRows(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	glow := sgrOf(m.theme.glow)
+	seen := map[int]bool{}
+	for f := range 20 {
+		m.frame = f
+		for i, c := range cellStyles(m.progressBar(barStatuses(2, 0, 0, 6, 4), 12)) {
+			if c == glow {
+				if i < 2 || i >= 8 {
+					t.Fatalf("frame %d: the light must stay on the running cells 2 to 7, got %d", f, i)
+				}
+				seen[i] = true
+			}
+		}
+		if slices.Contains(cellStyles(m.progressBar(barStatuses(2, 0, 0, 0, 10), 12)), glow) {
+			t.Fatalf("frame %d: without running rows, no cell may light up", f)
+		}
+	}
+	if len(seen) < 6 {
+		t.Errorf("the light must pass every running cell, got %v", seen)
+	}
+}
+
+// TestProgressBarWithoutColorsShowsTheTrack checks that without colors the
+// rest of the bar has its own symbol, so that the progress stays visible.
+func TestProgressBarWithoutColorsShowsTheTrack(t *testing.T) {
+	old := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.Ascii)
+	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+	m := newModel(t)
+	if got, want := m.progressBar(barStatuses(3, 0, 0, 0, 9), 12), strings.Repeat(m.icons.barFull, 3)+strings.Repeat(m.icons.barEmpty, 9); got != want {
+		t.Errorf("bar = %q, want %q", got, want)
+	}
+}
+
+// TestOperationsHeadShowsPositionAndPercentage checks that the head of the
+// operations view counts the finished rows and leaves the counts per status
+// to the group titles.
+func TestOperationsHeadShowsPositionAndPercentage(t *testing.T) {
+	m := newModel(t)
+	fetchBatch(t, m, "/r/api", "/r/frontend", "/r/dotfiles", "x")
+	setRow(m, 0, domain.StatusSucceeded, nil)
+	setRow(m, 1, domain.StatusFailed, errors.New("boom"))
+	_, lines := m.viewOperations(96, 40)
+	head := ansi.Strip(lines[0])
+	if !strings.HasSuffix(strings.TrimSpace(head), "2/4 · 50%") || strings.Contains(head, "ok") || strings.Contains(head, "failed") {
+		t.Errorf("head = %q, want the bar and 2/4 · 50%%", head)
+	}
+}
+
+// TestFooterLeavesTheProgressToTheOperationsView checks that the footer
+// shows the progress of a batch, except while the operations view shows it.
+func TestFooterLeavesTheProgressToTheOperationsView(t *testing.T) {
+	m := newModel(t)
+	fetchBatch(t, m, "/r/api", "/r/frontend")
+	setRow(m, 0, domain.StatusSucceeded, nil)
+	if f := hintText(m.footerLine()); !strings.Contains(f, "1/2") {
+		t.Fatalf("the footer must show the progress of the batch: %q", f)
+	}
+	keys(m, "b")
+	if f := hintText(m.footerLine()); m.mode != modeOperations || strings.Contains(f, "1/2") {
+		t.Errorf("the operations view shows the progress; the footer must not repeat it: %q", f)
+	}
+}
