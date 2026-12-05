@@ -213,10 +213,8 @@ command = "tig"
 `[git_client]` configures the program for single-repository work; `[git]`
 configures the Git executable that headquarters itself runs.
 
-`[lazygit]` is the deprecated name of this block and is still read with a
-warning if `[git_client]` is absent. If both are present, `[git_client]`
-applies in full, the fields of `[lazygit]` are not merged, and a warning
-says that `[lazygit]` is ignored.
+`[lazygit]`, the name of this block before 2.0.0, is rejected with an error
+that asks to rename it to `[git_client]`.
 
 ## `[commit_viewer]`
 

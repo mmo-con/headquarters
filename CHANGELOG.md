@@ -133,6 +133,13 @@ not listed.
   recheck before each deletion still runs the check
   ([#125](https://github.com/mmo-con/headquarters/issues/125)).
 
+### Removed
+
+- `[lazygit]`, the name of `[git_client]` before 1.1.0, is no longer read. A
+  configuration that still contains it fails to load with an error that
+  asks to rename it to `[git_client]`
+  ([#122](https://github.com/mmo-con/headquarters/issues/122)).
+
 ### Fixed
 
 - Ref-based branch cleanup removes the deleted branch's `branch.<name>`

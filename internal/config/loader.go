@@ -184,24 +184,21 @@ func (b *builder) branches(fb fileBranches) {
 	}
 }
 
-// gitClient reads [git_client], or the deprecated [lazygit] if only that is
-// set. The blocks are not merged: [git_client] replaces [lazygit] entirely.
-func (b *builder) gitClient(c, deprecated *fileGitClient) {
-	block := "git_client"
-	switch {
-	case c != nil && deprecated != nil:
-		b.warnf("[lazygit] is ignored because [git_client] is set")
-	case deprecated != nil:
-		b.warnf("[lazygit] is deprecated; rename it to [git_client]")
-		c, block = deprecated, "lazygit"
-	case c == nil:
+// gitClient reads [git_client]. Its former name [lazygit] was removed in
+// 2.0.0; it is rejected with an error that names the new block, instead of
+// the generic error for unknown fields.
+func (b *builder) gitClient(c *fileGitClient, removed any) {
+	if removed != nil {
+		b.errorf("[lazygit] was removed in 2.0.0; rename it to [git_client]")
+	}
+	if c == nil {
 		return
 	}
 	cfg := &b.cfg.GitClient
 	if c.Command != "" {
 		p, err := expandCommand(c.Command, b.baseDir, b.getenv)
 		if err != nil {
-			b.errorf("[%s].command: %v", block, err)
+			b.errorf("[git_client].command: %v", err)
 		}
 		cfg.Command = p
 	}

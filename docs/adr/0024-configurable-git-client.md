@@ -11,8 +11,8 @@ headquarters only starts the client as a foreground child in the worktree
 root ([ADR 0005](0005-terminal-handover-and-job-coordination.md)). The
 configuration block `[lazygit]`, the help, and the footer still named
 lazygit, which suggested that the other clients were a workaround.
-Existing configuration files contain `[lazygit]`, and unknown fields are
-rejected, so a plain rename would make them invalid.
+Existing configuration files contained `[lazygit]`, and unknown fields are
+rejected, so a plain rename would have made them invalid.
 
 ## Decision
 
@@ -21,24 +21,23 @@ same fields as before: `command`, `args`, and `enabled`. lazygit remains the
 default command. The help and the footer name the configured program by the
 base name of its command.
 
-`[lazygit]` stays a deprecated name of the block until a later
-configuration version removes it:
+From 1.1.0 to 1.x, `[lazygit]` remained a deprecated name of the block:
+it was read with a warning if `[git_client]` was absent and ignored with a
+warning otherwise. The configuration file is part of the public interface,
+so the name was removed in 2.0.0. A configuration that still contains
+`[lazygit]`, alone or next to `[git_client]`, fails to load with an error
+that asks to rename it to `[git_client]`, rather than with the generic error
+for unknown fields, which would not name the replacement.
 
-- If only `[lazygit]` is present, it is used, and a warning asks to rename
-  it.
-- If both are present, `[git_client]` applies in full and a warning says
-  that `[lazygit]` is ignored. The fields of the two blocks are not merged,
-  so that the effective configuration can be read from one block.
-- Errors in the block name the block as written.
-
-The configuration version stays 1, because the change only adds a name.
+The configuration version stays 1. A new version would have made every
+existing file invalid, although only files that still contain `[lazygit]`
+are affected and the format is otherwise unchanged.
 
 ## Consequences
 
-- Existing configuration files keep working; their users see the warning at
-  startup and in `headquarters status` until they rename the block.
-- Both blocks have to be kept in the loader and the configuration reference
-  until the version changes.
+- Users who ignored the warning of 1.x have to rename the block before
+  2.0.0 starts; the error says how. The loader keeps the name `[lazygit]`
+  only to report this error.
 - The documentation describes the role of the Git client and names lazygit,
   gitui, and tig as examples. The earlier records say the Git client for
   this role; lazygit is named only where the text is about lazygit itself,
