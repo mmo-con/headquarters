@@ -51,6 +51,12 @@ otherwise in the color of behind; a known zero is `–`. With
 stays empty, since `?` would mark every row; if reading them fails, the
 count is unknown and the cell shows `?`.
 
+Count columns reserve two cells. With symbol titles, a column was as wide
+as its widest count, so single-digit and double-digit columns alternated
+and the spacing of the counts was uneven; a count reaching 10 after a fetch
+shifted the table. Two digits cover almost every count; a longer one
+widens its column.
+
 ## Consequences
 
 - A long branch, name, or state no longer widens the table; on a wide
@@ -58,5 +64,8 @@ count is unknown and the cell shows `?`.
 - A cell longer than its column's maximum is abbreviated even if the
   terminal could show it; the detail panel names it in full.
 - The State column holds only findings without counts. The table gains a
-  count column: full titles need 10 more cells, symbol titles and the
-  narrowest table 3, or 4 with ASCII symbols.
+  count column: full titles need 10 more cells, symbol titles 3, or 4 with
+  ASCII symbols.
+- With two cells per count column, the narrowest table needs 72 cells
+  instead of 63; in a terminal narrower than 74 columns, the end of the
+  Commit column is cut.

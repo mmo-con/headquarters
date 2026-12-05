@@ -1583,7 +1583,7 @@ func TestColumnsFollowContent(t *testing.T) {
 	}
 	// If space is short, count columns switch to their symbols, the table
 	// still fits, and the state shrinks last.
-	for _, iw := range []int{66, 80, 100} {
+	for _, iw := range []int{72, 80, 100} {
 		cols := columns(iw, natural, ic, false)
 		if w := tableWidth(cols); w > iw {
 			t.Errorf("iw %d: table width %d", iw, w)
@@ -1609,7 +1609,7 @@ func TestColumnsFollowContent(t *testing.T) {
 // (#113).
 func TestCountTitlesGiveWayToContent(t *testing.T) {
 	ic := iconSet("unicode")
-	// With full titles the table needs 158 cells, with symbols 117.
+	// With full titles the table needs 158 cells, with symbols 123.
 	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
 	for _, tc := range []struct {
 		name    string
@@ -1638,6 +1638,25 @@ func TestCountTitlesGiveWayToContent(t *testing.T) {
 	cols := columns(140, natural, ic, false)
 	if cols[colName].width != 24 || cols[colBranch].width != 18 {
 		t.Errorf("name %d, branch %d, want 24 and 18", cols[colName].width, cols[colBranch].width)
+	}
+}
+
+// TestCountColumnsReserveTwoDigits checks that count columns with symbol
+// titles are two cells wide even for single digits, so that their spacing
+// stays even and a count that reaches 10 does not shift the table, and that
+// a longer count is not cut.
+func TestCountColumnsReserveTwoDigits(t *testing.T) {
+	ic := iconSet("unicode")
+	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
+	cols := columns(100, natural, ic, false)
+	for i := colStaged; i <= colBehind; i++ {
+		if cols[i].title == colSpecs[i].title || cols[i].width != 2 {
+			t.Errorf("%s: width %d, want 2 with a symbol title", cols[i].title, cols[i].width)
+		}
+	}
+	natural[colBehind] = 3
+	if w := columns(100, natural, ic, false)[colBehind].width; w != 3 {
+		t.Errorf("a three-digit count: width %d, want 3", w)
 	}
 }
 
