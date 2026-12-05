@@ -48,6 +48,9 @@ type theme struct {
 	// no colors, such as with NO_COLOR.
 	surface, band, foreground lipgloss.Color
 	noColor                   bool
+	// capLeft and capRight are the rounded ends of badges, pills, and
+	// keycaps; empty means padding, as outside the nerd icon set.
+	capLeft, capRight string
 }
 
 func newTheme(t config.Theme) theme {
@@ -215,6 +218,40 @@ func (t theme) badge(text string, tier badgeTier, state lipgloss.Style) seg {
 		}
 	}
 	return seg{" " + text + " ", style.Foreground(fg).Background(bg)}
+}
+
+// rounded returns the segments of a badge, pill, or keycap b, whose text
+// is padded by one cell on each side: with rounded caps in place of the
+// padding if the icon set has them and b has a color to fill with,
+// otherwise b alone. A cap has the fill color of b as its foreground on the
+// background of the line around it, which paint and paintOn set again after
+// every reset, so the badge keeps its width.
+func (t theme) rounded(b seg) []seg {
+	if t.capLeft == "" || t.noColor || len(b.text) < 2 || b.text[0] != ' ' || b.text[len(b.text)-1] != ' ' {
+		return []seg{b}
+	}
+	var fill lipgloss.TerminalColor
+	if b.style.GetReverse() {
+		// Inverted, the text color fills the badge; the terminal's default
+		// color too, which a cap without a color of its own shows as well.
+		fill = b.style.GetForeground()
+	} else {
+		fill = b.style.GetBackground()
+		if fill == (lipgloss.NoColor{}) || fill == lipgloss.Color("") {
+			return []seg{b}
+		}
+	}
+	end := lipgloss.NewStyle().Foreground(fill)
+	return []seg{{t.capLeft, end}, {b.text[1 : len(b.text)-1], b.style}, {t.capRight, end}}
+}
+
+// uncapped returns text with blanks in place of the caps of rounded
+// segments, the padding they replaced.
+func (t theme) uncapped(text string) string {
+	if t.capLeft == "" {
+		return text
+	}
+	return strings.NewReplacer(t.capLeft, " ", t.capRight, " ").Replace(text)
 }
 
 // mix blends f of color a into color b; both must be #rrggbb colors.

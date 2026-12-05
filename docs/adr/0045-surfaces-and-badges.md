@@ -97,6 +97,21 @@ colors, brackets replace the padding, as in `[✓ clean]`, so a badge keeps
 its width. A solid badge in the terminal's default color, which has no
 color to fill with, is inverted.
 
+With the `nerd` icon set, the rounded half circles of the Powerline
+symbols, `U+E0B6` and `U+E0B4`, replace the padding of badges, of panel
+titles and the application name, which are pills, and of keycaps, so that
+their ends are round and their width stays the same. A cap is drawn in the
+fill color of its badge, the background or, for an inverted badge, the
+text color, on the background of the line around it. A badge without a
+fill color, which shares the background of its line, keeps its padding.
+Every Nerd Font contains these symbols, and several terminals draw them
+themselves; Unicode has no half circle of a reliable width, so the other
+icon sets keep the padding. The rounding follows the icon set rather than
+an option of its own: it needs a Nerd Font, which the icon set already
+states, and a further option would only multiply the combinations of a
+look that is no public interface. The dimmed view behind a dialog has no
+colors, so it shows blanks in place of the caps.
+
 Badges appear in the header and the detail panel. The table keeps the
 colored health symbol in its own column: a badge in every row made the
 table restless and hid the family rows between the states. In the tree,
@@ -242,5 +257,6 @@ the progress to it. The change bars of the commit box use the same symbols.
   bracketed; the header names the active filter as text.
 - Themes without `#rrggbb` colors cannot tint badges; their badges share
   the band as background.
-- Rounded pill caps for the `nerd` icon set and further palettes are left
-  for later.
+- With the `nerd` icon set, badges, pills, and keycaps are round; a
+  terminal whose line height exceeds the font's may leave a seam above and
+  below a cap. Further palettes are left for later.

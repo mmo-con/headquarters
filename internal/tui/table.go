@@ -345,7 +345,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	// clears them.
 	if n := len(m.marks); n > 0 {
 		b := m.theme.badge(fmt.Sprintf("%s %d marked", m.icons.mark, n), tierSoft, m.theme.accent)
-		head += "  " + b.style.Render(b.text)
+		head += "  " + line(m.theme.rounded(b)...)
 	}
 	return m.panel("Repositories", head, lines, w, h, active, func(i int) bool { return bands[i] })
 }

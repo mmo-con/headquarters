@@ -104,10 +104,11 @@ func (m *Model) pill(title string, active bool) string {
 	if t.noColor {
 		return text
 	}
+	style := t.inactiveBorder.Bold(true).Background(t.selectedBg)
 	if active {
-		return t.badge(domain.Printable(title), tierSoft, t.activeBorder).style.Render(text)
+		style = t.badge(domain.Printable(title), tierSoft, t.activeBorder).style
 	}
-	return t.inactiveBorder.Bold(true).Background(t.selectedBg).Render(text)
+	return line(t.rounded(seg{text, style})...)
 }
 
 // bands returns, for panel, whether line i is one of the section titles at
@@ -143,7 +144,8 @@ func (m *Model) overlay(background, modal []string) []string {
 	// The dimmed view and the dialog stay on the surface, so that opening
 	// a dialog does not change the background.
 	for i, line := range background {
-		bg := ansi.Strip(line)
+		// Without their colors, caps would be half circles around nothing.
+		bg := m.theme.uncapped(ansi.Strip(line))
 		j := i - y
 		if j < 0 || j >= len(modal) {
 			out[i] = m.theme.paint(m.theme.backdrop.Render(bg))

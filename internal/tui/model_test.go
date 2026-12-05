@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -3221,6 +3222,165 @@ func TestBadgeTiers(t *testing.T) {
 	if !th.badge("● dirty", tierSoft, th.dirty).style.GetBold() || th.badge("✓ clean", tierQuiet, th.clean).style.GetBold() {
 		t.Error("soft badges are bold, quiet badges are not")
 	}
+}
+
+// roundedTheme returns bandTheme with the caps of the nerd icon set.
+func roundedTheme() theme {
+	th := newTheme(bandTheme())
+	ic := iconSet("nerd")
+	th.capLeft, th.capRight = ic.capLeft, ic.capRight
+	return th
+}
+
+// TestRoundedBadgeHasCapsInItsFillColor checks that the caps of the nerd
+// icon set replace the padding of a badge in its background color, so the
+// badge keeps its width.
+func TestRoundedBadgeHasCapsInItsFillColor(t *testing.T) {
+	withColors(t)
+	th := roundedTheme()
+	b := th.badge("● dirty", tierSoft, th.dirty)
+	ss := th.rounded(b)
+	if len(ss) != 3 || ss[0].text != "\ue0b6" || ss[1].text != "● dirty" || ss[2].text != "\ue0b4" {
+		t.Fatalf("rounded badge = %q, want caps around the text", plain(ss))
+	}
+	if runewidth.StringWidth(plain(ss)) != runewidth.StringWidth(b.text) {
+		t.Errorf("rounded width %d, want %d", runewidth.StringWidth(plain(ss)), runewidth.StringWidth(b.text))
+	}
+	for _, c := range []seg{ss[0], ss[2]} {
+		if c.style.GetForeground() != b.style.GetBackground() {
+			t.Errorf("cap color = %v, want the badge background %v", c.style.GetForeground(), b.style.GetBackground())
+		}
+		if _, ok := c.style.GetBackground().(lipgloss.NoColor); !ok {
+			t.Errorf("a cap takes the background of its line, got %v", c.style.GetBackground())
+		}
+	}
+	if ss[1].style.GetBackground() != b.style.GetBackground() {
+		t.Error("the text of a rounded badge keeps its background")
+	}
+}
+
+// TestRoundedInvertedBadgeHasCapsInItsTextColor checks the caps of an
+// inverted solid badge, which its text color fills.
+func TestRoundedInvertedBadgeHasCapsInItsTextColor(t *testing.T) {
+	withColors(t)
+	th := roundedTheme()
+	b := th.badge("✗ error", tierSolid, th.err)
+	if !b.style.GetReverse() {
+		t.Fatal("the ansi preset inverts solid badges")
+	}
+	if ss := th.rounded(b); len(ss) != 3 || ss[0].style.GetForeground() != th.err.GetForeground() {
+		t.Errorf("caps of an inverted badge = %v, want the error color", ss)
+	}
+}
+
+// TestRoundedKeepsPaddingWithoutCapsOrFill checks that only the nerd icon
+// set rounds, and only padded text with a color to fill with.
+func TestRoundedKeepsPaddingWithoutCapsOrFill(t *testing.T) {
+	withColors(t)
+	th := newTheme(bandTheme())
+	b := th.badge("✓ clean", tierQuiet, th.clean)
+	if ss := th.rounded(b); len(ss) != 1 || ss[0].text != " ✓ clean " {
+		t.Errorf("without caps, rounded = %q, want the padded badge", plain(ss))
+	}
+	th = roundedTheme()
+	for _, s := range []seg{
+		{" 1 dirty 0 ", th.dim},
+		{"[✓ clean]", th.plain},
+		{"main", th.branch},
+	} {
+		if ss := th.rounded(s); len(ss) != 1 || ss[0].text != s.text {
+			t.Errorf("rounded(%q) = %q, want it unchanged", s.text, plain(ss))
+		}
+	}
+	lipgloss.SetColorProfile(termenv.Ascii)
+	th = roundedTheme()
+	if ss := th.rounded(th.badge("✓ clean", tierQuiet, th.clean)); plain(ss) != "[✓ clean]" {
+		t.Errorf("without colors, rounded = %q, want brackets", plain(ss))
+	}
+}
+
+// TestNerdIconsRoundEveryCapOnItsBackground checks that the nerd icon set
+// rounds the header, the panel titles, the badges of the detail panel, and
+// the keycaps of the footer and the help view, that every cap sits on the
+// background of its line, so that its corners do not show the terminal
+// background, that the dimmed view behind a dialog keeps no caps without
+// their colors, and that rounding changes no width.
+func TestNerdIconsRoundEveryCapOnItsBackground(t *testing.T) {
+	withColors(t)
+	views := map[string]string{}
+	for _, icons := range []string{"unicode", "nerd"} {
+		m := newModel(t)
+		m.app.Config.UI.Icons = icons
+		m.restyle()
+		m.message = "saved"
+		views[icons] = m.View()
+		keys(m, "?")
+		views[icons+" help"] = m.View()
+	}
+	for _, v := range []string{"", " help"} {
+		nerd, unicode := views["nerd"+v], views["unicode"+v]
+		if strings.Count(nerd, "\ue0b6") < 4 || strings.Count(nerd, "\ue0b6") != strings.Count(nerd, "\ue0b4") {
+			t.Errorf("view%s: %d left and %d right caps, want pairs", v, strings.Count(nerd, "\ue0b6"), strings.Count(nerd, "\ue0b4"))
+		}
+		if strings.Contains(unicode, "\ue0b6") {
+			t.Errorf("view%s: the unicode icon set must not round", v)
+		}
+		nl, ul := strings.Split(nerd, "\n"), strings.Split(unicode, "\n")
+		if len(nl) != len(ul) {
+			t.Fatalf("view%s: %d lines, want %d", v, len(nl), len(ul))
+		}
+		for i := range nl {
+			if ansi.StringWidth(nl[i]) != ansi.StringWidth(ul[i]) {
+				t.Errorf("view%s line %d: width %d, want %d", v, i, ansi.StringWidth(nl[i]), ansi.StringWidth(ul[i]))
+			}
+			if bare := capsWithoutBackground(nl[i]); bare > 0 {
+				t.Errorf("view%s line %d: %d caps on the terminal background: %q", v, i, bare, nl[i])
+			}
+		}
+	}
+}
+
+// capsWithoutBackground counts the caps in a rendered line that are drawn
+// without a background color.
+func capsWithoutBackground(l string) int {
+	n, bg := 0, false
+	for len(l) > 0 {
+		if strings.HasPrefix(l, "\x1b[") {
+			end := strings.IndexByte(l, 'm')
+			params := strings.Split(l[2:end], ";")
+			for i := 0; i < len(params); i++ {
+				switch params[i] {
+				case "", "0", "49":
+					bg = false
+				case "48":
+					bg = true
+					if i+1 < len(params) && params[i+1] == "5" {
+						i += 2
+					} else {
+						i += 4
+					}
+				case "38":
+					if i+1 < len(params) && params[i+1] == "5" {
+						i += 2
+					} else {
+						i += 4
+					}
+				default:
+					if v := params[i]; len(v) == 2 && v[0] == '4' || len(v) == 3 && v[:2] == "10" {
+						bg = true
+					}
+				}
+			}
+			l = l[end+1:]
+			continue
+		}
+		if (strings.HasPrefix(l, "\ue0b6") || strings.HasPrefix(l, "\ue0b4")) && !bg {
+			n++
+		}
+		_, size := utf8.DecodeRuneInString(l)
+		l = l[size:]
+	}
+	return n
 }
 
 // TestPanelsHaveNoBorders checks that the repository and detail panels are

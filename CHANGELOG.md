@@ -73,7 +73,8 @@ not listed.
   in the footer are badges, and known zeros in the count columns are
   fainter. The commit box names its list and position, shows refs as badges,
   the status of every file (`A`, `M`, `D`, `R`, `C`), and the changes as
-  bars. Without colors, badges and keycaps are bracketed, section titles
+  bars. With `icons = "nerd"`, badges, pills, and keycaps have rounded
+  ends. Without colors, badges and keycaps are bracketed, section titles
   stay rules, and a rule separates the panels side by side, as it does for
   presets without a surface. Dialogs keep their border and, like the view
   behind them, the surface. The confirmations of `u`/`U` and `d`/`D` group

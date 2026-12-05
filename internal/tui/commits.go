@@ -348,13 +348,13 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) (lines []stri
 			if i > 0 {
 				refs = append(refs, seg{" ", t.plain})
 			}
-			refs = append(refs, t.badge(ref, tierQuiet, style))
+			refs = append(refs, t.rounded(t.badge(ref, tierQuiet, style))...)
 		}
 		head = append(head, line(refs...))
 	}
 	if d.Parents > 1 {
-		head = append(head, line(m.label("merge"), t.badge(fmt.Sprintf("merge · %d parents", d.Parents), tierSoft, t.title),
-			seg{"  changes against the first parent", t.dim}))
+		merge := t.rounded(t.badge(fmt.Sprintf("merge · %d parents", d.Parents), tierSoft, t.title))
+		head = append(head, line(append(append([]seg{m.label("merge")}, merge...), seg{"  changes against the first parent", t.dim})...))
 	}
 	head = append(head, "", message)
 

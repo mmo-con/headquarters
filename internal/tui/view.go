@@ -122,7 +122,7 @@ func (m *Model) quickFilters() []quickFilter {
 // filter without color.
 func (m *Model) headerLine() string {
 	t := m.theme
-	left := " " + t.appName.Render(" headquarters ")
+	left := " " + line(t.rounded(seg{" headquarters ", t.appName})...)
 	scope := app.Filter{Family: m.filter.Family}
 	prevDim := false
 	for _, q := range m.quickFilters() {
@@ -141,7 +141,12 @@ func (m *Model) headerLine() string {
 		}
 		prevDim = c.style.GetForeground() == t.dim.GetForeground() && !c.style.GetBold()
 		// The key is set apart from the bold label and count.
-		left += c.style.Bold(false).Render(c.text[:3]) + c.style.Render(c.text[3:])
+		ss := t.rounded(c)
+		mid := len(ss) / 2
+		in := ss[mid].text
+		k := strings.Index(in, q.key) + len(q.key) + 1
+		ss = slices.Replace(ss, mid, mid+1, seg{in[:k], c.style.Bold(false)}, seg{in[k:], c.style})
+		left += line(ss...)
 	}
 	var right string
 	if text := strings.TrimSpace(m.filter.Text); text != "" {
@@ -173,7 +178,7 @@ func (m *Model) keycap(key string) string {
 	if m.theme.noColor {
 		return "[" + key + "]"
 	}
-	return m.theme.keycap.Render(" " + key + " ")
+	return line(m.theme.rounded(seg{" " + key + " ", m.theme.keycap})...)
 }
 
 // hints renders key hints as keycaps followed by their description,
@@ -262,7 +267,7 @@ func (m *Model) footerLine() string {
 		b := m.theme.badge(msg, tierSolid, style)
 		// One column of space keeps the message off the edge, like the
 		// filter in the header.
-		right += b.style.Render(b.text) + " "
+		right += line(m.theme.rounded(b)...) + " "
 	}
 	lw := max(m.width-ansi.StringWidth(right), 0)
 	if lw == 0 {

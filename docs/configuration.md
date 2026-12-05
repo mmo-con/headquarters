@@ -274,7 +274,7 @@ command = ["sh", "-c", "git show --no-ext-diff --no-textconv --no-show-signature
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `icons` | `"unicode"`, `"nerd"`, or `"ascii"` | `"unicode"` | symbol set; `nerd` requires a Nerd Font, `ascii` suits limited terminals |
+| `icons` | `"unicode"`, `"nerd"`, or `"ascii"` | `"unicode"` | symbol set; `nerd` requires a Nerd Font and also rounds the ends of badges, panel titles, and keycaps; `ascii` suits limited terminals |
 | `view` | `"list"` or `"tree"` | `"list"` | repository view at startup; `v` switches at runtime. After `R`, a changed value takes effect, otherwise the current view is kept |
 | `expanded_families` | array of strings | `[]` | families that start expanded in the tree; all others start collapsed. Names match exactly and case-sensitively, for example `["Work", "Ungrouped"]`. `h`, `l`, and `z` change the expansion at runtime; after `R`, a changed value resets it, otherwise the runtime expansion is kept. A name that no family carries is shown as a warning, except by `status` and in a scan with `headquarters <path>` |
 | `sort` | `"name"`, `"family"`, `"commit"`, `"worktree"`, `"upstream"`, or `"health"` | `"name"` | sort order at startup; `health` puts the most urgent repositories on top. `s` chooses at runtime. After `R`, a changed value takes effect, otherwise the current sort order is kept |

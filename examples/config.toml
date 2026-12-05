@@ -73,7 +73,8 @@ ignore = ["archive/**", "dependabot/**"]
 max_age = "30d"
 
 [ui]
-# "unicode" (default), "nerd" for Nerd Font icons, or "ascii".
+# "unicode" (default), "nerd" for Nerd Font icons and rounded badges, or
+# "ascii".
 icons = "unicode"
 # Repository view at startup: "list" (default) or "tree" grouped by family.
 view = "list"
