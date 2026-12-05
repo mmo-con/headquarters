@@ -38,6 +38,8 @@ type theme struct {
 	heading        lipgloss.Style
 	// faint is a weaker dim for known zeros, which recede behind counts.
 	faint lipgloss.Style
+	// glow is the light that runs over the running rows of a progress bar.
+	glow lipgloss.Style
 
 	dimColor, selectedFg, selectedBg lipgloss.Color
 	// surface and band are the backgrounds of panels and bands; empty means
@@ -74,6 +76,7 @@ func newTheme(t config.Theme) theme {
 		keycap:         lipgloss.NewStyle().Background(c(t.SelectedBackground)).Foreground(c(t.SelectedForeground)),
 		heading:        fg(t.SelectedForeground).Bold(true),
 		faint:          fg(faint(t)),
+		glow:           fg(glow(t)),
 		dimColor:       c(t.Dim),
 		selectedFg:     c(t.SelectedForeground),
 		selectedBg:     c(t.SelectedBackground),
@@ -137,6 +140,20 @@ func faint(t config.Theme) string {
 		return c
 	}
 	return config.ResolveColor(t.Dim)
+}
+
+// glow mixes the key color halfway into the foreground, or into the
+// selected foreground, so that the light stands out from the running rows
+// on dark and light surfaces alike; without colors to mix, it is the
+// selected foreground.
+func glow(t config.Theme) string {
+	key := config.ResolveColor(t.Key)
+	for _, to := range []string{t.Foreground, t.SelectedForeground} {
+		if c, ok := mix(key, config.ResolveColor(to), 0.5); ok {
+			return c
+		}
+	}
+	return config.ResolveColor(t.SelectedForeground)
 }
 
 // banded reports whether bands are drawn: there is a band color and the

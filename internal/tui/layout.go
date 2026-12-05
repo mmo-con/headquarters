@@ -168,12 +168,102 @@ func skipWidth(s string, n int) string {
 	return ""
 }
 
-// progressBar renders done/total as a bar of width w.
-func (m *Model) progressBar(done, total, w int) string {
-	if total <= 0 || w <= 0 {
-		return ""
+// barOrder is the order of the rows of a batch in its progress bar: the
+// outcomes of finished rows, then the running rows, then the queued rows as
+// the track.
+var barOrder = []domain.OperationStatus{
+	domain.StatusSucceeded, domain.StatusFailed, domain.StatusSkipped, domain.StatusCancelled,
+	domain.StatusRunning, domain.StatusQueued,
+}
+
+// progressBar renders the rows of a batch, counted by status, as a bar of
+// width w in the order of barOrder, each status in its color. A light runs
+// over the running rows with the spinner.
+func (m *Model) progressBar(counts map[domain.OperationStatus]int, w int) string {
+	n := make([]int, len(barOrder))
+	for i, s := range barOrder {
+		n[i] = counts[s]
 	}
-	full := done * w / total
-	return m.theme.success.Render(strings.Repeat(m.icons.barFull, full)) +
-		m.theme.dim.Render(strings.Repeat(m.icons.barEmpty, w-full))
+	t := m.theme
+	var b strings.Builder
+	for i, cells := range barWidths(n, w) {
+		if cells == 0 {
+			continue
+		}
+		switch s := barOrder[i]; s {
+		case domain.StatusRunning:
+			// The light pauses for a few frames before it starts over, so
+			// that a single running cell blinks instead of glowing.
+			light := m.frame % (cells + 3)
+			for c := range cells {
+				style := t.key
+				if c == light {
+					style = t.glow
+				}
+				b.WriteString(style.Render(m.icons.barFull))
+			}
+		case domain.StatusQueued:
+			b.WriteString(m.barTrack(cells))
+		default:
+			style := map[domain.OperationStatus]lipgloss.Style{
+				domain.StatusSucceeded: t.success, domain.StatusFailed: t.err, domain.StatusSkipped: t.warn,
+				domain.StatusCancelled: t.dim,
+			}[s]
+			b.WriteString(style.Render(strings.Repeat(m.icons.barFull, cells)))
+		}
+	}
+	return b.String()
+}
+
+// barTrack renders the empty part of a bar: the full symbol in the faint
+// color, or without colors the empty symbol, which sets it apart.
+func (m *Model) barTrack(w int) string {
+	if m.theme.noColor {
+		return strings.Repeat(m.icons.barEmpty, w)
+	}
+	return m.theme.faint.Render(strings.Repeat(m.icons.barFull, w))
+}
+
+// barWidths divides w cells among the parts n in proportion, by largest
+// remainder. A part with rows gets at least one cell, taken from the widest
+// part, so that a single failure stays visible in a narrow bar.
+func barWidths(n []int, w int) []int {
+	total := 0
+	for _, c := range n {
+		total += c
+	}
+	if total <= 0 || w <= 0 {
+		return nil
+	}
+	out, rem, used := make([]int, len(n)), make([]int, len(n)), 0
+	for i, c := range n {
+		out[i], rem[i] = c*w/total, c*w%total
+		used += out[i]
+	}
+	for ; used < w; used++ {
+		j := 0
+		for i := range rem {
+			if rem[i] > rem[j] {
+				j = i
+			}
+		}
+		out[j]++
+		rem[j] = -1
+	}
+	for i, c := range n {
+		if c == 0 || out[i] > 0 {
+			continue
+		}
+		j := 0
+		for k := range out {
+			if out[k] > out[j] {
+				j = k
+			}
+		}
+		if out[j] > 1 {
+			out[j]--
+			out[i]++
+		}
+	}
+	return out
 }

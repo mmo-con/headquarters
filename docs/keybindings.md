@@ -328,6 +328,13 @@ branch that changed since the preview is skipped.
 | `t` | retry the selected failed fetch in the terminal |
 | `Esc` / `b` | close the view; the batch continues |
 
+The head of the view shows a progress bar and counts the finished rows,
+such as `5/12 · 41%`. The bar shows completed, failed, skipped, and
+cancelled rows in their colors, then the running rows with a light running
+over them, then the queued rows as a faint track; every status with rows
+takes at least one cell. The footer shows the same bar while the view is
+closed.
+
 A skipped or failed row shows a short reason: the label from the update
 confirmation, such as `diverged`, `fetch failed`, or `branch moved`, or
 the first line of the error, shortened to 32 characters. Below the list,

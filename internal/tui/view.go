@@ -193,15 +193,18 @@ func (m *Model) activity() string {
 	switch {
 	case m.loadingInventory:
 		return t.key.Render(m.spinnerFrame()) + " loading inventory"
-	case m.ops.Batch() != nil && !m.ops.Batch().Done():
+	case m.ops.Batch() != nil && !m.ops.Batch().Done() && m.mode != modeOperations:
+		// The operations view shows the progress itself.
 		b, done := m.ops.Batch(), 0
+		counts := map[domain.OperationStatus]int{}
 		for _, r := range b.Rows {
+			counts[r.Result.Status]++
 			if r.Result.Status.Final() {
 				done++
 			}
 		}
 		return t.key.Render(m.spinnerFrame()) + " " + string(b.Op) + " " +
-			m.progressBar(done, len(b.Rows), 12) + fmt.Sprintf(" %d/%d", done, len(b.Rows))
+			m.progressBar(counts, 12) + fmt.Sprintf(" %d/%d", done, len(b.Rows))
 	case m.pendingInspect() > 0:
 		return t.key.Render(m.spinnerFrame()) + fmt.Sprintf(" inspecting %d", m.pendingInspect())
 	}

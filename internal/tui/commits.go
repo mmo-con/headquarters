@@ -391,7 +391,7 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) (lines []stri
 // rest faint.
 func (m *Model) changeBar(added, deleted, most, w int) string {
 	if most <= 0 {
-		return m.theme.faint.Render(strings.Repeat(m.icons.barEmpty, w))
+		return m.barTrack(w)
 	}
 	filled := min((added+deleted)*w/most, w)
 	if added+deleted > 0 {
@@ -403,7 +403,7 @@ func (m *Model) changeBar(added, deleted, most, w int) string {
 	}
 	return m.theme.success.Render(strings.Repeat(m.icons.barFull, plus)) +
 		m.theme.err.Render(strings.Repeat(m.icons.barFull, filled-plus)) +
-		m.theme.faint.Render(strings.Repeat(m.icons.barEmpty, w-filled))
+		m.barTrack(w-filled)
 }
 
 // commitBoxParts are the lines of the commit box: the header, the wrapped
