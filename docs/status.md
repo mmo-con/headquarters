@@ -29,7 +29,8 @@ headquarters status --fetch --fail-on behind                  # fetch the matchi
   ([filter syntax](keybindings.md#filter-syntax)) except `is:marked`.
 - `--fetch` works like `F` in the dashboard: it fetches the repositories that
   match the filter, with the configured fetch parallelism and timeout, then
-  inspects them again and applies the filter to the new state.
+  inspects them again and applies the filter to the new state; `is:error`
+  then also matches a failed fetch.
 - `--fail-on` takes the states of the filter language without `is:`, such as
   `dirty`, `behind`, `ahead`, `diverged`, `unpublished`, `stashed`, `stale`,
   `noremote`, or `error`, plus `unknown`, which matches every repository with

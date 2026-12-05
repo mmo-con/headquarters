@@ -140,7 +140,9 @@ not listed.
   on an unreachable mount no longer keeps the dashboard loading; a stalled
   root is left out and an interrupted walk keeps what it found, both with a
   warning.
-- The `is:error` quick filter includes repositories with a failed fetch.
+- The `is:error` filter, quick filter `5`, and `headquarters status --filter`
+  match a repository whose latest fetch or update failed, as the health
+  column shows it.
 - The branch cleanup preview no longer offers `Enter/y delete` in its
   footer when it lists no branch that can be deleted.
 

@@ -18,7 +18,8 @@ type Filter struct {
 	// Now is the time against which is:stale is evaluated; zero means the
 	// current time.
 	Now time.Time
-	// LastResult includes the latest operation result for a repository.
+	// LastResult is the latest fetch or update result of the repository,
+	// or nil; is:error matches a failed one, like the health column.
 	LastResult *domain.OperationResult
 }
 
