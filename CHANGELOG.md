@@ -120,6 +120,14 @@ not listed.
   are deleted is unchanged
   ([#111](https://github.com/mmo-con/headquarters/issues/111)).
 
+### Deprecated
+
+- `Tab` and `Shift+Tab` for cycling through the families. They still
+  work, and their first use in a session says that `t`, which chooses a
+  family by a few letters, replaces them. They will not change before
+  2.0.0, where they will move the focus into the commits of the detail
+  panel.
+
 ### Fixed
 
 - The branch cleanup preview no longer offers `Enter/y delete` in its

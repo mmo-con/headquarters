@@ -33,7 +33,7 @@ var Bindings = []BindingGroup{
 		{"/", "text filter; Tab completes a token"},
 		{"1 … 8", "quick filter (see header)"},
 		{"Esc", "clear filter / close dialog"},
-		{"Tab / S-Tab", "next / previous family"},
+		{"Tab / S-Tab", "next / previous family (deprecated)"},
 		{"t", "search and choose a family"},
 		{"v", "switch between list and family tree"},
 		{"z", "tree: expand/collapse all"},

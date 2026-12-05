@@ -317,9 +317,11 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 	case "tab":
 		m.familyIdx = (m.familyIdx + 1) % (len(m.families) + 1)
 		m.recompute()
+		m.deprecateTab()
 	case "shift+tab":
 		m.familyIdx = (m.familyIdx + len(m.families)) % (len(m.families) + 1)
 		m.recompute()
+		m.deprecateTab()
 	case "t":
 		m.mode, m.overlayIdx, m.familyQuery = modeFamily, m.familyIdx, ""
 	case "v":
