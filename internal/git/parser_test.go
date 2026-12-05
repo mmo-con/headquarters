@@ -346,3 +346,24 @@ func TestParseCommitDetailsRejectsInvalidCounts(t *testing.T) {
 		}
 	}
 }
+
+// TestParseCountObjects checks that the size of a store sums its loose
+// objects, packs, and garbage, which count-objects reports in KiB.
+func TestParseCountObjects(t *testing.T) {
+	out := "count: 7\nsize: 44\nin-pack: 4406\npacks: 2\nsize-pack: 13698\nprune-packable: 0\ngarbage: 1\nsize-garbage: 3\nalternate: /elsewhere/objects\n"
+	got, err := parseCountObjects([]byte(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := int64(44+13698+3) * 1024; got != want {
+		t.Errorf("size = %d, want %d", got, want)
+	}
+	for _, bad := range []string{
+		"", "count: 7\nsize: 44\n", "size: 44\nsize-pack: x\nsize-garbage: 0\n",
+		"size: -1\nsize-pack: 0\nsize-garbage: 0\n",
+	} {
+		if _, err := parseCountObjects([]byte(bad)); err == nil {
+			t.Errorf("%q: expected an error", bad)
+		}
+	}
+}

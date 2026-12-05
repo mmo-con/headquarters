@@ -232,6 +232,10 @@ func (f *fakeGit) Fetch(_ context.Context, loc domain.Location, _ git.FetchOptio
 	return nil
 }
 
+func (f *fakeGit) StoreSize(context.Context, domain.Location) (int64, error) {
+	return 0, nil
+}
+
 func (f *fakeGit) RecentCommits(context.Context, domain.Location, string, int) ([]domain.CommitSummary, error) {
 	return nil, nil
 }

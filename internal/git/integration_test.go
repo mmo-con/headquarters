@@ -130,6 +130,31 @@ func TestRecentCommits(t *testing.T) {
 	}
 }
 
+// TestStoreSize reads the size of the object store, with loose objects and
+// after they are packed, also from a linked worktree, which shares it.
+func TestStoreSize(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	dir := tu.Canonical(t, t.TempDir())
+	repo := tu.InitRepo(t, filepath.Join(dir, "repo"))
+	tu.Commit(t, repo, "a.txt", strings.Repeat("loose content\n", 1000), "add a")
+	loc := validate(t, c, repo)
+	loose, err := c.StoreSize(context.Background(), loc)
+	if err != nil || loose <= 0 {
+		t.Fatalf("loose objects: %d %v", loose, err)
+	}
+	tu.Git(t, repo, "gc", "-q")
+	packed, err := c.StoreSize(context.Background(), loc)
+	if err != nil || packed <= 0 {
+		t.Fatalf("packed objects: %d %v", packed, err)
+	}
+	tu.Git(t, repo, "worktree", "add", "-q", filepath.Join(dir, "linked"))
+	linked, err := c.StoreSize(context.Background(), validate(t, c, filepath.Join(dir, "linked")))
+	if err != nil || linked < packed {
+		t.Fatalf("a linked worktree shares the store: %d, want at least %d (%v)", linked, packed, err)
+	}
+}
+
 // TestIncomingCommits lists the upstream commits that HEAD lacks from local
 // refs, for a clone that is behind, up to date, diverged, or truncated.
 func TestIncomingCommits(t *testing.T) {
