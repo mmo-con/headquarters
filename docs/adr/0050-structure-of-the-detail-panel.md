@@ -35,8 +35,8 @@ The lists are shortened as before. When that is not enough, whole sections
 give way ([ADR 0049](0049-consistency-of-the-user-interface.md)) in this
 order: the other branches, then the repository section, then the others
 from the bottom up to the second. A section that gave way comes back if a
-later one left enough room for it, so that the other branches fill the
-room of a large repository section. A small panel thus keeps the status
+later one left enough room for it without shortening the others, so that
+the other branches fill the room of a large repository section. A small panel thus keeps the status
 and the newest commits as before, and a large one shows the repository
 beside the status.
 

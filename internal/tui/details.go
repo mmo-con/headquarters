@@ -182,8 +182,9 @@ func (k keep) listed(kind detailKind) int {
 // list is shortened. If that is not enough, whole sections give way: those
 // of giveWay first, in their order, then the others from the bottom up to
 // the second, and the rest is fitted again; a section that gave way comes
-// back if a later one left enough room. A section title is never dropped,
-// so that no line stands under the title of another section.
+// back if a later one left enough room, without shortening the others. A
+// section title is never dropped, so that no line stands under the title
+// of another section.
 func (d *details) fit(n int) []string {
 	lines, _ := d.fitTitled(n)
 	return lines
@@ -219,10 +220,11 @@ func (d *details) fitTitled(n int) ([]string, []bool) {
 			continue
 		}
 		// A section that gave way before s comes back if the room that s
-		// left is enough for it, the latest first.
+		// left is enough for it, the latest first, but not at the cost of
+		// lines of the others.
 		for j := i - 1; j >= 0; j-- {
 			delete(gone, order[j])
-			if o, t, ok := d.without(gone).fitSections(n); ok {
+			if o, t, ok := d.without(gone).fitSections(n); ok && keepsLines(o, out) {
 				out, titles = o, t
 			} else {
 				gone[order[j]] = true
@@ -233,6 +235,17 @@ func (d *details) fitTitled(n int) ([]string, []bool) {
 	// The first section alone is too long; its end is cut off.
 	out, titles, _ := d.without(gone).fitSections(n)
 	return out[:min(n, len(out))], titles[:min(n, len(titles))]
+}
+
+// keepsLines reports whether lines contains every line of kept other than
+// a blank one.
+func keepsLines(lines, kept []string) bool {
+	for _, l := range kept {
+		if l != "" && !slices.Contains(lines, l) {
+			return false
+		}
+	}
+	return true
 }
 
 // without returns the details without the sections that start at the lines

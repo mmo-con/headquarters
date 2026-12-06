@@ -1831,6 +1831,18 @@ func TestSmallDetailPanelKeepsEveryLineUnderItsTitle(t *testing.T) {
 	if out := strings.Join(d.fit(9), "\n"); strings.Contains(out, "repository") || !strings.Contains(out, "branches 0") {
 		t.Errorf("the other branches must take the room that the repository section left:\n%s", out)
 	}
+
+	// It does not come back at the cost of commits that fit without it.
+	d = &details{omitted: map[detailKind]int{}, title: d.title, more: d.more, listMore: d.listMore}
+	d.section("status", lipgloss.Style{})
+	d.add("status branch", detailText)
+	repository = add("repository", detailText, 6)
+	add("recent", detailOlderCommit, 5)
+	branches = add("branches", detailBranch, 3)
+	d.giveWay = []int{branches, repository}
+	if out := strings.Join(d.fit(9), "\n"); strings.Contains(out, "branches") || !strings.Contains(out, "recent 4") {
+		t.Errorf("the other branches must not push out recent commits:\n%s", out)
+	}
 }
 
 func TestStackedDetailPanelTakesTheRoomTheTableLeaves(t *testing.T) {
