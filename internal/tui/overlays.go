@@ -661,7 +661,11 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 		ahead, behind, fetch, label := 0, "", seg{}, ""
 		if c := it.cand; c != nil {
 			r := &c.Repository
-			fetch = m.fetchAge(now, r)
+			// The fetch age does not apply to an entry that is unavailable
+			// or has no remote; the reason names why.
+			if r.IsAvailable() && !r.NoRemote() {
+				fetch = m.fetchAge(now, r)
+			}
 			switch it.group {
 			case groupUpdate:
 				behind = fmt.Sprintf("%s%d", m.icons.behind, r.Upstream.Value.Behind)
@@ -931,11 +935,13 @@ func (m *Model) reasonLines(prefix, text string, iw, n, indentW int) []string {
 }
 
 // incomingCountText is the number of incoming commits of r for the update
-// confirmation: "" without incoming commits, "?" if the upstream state is
-// unknown.
+// confirmation: "" without incoming commits or for an unavailable entry, to
+// which they do not apply, "?" if the upstream state is unknown.
 func (m *Model) incomingCountText(r *domain.Repository) string {
 	rng, ok := app.IncomingOf(r)
 	switch {
+	case !r.IsAvailable():
+		return ""
 	case !ok:
 		return m.icons.behind + "?"
 	case rng.Behind > 0:

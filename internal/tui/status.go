@@ -435,10 +435,14 @@ func (m *Model) otherBranchLines(r *domain.Repository) []string {
 
 // branchSegs names the checked-out branch, or the commit of a detached HEAD.
 // The table column is titled, so only the detail panel adds the branch
-// symbol.
+// symbol. An unavailable entry has no branch and a loading one none yet,
+// so the cell stays empty; an unknown HEAD is "?".
 func (m *Model) branchSegs(r *domain.Repository, symbol bool) []seg {
-	if !r.IsAvailable() || !r.Head.Valid {
-		return []seg{{"–", m.theme.dim}}
+	switch {
+	case !r.IsAvailable() || !loaded(r):
+		return nil
+	case !r.Head.Valid:
+		return []seg{{"?", m.theme.warn}}
 	}
 	prefix := ""
 	if symbol {
@@ -542,9 +546,12 @@ func (m *Model) fetchSegs(now time.Time, r *domain.Repository) []seg {
 }
 
 // fetchAge is the age of the last fetch for the labeled detail line; old or
-// missing fetches are highlighted.
+// missing fetches are highlighted. A repository without a remote cannot be
+// fetched, so a missing fetch is no warning there.
 func (m *Model) fetchAge(now time.Time, r *domain.Repository) seg {
 	switch {
+	case r.NoRemote():
+		return seg{"no remote", m.theme.dim}
 	case !r.LastFetch.Valid:
 		return seg{"unknown", m.theme.dim}
 	case r.LastFetch.Value == nil:

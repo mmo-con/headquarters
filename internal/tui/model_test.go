@@ -943,6 +943,35 @@ func TestCountsOfOneAreSingular(t *testing.T) {
 	}
 }
 
+func TestInapplicableValuesStayEmpty(t *testing.T) {
+	m := newModel(t)
+	missing := repo("gone", "Work", false)
+	missing.Availability = domain.Missing
+	if got := plain(m.branchSegs(&missing, false)); got != "" {
+		t.Errorf("an unavailable entry has no branch, which is not a known zero: %q", got)
+	}
+	unknown := repo("svc", "Work", false)
+	unknown.Availability = domain.Available
+	if got := plain(m.branchSegs(&unknown, false)); got != "?" {
+		t.Errorf("an unknown HEAD must be ?: %q", got)
+	}
+
+	local := updatable("local")
+	local.Upstream.Value = domain.UpstreamState{}
+	local.Remotes = domain.KnownValue([]domain.Remote{})
+	local.LastFetch = domain.KnownValue[*time.Time](nil)
+	lines := previewLines(m, 96, 0, nil, missing, local)
+	for _, name := range []string{"gone ", "local "} {
+		row := slices.DeleteFunc(linesWith(lines, name), func(l string) bool { return !strings.HasPrefix(l, name) })
+		if len(row) != 1 || strings.Contains(row[0], "?") || strings.Contains(row[0], "unknown") || strings.Contains(row[0], "never") {
+			t.Errorf("row %q must leave the counts and the fetch age empty: %q", name, row)
+		}
+	}
+	if v := strings.Join(m.detailLines(&local, 60).fit(100), "\n"); !strings.Contains(v, "fetched   no remote") {
+		t.Errorf("a repository without a remote is never fetched and need not be:\n%s", v)
+	}
+}
+
 func TestHealthPrefersTheMostImportantState(t *testing.T) {
 	m := newModel(t)
 	r := repo("x", "", false)

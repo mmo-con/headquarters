@@ -75,6 +75,12 @@ not listed.
   `Fetch and update 1 repository?`.
 - Another branch whose upstream is gone shows `⊘` under Other branches,
   as the relation line does, instead of `∅` for no upstream.
+- Values that do not apply stay empty instead of looking like a known zero
+  or an unknown value: the Branch cell of an unavailable entry, its
+  incoming commits (`↓?`), and its fetch age in the update confirmation.
+  A repository without a remote shows `fetched no remote` instead of
+  `never` in the warning color, which also no longer marks its row in the
+  update confirmation. An unknown HEAD shows `?` in the Branch column.
 
 ## [2.0.0] – 2026-12-05
 
