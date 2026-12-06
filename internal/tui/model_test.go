@@ -196,8 +196,8 @@ func TestQuickFilterHeaderMarksActiveFilter(t *testing.T) {
 		t.Fatalf("counters with matches are badges, others text, each with its key: %q", h)
 	}
 	keys(m, "1")
-	if h := m.headerLine(); !strings.HasSuffix(strings.TrimRight(h, " "), "filter is:dirty") {
-		t.Fatalf("the header must name the active filter: %q", h)
+	if h := m.headerLine(); !strings.HasSuffix(h, "[filter is:dirty] ") {
+		t.Fatalf("the header must name the active filter as a badge, one column from the edge: %q", h)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
 	if h := m.headerLine(); !strings.Contains(h, " 8 stale 0 ") {
@@ -214,6 +214,26 @@ func TestQuickFilterHeaderMarksActiveFilter(t *testing.T) {
 	}
 	if s := m.counter(q, 0, false); s.style.GetForeground() != m.theme.dim.GetForeground() || s.text != " 1 dirty 0 " {
 		t.Errorf("a counter without matches is dim text: %q %v", s.text, s.style)
+	}
+	// Without a surface, a solid badge is inverted.
+	if s := m.filterBadge("is:dirty"); s.text != " filter is:dirty " || !s.style.GetReverse() || s.style.GetForeground() != m.theme.accent.GetForeground() {
+		t.Errorf("the text filter is a solid badge in the accent color: %q %v", s.text, s.style)
+	}
+	m.theme = newTheme(config.DefaultTheme())
+	if s := m.filterBadge("is:dirty"); s.style.GetBackground() != m.theme.accent.GetForeground() {
+		t.Errorf("on a surface, the badge has the accent color as background: %v", s.style)
+	}
+}
+
+// TestHeaderShortensALongFilterInsideItsBadge checks that a filter wider
+// than the header is abbreviated within its badge, which stays closed.
+func TestHeaderShortensALongFilterInsideItsBadge(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 30, Height: 30})
+	m.filter.Text = strings.Repeat("x", 40)
+	h := m.headerLine()
+	if ansi.StringWidth(h) != 30 || !strings.HasSuffix(h, "x…] ") {
+		t.Errorf("header = %q", h)
 	}
 }
 
