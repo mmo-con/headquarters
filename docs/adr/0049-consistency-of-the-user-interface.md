@@ -38,10 +38,17 @@ counters need 120 columns with single-digit counts and 128 with
 two-digit ones, so below the 130 columns of the side-by-side layout the
 last counters, stashed and stale, were cut off.
 
+The columns of the table were as wide as the widest cells of the rows
+shown. Typing a filter narrowed them with every character, and beside the
+table, the detail panel moved left by up to a third of the terminal,
+although [ADR 0048](0048-spreading-the-table-on-wide-terminals.md) had
+made the spread independent of the filter for the same reason.
+
 This record adds to the passages of ADR 0036 and ADR 0045 on the footer
 and the dialogs, and amends the symbol of a detached HEAD in ADR 0047, the
-passage of ADR 0036 on a small detail panel, and the passage of ADR 0045
-on the application name in the header.
+passage of ADR 0036 on a small detail panel, the passage of ADR 0045
+on the application name in the header, and the passages of ADR 0036 and
+ADR 0045 on the column widths and the filter badge.
 
 ## Decision
 
@@ -103,6 +110,15 @@ and `stashed` to `stash`. The counters then need about 89 columns with
 single-digit counts. A version or a name is not needed to use the view,
 while a counter that is cut off hides a quick filter.
 
+### Column widths
+
+The columns are as wide as the widest cells of all repositories, including
+those that a filter hides, as the list shows them, and of the rows shown,
+which add the tree guides. They are measured with the spread of ADR 0048
+and kept until a new inventory or an inspection changes a repository.
+Filtering no longer changes the widths, the place of the filter badge, or
+the width of the detail panel beside the table.
+
 ## Consequences
 
 - Every key that a row offers is named in the footer or the detail panel,
@@ -118,3 +134,7 @@ while a counter that is cut off hides a quick filter.
   with a large one, it keeps 9 lines and the table scrolls.
 - Below 120 columns, or 128 with two-digit counts, the header no longer
   names the application.
+- A filter that leaves only short names keeps the table as wide as the
+  inventory needs, so the detail panel does not grow; a repository hidden
+  by the filter can abbreviate the cells of the rows shown, as it can keep
+  the table from spreading.

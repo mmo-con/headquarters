@@ -1266,6 +1266,22 @@ func TestOnlyErrorsAndCriticalStatesEmphasizeNames(t *testing.T) {
 	}
 }
 
+func TestFilterDoesNotMoveTheColumns(t *testing.T) {
+	m := newModel(t)
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{
+		repo("api", "Work", false), repo("billing-service-for-the-shop", "Commerce", false),
+	}}})
+	for _, width := range []int{110, 160} {
+		m.Update(tea.WindowSizeMsg{Width: width, Height: 30})
+		keys(m, "esc")
+		before := m.tableNeed(m.measureTable(), m.width)
+		keys(m, "/", "api", "enter")
+		if after := m.tableNeed(m.measureTable(), m.width); names(m) != "api" || after != before {
+			t.Errorf("width %d: the filter changed the table from %d to %d cells", width, before, after)
+		}
+	}
+}
+
 func TestFamilyFilterHidesFamilyColumn(t *testing.T) {
 	m := newModel(t)
 	if !strings.Contains(viewLine(m, "Repository"), "Family") {
