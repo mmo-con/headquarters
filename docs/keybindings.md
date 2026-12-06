@@ -382,7 +382,7 @@ The bottom border of the help view shows the version of headquarters.
 | Repository | name |
 | Family | family of the repository; hidden in the tree, whose family rows name it, and under a family filter |
 | Branch | checked-out branch, or the commit of a detached HEAD |
-| State | what the counts do not show, as symbols in four slots, so that each finding has its own place: conflicts `✘` or an operation in progress `↻`; no commits `○`, a detached HEAD `⌀`, no upstream `∅`, or a gone upstream `⊘`; a remote mismatch `≠`; and a running or queued `◌` fetch, update, or branch deletion, a failed fetch `✗`, or else a repository with remotes that was never fetched or not within seven days `◷`. The first slot shows `?` if the worktree is unknown, the second if HEAD or the upstream is. The fetch line, relation line, and other status lines of the detail panel show each symbol with its text. An unavailable entry shows its reason instead, across the count columns |
+| State | what the counts do not show, as symbols in four slots, so that each finding has its own place: conflicts `✘` or an operation in progress `↻`; no commits `○`, a detached HEAD `⌀`, no upstream `∅`, or a gone upstream `⊘`; a remote mismatch `≠`; and a running `⠋` or queued `◌` fetch, update, or branch cleanup, a failed fetch `✗`, or else a repository with remotes that was never fetched or not within seven days `◷`. The first slot shows `?` if the worktree is unknown, the second if HEAD or the upstream is. The fetch line, relation line, and other status lines of the detail panel show each symbol with its text. An unavailable entry shows its reason instead, across the count columns |
 | `✚` Staged | staged entries |
 | `●` Modified | entries modified or deleted in the worktree and not staged, and files added with `git add -N` |
 | `?` Untracked | untracked entries |
@@ -418,7 +418,8 @@ list their ASCII forms.
 | `⌀` | `@` | detached HEAD |
 | `∅` / `⊘` | `-` / `/` | no upstream / upstream gone |
 | `≠` | `!=` | remote URL differs from the configured `remote` |
-| `◌` | `...` | fetch, update, or branch deletion queued |
+| `⠋` | `\|` | fetch, update, or branch cleanup running; the symbol spins |
+| `◌` | `...` | fetch, update, or branch cleanup queued |
 | `◷` | `t` | stale fetch: a repository with remotes that was never fetched or not within seven days |
 | `✗` | `x` | unavailable entry or failed fetch |
 | `■` | `#` | marked for batch operations, in the color of the cursor |
