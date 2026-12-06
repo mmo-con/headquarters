@@ -329,7 +329,7 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 		m.mode, m.overlayIdx = modeSort, int(m.sortKey)
 	case "r":
 		m.refresh(m.visible)
-		m.setMessage(fmt.Sprintf("refreshing %d repositories", len(m.visible)))
+		m.setMessage(fmt.Sprintf("refreshing %d %s", len(m.visible), plural(len(m.visible), "repository", "repositories")))
 	case "R":
 		if m.loadingInventory {
 			m.setMessage("the inventory is still loading")
