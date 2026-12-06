@@ -171,6 +171,11 @@ type Model struct {
 	// tableOps holds the queued or running operation of every store while
 	// the table is measured; it is nil otherwise.
 	tableOps map[domain.StoreID]storeOp
+	// inventoryWidths caches the widest cells of all repositories for the
+	// spread of the table, with the fingerprint of the repositories it
+	// was measured for (see inventoryNatural).
+	inventoryWidths      []int
+	inventoryFingerprint uint64
 
 	// clipboard copies text and returns the name of the tool used.
 	clipboard func(ctx context.Context, text string) (string, error)

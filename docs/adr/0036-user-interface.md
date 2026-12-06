@@ -2,8 +2,9 @@
 
 Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md),
 [ADR 0045](0045-surfaces-and-badges.md),
-[ADR 0046](0046-bounded-table-columns.md), and
-[ADR 0047](0047-symbol-state-and-count-titles.md)
+[ADR 0046](0046-bounded-table-columns.md),
+[ADR 0047](0047-symbol-state-and-count-titles.md), and
+[ADR 0048](0048-spreading-the-table-on-wide-terminals.md)
 
 ## Context
 
@@ -83,7 +84,9 @@ backs sorting by commit time. Fetch and branch ages are relative as well.
 The Family column is hidden under a family filter and in the tree, where
 it would repeat the same family in every row.
 
-Column widths use all visible rows, avoiding shifts while scrolling. The
+Column widths use all visible rows, avoiding shifts while scrolling; the
+spread of the columns on a wide terminal uses all repositories
+([ADR 0048](0048-spreading-the-table-on-wide-terminals.md)). The
 State column is as wide as its slots, and count columns are titled with
 their symbols ([ADR 0047](0047-symbol-state-and-count-titles.md)).
 
@@ -163,7 +166,8 @@ interactive commit list
 Table and detail panel sit side by side from 130 columns, otherwise
 stacked. Beside the table, the detail panel takes 40% of the width and at
 most 70 columns; when the table needs less, the detail panel moves left and
-takes the remaining width. Row highlighting ends at the table edge.
+takes the remaining width. On a wide terminal, the table first spreads its
+columns ([ADR 0048](0048-spreading-the-table-on-wide-terminals.md)). Row highlighting ends at the table edge.
 
 The operations view groups by status and keeps the first visible group's
 title visible while scrolling. Unavailable entries keep their sort position

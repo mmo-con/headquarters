@@ -62,6 +62,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Surfaces and badges | [ADR 0045](adr/0045-surfaces-and-badges.md) |
 | Bounded table columns | [ADR 0046](adr/0046-bounded-table-columns.md) |
 | Symbol state and count titles | [ADR 0047](adr/0047-symbol-state-and-count-titles.md) |
+| Spreading the table on wide terminals | [ADR 0048](adr/0048-spreading-the-table-on-wide-terminals.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

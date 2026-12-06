@@ -1,6 +1,7 @@
 # ADR 0046: Bounded table columns
 
-Status: Accepted, amended by [ADR 0047](0047-symbol-state-and-count-titles.md)
+Status: Accepted, amended by [ADR 0047](0047-symbol-state-and-count-titles.md) and
+[ADR 0048](0048-spreading-the-table-on-wide-terminals.md)
 
 ## Context
 
@@ -32,12 +33,14 @@ count columns.
 
 The maximum of a text column is hard: Repository 38, Family 20, Branch 20,
 and State 32 cells; the State column has since become a column of symbols
-with a fixed width ([ADR 0047](0047-symbol-state-and-count-titles.md)). A longer cell is abbreviated with `…` at its end, so
-the prefix of a branch, such as `release/` or a ticket number, stays
-visible. The detail panel shows the full value. Space left over goes to
-the detail panel beside the table, which takes the remaining width as
-ADR 0036 describes; in the stacked layout it stays empty at the end of a
-row.
+with a fixed width ([ADR 0047](0047-symbol-state-and-count-titles.md)).
+A longer cell is abbreviated with `…` at its end, so the prefix of a
+branch, such as `release/` or a ticket number, stays visible. The detail
+panel shows the full value. Space left over goes to the detail panel
+beside the table, which takes the remaining width as ADR 0036 describes,
+once the table has spread its columns on a wide terminal
+([ADR 0048](0048-spreading-the-table-on-wide-terminals.md)); in the
+stacked layout it stays empty at the end of a row.
 
 An outlier-robust width, such as a percentile of the cell widths, was
 rejected: the width would depend on the distribution of the visible rows
@@ -53,18 +56,19 @@ otherwise in the color of behind; a known zero is `–`. With
 stays empty, since `?` would mark every row; if reading them fails, the
 count is unknown and the cell shows `?`.
 
-Count columns reserve two cells. With symbol titles, which
+Count columns reserve two cells; on a wide terminal, a spread widens them
+further ([ADR 0048](0048-spreading-the-table-on-wide-terminals.md)). With symbol titles, which
 [ADR 0047](0047-symbol-state-and-count-titles.md) makes permanent, a
-column was as wide
-as its widest count, so single-digit and double-digit columns alternated
-and the spacing of the counts was uneven; a count reaching 10 after a fetch
-shifted the table. Two digits cover almost every count; a longer one
-widens its column.
+column was as wide as its widest count, so single-digit and double-digit
+columns alternated and the spacing of the counts was uneven; a count
+reaching 10 after a fetch shifted the table. Two digits cover almost every
+count; a longer one widens its column.
 
 ## Consequences
 
 - A long branch, name, or state no longer widens the table; on a wide
-  terminal, the detail panel gains the space.
+  terminal, the table spreads and the detail panel gains the rest
+  ([ADR 0048](0048-spreading-the-table-on-wide-terminals.md)).
 - A cell longer than its column's maximum is abbreviated even if the
   terminal could show it; the detail panel names it in full.
 - The State column holds only findings without counts. The table gains a

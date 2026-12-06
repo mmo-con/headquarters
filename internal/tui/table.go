@@ -2,6 +2,8 @@ package tui
 
 import (
 	"fmt"
+	"hash/fnv"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +17,8 @@ import (
 
 type column struct {
 	title string
+	// gap is the space before the column.
+	gap   int
 	width int
 	// right aligns a count column; hidden columns take no space.
 	right, hidden bool
@@ -72,16 +76,27 @@ var colSpecs = []colSpec{
 // if hideFamily is set: in the tree, whose family rows name it, and with a
 // family filter, which gives every row the same family. Space left over
 // stays empty at the end of a row; if space is short, columns shrink in
-// stages; the State column keeps the width of its slots.
-func columns(iw int, natural []int, ic icons, hideFamily bool) []column {
+// stages; the State column keeps the width of its slots. spread adds cells
+// to the count columns and to the gaps between text columns on a wide
+// terminal (see tableSpread).
+func columns(iw int, natural []int, ic icons, hideFamily bool, spread int) []column {
 	cols := make([]column, len(colSpecs))
 	for i, s := range colSpecs {
 		title := s.title
 		if s.symbol != nil {
 			title = s.symbol(ic)
 		}
-		want := max(natural[i], runewidth.StringWidth(title), s.pref)
-		cols[i] = column{title: title, width: min(want, s.cap), right: s.symbol != nil}
+		// A spread widens the count columns and the gaps between text
+		// columns; the State column keeps its slots.
+		want, gap := max(natural[i], runewidth.StringWidth(title), s.pref), colGap(i)
+		if s.symbol != nil {
+			// The spread comes on top of the widest count, so that the
+			// counts of a row keep even distances.
+			want += spread
+		} else if gap == textGap {
+			gap += spread
+		}
+		cols[i] = column{title: title, gap: gap, width: min(want, s.cap), right: s.symbol != nil}
 	}
 	cols[colState].width = stateWidth(ic)
 	if hideFamily {
@@ -140,6 +155,8 @@ type repoTable struct {
 	// State column over the count columns, which such a row leaves empty.
 	span    []bool
 	natural []int
+	// spread is the spread of the columns (see tableSpread).
+	spread int
 	// familyWidth is the width of the widest family row with its cursor.
 	familyWidth int
 }
@@ -186,18 +203,55 @@ func (m *Model) measureTable() repoTable {
 			}
 			t.cells[i][0] = append([]seg{{guide, m.theme.dim}}, t.cells[i][0]...)
 		}
-		for j, c := range t.cells[i] {
-			t.natural[j+colHealth] = max(t.natural[j+colHealth], runewidth.StringWidth(plain(c)))
-		}
+		widen(t.natural, t.cells[i])
+	}
+	if m.width >= wideLayout {
+		t.spread = tableSpread(m.width, m.inventoryNatural(t.now), m.icons)
 	}
 	return t
+}
+
+// widen raises natural to the widths of the cells of a repository row.
+func widen(natural []int, cells [][]seg) {
+	for j, c := range cells {
+		natural[j+colHealth] = max(natural[j+colHealth], runewidth.StringWidth(plain(c)))
+	}
+}
+
+// inventoryNatural returns the widest cell of each column over all
+// repositories, including those that a filter hides, as the list shows
+// them, so that the spread depends on the inventory but not on the filter,
+// the tree, or the expanded families. Measuring every repository on every
+// frame doubled the time of a frame, so the widths are kept until a new
+// inventory or an inspection changes a repository.
+func (m *Model) inventoryNatural(now time.Time) []int {
+	h := fnv.New64a()
+	for i := range m.repos {
+		r := &m.repos[i]
+		for _, s := range []string{string(r.ID), r.Name, string(r.Family),
+			strconv.FormatUint(r.Inspected.Generation, 10), strconv.Itoa(int(r.Availability))} {
+			h.Write([]byte(s))
+			h.Write([]byte{0})
+		}
+	}
+	fp := h.Sum64()
+	if m.inventoryWidths != nil && fp == m.inventoryFingerprint {
+		return m.inventoryWidths
+	}
+	m.inventoryFingerprint = fp
+	natural := make([]int, len(colSpecs))
+	for i := range m.repos {
+		widen(natural, m.rowCells(&m.repos[i], now))
+	}
+	m.inventoryWidths = natural
+	return natural
 }
 
 // tableNeed is the width of a repository panel of at most w cells that
 // shows the table without space left over, so that the rest goes to the
 // detail panel.
 func (m *Model) tableNeed(t repoTable, w int) int {
-	cols := columns(w-2, t.natural, m.icons, m.hideFamily())
+	cols := columns(w-2, t.natural, m.icons, m.hideFamily(), t.spread)
 	return max(tableWidth(cols), t.familyWidth) + 2
 }
 
@@ -206,7 +260,7 @@ func (m *Model) tableNeed(t repoTable, w int) int {
 func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	iw := w - 2
 	cells := t.cells
-	cols := columns(iw, t.natural, m.icons, m.hideFamily())
+	cols := columns(iw, t.natural, m.icons, m.hideFamily(), t.spread)
 	tw := min(tableWidth(cols), iw)
 	var lines []string
 	// bands are the family rows, whose band reaches over the padding of the
@@ -214,11 +268,11 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	bands := map[int]bool{}
 	rows := h - 2 - panelGap(h)
 	var header strings.Builder
-	for j, c := range cols {
+	for _, c := range cols {
 		if c.hidden {
 			continue
 		}
-		header.WriteString(strings.Repeat(" ", colGap(j)) + align(c.title, c.width, c.right))
+		header.WriteString(strings.Repeat(" ", c.gap) + align(c.title, c.width, c.right))
 	}
 	lines = append(lines, m.theme.dim.Render(header.String()))
 	if len(m.rows) == 0 {
@@ -275,8 +329,8 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 			if c.hidden || t.span[i] && j > colState && j <= colBehind {
 				continue
 			}
-			if gap := colGap(j); gap > 0 {
-				b.WriteString(base.Render(strings.Repeat(" ", gap)))
+			if c.gap > 0 {
+				b.WriteString(base.Render(strings.Repeat(" ", c.gap)))
 			}
 			w := c.width
 			if t.span[i] && j == colState {
@@ -351,8 +405,11 @@ func colGap(j int) int {
 	case colSpecs[j].symbol != nil:
 		return 2
 	}
-	return 3
+	return textGap
 }
+
+// textGap is the gap before a text column, such as Branch or State.
+const textGap = 3
 
 // hideFamily reports whether the family column is hidden: in the tree and
 // with a family filter.
@@ -361,9 +418,9 @@ func (m *Model) hideFamily() bool { return m.tree || m.filter.Family != "" }
 // tableWidth is the width of a table row with its column gaps.
 func tableWidth(cols []column) int {
 	w := 0
-	for j, c := range cols {
+	for _, c := range cols {
 		if !c.hidden {
-			w += colGap(j) + c.width
+			w += c.gap + c.width
 		}
 	}
 	return w
@@ -375,7 +432,7 @@ const familySummaryGap = 3
 
 // stateStart is the column at which the State column starts in a row.
 func stateStart(cols []column) int {
-	return tableWidth(cols[:colState]) + colGap(colState)
+	return tableWidth(cols[:colState]) + cols[colState].gap
 }
 
 // align truncates or pads s to w cells, on the left if right is set.
@@ -408,4 +465,35 @@ func line(ss ...seg) string {
 		b.WriteString(s.style.Render(domain.Printable(s.text)))
 	}
 	return b.String()
+}
+
+// maxSpread is the most cells that a spread adds to each gap and count
+// column, so that the counts of a row stay together.
+const maxSpread = 2
+
+// maxDetailTarget is the most columns that a spread leaves to the detail
+// panel; a wider panel would hold mostly empty space.
+const maxDetailTarget = 80
+
+// detailTarget is the width that a spread table leaves to the detail panel
+// on a terminal of width columns: 35 % of the width, at least the width
+// that the panel has beside an unspread table, and at most
+// maxDetailTarget.
+func detailTarget(width int) int {
+	return min(max(width*35/100, min(width*40/100, maxDetailWidth)), maxDetailTarget)
+}
+
+// tableSpread returns the spread of a table whose columns have the widest
+// cells natural on a terminal of width columns: the largest spread up to
+// maxSpread at which the table fits beside a detail panel of its target
+// width without abbreviating a cell.
+func tableSpread(width int, natural []int, ic icons) int {
+	room := width - detailTarget(width)
+	for k := maxSpread; k > 0; k-- {
+		// The panel of the table adds a cell of padding on each side.
+		if tableWidth(columns(1<<20, natural, ic, false, k))+2 <= room {
+			return k
+		}
+	}
+	return 0
 }

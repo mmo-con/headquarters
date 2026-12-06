@@ -751,7 +751,7 @@ func TestStateSlotWidth(t *testing.T) {
 	}{{"unicode", 7}, {"nerd", 7}, {"ascii", 10}} {
 		for _, n := range []int{1, 30} {
 			natural := []int{0, 1, 24, 13, 18, n, 1, 1, 1, 1, 1, 2, 1, 6}
-			if got := columns(200, natural, iconSet(c.set), false)[colState].width; got != c.want {
+			if got := columns(200, natural, iconSet(c.set), false, 0)[colState].width; got != c.want {
 				t.Errorf("%s, widest state %d: width %d, want %d", c.set, n, got, c.want)
 			}
 		}
@@ -1814,7 +1814,7 @@ func TestColumnsFollowContent(t *testing.T) {
 	// layout does not depend on the space.
 	ic := iconSet("unicode")
 	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
-	cols := columns(166, natural, ic, false)
+	cols := columns(166, natural, ic, false, 0)
 	for i, want := range []int{3, 1, 24, 13, 18, 7, 2, 2, 2, 2, 2, 2, 2, 6} {
 		if cols[i].width != want {
 			t.Errorf("%s: width %d, want %d", cols[i].title, cols[i].width, want)
@@ -1828,7 +1828,7 @@ func TestColumnsFollowContent(t *testing.T) {
 	}
 	// If space is short, the table still fits.
 	for _, iw := range []int{73, 80, 100} {
-		cols := columns(iw, natural, ic, false)
+		cols := columns(iw, natural, ic, false, 0)
 		if w := tableWidth(cols); w > iw {
 			t.Errorf("iw %d: table width %d", iw, w)
 		}
@@ -1837,11 +1837,11 @@ func TestColumnsFollowContent(t *testing.T) {
 		}
 	}
 	// With ASCII symbols, the State column is 10 cells wide.
-	if w := tableWidth(columns(76, natural, iconSet("ascii"), false)); w > 76 {
+	if w := tableWidth(columns(76, natural, iconSet("ascii"), false, 0)); w > 76 {
 		t.Errorf("ascii: table width %d", w)
 	}
 	// The tree names the family in its family rows, so the column is hidden.
-	cols = columns(166, natural, ic, true)
+	cols = columns(166, natural, ic, true, 0)
 	if !cols[colFamily].hidden || tableWidth(cols) > 166 {
 		t.Errorf("tree: %+v", cols)
 	}
@@ -1854,15 +1854,140 @@ func TestColumnsFollowContent(t *testing.T) {
 func TestCountColumnsReserveTwoDigits(t *testing.T) {
 	ic := iconSet("unicode")
 	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
-	cols := columns(100, natural, ic, false)
+	cols := columns(100, natural, ic, false, 0)
 	for i := colStaged; i <= colBehind; i++ {
 		if cols[i].width != 2 {
 			t.Errorf("%s: width %d, want 2", cols[i].title, cols[i].width)
 		}
 	}
 	natural[colBehind] = 3
-	if w := columns(100, natural, ic, false)[colBehind].width; w != 3 {
+	if w := columns(100, natural, ic, false, 0)[colBehind].width; w != 3 {
 		t.Errorf("a three-digit count: width %d, want 3", w)
+	}
+}
+
+// TestColumnsSpread checks that a spread widens the gaps between text
+// columns and the count columns by its cells, but not the State column.
+func TestColumnsSpread(t *testing.T) {
+	ic := iconSet("unicode")
+	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
+	plain, spread := columns(1<<20, natural, ic, false, 0), columns(1<<20, natural, ic, false, 2)
+	for _, j := range []int{colFamily, colBranch, colState, colCommit} {
+		if spread[j].gap != plain[j].gap+2 {
+			t.Errorf("%s: gap %d, want %d", spread[j].title, spread[j].gap, plain[j].gap+2)
+		}
+	}
+	for j := colStaged; j <= colBehind; j++ {
+		if spread[j].width != 4 || spread[j].gap != plain[j].gap {
+			t.Errorf("%s: width %d and gap %d, want 4 and %d", spread[j].title, spread[j].width, spread[j].gap, plain[j].gap)
+		}
+	}
+	if spread[colState].width != 7 || spread[colName].gap != plain[colName].gap {
+		t.Errorf("state width %d, name gap %d: neither may spread", spread[colState].width, spread[colName].gap)
+	}
+	// A count wider than two digits widens its column by the spread as
+	// well, so that the counts of a row keep even distances.
+	natural[colBehind] = 3
+	if w := columns(1<<20, natural, ic, false, 2)[colBehind].width; w != 5 {
+		t.Errorf("a three-digit count with spread 2: width %d, want 5", w)
+	}
+}
+
+// TestSpreadNeedsRoom checks that the table spreads only as far as it fits
+// without abbreviating a cell beside a detail panel of its target width,
+// and at most two cells.
+func TestSpreadNeedsRoom(t *testing.T) {
+	ic := iconSet("unicode")
+	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
+	need := func(k int) int { return tableWidth(columns(1<<20, natural, ic, false, k)) + 2 }
+	for w := wideLayout; w <= 400; w++ {
+		k, room := tableSpread(w, natural, ic), w-detailTarget(w)
+		if k > 0 && need(k) > room {
+			t.Errorf("width %d: spread %d needs %d cells, room %d", w, k, need(k), room)
+		}
+		if k < maxSpread && need(k+1) <= room {
+			t.Errorf("width %d: spread %d, but %d fits", w, k, k+1)
+		}
+	}
+	if k := tableSpread(400, natural, ic); k != maxSpread || maxSpread != 2 {
+		t.Errorf("a wide terminal spreads by %d, want 2", k)
+	}
+	if k := tableSpread(wideLayout, natural, ic); k != 0 {
+		t.Errorf("at %d columns the table spreads by %d, want 0", wideLayout, k)
+	}
+}
+
+// TestSpreadIgnoresTheView checks that the spread depends on the terminal
+// width and the inventory, not on the filter, the tree, or the expanded
+// families, so that none of them rearranges the table.
+func TestSpreadIgnoresTheView(t *testing.T) {
+	m := newModel(t)
+	long := repo("a-repository-with-a-rather-long-name", "Archive", false)
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: append(append([]domain.Repository(nil), m.repos...), long)}})
+	// pitch is the distance between the titles of the first two count
+	// columns in the header.
+	pitch := func() int {
+		for _, l := range strings.Split(ansi.Strip(m.View()), "\n") {
+			if i := strings.Index(l, m.icons.staged); i >= 0 && strings.Contains(l, "Commit") {
+				return runewidth.StringWidth(l[:strings.Index(l, m.icons.modified)]) - runewidth.StringWidth(l[:i])
+			}
+		}
+		t.Fatalf("no header:\n%s", ansi.Strip(m.View()))
+		return 0
+	}
+	spread := map[int]bool{}
+	for w := wideLayout; w <= 300; w += 5 {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 30})
+		list := pitch()
+		spread[list] = true
+		keys(m, "/", "a", "p", "i", "enter")
+		filtered := pitch()
+		keys(m, "esc", "v")
+		tree := pitch()
+		keys(m, "z")
+		collapsed := pitch()
+		keys(m, "z", "v")
+		if filtered != list || tree != list || collapsed != list {
+			t.Errorf("width %d: count pitch %d in the list, %d filtered, %d in the tree, %d collapsed", w, list, filtered, tree, collapsed)
+		}
+	}
+	if len(spread) < 2 {
+		t.Errorf("the widths must cover more than one spread: pitches %v", spread)
+	}
+}
+
+// TestSpreadFollowsInspections checks that the spread is measured again
+// when an inspection changes a cell, here a branch that takes the room of
+// the spread.
+func TestSpreadFollowsInspections(t *testing.T) {
+	m, r := stateModel(t)
+	// The narrowest terminal at which the table spreads fully.
+	for w := wideLayout; m.measureTable().spread < maxSpread; w++ {
+		if w > 400 {
+			t.Fatal("the table does not spread")
+		}
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 30})
+	}
+	before := m.measureTable().spread
+	in := r.Inspection
+	in.Head = domain.KnownValue(domain.HeadState{Branch: "feature/a-branch-that-reaches-the-maximum"})
+	r.ApplyInspection(r.Inspected.Generation+1, in, nil, m.now())
+	name := strings.Repeat("n", 38)
+	r.Name = name
+	if after := m.measureTable().spread; after >= before {
+		t.Errorf("spread %d after a wider branch and name, want less than %d", after, before)
+	}
+}
+
+// TestSpreadLeavesTheDetailPanelItsTarget checks that on a wide terminal
+// the spread table leaves the detail panel at least its target width.
+func TestSpreadLeavesTheDetailPanelItsTarget(t *testing.T) {
+	m := newModel(t)
+	for _, w := range []int{wideLayout, 200, 300} {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 30})
+		if d := w - repoPanelWidth(t, m); d < detailTarget(w) {
+			t.Errorf("width %d: detail panel %d, want at least %d", w, d, detailTarget(w))
+		}
 	}
 }
 
@@ -1872,7 +1997,7 @@ func TestCountColumnsReserveTwoDigits(t *testing.T) {
 func TestColumnsKeepTheirMaximum(t *testing.T) {
 	ic := iconSet("unicode")
 	natural := []int{0, 1, 50, 30, 54, 45, 1, 1, 1, 1, 1, 2, 1, 6}
-	cols := columns(300, natural, ic, false)
+	cols := columns(300, natural, ic, false, 0)
 	for _, c := range []struct{ col, want int }{{colName, 38}, {colFamily, 20}, {colBranch, 20}} {
 		if got := cols[c.col].width; got != c.want {
 			t.Errorf("%s: width %d, want %d", cols[c.col].title, got, c.want)
@@ -3292,7 +3417,7 @@ func TestDetailPanelTakesTheSpaceThatSymbolTitlesFree(t *testing.T) {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
 			tb := m.measureTable()
 			tableBox := repoPanelWidth(t, m)
-			cols := columns(tableBox-2, tb.natural, m.icons, m.hideFamily())
+			cols := columns(tableBox-2, tb.natural, m.icons, m.hideFamily(), tb.spread)
 			need := tableWidth(cols) + 2
 			if tableBox > need {
 				t.Errorf("table box %d cells, content needs %d: the panel must take the rest", tableBox, need)
