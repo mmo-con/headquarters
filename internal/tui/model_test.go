@@ -187,6 +187,24 @@ func TestStaleFilterUsesTheClockOfTheModel(t *testing.T) {
 	}
 }
 
+func TestHeaderKeepsAllCountersOnNarrowerTerminals(t *testing.T) {
+	m := newModel(t)
+	header := func(width int) string {
+		m.Update(tea.WindowSizeMsg{Width: width, Height: 30})
+		return ansi.Strip(m.headerLine())
+	}
+	if h := header(125); !strings.Contains(h, "headquarters") || !strings.Contains(h, "4 diverged 0") || !strings.Contains(h, "8 stale 0") {
+		t.Errorf("a wide header shows the name and all counters: %q", h)
+	}
+	if h := header(110); strings.Contains(h, "headquarters") || !strings.Contains(h, "4 diverged 0") || !strings.Contains(h, "8 stale 0") {
+		t.Errorf("the name gives way first: %q", h)
+	}
+	if h := header(95); !strings.Contains(h, "4 div 0") || !strings.Contains(h, "5 err 0") || !strings.Contains(h, "6 br 0") ||
+		!strings.Contains(h, "7 stash 0") || !strings.Contains(h, "8 stale 0") {
+		t.Errorf("then the labels are shortened: %q", h)
+	}
+}
+
 func TestQuickFilterHeaderMarksActiveFilter(t *testing.T) {
 	m := newModel(t)
 	if view := m.View(); !strings.Contains(view, "headquarters") {

@@ -48,6 +48,9 @@ not listed.
 - Below the table, the detail panel takes the lines that the table does
   not need for all repositories and families instead of always 9 lines,
   and half of the height while its commits have the focus.
+- On a terminal too narrow for the header, the application name gives way
+  and then the labels of the counters are shortened, such as `div` for
+  `diverged`, instead of cutting off the last counters.
 - Plain filter tokens match only the repository name, no longer also the
   path, in the dashboard and in `headquarters status --filter`. A plain
   token matched every repository below a directory of the same name, such
