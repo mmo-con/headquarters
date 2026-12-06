@@ -128,42 +128,66 @@ func (m *Model) tableRows() int {
 
 func (m *Model) pageSize() int { return max(m.tableRows()-1, 1) }
 
-// quickFilter is a header counter that doubles as a filter shortcut.
+// quickFilter is a header counter that doubles as a filter shortcut; short
+// is its label on a terminal too narrow for the others.
 type quickFilter struct {
-	key, token, label string
-	style             lipgloss.Style
+	key, token, label, short string
+	style                    lipgloss.Style
 }
 
 func (m *Model) quickFilters() []quickFilter {
 	t := m.theme
 	return []quickFilter{
-		{"1", "is:dirty", "dirty", t.dirty},
-		{"2", "is:behind", "behind", t.behind},
-		{"3", "is:ahead", "ahead", t.ahead},
-		{"4", "is:diverged", "diverged", t.err},
-		{"5", "is:error", "errors", t.err},
-		{"6", "is:branches", "branches", t.warn},
-		{"7", "is:stashed", "stashed", t.warn},
-		{"8", "is:stale", "stale", t.warn},
+		{"1", "is:dirty", "dirty", "dirty", t.dirty},
+		{"2", "is:behind", "behind", "behind", t.behind},
+		{"3", "is:ahead", "ahead", "ahead", t.ahead},
+		{"4", "is:diverged", "diverged", "div", t.err},
+		{"5", "is:error", "errors", "err", t.err},
+		{"6", "is:branches", "branches", "br", t.warn},
+		{"7", "is:stashed", "stashed", "stash", t.warn},
+		{"8", "is:stale", "stale", "stale", t.warn},
 	}
 }
 
 // headerLine is a band with the application name and the quick filter
-// counters.
+// counters. If they do not fit, the name gives way first and then the
+// labels are shortened, so that every counter stays visible.
 func (m *Model) headerLine() string {
 	t := m.theme
-	left := " " + line(t.rounded(seg{" headquarters ", t.appName})...)
-	scope := app.Filter{Family: m.filter.Family}
-	prevDim := false
-	for _, q := range m.quickFilters() {
-		n := 0
-		f := app.Filter{Family: scope.Family, Text: q.token}
+	qs := m.quickFilters()
+	counts := make([]int, len(qs))
+	for j, q := range qs {
+		f := app.Filter{Family: m.filter.Family, Text: q.token}
 		for i := range m.repos {
 			if m.matches(f, &m.repos[i], false) {
-				n++
+				counts[j]++
 			}
 		}
-		c := m.counter(q, n, strings.TrimSpace(m.filter.Text) == q.token)
+	}
+	var left string
+	for _, v := range []struct{ name, short bool }{{true, false}, {false, false}, {false, true}} {
+		left = m.header(qs, counts, v.name, v.short)
+		if ansi.StringWidth(left) <= m.width {
+			break
+		}
+	}
+	return t.paintOn(fitANSI(left, m.width), t.band)
+}
+
+// header renders the header with the counts of the quick filters qs, with
+// or without the application name and with their full or short labels.
+func (m *Model) header(qs []quickFilter, counts []int, name, short bool) string {
+	t := m.theme
+	left := ""
+	if name {
+		left = " " + line(t.rounded(seg{" headquarters ", t.appName})...)
+	}
+	prevDim := false
+	for j, q := range qs {
+		if short {
+			q.label = q.short
+		}
+		c := m.counter(q, counts[j], strings.TrimSpace(m.filter.Text) == q.token)
 		// Dim counters are padded already; badges need a column between
 		// their backgrounds.
 		if dim := c.style.GetForeground() == t.dim.GetForeground() && !c.style.GetBold(); !dim || !prevDim {
@@ -178,7 +202,7 @@ func (m *Model) headerLine() string {
 		ss = slices.Replace(ss, mid, mid+1, seg{in[:k], c.style.Bold(false)}, seg{in[k:], c.style})
 		left += line(ss...)
 	}
-	return t.paintOn(fitANSI(left, m.width), t.band)
+	return left
 }
 
 // counter is a header counter with its key, label, and count: a soft badge

@@ -1,6 +1,6 @@
 # ADR 0045: Surfaces and badges
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0049](0049-consistency-of-the-user-interface.md)
 
 ## Context
 
@@ -147,7 +147,8 @@ ages, paths, and labels stays dim.
 ### Header and footer
 
 The header is a band. The application name is a pill in the header
-colors. Header counters with matches are soft badges with key, label, and
+colors; on a terminal too narrow for it and the counters, it gives way
+([ADR 0049](0049-consistency-of-the-user-interface.md)). Header counters with matches are soft badges with key, label, and
 count, such as ` 1 dirty 3 `; counters without matches are dim text, such
 as `5 errors 0`. The key is not bold, so it stands apart from label and
 count. It takes the place of a state symbol: with both, the counters would

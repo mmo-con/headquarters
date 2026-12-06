@@ -33,11 +33,15 @@ its blank lines. Below the table, at 117 columns, it then listed an
 incoming commit, `… and 2 more`, and an outgoing commit without a title,
 so that the incoming and the outgoing commit could not be told apart.
 The detail panel below the table had a fixed height of 9 lines, while the
-table above it left many lines empty with a small inventory.
+table above it left many lines empty with a small inventory. The header
+counters need 120 columns with single-digit counts and 128 with
+two-digit ones, so below the 130 columns of the side-by-side layout the
+last counters, stashed and stale, were cut off.
 
 This record adds to the passages of ADR 0036 and ADR 0045 on the footer
-and the dialogs, and amends the symbol of a detached HEAD in ADR 0047 and
-the passage of ADR 0036 on a small detail panel.
+and the dialogs, and amends the symbol of a detached HEAD in ADR 0047, the
+passage of ADR 0036 on a small detail panel, and the passage of ADR 0045
+on the application name in the header.
 
 ## Decision
 
@@ -90,6 +94,15 @@ inventory, not the rows shown, so that filtering, the tree, and expanding
 families do not move the panels. While the panel has the focus, the
 commit box in place of the table and the panel share the height.
 
+### Header
+
+When the header is too narrow for the application name and all counters,
+the name gives way first; if the counters still do not fit, their labels
+are shortened: `diverged` to `div`, `errors` to `err`, `branches` to `br`,
+and `stashed` to `stash`. The counters then need about 89 columns with
+single-digit counts. A version or a name is not needed to use the view,
+while a counter that is cut off hides a quick filter.
+
 ## Consequences
 
 - Every key that a row offers is named in the footer or the detail panel,
@@ -103,3 +116,5 @@ commit box in place of the table and the panel share the height.
   small panel shows fewer sections instead.
 - With a small inventory, the stacked detail panel shows all its sections;
   with a large one, it keeps 9 lines and the table scrolls.
+- Below 120 columns, or 128 with two-digit counts, the header no longer
+  names the application.

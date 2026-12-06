@@ -52,7 +52,9 @@ counter without matches is dimmed, such as `5 errors 0`, and the active quick fi
 of the repository panel names the active text filter in a solid badge
 that ends at the right edge of the table, for example `filter is:dirty`,
 so it is recognizable without colors. Without colors, badges are bracketed, such as
-`[1 dirty 3]`.
+`[1 dirty 3]`. On a terminal too narrow for all counters, the application
+name gives way first, then the labels are shortened to `div`, `err`, `br`,
+and `stash`, so that every counter stays visible.
 
 ## Text filter
 
