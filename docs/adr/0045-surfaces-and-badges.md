@@ -1,6 +1,7 @@
 # ADR 0045: Surfaces and badges
 
 Status: Accepted, amended by [ADR 0049](0049-consistency-of-the-user-interface.md)
+and [ADR 0050](0050-structure-of-the-detail-panel.md)
 
 ## Context
 
@@ -203,8 +204,9 @@ with a badge for its state, solid for conflicts with their number, soft
 for other changes, and quiet for a clean worktree; its other counts follow
 as colored text. Lines
 of the panel start at its left edge, without indentation, and remote
-names in the label column are dim like the labels; the family is dim like
-the other metadata of the repository section. Short commit IDs are in
+names in the label column are dim like the labels, like the other
+metadata of the repository section, which no longer lists the family
+([ADR 0050](0050-structure-of-the-detail-panel.md)). Short commit IDs are in
 the warning color, also in the detail of the branch cleanup.
 
 ### Commit box

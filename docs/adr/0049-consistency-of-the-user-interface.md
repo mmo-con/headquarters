@@ -1,6 +1,6 @@
 # ADR 0049: Consistency of the user interface
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0050](0050-structure-of-the-detail-panel.md)
 
 ## Context
 
@@ -89,9 +89,10 @@ the symbol, and an unknown value has the warning color.
 
 A section title is never dropped. When the lists are shortened and the
 blank lines dropped as before, and the panel is still too small, whole
-sections give way from the bottom, the static repository section first,
-and the remaining sections are fitted again with their lists as long as
-possible. Only a first section that is too long by itself is cut off at
+sections give way, in the order of
+[ADR 0050](0050-structure-of-the-detail-panel.md) (before it, from the
+bottom, the static repository section first), and the remaining sections
+are fitted again with their lists as long as possible. Only a first section that is too long by itself is cut off at
 its end.
 
 Below the table, the detail panel takes the lines that the table does not

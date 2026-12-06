@@ -1491,8 +1491,8 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 			t.Errorf("STATUS must contain the line %q:\n%s", want, v)
 		}
 	}
-	if !(status < commits && commits < branches && branches < repository) {
-		t.Fatalf("the sections must be STATUS, RECENT COMMITS, OTHER BRANCHES, REPOSITORY:\n%s", v)
+	if !(status < repository && repository < commits && commits < branches) {
+		t.Fatalf("the sections of a fixed height must come before the lists: STATUS, REPOSITORY, RECENT COMMITS, OTHER BRANCHES:\n%s", v)
 	}
 	if i := idx("c28633b    15 h  Ada           Ship it"); i <= commits {
 		t.Errorf("a recent commit must show its age and author like an incoming commit:\n%s", v)
@@ -1500,37 +1500,29 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 	if strings.Contains(v, "── Remotes") || strings.Contains(v, "── Linked worktrees") {
 		t.Fatalf("remotes and linked worktrees belong to REPOSITORY:\n%s", v)
 	}
-	for _, want := range []string{"path      ~/src/svc", "family    Work", "source    configured", "origin    git@a:b.git"} {
-		if i := idx(want); i <= repository {
+	for _, want := range []string{"path      ~/src/svc", "origin    git@a:b.git"} {
+		if i := idx(want); i <= repository || i >= commits {
 			t.Errorf("REPOSITORY must contain the line %q:\n%s", want, v)
+		}
+	}
+	// The table or the tree names the family, and the source is only needed
+	// to debug the configuration, which --check covers.
+	for _, unwanted := range []string{"family", "source", "configured"} {
+		if strings.Contains(v, unwanted) {
+			t.Errorf("REPOSITORY must not list %q:\n%s", unwanted, v)
 		}
 	}
 
 	m.repos[0].StoreID, m.repos[0].Path = r.StoreID, "/home/u/src/svc-wt"
 	lines = m.detailLines(&r, 60).fit(100)
-	if i := idx("linked    ~/src/svc-wt"); i <= idx("── Repository") {
+	if i := idx("linked    ~/src/svc-wt"); i <= idx("── Repository") || i >= idx("── Recent commits") {
 		t.Errorf("linked worktrees belong to REPOSITORY and are shortened to ~:\n%s", ansi.Strip(strings.Join(lines, "\n")))
 	}
 
-	box := m.detailsBox(60, 30)
-	if bottom := ansi.Strip(box[len(box)-1]); strings.Contains(bottom, "configured") {
-		t.Errorf("the source belongs to the REPOSITORY section, not the border: %q", bottom)
-	}
-}
-
-func TestSourceLabel(t *testing.T) {
-	t.Setenv("HOME", "/home/u")
-	for _, c := range []struct {
-		r    domain.Repository
-		want string
-	}{
-		{domain.Repository{Source: domain.InventorySourceExplicit, DiscoveryRoot: "/home/u/src"}, "configured"},
-		{domain.Repository{Source: domain.InventorySourceDiscovered, DiscoveryRoot: "/home/u/src"}, "discovered in ~/src"},
-		{domain.Repository{Source: domain.InventorySourceDiscovered, DiscoveryRoot: "/home/user2"}, "discovered in /home/user2"},
-	} {
-		if got := sourceLabel(&c.r); got != c.want {
-			t.Errorf("sourceLabel = %q, want %q", got, c.want)
-		}
+	r.Inspected.Err = errors.New("inspection failed")
+	lines = m.detailLines(&r, 60).fit(100)
+	if e := idx("── Error"); !(idx("── Status") < e && e < idx("── Repository")) {
+		t.Errorf("an error must follow the status it explains, before REPOSITORY:\n%s", ansi.Strip(strings.Join(lines, "\n")))
 	}
 }
 
@@ -1759,8 +1751,10 @@ func TestDetailSectionsAndCommitLine(t *testing.T) {
 }
 
 // TestSmallDetailPanelKeepsEveryLineUnderItsTitle checks that a small panel
-// leaves out whole sections from the bottom instead of section titles, so
-// that no commit stands under the title of another list.
+// leaves out whole sections instead of section titles, so that no commit
+// stands under the title of another list, and that the other branches and
+// the static repository section give way before the commits, although the
+// repository section comes first.
 func TestSmallDetailPanelKeepsEveryLineUnderItsTitle(t *testing.T) {
 	d := &details{omitted: map[detailKind]int{},
 		title:    func(title string, _ lipgloss.Style) string { return "## " + title },
@@ -1770,8 +1764,8 @@ func TestSmallDetailPanelKeepsEveryLineUnderItsTitle(t *testing.T) {
 	for _, l := range []string{"status branch", "status relation", "status worktree", "status fetched"} {
 		d.add(l, detailText)
 	}
-	add := func(section string, kind detailKind, n int) {
-		d.section(section, lipgloss.Style{})
+	add := func(section string, kind detailKind, n int) int {
+		start := d.section(section, lipgloss.Style{})
 		for i := range n {
 			k := kind
 			if kind == detailOlderCommit && i == 0 {
@@ -1779,12 +1773,15 @@ func TestSmallDetailPanelKeepsEveryLineUnderItsTitle(t *testing.T) {
 			}
 			d.add(fmt.Sprintf("%s %d", section, i), k)
 		}
+		return start
 	}
+	repository := add("repository", detailText, 4)
 	add("incoming", detailIncoming, 3)
 	add("outgoing", detailOutgoing, 2)
 	add("recent", detailOlderCommit, 3)
-	add("repository", detailText, 4)
-	for n := 4; n <= 24; n++ {
+	branches := add("branches", detailBranch, 3)
+	d.giveWay = []int{branches, repository}
+	for n := 4; n <= 30; n++ {
 		out := d.fit(n)
 		if len(out) > n {
 			t.Fatalf("%d rows: %d lines", n, len(out))
@@ -1800,11 +1797,30 @@ func TestSmallDetailPanelKeepsEveryLineUnderItsTitle(t *testing.T) {
 			}
 		}
 	}
-	// Without room for it, the static repository section gives way as a
-	// whole, and the commit sections keep their newest commits.
-	if out := strings.Join(d.fit(14), "\n"); strings.Contains(out, "epository") ||
-		!strings.Contains(out, "incoming 0") || !strings.Contains(out, "outgoing 0") || !strings.Contains(out, "recent 0") {
+	newest := func(out string) bool {
+		return strings.Contains(out, "incoming 0") && strings.Contains(out, "outgoing 0") && strings.Contains(out, "recent 0")
+	}
+	// The other branches give way first.
+	if out := strings.Join(d.fit(18), "\n"); strings.Contains(out, "branches") || !strings.Contains(out, "repository 3") || !newest(out) {
+		t.Errorf("the other branches must give way before the repository and the commits:\n%s", out)
+	}
+	// Then the static repository section, although it comes before the
+	// commits, which keep their newest commits.
+	if out := strings.Join(d.fit(14), "\n"); strings.Contains(out, "repository") || !newest(out) {
 		t.Errorf("the static section must give way before the commits:\n%s", out)
+	}
+
+	// A section that gave way comes back if the room that a larger section
+	// left is enough for it.
+	d = &details{omitted: map[detailKind]int{}, title: d.title, more: d.more, listMore: d.listMore}
+	d.section("status", lipgloss.Style{})
+	d.add("status branch", detailText)
+	repository = add("repository", detailText, 6)
+	add("recent", detailOlderCommit, 1)
+	branches = add("branches", detailBranch, 3)
+	d.giveWay = []int{branches, repository}
+	if out := strings.Join(d.fit(9), "\n"); strings.Contains(out, "repository") || !strings.Contains(out, "branches 0") {
+		t.Errorf("the other branches must take the room that the repository section left:\n%s", out)
 	}
 }
 
@@ -1853,7 +1869,14 @@ func TestSmallDetailPanelShortensOtherBranchesFirst(t *testing.T) {
 	r.Branches = domain.KnownValue(bs)
 	fetchBatch(t, m, r.ID)
 	setRow(m, 0, domain.StatusFailed, errors.New("offline"))
+	// With less room than the shortened list needs beside the status, the
+	// error, and the repository, the list gives way as a whole, before the
+	// repository (ADR 0050).
 	v := strings.Join(m.detailsBox(120, 14), "\n")
+	if strings.Contains(v, "wip-0") || !strings.Contains(v, "/r/api") {
+		t.Errorf("the other branches must give way before the repository:\n%s", v)
+	}
+	v = strings.Join(m.detailsBox(120, 16), "\n")
 	for _, want := range []string{"merging in progress", "offline", "wip-0", "more"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("a small detail panel must show %q:\n%s", want, v)
@@ -4892,18 +4915,6 @@ func TestShortenedHintsKeepApartFromTheActivity(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 70, Height: 24})
 	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, "…") || regexp.MustCompile(`…\S`).MatchString(f) {
 		t.Errorf("footer = %q", f)
-	}
-}
-
-// TestFamilyValueIsDim checks that the family in the detail panel is dim
-// like the other metadata of the repository section.
-func TestFamilyValueIsDim(t *testing.T) {
-	withColors(t)
-	m := newModel(t)
-	m.theme = newTheme(bandTheme())
-	r := statusRepo(domain.UpstreamState{})
-	if v := strings.Join(m.detailLines(&r, 60).fit(100), "\n"); !strings.Contains(v, m.theme.dim.Render("Work")) {
-		t.Errorf("the family must be dim:\n%q", v)
 	}
 }
 

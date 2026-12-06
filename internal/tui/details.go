@@ -66,17 +66,6 @@ func (m *Model) detailsBox(w, h int) []string {
 	return m.panel(r.Name, "", lines, w, h, m.focus != nil, func(i int) bool { return m.theme.banded() && titles[i] })
 }
 
-// sourceLabel describes how the repository entered the inventory.
-func sourceLabel(r *domain.Repository) string {
-	if r.Source != domain.InventorySourceDiscovered {
-		return "configured"
-	}
-	if r.DiscoveryRoot == "" {
-		return "discovered"
-	}
-	return "discovered in " + shortenHome(r.DiscoveryRoot)
-}
-
 // shortenHome replaces the home directory at the start of path with ~.
 func shortenHome(path string) string {
 	home, err := os.UserHomeDir()
@@ -128,6 +117,9 @@ type details struct {
 	width int
 	// selected is the rendered line of the focused commit, if it is listed.
 	selected string
+	// giveWay lists the first lines of the sections that give way before
+	// the others when the panel is too small, in this order.
+	giveWay []int
 }
 
 // sectionRecent marks the recent commits in panelCommit, including the
@@ -160,13 +152,14 @@ func (d *details) text(ss ...seg) { d.add(line(ss...), detailText) }
 
 // section starts a titled section: the title in its style within a rule
 // across the panel, separated from the previous section by a blank line.
-func (d *details) section(title string, style lipgloss.Style) {
+func (d *details) section(title string, style lipgloss.Style) int {
 	if len(d.lines) > 0 {
 		d.add("", detailBlank)
 	}
 	// A band reaches over the padding of the panel, so the title starts in
 	// the column of the labels below it.
 	d.add(d.title(capitalize(title), style), detailSection)
+	return len(d.lines) - 1
 }
 
 // keep is the number of lines of each shortened list that render keeps.
@@ -186,10 +179,11 @@ func (k keep) listed(kind detailKind) int {
 // listed. If the panel is too small, older commits are dropped first,
 // oldest first, then outgoing commits down to the newest, then incoming
 // commits down to the newest, then blank lines, then the other branches
-// list is shortened. If that is not enough, whole sections give way from
-// the bottom, the static repository section first, and the rest is fitted
-// again; a section title is never dropped, so that no line stands under
-// the title of another section.
+// list is shortened. If that is not enough, whole sections give way: those
+// of giveWay first, in their order, then the others from the bottom up to
+// the second, and the rest is fitted again; a section that gave way comes
+// back if a later one left enough room. A section title is never dropped,
+// so that no line stands under the title of another section.
 func (d *details) fit(n int) []string {
 	lines, _ := d.fitTitled(n)
 	return lines
@@ -203,34 +197,62 @@ func (d *details) fitTitled(n int) ([]string, []bool) {
 			starts = append(starts, i)
 		}
 	}
-	// The panel ends after all sections, then before each section from the
-	// bottom up to the second.
-	ends := []int{len(d.lines)}
-	for i := len(starts) - 1; i > 0; i-- {
-		ends = append(ends, starts[i])
-	}
-	for _, end := range ends {
-		if out, titles, ok := d.sections(end).fitSections(n); ok {
-			return out, titles
+	var order []int
+	for _, s := range d.giveWay {
+		if slices.Contains(starts, s) && s != starts[0] {
+			order = append(order, s)
 		}
 	}
-	// The first section alone is too long; its end is cut off.
-	end := len(d.lines)
-	if len(starts) > 1 {
-		end = starts[1]
+	for i := len(starts) - 1; i > 0; i-- {
+		if !slices.Contains(order, starts[i]) {
+			order = append(order, starts[i])
+		}
 	}
-	out, titles, _ := d.sections(end).fitSections(n)
+	if out, titles, ok := d.fitSections(n); ok {
+		return out, titles
+	}
+	gone := map[int]bool{}
+	for i, s := range order {
+		gone[s] = true
+		out, titles, ok := d.without(gone).fitSections(n)
+		if !ok {
+			continue
+		}
+		// A section that gave way before s comes back if the room that s
+		// left is enough for it, the latest first.
+		for j := i - 1; j >= 0; j-- {
+			delete(gone, order[j])
+			if o, t, ok := d.without(gone).fitSections(n); ok {
+				out, titles = o, t
+			} else {
+				gone[order[j]] = true
+			}
+		}
+		return out, titles
+	}
+	// The first section alone is too long; its end is cut off.
+	out, titles, _ := d.without(gone).fitSections(n)
 	return out[:min(n, len(out))], titles[:min(n, len(titles))]
 }
 
-// sections returns the details up to the line end, without a blank line
-// before it.
-func (d *details) sections(end int) *details {
-	if end > 0 && d.kinds[end-1] == detailBlank {
-		end--
-	}
+// without returns the details without the sections that start at the lines
+// in gone, each with the blank line before it.
+func (d *details) without(gone map[int]bool) *details {
 	c := *d
-	c.lines, c.kinds = d.lines[:end], d.kinds[:end]
+	c.lines, c.kinds = nil, nil
+	skip := false
+	for i, l := range d.lines {
+		switch {
+		case d.kinds[i] == detailSection:
+			skip = gone[i]
+		case d.kinds[i] == detailBlank && i+1 < len(d.kinds) && d.kinds[i+1] == detailSection:
+			// The blank line before a section belongs to it.
+			skip = gone[i+1]
+		}
+		if !skip {
+			c.lines, c.kinds = append(c.lines, l), append(c.kinds, d.kinds[i])
+		}
+	}
 	return &c
 }
 
@@ -324,10 +346,12 @@ func (m *Model) label(s string) seg {
 }
 
 // detailLines builds the detail panel for a content width of width cells.
-// The status of the branch and the worktree and errors come first, so they
-// stay visible when the panel is cut off at the bottom, followed by incoming,
-// outgoing, and recent commits and other branches; the static location,
-// remotes, and linked worktrees of the repository come last.
+// The sections of a fixed height come first: the status of the branch and
+// the worktree, errors, and the location, remotes, and linked worktrees of
+// the repository. The lists follow, whose length varies: incoming,
+// outgoing, and recent commits and other branches. In a small panel, the
+// other branches and then the static repository section give way before
+// the commits.
 func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	t := m.theme
 	now := m.now()
@@ -376,6 +400,35 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		d.add(m.hints("e", "details"), detailText)
 	}
 
+	repository := d.section("repository", t.heading)
+	d.text(m.label("path"), seg{shortenHome(r.Path), t.dim})
+	if r.Workspace != "" && r.Workspace != r.Path {
+		d.text(m.label("workspace"), seg{shortenHome(r.Workspace), t.dim})
+	}
+	if inspected && r.Remotes.Valid {
+		// Remote names take the label column, unless one is longer.
+		nameWidth := detailLabelWidth - 2
+		for _, rem := range r.Remotes.Value {
+			nameWidth = max(nameWidth, runewidth.StringWidth(domain.Printable(rem.Name)))
+		}
+		for _, rem := range r.Remotes.Value {
+			name := runewidth.FillRight(domain.Printable(rem.Name), nameWidth)
+			d.text(seg{name + "  ", t.dim}, seg{domain.RedactURL(rem.URL), t.dim})
+		}
+		if len(r.Remotes.Value) == 0 {
+			d.text(m.label("remotes"), seg{"none", t.dim})
+		}
+	}
+	if inspected {
+		for i, p := range m.worktreeSiblings(r) {
+			l := m.label("")
+			if i == 0 {
+				l = m.label("linked")
+			}
+			d.text(l, seg{shortenHome(p), t.dim})
+		}
+	}
+
 	if inspected {
 		cs := m.commitSections(r)
 		if in := cs.incoming; in.shown {
@@ -420,43 +473,14 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		}
 
 		if bs := m.otherBranchLines(r); len(bs) > 0 {
-			d.section("other branches", t.heading)
+			d.giveWay = append(d.giveWay, d.section("other branches", t.heading))
 			for _, l := range bs {
 				d.add(l, detailBranch)
 			}
 		}
 	}
+	d.giveWay = append(d.giveWay, repository)
 
-	d.section("repository", t.heading)
-	d.text(m.label("path"), seg{shortenHome(r.Path), t.dim})
-	d.text(m.label("family"), seg{string(r.Family), t.dim})
-	if r.Workspace != "" && r.Workspace != r.Path {
-		d.text(m.label("workspace"), seg{shortenHome(r.Workspace), t.dim})
-	}
-	d.text(m.label("source"), seg{sourceLabel(r), t.dim})
-	if inspected && r.Remotes.Valid {
-		// Remote names take the label column, unless one is longer.
-		nameWidth := detailLabelWidth - 2
-		for _, rem := range r.Remotes.Value {
-			nameWidth = max(nameWidth, runewidth.StringWidth(domain.Printable(rem.Name)))
-		}
-		for _, rem := range r.Remotes.Value {
-			name := runewidth.FillRight(domain.Printable(rem.Name), nameWidth)
-			d.text(seg{name + "  ", t.dim}, seg{domain.RedactURL(rem.URL), t.dim})
-		}
-		if len(r.Remotes.Value) == 0 {
-			d.text(m.label("remotes"), seg{"none", t.dim})
-		}
-	}
-	if inspected {
-		for i, p := range m.worktreeSiblings(r) {
-			l := m.label("")
-			if i == 0 {
-				l = m.label("linked")
-			}
-			d.text(l, seg{shortenHome(p), t.dim})
-		}
-	}
 	return d
 }
 
