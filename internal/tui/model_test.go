@@ -3590,8 +3590,66 @@ func TestCommitBoxShowsLoadingAndErrors(t *testing.T) {
 	if strings.Contains(v, "0 files") {
 		t.Errorf("unread changes must not be counted as no files:\n%s", v)
 	}
-	if !strings.Contains(v, "committed") {
-		t.Errorf("the time of the box is the commit time and must be labeled so:\n%s", v)
+	if !strings.Contains(v, "authored") {
+		t.Errorf("the time of the box is the author time and must be labeled so:\n%s", v)
+	}
+}
+
+// TestCommitBoxShowsTheAuthorAndADifferingCommitter checks that the box
+// shows the full commit ID and the author with the email and the author
+// time, and the committer and the commit time only where they differ, as
+// after a rebase or a merge on a forge.
+func TestCommitBoxShowsTheAuthorAndADifferingCommitter(t *testing.T) {
+	m, r := focusModel(t)
+	keys(m, "c")
+	at := time.Date(2026, 11, 5, 18, 33, 0, 0, time.UTC)
+	d := domain.CommitDetails{ID: in1.ID, Author: "Ann", AuthorEmail: "ann@example.com", AuthorTime: at,
+		Committer: "Ann", CommitterEmail: "ann@example.com", CommitTime: at, Message: "incoming new"}
+	box := func(d domain.CommitDetails) string {
+		m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{details: d}
+		return ansi.Strip(m.View())
+	}
+	v := box(d)
+	for _, want := range []string{"commit    " + in1.ID, "author    Ann <ann@example.com>", "authored  "} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the commit box lacks %q:\n%s", want, v)
+		}
+	}
+	if strings.Contains(v, "committer") || strings.Contains(v, "committed") {
+		t.Errorf("a committer that is the author at the author time must not be repeated:\n%s", v)
+	}
+
+	d.Committer, d.CommitterEmail = "Bot", "bot@example.com"
+	if v := box(d); !strings.Contains(v, "committer Bot <bot@example.com>") || strings.Contains(v, "committed") {
+		t.Errorf("another committer must be shown, the same time not:\n%s", v)
+	}
+	d.Committer, d.CommitterEmail, d.CommitTime = "Ann", "ann@example.com", at.Add(time.Hour)
+	if v := box(d); strings.Contains(v, "committer") || !strings.Contains(v, "committed ") {
+		t.Errorf("another commit time must be shown, the same committer not:\n%s", v)
+	}
+	d.Committer, d.CommitterEmail = "", "ci@example.com"
+	if v := box(d); !strings.Contains(v, "committer  <ci@example.com>") {
+		t.Errorf("a committer with another email must be shown, also without a name:\n%s", v)
+	}
+
+	// The author is offered as name and email only if it has both, so that
+	// no entry repeats another or starts with a space.
+	titles := func() []string {
+		var out []string
+		for _, it := range m.commitCopyItems() {
+			out = append(out, it.title+"="+it.value)
+		}
+		return out
+	}
+	d.Author = ""
+	box(d)
+	if got := titles(); slices.Contains(got, "Author= <ann@example.com>") || !slices.Contains(got, "Author email=ann@example.com") {
+		t.Errorf("without a name: %q", got)
+	}
+	d.Author, d.AuthorEmail = "Ann", ""
+	box(d)
+	if got := titles(); slices.Contains(got, "Author=Ann") || !slices.Contains(got, "Author name=Ann") {
+		t.Errorf("without an email: %q", got)
 	}
 }
 
@@ -3666,6 +3724,18 @@ func TestCommitBoxFitsItsRows(t *testing.T) {
 			}
 		})
 	}
+
+	// The committer and the commit time give way, the latest first, before
+	// the box would cut off its statistic.
+	p := commitBoxParts{head: []string{"h1", "h2", "h3", "c1", "c2", "title"}, spare: []int{3, 4},
+		msg: numbered("m", 2), stat: "stat", files: numbered("f", 3)}
+	for rows, want := range map[int]string{11: "h1 h2 h3 c1 c2 title", 9: "h1 h2 h3 c1 title", 8: "h1 h2 h3 title"} {
+		out, _ := p.fit(rows, more, "…")
+		i := slices.Index(out, "title")
+		if len(out) > rows || i < 0 || strings.Join(out[:i+1], " ") != want || !slices.Contains(out, "m1") || !slices.Contains(out, "stat") {
+			t.Errorf("%d rows: %q, want the header %q, the subject, and the statistic", rows, out, want)
+		}
+	}
 }
 
 func TestCommitViewerHandover(t *testing.T) {
@@ -3717,6 +3787,40 @@ func TestCommitCopyAndWebPage(t *testing.T) {
 		}
 		if m.mode != modeDetail || len(copied) != i+1 || copied[i] != want {
 			t.Fatalf("entry %d: mode %v, copied %q", i, m.mode, copied)
+		}
+	}
+
+	// The author is offered once the details are read.
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "loading…") {
+		t.Fatalf("the details must not be read yet:\n%s", v)
+	}
+	keys(m, "y")
+	if v := ansi.Strip(m.View()); strings.Contains(v, "Author") {
+		t.Errorf("the author must not be offered before the details are read:\n%s", v)
+	}
+	keys(m, "esc")
+	m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{details: domain.CommitDetails{ID: in1.ID, Author: "Ann",
+		AuthorEmail: "ann@example.com", Message: "incoming new"}}
+	keys(m, "y")
+	v = ansi.Strip(m.View())
+	// The values start in one column, after the longest title.
+	for _, want := range []string{"Author        Ann <ann@example.com>", "Author name   Ann", "Author email  ann@example.com",
+		"Commit ID     " + in1.ID} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the commit copy menu lacks %q:\n%s", want, v)
+		}
+	}
+	keys(m, "esc")
+	for i, want := range []string{"Ann <ann@example.com>", "Ann", "ann@example.com"} {
+		keys(m, "y")
+		for range 3 + i {
+			keys(m, "j")
+		}
+		if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
+			m.Update(cmd())
+		}
+		if got := copied[len(copied)-1]; m.mode != modeDetail || got != want {
+			t.Fatalf("author entry %d: mode %v, copied %q, want %q", i, m.mode, got, want)
 		}
 	}
 

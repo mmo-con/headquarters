@@ -213,8 +213,10 @@ the warning color, also in the detail of the branch cleanup.
 
 The commit box names the short ID in its title, followed by the list of the
 commit and its position there, such as `incoming · 2 of 5`; the full ID is
-offered by `y` and no longer has a line of its own. The commit time shows
-its age first and the absolute time dimmed. Refs are quiet badges, tags in
+offered by `y` and, since [ADR 0050](0050-structure-of-the-detail-panel.md), has a line of its own
+again, in the warning color like short IDs. The author and commit times
+show their age first and the absolute time dimmed, and an email follows
+its name dimmed. Refs are quiet badges, tags in
 the warning color, and a merge is a soft badge. The message and the changes
 have section titles like the detail panel, each after a blank line. The statistic and every changed
 file have a bar of their added and deleted lines, scaled to the largest

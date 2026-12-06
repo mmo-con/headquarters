@@ -271,8 +271,11 @@ func TestCommitDetails(t *testing.T) {
 	if d.ID != id || d.Author != "Test" || d.Parents != 1 {
 		t.Errorf("details = %+v, want the commit by Test with one parent", d)
 	}
-	if want := tu.Git(t, repo, "log", "-1", "--format=%ct"); strconv.FormatInt(d.Time.Unix(), 10) != want {
-		t.Errorf("time = %v, want the commit time %s", d.Time, want)
+	if want := tu.Git(t, repo, "log", "-1", "--format=%ct"); strconv.FormatInt(d.CommitTime.Unix(), 10) != want {
+		t.Errorf("time = %v, want the commit time %s", d.CommitTime, want)
+	}
+	if d.AuthorEmail != "test@example.com" || d.Committer != "Test" || d.CommitterEmail != "test@example.com" {
+		t.Errorf("details = %+v, want the author's email and the committer", d)
 	}
 	if !strings.Contains(d.Refs, "tag: v1.0") || !strings.Contains(d.Refs, "main") {
 		t.Errorf("refs = %q, want the branch and the tag", d.Refs)
@@ -295,6 +298,24 @@ func TestCommitDetails(t *testing.T) {
 	}
 	if _, err := c.CommitDetails(context.Background(), loc, "HEAD"); err == nil {
 		t.Error("a commit that is not an object ID must be refused")
+	}
+
+	// A commit applied by someone else, as by a rebase or a merge on a
+	// forge, has a committer and a commit time of its own.
+	t.Setenv("GIT_AUTHOR_DATE", "2026-01-02T03:04:05Z")
+	t.Setenv("GIT_COMMITTER_DATE", "2026-02-03T04:05:06Z")
+	t.Setenv("GIT_COMMITTER_NAME", "Bot")
+	t.Setenv("GIT_COMMITTER_EMAIL", "bot@example.com")
+	tu.Commit(t, repo, "c.txt", "c\n", "applied by a bot")
+	d, err = c.CommitDetails(context.Background(), loc, tu.Git(t, repo, "rev-parse", "HEAD"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Author != "Test" || d.AuthorEmail != "test@example.com" || d.AuthorTime.UTC().Format(time.RFC3339) != "2026-01-02T03:04:05Z" {
+		t.Errorf("author = %q <%q> at %v", d.Author, d.AuthorEmail, d.AuthorTime)
+	}
+	if d.Committer != "Bot" || d.CommitterEmail != "bot@example.com" || d.CommitTime.UTC().Format(time.RFC3339) != "2026-02-03T04:05:06Z" {
+		t.Errorf("committer = %q <%q> at %v", d.Committer, d.CommitterEmail, d.CommitTime)
 	}
 }
 

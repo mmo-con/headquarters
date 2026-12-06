@@ -1,6 +1,7 @@
 # ADR 0043: Inspecting the listed commits
 
-Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md)
+Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md) and
+[ADR 0050](0050-structure-of-the-detail-panel.md)
 
 ## Context
 
@@ -76,7 +77,10 @@ commit, the merge parents, the full message wrapped, `+added −removed · n
 files`, and the changed files with their line counts, `bin` for a binary
 file. The box names the short ID in its title instead of the full ID, and
 shows the age before the absolute time
-([ADR 0045](0045-surfaces-and-badges.md)). When the box is too small, the files are shortened to five with
+([ADR 0045](0045-surfaces-and-badges.md)). Since
+[ADR 0050](0050-structure-of-the-detail-panel.md), the full ID has a line again, the author is shown with
+the email and the author time, and the committer and the commit time only
+where they differ. When the box is too small, the files are shortened to five with
 `… and n more`, then the message is cut off down to its subject, then the
 files are shortened further, so the box never cuts off its last lines.
 
@@ -84,7 +88,7 @@ The details are read with one process in the detail pool, without lock or
 fetch:
 
 ```text
-git diff-tree -z -r --root -M --raw --numstat --always --diff-merges=first-parent --no-color --no-ext-diff --no-textconv --format=%H%x00%P%x00%an%x00%ct%x00%D%x00%B%x00 <commit> --
+git diff-tree -z -r --root -M --raw --numstat --always --diff-merges=first-parent --no-color --no-ext-diff --no-textconv --format=%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%D%x00%B%x00 <commit> --
 ```
 
 `--raw` adds the status of every file
@@ -121,8 +125,10 @@ the commit object, with the reason `needs Git 2.44`.
   child ([ADR 0005](0005-terminal-handover-and-job-coordination.md)), like
   the Git client, and the store is inspected again afterward.
 - `y` offers the full commit ID, the short ID, and the subject for copying
-  ([ADR 0010](0010-copying-to-the-clipboard.md)). The message is not
-  offered, because the clipboard refuses line breaks.
+  ([ADR 0010](0010-copying-to-the-clipboard.md)), and since
+  [ADR 0050](0050-structure-of-the-detail-panel.md) the author with the email, the name, and the email once
+  the details are read. The message is not offered, because the clipboard
+  refuses line breaks.
 - `o` opens `<web URL>/commit/<ID>`, with the web URL of *Open remote in
   browser*; the path is that of GitHub, GitLab, and Gitea.
 

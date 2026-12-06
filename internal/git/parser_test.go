@@ -298,11 +298,40 @@ func TestSubmoduleWorktreeStaysBelowTheRoot(t *testing.T) {
 	}
 }
 
+// TestParseCommitDetailsReadsAuthorAndCommitter checks that the name,
+// email, and time of the author and of the committer are read separately.
+func TestParseCommitDetailsReadsAuthorAndCommitter(t *testing.T) {
+	header := "c0ffee\x00p1 p2\x00Ann\x00ann@example.com\x001700000000\x00Bot\x00bot@example.com\x001700000600\x00tag: v1\x00subject\n\x00"
+	d, err := parseCommitDetails([]byte(header + "\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.ID != "c0ffee" || d.Parents != 2 || d.Refs != "tag: v1" || d.Message != "subject" {
+		t.Errorf("details = %+v", d)
+	}
+	if d.Author != "Ann" || d.AuthorEmail != "ann@example.com" || d.AuthorTime.Unix() != 1700000000 {
+		t.Errorf("author = %q <%q> at %v", d.Author, d.AuthorEmail, d.AuthorTime)
+	}
+	if d.Committer != "Bot" || d.CommitterEmail != "bot@example.com" || d.CommitTime.Unix() != 1700000600 {
+		t.Errorf("committer = %q <%q> at %v", d.Committer, d.CommitterEmail, d.CommitTime)
+	}
+	for _, bad := range []string{"1700000000x", ""} {
+		h := strings.Replace(header, "1700000600", bad, 1)
+		if _, err := parseCommitDetails([]byte(h + "\n")); err == nil {
+			t.Errorf("commit time %q must be refused", bad)
+		}
+		h = strings.Replace(header, "1700000000", bad, 1)
+		if _, err := parseCommitDetails([]byte(h + "\n")); err == nil {
+			t.Errorf("author time %q must be refused", bad)
+		}
+	}
+}
+
 // TestParseCommitDetailsReadsTheStatus checks that the status letters of
 // the raw records go to the files of the numstat records in their order,
 // also for renames, whose raw and numstat records name both paths.
 func TestParseCommitDetailsReadsTheStatus(t *testing.T) {
-	header := "c0ffee\x00\x00Ann\x001700000000\x00\x00subject\n\x00"
+	header := "c0ffee\x00\x00Ann\x00ann@example.com\x001700000000\x00Ann\x00ann@example.com\x001700000000\x00\x00subject\n\x00"
 	raw := ":000000 100644 0000 1111 A\x00add.txt\x00:100644 000000 2222 0000 D\x00del.txt\x00" +
 		":100644 100644 3333 3333 R100\x00old\tname\tx.txt\x00new.txt\x00"
 	numstat := "1\t0\tadd.txt\x000\t1\tdel.txt\x000\t0\t\x00old\tname\tx.txt\x00new.txt\x00"
@@ -323,7 +352,7 @@ func TestParseCommitDetailsReadsTheStatus(t *testing.T) {
 // path that starts with ":" in the numstat records is not taken for a raw
 // record.
 func TestParseCommitDetailsKeepsPathsStartingWithAColon(t *testing.T) {
-	header := "c0ffee\x00\x00Ann\x001700000000\x00\x00subject\n\x00"
+	header := "c0ffee\x00\x00Ann\x00ann@example.com\x001700000000\x00Ann\x00ann@example.com\x001700000000\x00\x00subject\n\x00"
 	raw := ":100644 100644 3333 3333 R100\x00:old\x00:new\x00"
 	numstat := "0\t0\t\x00:old\x00:new\x00"
 	d, err := parseCommitDetails([]byte(header + "\n" + raw + numstat))
@@ -336,7 +365,7 @@ func TestParseCommitDetailsKeepsPathsStartingWithAColon(t *testing.T) {
 }
 
 func TestParseCommitDetailsRejectsInvalidCounts(t *testing.T) {
-	header := "c0ffee\x00\x00Ann\x001700000000\x00\x00subject\n\x00"
+	header := "c0ffee\x00\x00Ann\x00ann@example.com\x001700000000\x00Ann\x00ann@example.com\x001700000000\x00\x00subject\n\x00"
 	if _, err := parseCommitDetails([]byte(header + "\n3\t1\ta.txt\x00")); err != nil {
 		t.Fatalf("valid counts: %v", err)
 	}
