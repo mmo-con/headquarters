@@ -55,9 +55,13 @@ follows as a soft badge in the color of the mark, such as `■ 12 marked`; it
 names no key, because keys are
 keycaps in the footer, which starts with the keys for marks while any are
 set, so that `A`, which clears them, is not cut off beside the progress of
-a batch. The header names the text filter, so the
-title does not repeat it. A blank line follows the title of a panel of at
-least eight lines. Header and footer are bands and need no blank line to
+a batch. The active text filter is named at the right end of the title
+line, after two columns of space, as a solid badge in the accent color,
+`filter <text>`, beside the count it explains, so that it is noticed and
+is recognizable without color. A filter too long for the title line is
+shortened within its badge before the information is; a panel too narrow
+for the title and the shortest badge leaves the badge out. A blank line
+follows the title of a panel of at least eight lines. Header and footer are bands and need no blank line to
 set them apart from the panels. Side by side, one empty column separates
 the panels; without a surface, which would set them apart, the column is
 a rule. Stacked, the title line of the detail panel separates them.
@@ -142,11 +146,11 @@ count. It takes the place of a state symbol: with both, the counters would
 no longer fit 120 columns, and without the key, the filter of a counter
 beyond the first few is not obvious. Dim counters share their padding, so
 that only badges are set apart by an extra column.
-The active quick filter is a solid badge; the text filter is also named at
-the right edge of the header as a solid badge in the accent color,
-`filter <text>`, so that an active filter is noticed far from the table and
-is recognizable without color. A filter too long for the header is
-shortened within its badge.
+The active quick filter is a solid badge. The header does not name the
+text filter: the counters take up to about 130 columns with two-digit
+counts, so beside them even a short filter such as `branch:feature` needs
+more than 150, and the counters had to give way to it on most terminals.
+The title line of the repository panel names it instead.
 
 The footer is a band. Keys are keycaps, in the selected foreground on the
 selection background, followed by a space and their dim description;

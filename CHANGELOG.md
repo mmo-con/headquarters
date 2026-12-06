@@ -48,10 +48,11 @@ not listed.
   instead of leaving all free space to the detail panel, which keeps at
   least 35 % of the width, up to 80 columns. Filtering, the tree, and
   expanded families do not change the spread.
-- The active text filter at the right edge of the header is a solid badge
-  in the accent color, such as `filter is:dirty`, instead of plain text,
-  so that it is noticed; a filter too long for the header is shortened
-  within the badge.
+- The active text filter is a solid badge in the accent color, such as
+  `filter is:dirty`, at the right end of the title line of the repository
+  panel instead of plain text at the right edge of the header, so that it
+  is noticed and no longer cuts off the header counters; a filter too
+  long for the title line is shortened within the badge.
 - While a filter is typed, the footer shows its text in a field in the
   colors of a keycap instead of as plain text beside the key hints.
 - If a filter hides all repositories, the title line of the list names

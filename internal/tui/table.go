@@ -348,8 +348,8 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	}
 
 	// The title line names the view, the sort order, the family, the
-	// position, and the marks; the header names the text filter. Like the
-	// list, sorting by name is evident and not named.
+	// position, and the marks, and the text filter at its right end. Like
+	// the list, sorting by name is evident and not named.
 	var info []string
 	if m.tree {
 		info = append(info, "tree")
@@ -392,7 +392,17 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		b := m.theme.badge(fmt.Sprintf("%s %d marked", m.icons.mark, n), tierSoft, m.theme.accent)
 		head += "  " + line(m.theme.rounded(b)...)
 	}
-	return m.panel("Repositories", head, lines, w, h, active, func(i int) bool { return bands[i] })
+	var right string
+	if text := strings.TrimSpace(m.filter.Text); text != "" {
+		// The filter is shown in full if it fits beside the rest of the
+		// title line; otherwise it is shortened within the badge. The
+		// padding of the badge and of the panel and the gap before the
+		// badge take six columns.
+		room := w - ansi.StringWidth(m.panelHead("Repositories", head, active)) - len("filter ") - 6
+		text = ansi.Truncate(domain.Printable(text), max(room, 1), "…")
+		right = line(m.theme.rounded(m.filterBadge(text))...)
+	}
+	return m.panel("Repositories", head, right, lines, w, h, active, func(i int) bool { return bands[i] })
 }
 
 // colGap is the space before column j. Columns are separated by three
