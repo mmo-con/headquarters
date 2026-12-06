@@ -677,6 +677,8 @@ func TestStatusFilter(t *testing.T) {
 		"family:personal":      "notes",
 		"is:unavailable":       "missing",
 		"branch:FEATURE/":      "notes",
+		"path:Personal/":       "notes",
+		"personal":             "",
 	} {
 		doc := statusJSON(t, 0, "--config", config, "--filter", filter)
 		if got := names(doc); got != want {
@@ -686,7 +688,7 @@ func TestStatusFilter(t *testing.T) {
 			t.Errorf("%q: summary counts unselected repositories: %v", filter, doc.Summary)
 		}
 	}
-	for _, filter := range []string{"is:bogus", "is:marked", "family:", "branch:"} {
+	for _, filter := range []string{"is:bogus", "is:marked", "family:", "branch:", "path:"} {
 		code, out, errOut := runCLI(t, nil, "status", "--config", config, "--filter", filter)
 		if code != 2 || out != "" || !strings.Contains(errOut, "filter") {
 			t.Errorf("%q: code=%d out=%q stderr=%q", filter, code, out, errOut)

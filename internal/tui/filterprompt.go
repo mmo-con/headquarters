@@ -12,7 +12,7 @@ import (
 )
 
 // filterKinds are the token prefixes the prompt offers besides plain text.
-var filterKinds = []string{"branch:", "family:", "is:"}
+var filterKinds = []string{"branch:", "family:", "is:", "path:"}
 
 // suggestion is a token the prompt offers for the token being typed. A
 // complete token is followed by a space when Tab inserts it; a kind such as
@@ -169,7 +169,7 @@ func (m *Model) filterPrompt() string {
 	_, tok := splitFilter(m.filter.Text)
 	var words []string
 	if tok == "" {
-		words = append(words, "name or path")
+		words = append(words, "name")
 	}
 	// Once the kind is typed, only the values are shown.
 	kind, _, typed := strings.Cut(tok, ":")
