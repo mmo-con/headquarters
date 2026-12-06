@@ -103,9 +103,9 @@ unknown fetch time is not reported.
 
 The application name in the header has its own colors. Header counters
 with matches are badges in their state color; counters without matches are
-dim. The active quick filter is a solid badge, and the header names the
-active text filter in a solid badge, so it is recognizable without color
-([ADR 0045](0045-surfaces-and-badges.md)).
+dim. The active quick filter is a solid badge; the title line of the
+repository panel names the active text filter in a solid badge, so it is
+recognizable without color ([ADR 0045](0045-surfaces-and-badges.md)).
 
 ### Family rows
 

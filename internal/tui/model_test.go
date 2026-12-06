@@ -196,12 +196,8 @@ func TestQuickFilterHeaderMarksActiveFilter(t *testing.T) {
 		t.Fatalf("counters with matches are badges, others text, each with its key: %q", h)
 	}
 	keys(m, "1")
-	if h := m.headerLine(); !strings.HasSuffix(h, "[filter is:dirty] ") {
-		t.Fatalf("the header must name the active filter as a badge, one column from the edge: %q", h)
-	}
-	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
-	if h := m.headerLine(); !strings.Contains(h, " 8 stale 0 ") {
-		t.Fatalf("the header must count stale fetches: %q", h)
+	if h := m.headerLine(); !strings.Contains(h, "[1 dirty 1]") || !strings.Contains(h, " 8 stale 0 ") || strings.Contains(h, "filter") {
+		t.Fatalf("an active filter must leave every counter in the header and be named in the panel title: %q", h)
 	}
 	withColors(t)
 	m.theme = newTheme(bandTheme())
@@ -225,15 +221,17 @@ func TestQuickFilterHeaderMarksActiveFilter(t *testing.T) {
 	}
 }
 
-// TestHeaderShortensALongFilterInsideItsBadge checks that a filter wider
-// than the header is abbreviated within its badge, which stays closed.
-func TestHeaderShortensALongFilterInsideItsBadge(t *testing.T) {
-	m := newModel(t)
-	m.Update(tea.WindowSizeMsg{Width: 30, Height: 30})
-	m.filter.Text = strings.Repeat("x", 40)
-	h := m.headerLine()
-	if ansi.StringWidth(h) != 30 || !strings.HasSuffix(h, "x…] ") {
-		t.Errorf("header = %q", h)
+// TestPanelTitleShortensALongFilterInsideItsBadge checks that a filter
+// wider than the title line is abbreviated within its badge, which stays
+// closed, and leaves the position and the total whole.
+func TestPanelTitleShortensALongFilterInsideItsBadge(t *testing.T) {
+	m := filterModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 50, Height: 30})
+	typeFilter(m, "is:dirty"+strings.Repeat(" api", 10))
+	keys(m, "enter")
+	l := ansi.Strip(m.mainArea(22)[0])
+	if ansi.StringWidth(l) != 50 || !strings.Contains(l, "1 of 1 · 4 total") || !strings.HasSuffix(l, "…] ") {
+		t.Errorf("title line = %q", l)
 	}
 }
 
@@ -4442,17 +4440,36 @@ func TestListTitleCountsNoMatches(t *testing.T) {
 	}
 }
 
-// TestPanelTitleLeavesTheFilterToTheHeader checks that the text filter is
-// named in the header only.
-func TestPanelTitleLeavesTheFilterToTheHeader(t *testing.T) {
+// TestPanelTitleNamesTheFilter checks that the text filter is named at the
+// right end of the title line of the repository panel, after the position
+// and the total, and not in the header.
+func TestPanelTitleNamesTheFilter(t *testing.T) {
 	m := filterModel(t)
 	typeFilter(m, "is:dirty")
 	keys(m, "enter")
-	if l := ansi.Strip(m.mainArea(22)[0]); strings.Contains(l, "is:dirty") {
-		t.Errorf("the panel title must not repeat the filter: %q", l)
+	if l := ansi.Strip(m.mainArea(22)[0]); !strings.HasSuffix(l, "  [filter is:dirty] ") || !strings.Contains(l, "1 of 1 · 4 total") {
+		t.Errorf("the panel title must name the filter at its right end: %q", l)
 	}
-	if h := ansi.Strip(m.headerLine()); !strings.Contains(h, "filter is:dirty") {
-		t.Errorf("the header must name the filter: %q", h)
+	if h := ansi.Strip(m.headerLine()); strings.Contains(h, "is:dirty") {
+		t.Errorf("the header must not repeat the filter: %q", h)
+	}
+	// Side by side, the badge ends at the edge of the repository panel,
+	// before the rule that separates the panels without colors.
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
+	if l := ansi.Strip(m.mainArea(22)[0]); !strings.Contains(l, "  [filter is:dirty] │") {
+		t.Errorf("the badge must end at the edge of the repository panel: %q", l)
+	}
+}
+
+// TestPanelTitleWithoutRoomForTheFilterKeepsThePill checks that a panel too
+// narrow for the shortest badge keeps its title instead of a cut badge.
+func TestPanelTitleWithoutRoomForTheFilterKeepsThePill(t *testing.T) {
+	m := filterModel(t)
+	typeFilter(m, "is:dirty")
+	keys(m, "enter")
+	m.Update(tea.WindowSizeMsg{Width: 14, Height: 30})
+	if l := ansi.Strip(m.mainArea(22)[0]); !strings.HasPrefix(l, "  Repos") || strings.Contains(l, "[filter") {
+		t.Errorf("title line = %q", l)
 	}
 }
 

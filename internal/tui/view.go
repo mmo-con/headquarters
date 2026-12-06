@@ -128,8 +128,8 @@ func (m *Model) quickFilters() []quickFilter {
 	}
 }
 
-// headerLine is a band with the application name, the quick filter
-// counters, and the active text filter as a badge at the right edge.
+// headerLine is a band with the application name and the quick filter
+// counters.
 func (m *Model) headerLine() string {
 	t := m.theme
 	left := " " + line(t.rounded(seg{" headquarters ", t.appName})...)
@@ -158,18 +158,7 @@ func (m *Model) headerLine() string {
 		ss = slices.Replace(ss, mid, mid+1, seg{in[:k], c.style.Bold(false)}, seg{in[k:], c.style})
 		left += line(ss...)
 	}
-	var right string
-	if text := strings.TrimSpace(m.filter.Text); text != "" {
-		// The counters give way to the filter, which is shown in full if
-		// it fits; otherwise it is shortened within the badge, whose
-		// padding and the margin to the edge take three columns.
-		text = ansi.Truncate(domain.Printable(text), max(m.width-len("filter ")-3, 1), "…")
-		right = line(t.rounded(m.filterBadge(text))...) + " "
-	}
-	// On a terminal narrower than the shortest badge, the line still ends
-	// at its edge.
-	right = ansi.Truncate(right, m.width, "…")
-	return t.paintOn(fitANSI(left, m.width-ansi.StringWidth(right))+right, t.band)
+	return t.paintOn(fitANSI(left, m.width), t.band)
 }
 
 // counter is a header counter with its key, label, and count: a soft badge
@@ -189,8 +178,8 @@ func (m *Model) counter(q quickFilter, n int, active bool) seg {
 
 // filterBadge names the active text filter: a solid badge in the accent
 // color, since emphasis is reserved for the active filter, so that it is
-// noticed at the right edge of the header; without colors, the word filter
-// keeps it recognizable.
+// noticed at the right end of the title line of the repository panel;
+// without colors, the word filter keeps it recognizable.
 func (m *Model) filterBadge(text string) seg {
 	return m.theme.badge("filter "+text, tierSolid, m.theme.accent)
 }
