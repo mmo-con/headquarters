@@ -162,7 +162,8 @@ func busy(activity string) Verdict {
 // divergedText describes a branch that has local commits besides the
 // incoming ones.
 func divergedText(upstream string, ahead, behind int) string {
-	return fmt.Sprintf("diverged from %s: %d local and %d incoming commits; merge or rebase manually", upstream, ahead, behind)
+	return fmt.Sprintf("diverged from %s: %d local and %s; merge or rebase manually", upstream, ahead,
+		plural(behind, "incoming commit", "incoming commits"))
 }
 
 // changeCounts lists the kinds of changes to tracked files with their counts.
