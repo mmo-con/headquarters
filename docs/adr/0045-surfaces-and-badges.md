@@ -64,7 +64,8 @@ of the panel, it jumped to the edge of the terminal. Only if the detail
 panel abbreviated cells, which grow when it is hidden, does the badge
 move with the widened table. The columns follow
 the rows shown, so the badge follows the edge of the table when a filter
-narrows it. Where the information leaves too little room before the
+narrows it; since [ADR 0049](0049-consistency-of-the-user-interface.md),
+a filter no longer narrows the table. Where the information leaves too little room before the
 table edge, the badge reaches further right, after two columns of space,
 up to the edge of the panel; a filter too long for that is shortened
 within its badge before the information is, and a panel too narrow for

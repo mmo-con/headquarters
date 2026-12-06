@@ -140,9 +140,9 @@ func (m *Model) rowCells(r *domain.Repository, now time.Time) [][]seg {
 	}, append(m.countSegs(r), []seg{age})...)
 }
 
-// repoTable holds the cells of all rows of the repository table. All rows
-// are measured, not only the visible ones, so the widths do not change on
-// scrolling.
+// repoTable holds the cells of all rows of the repository table. All
+// repositories are measured, not only the rows shown, so the widths do not
+// change on scrolling or filtering.
 type repoTable struct {
 	now time.Time
 	// cells holds the cells of a repository row from the health column on;
@@ -205,8 +205,14 @@ func (m *Model) measureTable() repoTable {
 		}
 		widen(t.natural, t.cells[i])
 	}
+	// The columns are as wide as the widest cells of all repositories, so
+	// that a filter does not move them; the rows shown add the tree guides.
+	inventory := m.inventoryNatural(t.now)
+	for j := range t.natural {
+		t.natural[j] = max(t.natural[j], inventory[j])
+	}
 	if m.width >= wideLayout {
-		t.spread = tableSpread(m.width, m.inventoryNatural(t.now), m.icons)
+		t.spread = tableSpread(m.width, inventory, m.icons)
 	}
 	return t
 }
@@ -220,8 +226,8 @@ func widen(natural []int, cells [][]seg) {
 
 // inventoryNatural returns the widest cell of each column over all
 // repositories, including those that a filter hides, as the list shows
-// them, so that the spread depends on the inventory but not on the filter,
-// the tree, or the expanded families. Measuring every repository on every
+// them, so that the widths and the spread depend on the inventory but not
+// on the filter, the tree, or the expanded families. Measuring every repository on every
 // frame doubled the time of a frame, so the widths are kept until a new
 // inventory or an inspection changes a repository.
 func (m *Model) inventoryNatural(now time.Time) []int {

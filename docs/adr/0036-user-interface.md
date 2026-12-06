@@ -85,8 +85,10 @@ backs sorting by commit time. Fetch and branch ages are relative as well.
 The Family column is hidden under a family filter and in the tree, where
 it would repeat the same family in every row.
 
-Column widths use all visible rows, avoiding shifts while scrolling; the
-spread of the columns on a wide terminal uses all repositories
+Column widths use all visible rows, avoiding shifts while scrolling, and
+since [ADR 0049](0049-consistency-of-the-user-interface.md) all
+repositories, so that a filter does not move them either; the spread of
+the columns on a wide terminal uses all repositories
 ([ADR 0048](0048-spreading-the-table-on-wide-terminals.md)). The
 State column is as wide as its slots, and count columns are titled with
 their symbols ([ADR 0047](0047-symbol-state-and-count-titles.md)).

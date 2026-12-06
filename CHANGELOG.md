@@ -51,6 +51,8 @@ not listed.
 - On a terminal too narrow for the header, the application name gives way
   and then the labels of the counters are shortened, such as `div` for
   `diverged`, instead of cutting off the last counters.
+- The columns of the table are as wide as all repositories need, so that
+  typing a filter no longer narrows the table and moves the detail panel.
 - Plain filter tokens match only the repository name, no longer also the
   path, in the dashboard and in `headquarters status --filter`. A plain
   token matched every repository below a directory of the same name, such
