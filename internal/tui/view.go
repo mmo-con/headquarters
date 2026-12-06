@@ -80,15 +80,35 @@ func (m *Model) mainArea(h int) []string {
 		}
 		return joinColumns(left(rw, h), right)
 	}
-	dh := stackedDetailsHeight(h)
+	dh := m.stackedDetailsHeight(h, m.focus != nil)
 	return append(left(m.width, h-dh), m.detailsBox(m.width, dh)...)
 }
 
-func stackedDetailsHeight(h int) int {
+// stackedDetailsHeight is the height of the detail panel below the table
+// in h lines: at least 9 lines, or a third of a small terminal, and the
+// lines that the table does not need for the rows of all repositories and
+// families, so that filtering, the tree, and expanding families do not
+// move the panels. While the panel has the focus, the commit box in place
+// of the table and the panel share the height.
+func (m *Model) stackedDetailsHeight(h int, focused bool) int {
+	least := 9
 	if h < 20 {
-		return max(h/3, 4)
+		least = max(h/3, 4)
 	}
-	return 9
+	if focused {
+		return max(least, h/2)
+	}
+	families := map[domain.FamilyID]bool{}
+	for i := range m.repos {
+		families[m.repos[i].Family] = true
+	}
+	// At least one row, which may name an empty list, the title, the
+	// column titles, and the blank line of a panel of at least eight lines.
+	table := max(len(m.repos)+len(families), 1) + 2
+	if table+1 >= 8 {
+		table++
+	}
+	return max(least, h-table)
 }
 
 // detailsShown reports whether the main area shows the detail panel: unless
@@ -101,7 +121,7 @@ func (m *Model) detailsShown() bool { return !m.detailsHidden || m.focus != nil 
 func (m *Model) tableRows() int {
 	h := m.mainHeight()
 	if m.width < wideLayout && !m.detailsHidden {
-		h -= stackedDetailsHeight(h)
+		h -= m.stackedDetailsHeight(h, false)
 	}
 	return max(h-2-panelGap(h), 1)
 }

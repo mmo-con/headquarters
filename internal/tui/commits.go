@@ -194,7 +194,7 @@ func (m *Model) detailRows() int {
 	if m.width >= wideLayout {
 		return h - 1 - panelGap(h)
 	}
-	dh := stackedDetailsHeight(h)
+	dh := m.stackedDetailsHeight(h, m.focus != nil)
 	return dh - 1 - panelGap(dh)
 }
 
