@@ -197,8 +197,9 @@ The confirmation groups the rows by what the update does with them:
 the pinned branches. The rows show the state before the fetch, including
 the number of incoming upstream commits as of the last fetch (`↓3`, or
 `↓?` if the upstream state is unknown), of local commits not in the
-upstream (`↑2`), and the age of the last fetch. A row that is not updated
-shows a short reason from the table below. Below the list, the selected row
+upstream (`↑2`), and the age of the last fetch, which stays empty for an
+unavailable entry and a repository without a remote. A row that is not
+updated shows a short reason from the table below. Below the list, the selected row
 shows the full reason after `reason`, with refs, counts, and the remedy, in
 up to two lines, followed by the incoming commits of the selected
 repository, up to `[ui].incoming_commits`; the dialog keeps its height
@@ -383,7 +384,7 @@ The bottom border of the help view shows the version of headquarters.
 | (untitled) | health symbol: the most important state of the row |
 | Repository | name |
 | Family | family of the repository; hidden in the tree, whose family rows name it, and under a family filter |
-| Branch | checked-out branch, or the commit of a detached HEAD |
+| Branch | checked-out branch, or the commit of a detached HEAD; `?` if HEAD is unknown, empty for an unavailable entry |
 | State | what the counts do not show, as symbols in four slots, so that each finding has its own place: conflicts `✘` or an operation in progress `↻`; no commits `○`, a detached HEAD `⌀`, no upstream `∅`, or a gone upstream `⊘`; a remote mismatch `≠`; and a running `⠋` or queued `◌` fetch, update, or branch cleanup, a failed fetch `✗`, or else a repository with remotes that was never fetched or not within seven days `◷`. The first slot shows `?` if the worktree is unknown, the second if HEAD or the upstream is. The fetch line, relation line, and other status lines of the detail panel show each symbol with its text. An unavailable entry shows its reason instead, across the count columns |
 | `✚` Staged | staged entries |
 | `●` Modified | entries modified or deleted in the worktree and not staged, and files added with `git add -N` |
