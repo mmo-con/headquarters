@@ -87,9 +87,8 @@ func (m *Model) headSlot(r *domain.Repository) (s seg, ok bool) {
 // fetchSlot is the symbol of the fetch slot: a running or queued operation,
 // a failed fetch, the spinner while the repository loads, or a stale fetch.
 func (m *Model) fetchSlot(r *domain.Repository) seg {
-	if s, _, ok := m.repoActivity(r); ok {
-		text, _, _ := strings.Cut(s.text, " ")
-		return seg{text, s.style}
+	if a, ok := m.repoActivity(r); ok {
+		return seg{a.symbol, a.style}
 	}
 	switch {
 	case !loaded(r):
@@ -100,21 +99,28 @@ func (m *Model) fetchSlot(r *domain.Repository) seg {
 	return seg{}
 }
 
-// repoActivity describes a running or queued operation or a failed fetch of r
-// with its symbol and text, and the tier of its badge; ok is false if there
-// is none.
-func (m *Model) repoActivity(r *domain.Repository) (s seg, tier badgeTier, ok bool) {
+// activity is a running or queued operation or a failed fetch of a
+// repository: the symbol that the fetch slot shows alone, the text that the
+// detail panel adds to it, and the tier of its badge.
+type activity struct {
+	symbol, text string
+	style        lipgloss.Style
+	tier         badgeTier
+}
+
+// repoActivity returns the activity of r; ok is false if there is none.
+func (m *Model) repoActivity(r *domain.Repository) (a activity, ok bool) {
 	t, ic := m.theme, m.icons
 	if op, status := m.runningOp(r); op != "" {
 		if status == domain.StatusRunning {
-			return seg{m.spinnerFrame() + " " + runningVerbs[op], t.key}, tierQuiet, true
+			return activity{m.spinnerFrame(), runningVerbs[op], t.key, tierQuiet}, true
 		}
-		return seg{ic.queued + " queued", t.dim}, tierQuiet, true
+		return activity{ic.queued, "queued", t.dim, tierQuiet}, true
 	}
 	if last := m.lastOp(r.ID); last != nil && last.Operation == domain.OperationFetch && last.Status == domain.StatusFailed {
-		return seg{ic.failed + " fetch failed", t.err}, tierSolid, true
+		return activity{ic.failed, "fetch failed", t.err, tierSolid}, true
 	}
-	return seg{}, tierQuiet, false
+	return activity{}, false
 }
 
 // stateSlotWidths returns the widths of the four state slots: the widest
@@ -525,8 +531,8 @@ func (m *Model) followUp(row app.BatchRow) (text string, resolved bool) {
 // badge, or the age of the last fetch, with the stale symbol if it is stale.
 func (m *Model) fetchSegs(now time.Time, r *domain.Repository) []seg {
 	t := m.theme
-	if s, tier, ok := m.repoActivity(r); ok {
-		return t.rounded(t.badge(s.text, tier, s.style))
+	if a, ok := m.repoActivity(r); ok {
+		return t.rounded(t.badge(a.symbol+" "+a.text, a.tier, a.style))
 	}
 	age := m.fetchAge(now, r)
 	if r.FetchStale(now) {
