@@ -57,7 +57,7 @@ func (c *Client) CommitDetails(ctx context.Context, loc domain.Location, commit 
 
 // commitHeaderFormat lists the header fields of CommitDetails, each
 // terminated by NUL.
-const commitHeaderFormat = "%H%x00%P%x00%an%x00%ct%x00%D%x00%B%x00"
+const commitHeaderFormat = "%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%D%x00%B%x00"
 
 // noLazyFetchEnv makes Git 2.44 or newer fail on an object that a partial
 // clone lacks instead of fetching it.
@@ -86,23 +86,31 @@ func (c *Client) commitHeader(ctx context.Context, dir, commit, unread string) (
 // or "added\tdeleted\t" with the old and the new path as the next fields
 // for a rename. Binary files have "-" as counts.
 func parseCommitDetails(out []byte) (domain.CommitDetails, error) {
-	fields := bytes.SplitN(out, []byte{0}, 7)
-	if len(fields) < 7 {
+	fields := bytes.SplitN(out, []byte{0}, 11)
+	if len(fields) < 11 {
 		return domain.CommitDetails{}, fmt.Errorf("unexpected output of git diff-tree")
 	}
-	ct, err := strconv.ParseInt(string(fields[3]), 10, 64)
+	at, err := strconv.ParseInt(string(fields[4]), 10, 64)
 	if err != nil {
-		return domain.CommitDetails{}, fmt.Errorf("invalid commit time %q", fields[3])
+		return domain.CommitDetails{}, fmt.Errorf("invalid author time %q", fields[4])
+	}
+	ct, err := strconv.ParseInt(string(fields[7]), 10, 64)
+	if err != nil {
+		return domain.CommitDetails{}, fmt.Errorf("invalid commit time %q", fields[7])
 	}
 	d := domain.CommitDetails{
-		ID:      string(fields[0]),
-		Parents: len(strings.Fields(string(fields[1]))),
-		Author:  string(fields[2]),
-		Time:    time.Unix(ct, 0),
-		Refs:    string(fields[4]),
-		Message: strings.TrimRight(string(fields[5]), "\n"),
+		ID:             string(fields[0]),
+		Parents:        len(strings.Fields(string(fields[1]))),
+		Author:         string(fields[2]),
+		AuthorEmail:    string(fields[3]),
+		AuthorTime:     time.Unix(at, 0),
+		Committer:      string(fields[5]),
+		CommitterEmail: string(fields[6]),
+		CommitTime:     time.Unix(ct, 0),
+		Refs:           string(fields[8]),
+		Message:        strings.TrimRight(string(fields[9]), "\n"),
 	}
-	records := strings.Split(strings.TrimLeft(string(fields[6]), "\x00\n"), "\x00")
+	records := strings.Split(strings.TrimLeft(string(fields[10]), "\x00\n"), "\x00")
 	// The raw records come first, in the order of the numstat records: a
 	// record ending in the status, followed by the path, or by both paths
 	// of a rename or copy. The numstat records start after them; their

@@ -16,6 +16,13 @@ not listed.
 
 ## [Unreleased]
 
+### Added
+
+- The commit box shows the full commit ID, the author's email, and the
+  author time, and the committer and the commit time where they differ,
+  as after a rebase or a squash merge on a forge. `y` also copies the
+  author as `Name <email>`, the name, or the email.
+
 ### Changed
 
 - The detail panel lists the repository section after the status and

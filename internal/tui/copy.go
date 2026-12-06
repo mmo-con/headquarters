@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/clipboard"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -151,10 +152,17 @@ func (m *Model) viewCopy(iw, rows int) (string, []string) {
 		title += " ─ " + r.Name
 	}
 	var body []string
-	for i, it := range m.menuCopyItems(r) {
-		text, style := fmt.Sprintf("  %-12s%s", it.title, it.value), m.theme.plain
+	items := m.menuCopyItems(r)
+	// The values start in one column, at least two cells after the longest
+	// title.
+	tw := 12
+	for _, it := range items {
+		tw = max(tw, runewidth.StringWidth(it.title)+2)
+	}
+	for i, it := range items {
+		text, style := "  "+runewidth.FillRight(it.title, tw)+it.value, m.theme.plain
 		if it.reason != "" {
-			text, style = fmt.Sprintf("  %-12s%s", it.title, it.reason), m.theme.dim
+			text, style = "  "+runewidth.FillRight(it.title, tw)+it.reason, m.theme.dim
 		}
 		body = append(body, m.selectable(text, i == m.overlayIdx, iw, style))
 	}

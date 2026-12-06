@@ -194,9 +194,13 @@ type CommitSummary struct {
 // CommitDetails is the full description of one commit: its message, its
 // refs, and the files it changes against its first parent.
 type CommitDetails struct {
-	ID     string
-	Author string
-	Time   time.Time
+	ID string
+	// Author and Committer can differ, as after a cherry-pick or a merge on
+	// a forge; AuthorTime and CommitTime also differ after a rebase.
+	Author, AuthorEmail       string
+	AuthorTime                time.Time
+	Committer, CommitterEmail string
+	CommitTime                time.Time
 	// Refs lists the refs at the commit as Git decorates them, for example
 	// "HEAD -> main, tag: v1.0".
 	Refs    string

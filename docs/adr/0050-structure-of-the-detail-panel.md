@@ -53,6 +53,34 @@ author and the age stay in place, so that they still line up. Leaving out
 the author, which repeats in a repository with one author, was considered
 and deferred until the new order has been used.
 
+### Commit box
+
+The box of a focused commit
+([ADR 0043](0043-inspecting-the-listed-commits.md)) gives details rather
+than an overview, and it is the only place where the full commit ID could
+stand: [ADR 0045](0045-surfaces-and-badges.md) had moved it into the copy
+menu, so it was nowhere to be read. The box also showed the author's name
+beside the commit time, which belong to different people after a rebase,
+a cherry-pick, or a squash merge on a forge, where the committer is the
+forge.
+
+The box starts with these lines:
+
+```text
+commit    <full ID>
+author    <name> <email>
+authored  <age>   <absolute author time>
+committer <name> <email>      only if the name or the email differs
+committed <age>   <absolute commit time>   only if the time differs
+```
+
+The fields are read by the same `git diff-tree` process with `%ae`, `%at`,
+`%cn`, and `%ce` in its format; no process is added. `y` offers the
+author as `Name <email>`, the name, and the email once the details are
+read; while they are loading, it offers the IDs and the subject as before.
+The message is still not offered
+([ADR 0010](0010-copying-to-the-clipboard.md)).
+
 ### Deferred
 
 Merging the three commit lists into one section, with the symbols of the
@@ -70,6 +98,11 @@ sequence, which separate titles state and one list would hide.
   section gave way.
 - The family of a repository is shown by the table, the tree, and the
   family filter; the source by `--check`.
+- The box needs up to three more lines before the message; in a small box,
+  the committer and the commit time give way before the subject.
+- The ages of the commit lines are commit times, as in the Commit column,
+  while the box leads with the author time; after a rebase, the two
+  differ, and the box then shows both.
 - A subject shorter than its room leaves a gap before the author; on a
   narrow panel, the subject keeps 10 cells and the edge cuts off the age
   and then the author.

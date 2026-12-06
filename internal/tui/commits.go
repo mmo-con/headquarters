@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -298,8 +299,8 @@ func (m *Model) openCommitPage(r *domain.Repository) {
 }
 
 // commitCopyItems returns the values of the focused commit that can be
-// copied. The message is not offered, because the clipboard refuses line
-// breaks (ADR 0010).
+// copied; the author once the details of the commit are read. The message
+// is not offered, because the clipboard refuses line breaks (ADR 0010).
 func (m *Model) commitCopyItems() []copyItem {
 	c := m.focus.summary
 	items := []copyItem{
@@ -307,7 +308,30 @@ func (m *Model) commitCopyItems() []copyItem {
 		{title: "Short ID", label: "short commit ID", value: c.ShortID},
 		{title: "Subject", label: "subject", value: c.Subject},
 	}
+	if r := m.current(); r != nil {
+		if e, ok := m.commits[commitKey{store: r.StoreID, commit: m.focus.commit}]; ok && e.err == nil {
+			d := e.details
+			if d.Author != "" && d.AuthorEmail != "" {
+				items = append(items, copyItem{title: "Author", label: "author", value: d.Author + " <" + d.AuthorEmail + ">"})
+			}
+			if d.Author != "" {
+				items = append(items, copyItem{title: "Author name", label: "author name", value: d.Author})
+			}
+			if d.AuthorEmail != "" {
+				items = append(items, copyItem{title: "Author email", label: "author email", value: d.AuthorEmail})
+			}
+		}
+	}
 	return checkCopyItems(items)
+}
+
+// emailSeg shows an email address in angle brackets after a name, or
+// nothing if it is empty.
+func emailSeg(email string, style lipgloss.Style) []seg {
+	if email == "" {
+		return nil
+	}
+	return []seg{{" <" + email + ">", style}}
 }
 
 // commitBox shows the focused commit in place of the table. Its title
@@ -357,13 +381,29 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) (lines []stri
 		if ok {
 			status = "unavailable: " + firstLine(e.err.Error())
 		}
-		return []string{line(m.label("author"), seg{f.summary.Author, t.bold}), "", message,
-			line(seg{f.summary.Subject, t.bold}), "", line(seg{status, t.dim})}, []int{2}
+		return []string{line(m.label("commit"), seg{f.commit, t.warn}), line(m.label("author"), seg{f.summary.Author, t.bold}), "", message,
+			line(seg{f.summary.Subject, t.bold}), "", line(seg{status, t.dim})}, []int{3}
 	}
 	d := e.details
+	when := func(label string, at time.Time) string {
+		return line(m.label(label), seg{commitAge(now, at), t.plain}, seg{"   " + at.Local().Format("Mon 2006-01-02 15:04 -0700"), t.dim})
+	}
 	head := []string{
-		line(m.label("author"), seg{d.Author, t.bold}),
-		line(m.label("committed"), seg{commitAge(now, d.Time), t.plain}, seg{"   " + d.Time.Local().Format("Mon 2006-01-02 15:04 -0700"), t.dim}),
+		line(m.label("commit"), seg{d.ID, t.warn}),
+		line(append([]seg{m.label("author"), {d.Author, t.bold}}, emailSeg(d.AuthorEmail, t.dim)...)...),
+		when("authored", d.AuthorTime),
+	}
+	// The committer and the commit time are shown only where they differ,
+	// as after a rebase, a cherry-pick, or a merge on a forge; a small box
+	// leaves them out first.
+	var spare []int
+	if (d.Committer != "" || d.CommitterEmail != "") && (d.Committer != d.Author || d.CommitterEmail != d.AuthorEmail) {
+		spare = append(spare, len(head))
+		head = append(head, line(append([]seg{m.label("committer"), {d.Committer, t.plain}}, emailSeg(d.CommitterEmail, t.dim)...)...))
+	}
+	if !d.CommitTime.Equal(d.AuthorTime) {
+		spare = append(spare, len(head))
+		head = append(head, when("committed", d.CommitTime))
 	}
 	if d.Refs != "" {
 		refs := []seg{m.label("refs")}
@@ -407,10 +447,10 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) (lines []stri
 		stat, files = line(seg{d.Unread, t.dim}), nil
 	}
 
-	parts := commitBoxParts{head: head, msg: msg, changes: t.section("Changes", t.heading, iw), stat: stat, files: files}
+	parts := commitBoxParts{head: head, msg: msg, changes: t.section("Changes", t.heading, iw), stat: stat, files: files, spare: spare}
 	lines, changes := parts.fit(rows, func(n int) string { return line(seg{fmt.Sprintf("… and %d more", n), t.dim}) },
 		line(seg{"…", t.dim}))
-	return lines, []int{len(head) - 1, changes}
+	return lines, []int{slices.Index(lines, message), changes}
 }
 
 // changeBar draws added and deleted lines as a bar of w cells, scaled to
@@ -440,16 +480,25 @@ type commitBoxParts struct {
 	head, msg     []string
 	changes, stat string
 	files         []string
+	// spare are the indices of header lines that give way, the latest
+	// first, before the subject would.
+	spare []int
 }
 
 // fit returns the lines of the box for at most rows lines. If they do not
 // fit, the files are shortened to commitBoxFiles, ending with more(n) for n
 // files not shown, then the message is cut off down to its subject, ending
-// with cut, then the files are shortened further. Only a header taller
+// with cut, then the files are shortened further. The spare header lines
+// give way before the subject would; only a header that is still taller
 // than the box is left to the box to cut. changes is the index of the title
 // of the changes.
 func (p commitBoxParts) fit(rows int, more func(n int) string, cut string) (lines []string, changes int) {
 	head, msg, files := p.head, p.msg, p.files
+	// The subject, the blank line, the title of the changes, and the
+	// statistic follow the header.
+	for j := len(p.spare) - 1; j >= 0 && len(head)+4 > rows && len(msg) > 0; j-- {
+		head = slices.Delete(slices.Clone(head), p.spare[j], p.spare[j]+1)
+	}
 	room := rows - len(head) - 3 // the blank line, the title of the changes, and the statistic
 	if len(msg)+len(files) > room {
 		fileRoom := max(room-len(msg), min(len(files), commitBoxFiles))
