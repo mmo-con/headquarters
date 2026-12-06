@@ -16,6 +16,15 @@ not listed.
 
 ## [Unreleased]
 
+## [2.1.0] – 2026-12-06
+
+### Upgrading from 2.0
+
+- A plain filter token, in the dashboard and in
+  `headquarters status --filter`, matches only the repository name. Scripts
+  that select the repositories below a directory with a plain token, such
+  as `--filter projects`, use `--filter path:projects` instead.
+
 ### Added
 
 - The title line of the repository panel names the sort order, such as
@@ -53,11 +62,6 @@ not listed.
   `diverged`, instead of cutting off the last counters.
 - The columns of the table are as wide as all repositories need, so that
   typing a filter no longer narrows the table and moves the detail panel.
-- Plain filter tokens match only the repository name, no longer also the
-  path, in the dashboard and in `headquarters status --filter`. A plain
-  token matched every repository below a directory of the same name, such
-  as `projects` for all of `~/projects`, and the path could not be left
-  out. Use `path:<text>` to filter by path.
 - Text columns of the repository table no longer grow beyond their maximum
   on wide terminals: a long branch, name, or state is abbreviated with `…`,
   and the detail panel gets the space and shows it in full.
@@ -92,6 +96,11 @@ not listed.
 
 ### Fixed
 
+- A plain filter token matched every repository below a directory of the
+  same name, such as `projects` for all of `~/projects`, and the path could
+  not be left out. It now matches only the repository name, in the
+  dashboard and in `headquarters status --filter`; `path:<text>` filters by
+  path.
 - Counts of one are singular, such as `1 conflict`, `≡1 entry`, and
   `Fetch and update 1 repository?`.
 - Another branch whose upstream is gone shows `⊘` under Other branches,
@@ -580,7 +589,8 @@ status overview, families, list and tree views, filters and sorting,
 concurrent fetch, safe fast-forward updates after one confirmation, and
 handover to lazygit.
 
-[Unreleased]: https://github.com/mmo-con/headquarters/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/mmo-con/headquarters/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/mmo-con/headquarters/compare/v1.3.0...v2.0.0
 [1.3.0]: https://github.com/mmo-con/headquarters/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/mmo-con/headquarters/compare/v1.1.0...v1.2.0
