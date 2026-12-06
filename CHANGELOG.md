@@ -29,16 +29,21 @@ not listed.
 - The number of other branches has its own column, Branches, instead of
   the `⎇n` marker in the State column.
 - Count columns are always titled with their symbols, such as `✚` for
-  staged entries, and are two cells wide, so their spacing stays even and
-  neither a wide terminal nor a count reaching 10 shifts the table.
+  staged entries, and are at least two cells wide, so their spacing stays
+  even, their width no longer depends on the space, and a count reaching
+  10 does not shift the table.
 - The State column shows its findings as symbols in four fixed slots, so
   each kind of finding stands in its own column and the State column is 7
-  cells wide (10 with ASCII symbols); the detail panel shows each symbol with its text. A gone
-  upstream has its own symbol, `⊘`, a stale fetch shows `◷`, and a running,
-  queued, or failed operation moved from the relation line of the detail
-  panel to its fetch line.
+  cells wide (10 with ASCII symbols); the detail panel shows each symbol
+  with its text. A gone upstream has its own symbol, `⊘`, a stale fetch
+  shows `◷`, and a running, queued, or failed operation moved from the
+  relation line of the detail panel to its fetch line.
 - With the `unicode` icon set, a queued operation is shown as `◌` instead
   of `…`, which looked like an abbreviated cell.
+- On wide terminals, the table spreads its columns by up to two cells
+  instead of leaving all free space to the detail panel, which keeps at
+  least 35 % of the width, up to 80 columns. Filtering, the tree, and
+  expanded families do not change the spread.
 
 ## [2.0.0] – 2026-12-05
 
