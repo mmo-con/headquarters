@@ -1494,8 +1494,8 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 	if !(status < repository && repository < commits && commits < branches) {
 		t.Fatalf("the sections of a fixed height must come before the lists: STATUS, REPOSITORY, RECENT COMMITS, OTHER BRANCHES:\n%s", v)
 	}
-	if i := idx("c28633b    15 h  Ada           Ship it"); i <= commits {
-		t.Errorf("a recent commit must show its age and author like an incoming commit:\n%s", v)
+	if i := idx("c28633b  Ship it"); i <= commits || !regexp.MustCompile(`Ship it +Ada +15 h$`).MatchString(ansi.Strip(lines[i])) {
+		t.Errorf("a recent commit must show its author and age like an incoming commit:\n%s", v)
 	}
 	if strings.Contains(v, "── Remotes") || strings.Contains(v, "── Linked worktrees") {
 		t.Fatalf("remotes and linked worktrees belong to REPOSITORY:\n%s", v)
@@ -1709,11 +1709,20 @@ func TestDetailSectionsAndCommitLine(t *testing.T) {
 	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main"})
 	r.LastCommit = domain.KnownValue(&domain.CommitSummary{ShortID: "c28633b", Author: "Sam",
 		Time: now.Add(-5 * time.Hour), Subject: "Show delivery estimate"})
-	lines := m.detailLines(&r, 40).fit(100)
+	lines := m.detailLines(&r, 60).fit(100)
 	v := strings.Join(lines, "\n")
-	if !strings.Contains(v, "c28633b     5 h  Sam           Show delivery estimate") {
-		t.Fatalf("the commit must be one line of hash, age, author, and subject:\n%s", v)
+	// The subject comes first; the author and the age are columns at the
+	// edge of the panel.
+	if l := lineWith(t, v, "c28633b"); l != "c28633b  Show delivery estimate         Sam              5 h" {
+		t.Fatalf("the commit must be one line of hash, subject, author, and age:\n%q", l)
 	}
+	r.LastCommit.Value.Subject = "Show the delivery estimate on the order page and in the confirmation"
+	v = strings.Join(m.detailLines(&r, 60).fit(100), "\n")
+	if l := lineWith(t, v, "c28633b"); l != "c28633b  Show the delivery estimate o…  Sam              5 h" {
+		t.Fatalf("a long subject must be cut off before the author:\n%q", l)
+	}
+	lines = m.detailLines(&r, 40).fit(100)
+	v = strings.Join(lines, "\n")
 	found := false
 	for _, l := range lines {
 		if strings.HasPrefix(l, "── Status ─") {
@@ -3338,6 +3347,15 @@ func TestUpdatePreviewShowsIncomingCommitsBelowTheReason(t *testing.T) {
 	incoming := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "Incoming to billing") })
 	if reason < 0 || incoming < reason {
 		t.Fatalf("reason at %d, incoming commits at %d:\n%s", reason, incoming, strings.Join(lines, "\n"))
+	}
+
+	// The commit lines are those of the detail panel, with the author and
+	// the age at the edge of the dialog.
+	incomingFor(m, divergedRepo(), 1)
+	lines = previewLines(m, 96, 0, nil, divergedRepo())
+	l := linesWith(lines, "aaaaaaa")
+	if len(l) != 1 || !regexp.MustCompile(`^aaaaaaa  change 0 +Sam  +1 h$`).MatchString(l[0]) || runewidth.StringWidth(l[0]) != 96 {
+		t.Fatalf("incoming commit line = %q", l)
 	}
 }
 

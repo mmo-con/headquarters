@@ -12,10 +12,12 @@ import (
 )
 
 // Widths of the age and author columns of commit lines; "59 min" is the
-// longest age.
+// longest age. A subject keeps commitSubjectMin cells on a narrow panel,
+// whose edge then cuts off the age and the author.
 const (
 	commitAgeWidth    = 6
 	commitAuthorWidth = 12
+	commitSubjectMin  = 10
 )
 
 // incomingCount returns the configured number of listed incoming commits.
@@ -139,13 +141,17 @@ func (m *Model) cachedIncoming(id domain.RepositoryID, rng app.IncomingRange) (i
 	return e, true
 }
 
-// commitLine renders a recent, outgoing, or incoming commit: hash, age, author, and
-// subject. Ages are right-aligned, so the authors line up.
-func (m *Model) commitLine(now time.Time, c domain.CommitSummary) string {
+// commitLine renders a recent, outgoing, or incoming commit in width cells:
+// hash, subject, author, and age. The subject takes the room that the
+// author and the age, columns at the right edge, leave, and is cut off
+// before them.
+func (m *Model) commitLine(now time.Time, c domain.CommitSummary, width int) string {
 	t := m.theme
 	age := runewidth.FillLeft(commitAge(now, c.Time), commitAgeWidth)
 	author := runewidth.FillRight(runewidth.Truncate(domain.Printable(c.Author), commitAuthorWidth, "…"), commitAuthorWidth)
-	return line(seg{c.ShortID, t.warn}, seg{"  " + age + "  " + author + "  ", t.dim}, seg{c.Subject, t.plain})
+	sw := max(width-runewidth.StringWidth(c.ShortID)-2-2-commitAuthorWidth-2-commitAgeWidth, commitSubjectMin)
+	subject := runewidth.FillRight(runewidth.Truncate(domain.Printable(c.Subject), sw, "…"), sw)
+	return line(seg{c.ShortID, t.warn}, seg{"  ", t.plain}, seg{subject, t.plain}, seg{"  " + author + "  " + age, t.dim})
 }
 
 // incomingMore renders the line that stands for n commits that are not
@@ -178,8 +184,9 @@ func (m *Model) listStatus(listable bool, total int, e incomingEntry, cached boo
 }
 
 // incomingLines lists the incoming commits of a range in at most limit lines
-// for an overlay, ending with the number of commits not listed.
-func (m *Model) incomingLines(now time.Time, id domain.RepositoryID, rng app.IncomingRange, limit int) []string {
+// of width cells for an overlay, ending with the number of commits not
+// listed.
+func (m *Model) incomingLines(now time.Time, id domain.RepositoryID, rng app.IncomingRange, limit, width int) []string {
 	if limit < 1 {
 		return nil
 	}
@@ -193,7 +200,7 @@ func (m *Model) incomingLines(now time.Time, id domain.RepositoryID, rng app.Inc
 	}
 	var out []string
 	for _, c := range commits[:shown] {
-		out = append(out, m.commitLine(now, c))
+		out = append(out, m.commitLine(now, c, width))
 	}
 	if more := rng.Behind - shown; more > 0 {
 		out = append(out, m.incomingMore(more))

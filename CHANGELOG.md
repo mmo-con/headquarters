@@ -22,6 +22,9 @@ not listed.
   before the commit lists, without the family and the source, which the
   table and `--check` show. In a small panel, the other branches and then
   the repository section give way before the commits.
+- Commit lines in the detail panel, the update confirmation, and the
+  operations view show the subject before the author and the age, which
+  stand in columns at the right edge.
 
 ## [2.1.0] – 2026-12-06
 

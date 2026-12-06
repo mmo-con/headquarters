@@ -490,7 +490,7 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 		// the configured count and the line of omitted commits.
 		want := len(incoming) + min(m.incomingCount(), rng.Behind) + 1
 		listRows := min(len(list), max(avail-want, min(len(list), 4)))
-		if lines := m.incomingLines(m.now(), id, rng, avail-listRows-len(incoming)); len(lines) > 0 {
+		if lines := m.incomingLines(m.now(), id, rng, avail-listRows-len(incoming), iw); len(lines) > 0 {
 			incoming = append(incoming, lines...)
 			avail = listRows
 		} else {
@@ -732,7 +732,7 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 			r := c.Repository
 			if rng, ok := app.IncomingOf(&r); ok && rng.Behind > 0 {
 				lines = append([]string{"", t.section("Incoming to "+r.Name+" as of the last fetch", t.heading, iw)},
-					m.incomingLines(now, r.ID, rng, block-2)...)
+					m.incomingLines(now, r.ID, rng, block-2, iw)...)
 			}
 		}
 		body = append(body, lines...)
