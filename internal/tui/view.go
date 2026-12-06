@@ -118,8 +118,7 @@ func (m *Model) quickFilters() []quickFilter {
 }
 
 // headerLine is a band with the application name, the quick filter
-// counters, and the active text filter at the right edge, which names the
-// filter without color.
+// counters, and the active text filter as a badge at the right edge.
 func (m *Model) headerLine() string {
 	t := m.theme
 	left := " " + line(t.rounded(seg{" headquarters ", t.appName})...)
@@ -150,9 +149,14 @@ func (m *Model) headerLine() string {
 	}
 	var right string
 	if text := strings.TrimSpace(m.filter.Text); text != "" {
-		right = t.dim.Render("filter ") + domain.Printable(text) + " "
+		// The counters give way to the filter, which is shown in full if
+		// it fits; otherwise it is shortened within the badge, whose
+		// padding and the margin to the edge take three columns.
+		text = ansi.Truncate(domain.Printable(text), max(m.width-len("filter ")-3, 1), "…")
+		right = line(t.rounded(m.filterBadge(text))...) + " "
 	}
-	// The counters give way to the filter, which is shown in full.
+	// On a terminal narrower than the shortest badge, the line still ends
+	// at its edge.
 	right = ansi.Truncate(right, m.width, "…")
 	return t.paintOn(fitANSI(left, m.width-ansi.StringWidth(right))+right, t.band)
 }
@@ -170,6 +174,14 @@ func (m *Model) counter(q quickFilter, n int, active bool) seg {
 		return m.theme.badge(text, tierSoft, q.style)
 	}
 	return seg{" " + text + " ", m.theme.dim}
+}
+
+// filterBadge names the active text filter: a solid badge in the accent
+// color, since emphasis is reserved for the active filter, so that it is
+// noticed at the right edge of the header; without colors, the word filter
+// keeps it recognizable.
+func (m *Model) filterBadge(text string) seg {
+	return m.theme.badge("filter "+text, tierSolid, m.theme.accent)
 }
 
 // keycap renders a key as a keycap; without colors, brackets replace the

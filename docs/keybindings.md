@@ -42,10 +42,10 @@ The header shows the quick filters `1` to `8` in key order, each with its
 key and the number of matching repositories in the current family. A
 counter with matches is a badge in its state color, such as `1 dirty 3`, a
 counter without matches is dimmed, such as `5 errors 0`, and the active quick filter is a solid badge. The right edge of the
-header names the active text filter, for example `filter is:dirty`, so it
-is recognizable without colors; the title of the repository panel leaves
-the filter to the header. Without colors, badges are bracketed, such as
-`[1 dirty 3]`.
+header names the active text filter in a solid badge, for example
+`filter is:dirty`, so it is recognizable without colors; the title of the
+repository panel leaves the filter to the header. Without colors, badges
+are bracketed, such as `[1 dirty 3]`.
 
 ## Text filter
 

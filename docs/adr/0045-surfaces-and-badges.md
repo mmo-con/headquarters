@@ -143,8 +143,10 @@ no longer fit 120 columns, and without the key, the filter of a counter
 beyond the first few is not obvious. Dim counters share their padding, so
 that only badges are set apart by an extra column.
 The active quick filter is a solid badge; the text filter is also named at
-the right edge of the header as `filter <text>`, so the active filter is
-recognizable without color.
+the right edge of the header as a solid badge in the accent color,
+`filter <text>`, so that an active filter is noticed far from the table and
+is recognizable without color. A filter too long for the header is
+shortened within its badge.
 
 The footer is a band. Keys are keycaps, in the selected foreground on the
 selection background, followed by a space and their dim description;
@@ -259,7 +261,7 @@ the progress to it. The change bars of the commit box use the same symbols.
   table stays calm and the family rows stand out.
 - Without colors, panels have no surfaces and are separated by a rule
   side by side, section titles are rules, and badges and keycaps are
-  bracketed; the header names the active filter as text.
+  bracketed; the badge of the text filter keeps the word `filter`.
 - Themes without `#rrggbb` colors cannot tint badges; their badges share
   the band as background.
 - With the `nerd` icon set, badges, pills, and keycaps are round; a
