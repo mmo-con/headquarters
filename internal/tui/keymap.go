@@ -86,6 +86,6 @@ var Bindings = []BindingGroup{
 		{"Esc / b", "close (batch continues)"},
 	}},
 	{Title: "Error view", Right: true, Bindings: []Binding{
-		{"t", "fetch in terminal"},
+		{"t", "fetch again in terminal after a failure"},
 	}},
 }

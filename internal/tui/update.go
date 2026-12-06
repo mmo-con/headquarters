@@ -585,12 +585,19 @@ func (m *Model) keyError(key string) tea.Cmd {
 	case "esc", "q", "e":
 		m.mode = modeNormal
 	case "t":
-		if r := m.current(); r != nil {
+		if r := m.current(); r != nil && m.fetchFailed(r) {
 			m.mode = modeNormal
 			return m.interactiveFetch(*r)
 		}
 	}
 	return nil
+}
+
+// fetchFailed reports whether the last operation of r is a failed fetch,
+// which a fetch in the terminal can retry, for example with a passphrase.
+func (m *Model) fetchFailed(r *domain.Repository) bool {
+	last := m.lastOp(r.ID)
+	return last != nil && last.Operation == domain.OperationFetch && last.Status == domain.StatusFailed
 }
 
 func (m *Model) keyOperations(key string) tea.Cmd {
@@ -681,31 +688,43 @@ func (m *Model) startUpdate() {
 
 type launcherItem struct {
 	label string
-	run   func(r domain.Repository) tea.Cmd
+	// unavailable names why the item cannot run for r, or is "".
+	unavailable func(r domain.Repository) string
+	run         func(r domain.Repository) tea.Cmd
+}
+
+// reason is why the item cannot run for r, or "".
+func (it launcherItem) reason(r domain.Repository) string {
+	if it.unavailable == nil {
+		return ""
+	}
+	return it.unavailable(r)
 }
 
 func (m *Model) launcherItems() []launcherItem {
 	var items []launcherItem
 	for _, l := range m.app.Launchers {
 		l := l
-		items = append(items, launcherItem{label: l.Name, run: func(r domain.Repository) tea.Cmd {
+		items = append(items, launcherItem{label: l.Name, unavailable: func(domain.Repository) string {
 			if l.Err != nil {
-				m.setError(fmt.Sprintf("launcher %s: %v", l.Name, l.Err))
-				return nil
+				return l.Err.Error()
 			}
+			return ""
+		}, run: func(r domain.Repository) tea.Cmd {
 			return m.handover(r, l.Name, l.Command(r.Location.WorktreeRoot, r.WorkspaceDir()))
 		}})
 	}
-	items = append(items, launcherItem{label: "Open remote in browser", run: func(r domain.Repository) tea.Cmd {
+	items = append(items, launcherItem{label: "Open remote in browser", unavailable: func(r domain.Repository) string {
+		// The same reasons as for the web URL of the copy menu.
 		if r.PrimaryRemote == nil {
-			m.setError("no remote configured")
-			return nil
+			return "no remote configured"
 		}
-		u, ok := launcher.BrowserURL(r.PrimaryRemote.URL)
-		if !ok {
-			m.setError("cannot derive an HTTPS URL from " + domain.RedactURL(r.PrimaryRemote.URL))
-			return nil
+		if _, ok := launcher.BrowserURL(r.PrimaryRemote.URL); !ok {
+			return "no web URL for this remote"
 		}
+		return ""
+	}, run: func(r domain.Repository) tea.Cmd {
+		u, _ := launcher.BrowserURL(r.PrimaryRemote.URL)
 		if err := launcher.OpenBrowser(u); err != nil {
 			m.setError(err.Error())
 			return nil
@@ -723,16 +742,24 @@ func (m *Model) keyLaunchers(key string) tea.Cmd {
 	}
 	switch key {
 	case "enter":
-		m.mode = modeNormal
 		r := m.current()
 		if r == nil || m.overlayIdx >= len(items) {
+			m.mode = modeNormal
 			return nil
 		}
 		if !r.IsAvailable() {
+			m.mode = modeNormal
 			m.setError(r.Name + " is " + r.Availability.String())
 			return nil
 		}
-		return items[m.overlayIdx].run(*r)
+		it := items[m.overlayIdx]
+		// Like the copy menu, an unavailable item keeps the menu open.
+		if reason := it.reason(*r); reason != "" {
+			m.setError(it.label + ": " + reason)
+			return nil
+		}
+		m.mode = modeNormal
+		return it.run(*r)
 	case "esc", "q", "o":
 		m.mode = modeNormal
 	}

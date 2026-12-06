@@ -639,7 +639,7 @@ func TestLauncherMenu(t *testing.T) {
 		{Name: "shell", Command: []string{"true"}}, {Name: "broken", Command: []string{"nope-xyz"}},
 	})
 	choose := func(item int) {
-		m.message, m.messageErr = "", false
+		m.mode, m.message, m.messageErr = modeNormal, "", false
 		keys(m, "o")
 		for range item {
 			keys(m, "j")
@@ -647,17 +647,18 @@ func TestLauncherMenu(t *testing.T) {
 		keys(m, "enter")
 	}
 
+	// An item that cannot run keeps the menu open, as in the copy menu.
 	choose(1)
-	if !m.messageErr || !strings.HasPrefix(m.message, "launcher broken: ") {
+	if !m.messageErr || !strings.HasPrefix(m.message, "broken: ") || m.mode != modeLaunchers {
 		t.Errorf("broken launcher: message = %q", m.message)
 	}
 	choose(2)
-	if m.message != "no remote configured" {
+	if m.message != "Open remote in browser: no remote configured" || m.mode != modeLaunchers {
 		t.Errorf("browser without remote: message = %q", m.message)
 	}
 	api.PrimaryRemote = &domain.Remote{Name: "origin", URL: "/srv/git/api.git"}
 	choose(2)
-	if m.message != "cannot derive an HTTPS URL from /srv/git/api.git" {
+	if m.message != "Open remote in browser: no web URL for this remote" || m.mode != modeLaunchers {
 		t.Errorf("browser with local remote: message = %q", m.message)
 	}
 

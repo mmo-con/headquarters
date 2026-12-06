@@ -29,7 +29,7 @@ func (m *Model) modal(h int) []string {
 		modeOperations:     {100, m.viewOperations},
 		modeUpdatePreview:  {100, m.viewUpdatePreview},
 		modeCleanupPreview: {100, m.viewCleanupPreview},
-		modeLaunchers:      {50, m.viewLaunchers},
+		modeLaunchers:      {70, m.viewLaunchers},
 		modeCopy:           {70, m.viewCopy},
 		modeConfirmQuit:    {72, m.viewConfirmQuit},
 	}
@@ -957,13 +957,22 @@ func (m *Model) hiddenMarksNotice(hidden int) string {
 	return fmt.Sprintf("Includes %d marked %s hidden by the filter.", hidden, plural(hidden, "repository", "repositories"))
 }
 
+// viewLaunchers lists the launchers; like the copy menu, an item that
+// cannot run for the selected repository names the reason, dimmed.
 func (m *Model) viewLaunchers(iw, rows int) (string, []string) {
+	r := m.current()
 	var body []string
 	for i, it := range m.launcherItems() {
-		body = append(body, m.selectable("  "+it.label, i == m.overlayIdx, iw, m.theme.plain))
+		text, style := "  "+it.label, m.theme.plain
+		if r != nil {
+			if reason := it.reason(*r); reason != "" {
+				text, style = text+"  "+reason, m.theme.dim
+			}
+		}
+		body = append(body, m.selectable(text, i == m.overlayIdx, iw, style))
 	}
 	title := "Launch"
-	if r := m.current(); r != nil {
+	if r != nil {
 		title += " ─ " + r.Name
 	}
 	return title, body
