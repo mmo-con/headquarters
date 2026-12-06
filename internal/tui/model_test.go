@@ -623,7 +623,7 @@ func stateCases() []stateCase {
 		}, slots(" ", "○", " ", " ")},
 		{"detached", func(_ *testing.T, _ *Model, r *domain.Repository) {
 			r.Head = domain.KnownValue(domain.HeadState{Detached: true, CommitID: "abc1234def"})
-		}, slots(" ", "⌀", " ", " ")},
+		}, slots(" ", "@", " ", " ")},
 		{"no upstream", func(_ *testing.T, _ *Model, r *domain.Repository) {
 			r.Upstream = domain.KnownValue(domain.UpstreamState{})
 		}, slots(" ", "∅", " ", " ")},
@@ -649,7 +649,7 @@ func stateCases() []stateCase {
 			r.Operation = domain.KnownValue(domain.Bisecting)
 			r.Head = domain.KnownValue(domain.HeadState{Detached: true, CommitID: "abc1234def"})
 			r.LastFetch = domain.KnownValue[*time.Time](nil)
-		}, slots("↻", "⌀", " ", "◷")},
+		}, slots("↻", "@", " ", "◷")},
 	}
 }
 
@@ -779,6 +779,34 @@ func TestStateSlotWidth(t *testing.T) {
 // TestStateSlotSymbolsDiffer checks that in every icon set the symbols of
 // one slot differ from each other and from "?", which marks an unknown
 // slot.
+// confusable lists symbols that many monospaced fonts draw alike.
+var confusable = [][]string{{"✗", "✘"}, {"⌀", "∅"}}
+
+func TestSymbolsOfAColumnDoNotLookAlike(t *testing.T) {
+	m := newModel(t)
+	for name, ic := range iconSets {
+		m.icons = ic
+		var health []string
+		for l := healthError; l <= healthOK; l++ {
+			s, _ := m.healthSeg(l, true)
+			health = append(health, s.text)
+		}
+		for _, column := range [][]string{health, {ic.noCommits, ic.detached, ic.noUpstream, ic.gone}} {
+			for _, group := range confusable {
+				n := 0
+				for _, s := range column {
+					if slices.Contains(group, s) {
+						n++
+					}
+				}
+				if n > 1 {
+					t.Errorf("%s: %q uses symbols that look alike: %q", name, column, group)
+				}
+			}
+		}
+	}
+}
+
 func TestStateSlotSymbolsDiffer(t *testing.T) {
 	for name, ic := range iconSets {
 		for _, slot := range [][]string{
@@ -997,7 +1025,7 @@ func TestHealthPrefersTheMostImportantState(t *testing.T) {
 	r.Upstream.Value.Ahead = 1
 	check("↑", false)
 	r.Upstream.Value.Behind = 2
-	check("✘", false)
+	check("▲", false)
 	r.Upstream.Value.Ahead = 0
 	check("↓", false)
 	r.Worktree.Value.Untracked = 1

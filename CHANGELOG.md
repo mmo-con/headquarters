@@ -39,6 +39,9 @@ not listed.
 - The launcher menu names why an entry cannot run, such as *Open remote in
   browser* without a web address, as the copy menu does, and stays open
   when it is chosen. The actions of a family row list `d`.
+- The health column marks critical states with `▲` instead of `✘`, which
+  looked like `✗` for errors in many fonts, and a detached HEAD is `@`
+  instead of `⌀`, which looked like `∅` for no upstream.
 - Plain filter tokens match only the repository name, no longer also the
   path, in the dashboard and in `headquarters status --filter`. A plain
   token matched every repository below a directory of the same name, such

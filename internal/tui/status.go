@@ -328,7 +328,7 @@ func (m *Model) healthSeg(l healthLevel, warn bool) (s seg, label string) {
 	case healthError:
 		return seg{ic.failed, t.err}, "error"
 	case healthCritical:
-		return seg{ic.conflict, t.err}, "critical"
+		return seg{ic.critical, t.err}, "critical"
 	case healthDirty:
 		return seg{ic.modified, t.dirty}, "dirty"
 	case healthBehind:

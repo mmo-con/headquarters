@@ -1,13 +1,16 @@
 package tui
 
-// icons is one symbol set. Every symbol is accompanied by a number or text, so
-// the meaning never depends on the symbol alone; the help view shows a legend.
+// icons is one symbol set. The table may show a symbol alone; the detail
+// panel names it and the help view has a legend. Symbols that share a
+// column differ in shape, not only in detail, since many fonts draw ✗ and
+// ✘ or ⌀ and ∅ alike. critical marks the critical states in the health
+// column: conflicts, an operation in progress, or divergence.
 type icons struct {
 	clean, staged, modified, deleted, conflict, untracked string
 	ahead, behind, upToDate, detached, noUpstream         string
 	unavailable, failed, mark, mismatch, branch, queued   string
 	branches, attention, stash                            string
-	operation, noCommits, gone, stale                     string
+	operation, noCommits, gone, stale, critical           string
 	cursor, collapsed, expanded, treeItem, treeLast       string
 	spinner                                               []string
 	barFull, barEmpty                                     string
@@ -18,8 +21,8 @@ type icons struct {
 
 var iconSets = map[string]icons{
 	"unicode": {
-		clean: "✓", staged: "✚", modified: "●", deleted: "−", conflict: "✘", untracked: "?",
-		ahead: "↑", behind: "↓", upToDate: "✓", detached: "⌀", noUpstream: "∅",
+		clean: "✓", staged: "✚", modified: "●", deleted: "−", conflict: "✘", untracked: "?", critical: "▲",
+		ahead: "↑", behind: "↓", upToDate: "✓", detached: "@", noUpstream: "∅",
 		unavailable: "✗", failed: "✗", mark: "■", mismatch: "≠", branch: "", queued: "◌", branches: "⎇", attention: "!", stash: "≡",
 		operation: "↻", noCommits: "○", gone: "⊘", stale: "◷",
 		cursor: "▌", collapsed: "▸", expanded: "▾", treeItem: "├─ ", treeLast: "└─ ",
@@ -27,7 +30,7 @@ var iconSets = map[string]icons{
 		barFull: "▉", barEmpty: "░",
 	},
 	"nerd": {
-		clean: "\uf00c", staged: "\uf067", modified: "\uf111", deleted: "\uf068", conflict: "\uf071", untracked: "\uf128",
+		clean: "\uf00c", staged: "\uf067", modified: "\uf111", deleted: "\uf068", conflict: "\uf071", untracked: "\uf128", critical: "\uf071",
 		ahead: "\uf062", behind: "\uf063", upToDate: "\uf00c", detached: "\uf417", noUpstream: "\uf127",
 		unavailable: "\uf00d", failed: "\uf00d", mark: "\uf14a", mismatch: "\uf0ec", branch: "\ue725 ", queued: "\uf252", branches: "\uf126", attention: "\uf12a", stash: "\uf187",
 		operation: "\uf021", noCommits: "\uf10c", gone: "\uf05e", stale: "\uf017",
@@ -37,7 +40,7 @@ var iconSets = map[string]icons{
 		capLeft: "\ue0b6", capRight: "\ue0b4",
 	},
 	"ascii": {
-		clean: "ok", staged: "+", modified: "*", deleted: "-", conflict: "!", untracked: "?",
+		clean: "ok", staged: "+", modified: "*", deleted: "-", conflict: "!", untracked: "?", critical: "!",
 		ahead: "^", behind: "v", upToDate: "ok", detached: "@", noUpstream: "-",
 		unavailable: "x", failed: "x", mark: "#", mismatch: "!=", branch: "", queued: "...", branches: "br", attention: "~", stash: "$",
 		operation: "%", noCommits: "0", gone: "/", stale: "t",
@@ -58,7 +61,7 @@ func iconSet(name string) icons {
 func (ic icons) healthLegend() []Binding {
 	return []Binding{
 		{ic.failed, "error or unavailable"},
-		{ic.conflict, "conflict, operation, diverged"},
+		{ic.critical, "conflict, operation, diverged"},
 		{ic.modified, "local changes"},
 		{ic.behind, "behind upstream"},
 		{ic.ahead, "ahead of upstream"},
