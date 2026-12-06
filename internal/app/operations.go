@@ -224,7 +224,7 @@ func (o *Operations) ConfirmUpdate(repos []domain.Repository, targets []domain.R
 	}
 	o.start(domain.OperationFetch, jobRows(js))
 	o.update.fetch = o.batch
-	return info("fetching %d repository stores before the update", len(js)), true
+	return info("fetching %s before the update", plural(len(js), "repository store", "repository stores")), true
 }
 
 // ConfirmCleanup starts the deletion of the deletable branches of plan; the
@@ -252,7 +252,7 @@ func (o *Operations) ConfirmCleanup(repos []domain.Repository, plan []CleanupCan
 		rows = append(rows, newRow{job: j, branch: deletable[i].Branch})
 	}
 	o.start(domain.OperationCleanup, append(rows, skipped...))
-	return info("deleting %d merged branches", len(deletable)), true
+	return info("deleting %s", plural(len(deletable), "merged branch", "merged branches")), true
 }
 
 // Handle records an event of the current batch. It returns the repositories
@@ -425,6 +425,9 @@ func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.Stor
 		}
 	}
 	if len(eligible) == 0 && len(blocked) == 0 && len(branches) == 0 && len(kept) == 0 {
+		if len(targets) == 1 {
+			return info("1 repository is up to date"), false
+		}
 		return info("all %d repositories are up to date", len(targets)), false
 	}
 	timeout := o.app.Config.Git.FetchTimeout
@@ -505,14 +508,14 @@ func (o *Operations) start(op domain.OperationType, rows []newRow) Notice {
 	}
 	o.batch = b
 	if len(js) == 0 {
-		return info("nothing to %s; %s listed", op, skip.text("blocked repositories", "kept branches"))
+		return info("nothing to %s; %s listed", op, skip.text("blocked repository", "blocked repositories", "kept branch", "kept branches"))
 	}
 	b.ID = o.submit(js)
-	branches := "branches"
+	branch, branches := "branch", "branches"
 	if op == domain.OperationUpdate {
-		branches = "pinned branches"
+		branch, branches = "pinned branch", "pinned branches"
 	}
-	return info("%s started for %s", op, run.text("repositories", branches))
+	return info("%s started for %s", op, run.text("repository", "repositories", branch, branches))
 }
 
 // counts counts the repository and branch rows of a batch for a notice.
@@ -526,15 +529,17 @@ func (c *counts) add(branch string) {
 	}
 }
 
-// text names both counts, or only the one that is not zero.
-func (c counts) text(repos, branches string) string {
+// text names both counts with the singular or plural noun, or only the one
+// that is not zero.
+func (c counts) text(repo, repos, branch, branches string) string {
+	r, b := plural(c.repos, repo, repos), plural(c.branches, branch, branches)
 	switch {
 	case c.branches == 0:
-		return fmt.Sprintf("%d %s", c.repos, repos)
+		return r
 	case c.repos == 0:
-		return fmt.Sprintf("%d %s", c.branches, branches)
+		return b
 	}
-	return fmt.Sprintf("%d %s and %d %s", c.repos, repos, c.branches, branches)
+	return r + " and " + b
 }
 
 func (o *Operations) fetchJobs(repos, targets []domain.Repository) []jobs.Job {

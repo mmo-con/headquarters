@@ -97,13 +97,13 @@ func TestFetchOutcomeDecidesUpdate(t *testing.T) {
 		skip    string
 	}{
 		{"failed fetch blocks the update", behindRepo(), domain.StatusFailed, errors.New("remote unavailable\ndetails"),
-			true, "nothing to update; 1 blocked repositories listed", "fetch failed: remote unavailable\ndetails"},
+			true, "nothing to update; 1 blocked repository listed", "fetch failed: remote unavailable\ndetails"},
 		{"failed fetch outweighs an up-to-date state", upToDate, domain.StatusFailed, nil,
-			true, "nothing to update; 1 blocked repositories listed", "fetch failed"},
+			true, "nothing to update; 1 blocked repository listed", "fetch failed"},
 		{"cancelled fetch cancels the update", behindRepo(), domain.StatusCancelled, nil,
 			false, "update cancelled during the fetch; press u to try again", ""},
 		{"up to date after the fetch", upToDate, domain.StatusSucceeded, nil,
-			false, "all 1 repositories are up to date", ""},
+			false, "1 repository is up to date", ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -289,7 +289,7 @@ func TestUpdateAlsoFastForwardsPinnedBranches(t *testing.T) {
 	o.ConfirmUpdate(repos, []domain.RepositoryID{dirty.ID})
 	finish(o, 0, domain.StatusSucceeded, nil)
 	if n, ok := o.Advance(repos, func(uint64) bool { return false }); !ok ||
-		n.Text != "update started for 1 pinned branches" {
+		n.Text != "update started for 1 pinned branch" {
 		t.Fatalf("the update must start: %q", n.Text)
 	}
 	rows := o.Batch().Rows
@@ -343,7 +343,7 @@ func TestBranchRowsKeepHealthAndContinueTheUpdate(t *testing.T) {
 	if targets, n := o.NotUpdated(repos); len(targets) != 1 || targets[0].ID != r.ID {
 		t.Fatalf("continue must target the repository of a failed branch: %+v %q", targets, n.Text)
 	}
-	if n, ok := o.Retry(); !ok || n.Text != "update started for 1 pinned branches" {
+	if n, ok := o.Retry(); !ok || n.Text != "update started for 1 pinned branch" {
 		t.Fatalf("the failed branch must be retried: %q", n.Text)
 	}
 	if rows := o.Batch().Rows; len(rows) != 1 || rows[0].Branch != "main" || rows[0].Incoming != (IncomingRange{}) {
@@ -377,7 +377,7 @@ func TestUpdateWithOnlyKeptBranchesNamesThem(t *testing.T) {
 	o := offlineOperations(t)
 	o.ConfirmUpdate(repos, []domain.RepositoryID{r.ID})
 	finish(o, 0, domain.StatusSucceeded, nil)
-	if n, ok := o.Advance(repos, func(uint64) bool { return false }); !ok || n.Text != "nothing to update; 1 kept branches listed" {
+	if n, ok := o.Advance(repos, func(uint64) bool { return false }); !ok || n.Text != "nothing to update; 1 kept branch listed" {
 		t.Fatalf("notice = %q", n.Text)
 	}
 	if rows := o.Batch().Rows; len(rows) != 1 || rows[0].Branch != "main" || rows[0].Result.Status != domain.StatusSkipped ||

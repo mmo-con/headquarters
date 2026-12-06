@@ -83,6 +83,8 @@ func TestEligibility(t *testing.T) {
 			"upstream gone", "upstream origin/main no longer exists as of the last fetch"},
 		{"diverged", func(r *domain.Repository) { r.Upstream.Value.Ahead = 1 }, "",
 			"diverged", "diverged from origin/main: 1 local and 2 incoming commits; merge or rebase manually"},
+		{"diverged by one incoming commit", func(r *domain.Repository) { r.Upstream.Value.Ahead, r.Upstream.Value.Behind = 2, 1 }, "",
+			"diverged", "diverged from origin/main: 2 local and 1 incoming commit; merge or rebase manually"},
 		{"ahead", func(r *domain.Repository) { r.Upstream.Value.Ahead, r.Upstream.Value.Behind = 1, 0 }, "",
 			"ahead", "ahead of origin/main by 1 commit; nothing to fast-forward"},
 		{"ahead by several commits", func(r *domain.Repository) { r.Upstream.Value.Ahead, r.Upstream.Value.Behind = 3, 0 }, "",
