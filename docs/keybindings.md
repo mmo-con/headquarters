@@ -56,7 +56,7 @@ suggests what the token being typed can become; see
 
 | Token being typed | Suggestions |
 |---|---|
-| none (empty filter or after a space) | the kinds: name or path, `branch:`, `family:`, `is:` |
+| none (empty filter or after a space) | the kinds: name, `branch:`, `family:`, `is:`, `path:` |
 | plain text, such as `fa` | the kinds that start with it, such as `family:` |
 | `is:<text>` | the states that contain the text |
 | `family:<text>` | the families that contain the text, except names with spaces |
@@ -456,7 +456,11 @@ to remove the family filter. The `/` text filter and quick filters still
 apply to the selected family.
 
 The text filter consists of space-separated tokens that must all match.
-Plain tokens match the name or the path case-insensitively. `family:<name>`
+Plain tokens match the name case-insensitively. `path:<text>` matches
+repositories whose path contains the text, ignoring case, for example
+`path:work/`. A leading `~` stands for the home directory and matches
+only at the start of the path: `path:~/work` matches the repositories
+below `~/work`. `family:<name>`
 matches the family name exactly, ignoring case, for example `family:work`;
 family names with spaces cannot be written as a token yet. It combines with
 the family picker. `branch:<text>` matches repositories whose checked-out

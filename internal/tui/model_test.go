@@ -3478,8 +3478,9 @@ func TestFilterPromptSuggestsTokens(t *testing.T) {
 		text      string
 		want, not []string
 	}{
-		{"", []string{"name or path", "branch:", "family:", "is:"}, nil},
-		{"api ", []string{"branch:", "family:", "is:"}, nil},
+		{"", []string{"name", "branch:", "family:", "is:", "path:"}, []string{"name or path"}},
+		{"api ", []string{"branch:", "family:", "is:", "path:"}, nil},
+		{"pa", []string{"path:"}, []string{"branch:", "is:"}},
 		{"fa", []string{"family:"}, []string{"branch:", "is:"}},
 		{"is:st", []string{" stale", " stashed"}, []string{"dirty"}},
 		{"family:", []string{" Work", " Personal"}, []string{"Side Projects"}},

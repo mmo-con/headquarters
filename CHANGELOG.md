@@ -24,9 +24,19 @@ not listed.
   the whole main area: more rows on a small terminal, fewer abbreviated
   cells beside the panel. Inspecting the commits of the panel shows it
   until the focus returns to the table; every start shows it.
+- The filter token `path:<text>` selects repositories whose path contains
+  the text, ignoring case, in the dashboard and in
+  `headquarters status --filter`; a leading `~` stands for the home
+  directory and matches only at the start of the path, so `path:~/work`
+  selects the repositories below `~/work`.
 
 ### Changed
 
+- Plain filter tokens match only the repository name, no longer also the
+  path, in the dashboard and in `headquarters status --filter`. A plain
+  token matched every repository below a directory of the same name, such
+  as `projects` for all of `~/projects`, and the path could not be left
+  out. Use `path:<text>` to filter by path.
 - Text columns of the repository table no longer grow beyond their maximum
   on wide terminals: a long branch, name, or state is abbreviated with `…`,
   and the detail panel gets the space and shows it in full.

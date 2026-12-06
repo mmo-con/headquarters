@@ -491,7 +491,7 @@ func TestValidateFilter(t *testing.T) {
 			t.Errorf("%q: %v", text, err)
 		}
 	}
-	for _, text := range []string{"is:dirt", "family:", "api family: is:dirty", "branch:", "api branch: is:dirty"} {
+	for _, text := range []string{"is:dirt", "family:", "api family: is:dirty", "branch:", "api branch: is:dirty", "path:", "api path: is:dirty"} {
 		if err := ValidateFilter(text, true); err == nil {
 			t.Errorf("%q must be rejected", text)
 		}
@@ -533,6 +533,70 @@ func TestFilterBranch(t *testing.T) {
 		}
 		if strings.Join(got, " ") != want {
 			t.Errorf("%q: got %q, want %q", text, strings.Join(got, " "), want)
+		}
+	}
+}
+
+// TestFilterPath checks that plain tokens match only the name, and that
+// path:<text> matches part of the path, ignoring case, with ~ for the home
+// directory at the start of the path.
+func TestFilterPath(t *testing.T) {
+	t.Setenv("HOME", "/Home/U")
+	repos := []*domain.Repository{
+		{Name: "api", Path: "/Work/Projects/api"},
+		{Name: "projects", Path: "/p/projects"},
+		{Name: "web", Path: "/Home/U/Code/web"},
+		{Name: "other", Path: "/Home/U2/x"},
+		{Name: "backup", Path: "/mnt/Home/U/Code/old"},
+	}
+	checkFilters(t, repos, map[string]string{
+		"api":               "api",
+		"proj":              "projects",
+		"work":              "",
+		"path:work/":        "api",
+		"path:PROJECTS":     "api projects",
+		"path:work/ api":    "api",
+		"path:~/code":       "web",
+		"path:~":            "web",
+		"path:/home/u/code": "web backup",
+		"path:":             "",
+	})
+}
+
+// TestFilterPathWithoutAHome checks that a home directory of / is no home
+// directory, as in the detail panel, so that ~ matches nothing instead of
+// every path.
+func TestFilterPathWithoutAHome(t *testing.T) {
+	t.Setenv("HOME", "/")
+	repos := []*domain.Repository{{Name: "web", Path: "/work/web"}}
+	checkFilters(t, repos, map[string]string{"path:~": "", "path:~/work": ""})
+}
+
+// TestFilterPathResolvesASymlinkedHome checks that ~ matches the canonical
+// paths of the inventory when the home directory is a symbolic link.
+func TestFilterPathResolvesASymlinkedHome(t *testing.T) {
+	real := tu.Canonical(t, t.TempDir())
+	link := filepath.Join(t.TempDir(), "home")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", link)
+	repos := []*domain.Repository{{Name: "web", Path: filepath.Join(real, "code", "web")}}
+	checkFilters(t, repos, map[string]string{"path:~/code": "web"})
+}
+
+// checkFilters checks which of repos each filter text selects.
+func checkFilters(t *testing.T, repos []*domain.Repository, want map[string]string) {
+	t.Helper()
+	for text, w := range want {
+		var got []string
+		for _, r := range repos {
+			if (Filter{Text: text}).Matches(r, false) {
+				got = append(got, r.Name)
+			}
+		}
+		if strings.Join(got, " ") != w {
+			t.Errorf("%q: got %q, want %q", text, strings.Join(got, " "), w)
 		}
 	}
 }
@@ -583,7 +647,7 @@ func TestFilterAndSort(t *testing.T) {
 		{Filter{Family: "Work"}, "beta gamma"},
 		{Filter{Text: "A"}, "beta Alpha gamma"},
 		{Filter{Text: "alp"}, "Alpha"},
-		{Filter{Text: "/w/ is:dirty"}, "beta"},
+		{Filter{Text: "path:/w/ is:dirty"}, "beta"},
 		{Filter{Text: "is:marked"}, "gamma"},
 		{Filter{Text: "is:clean is:dirty"}, ""},
 		{Filter{Text: "family:work"}, "beta gamma"},

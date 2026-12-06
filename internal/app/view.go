@@ -2,9 +2,12 @@ package app
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mmo-con/headquarters/internal/config"
@@ -32,12 +35,14 @@ var StateKeywords = []string{
 const (
 	familyPrefix = "family:"
 	branchPrefix = "branch:"
+	pathPrefix   = "path:"
 )
 
 // Matches reports whether r passes the filter. Text tokens are combined with
 // AND; "is:" tokens filter by state, "family:" tokens match the family name,
-// "branch:" tokens match part of the checked-out branch, and other tokens
-// match part of the name or path, all case-insensitively.
+// "branch:" tokens match part of the checked-out branch, "path:" tokens
+// match part of the path, and other tokens match part of the name, all
+// case-insensitively.
 func (f Filter) Matches(r *domain.Repository, marked bool) bool {
 	if f.Family != "" && r.Family != f.Family {
 		return false
@@ -61,11 +66,65 @@ func (f Filter) Matches(r *domain.Repository, marked bool) bool {
 			}
 			continue
 		}
-		if !strings.Contains(strings.ToLower(r.Name), tok) && !strings.Contains(strings.ToLower(r.Path), tok) {
+		if part, ok := strings.CutPrefix(tok, pathPrefix); ok {
+			if part == "" || !matchPath(r.Path, part) {
+				return false
+			}
+			continue
+		}
+		if !strings.Contains(strings.ToLower(r.Name), tok) {
 			return false
 		}
 	}
 	return true
+}
+
+// matchPath reports whether path contains the lowercase part. A leading ~
+// stands for the home directory, so that path:~/work matches as the detail
+// panel shows the path; such a part matches only at the start of the path,
+// and ~ alone only the home directory and the paths below it.
+func matchPath(path, part string) bool {
+	path = strings.ToLower(path)
+	if part != "~" && !strings.HasPrefix(part, "~/") {
+		return strings.Contains(path, part)
+	}
+	home := canonicalHome()
+	if home == "" {
+		// Without a home directory, ~ stands for nothing and matches no
+		// path; that answers the token rather than being a failure.
+		return false
+	}
+	prefix := strings.ToLower(home) + part[1:]
+	if part == "~" {
+		prefix += "/"
+	}
+	return strings.HasPrefix(path+"/", prefix)
+}
+
+// canonicalHomes caches the canonical form of each home directory seen, by
+// its value, because the filter is evaluated for every repository on every
+// redraw of the tree.
+var canonicalHomes sync.Map
+
+// canonicalHome returns the home directory with symbolic links resolved,
+// like the paths of the inventory, or "" if there is none; / counts as none,
+// as in the detail panel.
+func canonicalHome() string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" || home == "/" {
+		return ""
+	}
+	if c, ok := canonicalHomes.Load(home); ok {
+		return c.(string)
+	}
+	c, err := filepath.EvalSymlinks(home)
+	if err != nil {
+		// A home directory that cannot be resolved still matches paths
+		// written below it.
+		c = filepath.Clean(home)
+	}
+	canonicalHomes.Store(home, c)
+	return c
 }
 
 // matchBranch reports whether the checked-out branch contains the lowercase
@@ -254,8 +313,8 @@ func upstreamRank(r *domain.Repository) int {
 }
 
 // ValidateFilter reports the first token of text that cannot match: an
-// unknown "is:" token, "family:" without a name, "branch:" without text, or
-// "is:marked" in a frontend without marks.
+// unknown "is:" token, "family:" without a name, "branch:" or "path:"
+// without text, or "is:marked" in a frontend without marks.
 func ValidateFilter(text string, marks bool) error {
 	for _, tok := range strings.Fields(strings.ToLower(text)) {
 		switch {
@@ -267,6 +326,8 @@ func ValidateFilter(text string, marks bool) error {
 			return fmt.Errorf("%s needs a family name", tok)
 		case tok == branchPrefix:
 			return fmt.Errorf("%s needs part of a branch name", tok)
+		case tok == pathPrefix:
+			return fmt.Errorf("%s needs part of a path", tok)
 		}
 	}
 	return nil
