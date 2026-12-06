@@ -416,7 +416,7 @@ func (m *Model) otherBranchLines(r *domain.Repository) []string {
 		case domain.BranchNoUpstream:
 			state = seg{ic.noUpstream + " no upstream", t.warn}
 		case domain.BranchGone:
-			state = seg{ic.noUpstream + " upstream gone", t.warn}
+			state = seg{ic.gone + " upstream gone", t.warn}
 		case domain.BranchDiverged:
 			state = seg{fmt.Sprintf("%s%d %s%d diverged", ic.ahead, b.Ahead, ic.behind, b.Behind), t.err}
 		case domain.BranchAhead:

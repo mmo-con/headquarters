@@ -1534,6 +1534,11 @@ func TestOtherBranchesCountAndDetails(t *testing.T) {
 	if len(lines) != 12 || !strings.Contains(lines[0], "↓2") {
 		t.Fatalf("lines = %q", lines)
 	}
+	gone := m.otherBranchLines(&domain.Repository{Inspection: domain.Inspection{Branches: domain.KnownValue(
+		[]domain.BranchState{{Name: "old", Upstream: "origin/old", Gone: true, CommitTime: time.Now()}})}})
+	if len(gone) != 1 || !strings.Contains(gone[0], "⊘ upstream gone") {
+		t.Errorf("a gone upstream has its own symbol, as in the relation line: %q", gone)
+	}
 	if v := strings.Join(m.detailLines(&r, 60).fit(100), "\n"); !strings.Contains(v, "wip-8") ||
 		strings.Contains(v, "wip-9") || !strings.Contains(v, "+2 more") {
 		t.Fatalf("the detail panel lists at most %d other branches:\n%s", maxBranchLines, v)
