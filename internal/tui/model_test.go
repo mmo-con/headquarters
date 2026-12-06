@@ -1169,8 +1169,12 @@ func TestLauncherMenuNamesWhyAnEntryIsUnavailable(t *testing.T) {
 func TestFamilyActionsListTheBranchCleanup(t *testing.T) {
 	m := newModel(t)
 	keys(m, "v")
-	if v := ansi.Strip(strings.Join(m.detailsBox(60, 20), "\n")); !strings.Contains(v, "delete merged branches") {
+	v := ansi.Strip(strings.Join(m.detailsBox(60, 20), "\n"))
+	if !strings.Contains(v, "delete merged branches") {
 		t.Errorf("the actions of a family must list d:\n%s", v)
+	}
+	if colOf(lineWith(t, v, "mark family"), "mark family") != colOf(lineWith(t, v, "delete merged"), "delete merged") {
+		t.Errorf("the descriptions of the actions must be aligned:\n%s", v)
 	}
 }
 
