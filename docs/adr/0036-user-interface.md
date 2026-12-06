@@ -4,8 +4,9 @@ Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md),
 [ADR 0045](0045-surfaces-and-badges.md),
 [ADR 0046](0046-bounded-table-columns.md),
 [ADR 0047](0047-symbol-state-and-count-titles.md),
-[ADR 0048](0048-spreading-the-table-on-wide-terminals.md), and
-[ADR 0049](0049-consistency-of-the-user-interface.md)
+[ADR 0048](0048-spreading-the-table-on-wide-terminals.md),
+[ADR 0049](0049-consistency-of-the-user-interface.md), and
+[ADR 0050](0050-structure-of-the-detail-panel.md)
 
 ## Context
 
@@ -126,8 +127,9 @@ symbol.
 The detail panel consists of labeled lines in titled sections. Section
 titles are bands, or titled rules without colors, and states are badges
 ([ADR 0045](0045-surfaces-and-badges.md)).
-A section is shown only when it has content. The sections run from what
-needs action to what is static:
+A section is shown only when it has content. Since
+[ADR 0050](0050-structure-of-the-detail-panel.md), the sections of a fixed height come first and the
+lists after them:
 
 1. **Status**: the branch with its upstream, the relation to the
    upstream, an operation in progress, the worktree, stash entries, and the
@@ -138,14 +140,13 @@ needs action to what is static:
    successful fetch or update is not repeated; the fetch age shows it, and
    failures appear in the error section.
 2. **Error**.
-3. **Incoming commits**.
-4. **Outgoing commits**.
-5. **Recent commits**, or the last commit.
-6. **Other branches**.
-7. **Repository**: the path and workspace with the home directory
-   shortened to `~`, the family, the source (configured or discovered), the
-   remotes with their names in the label column, and the linked worktrees,
-   labeled `linked` and shortened to `~`.
+3. **Repository**: the path and workspace with the home directory
+   shortened to `~`, the remotes with their names in the label column, and
+   the linked worktrees, labeled `linked` and shortened to `~`.
+4. **Incoming commits**.
+5. **Outgoing commits**.
+6. **Recent commits**, or the last commit.
+7. **Other branches**.
 
 Which commits the three commit sections list is defined by
 [ADR 0037](0037-commit-lists-of-the-selection.md).
@@ -153,10 +154,11 @@ Which commits the three commit sections list is defined by
 When the panel is small, lines are dropped in this order: older recent
 commits, then outgoing commits down to the newest, then incoming commits
 down to the newest, then blank lines, then other branches, whose list is
-shortened before section titles are dropped. Static values at the bottom
-are cut off first. Section titles are no longer dropped; whole sections
-give way from the bottom instead
-([ADR 0049](0049-consistency-of-the-user-interface.md)). While the panel
+shortened before section titles are dropped. Section titles are no longer
+dropped; whole sections give way instead
+([ADR 0049](0049-consistency-of-the-user-interface.md)), the other
+branches and the repository section first
+([ADR 0050](0050-structure-of-the-detail-panel.md)). While the panel
 has the focus, it scrolls instead
 ([ADR 0043](0043-inspecting-the-listed-commits.md)).
 
@@ -198,8 +200,8 @@ reasons and the selected row its full reason
 ## Consequences
 
 - The detail panel reads as label–value pairs; status changes are at the
-  top and static values at the bottom, where a small panel cuts off first.
-  The incoming and outgoing commits stay next to the status they explain.
+  top, followed by the static values, and the lists, which a small panel
+  shortens first, come last ([ADR 0050](0050-structure-of-the-detail-panel.md)).
 - With the detail panel hidden, the stacked table shows up to 9 more rows
   and the table beside it abbreviates fewer cells, but only the legend of
   the help view explains its symbols.

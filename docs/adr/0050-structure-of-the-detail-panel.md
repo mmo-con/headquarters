@@ -1,0 +1,57 @@
+# ADR 0050: Structure of the detail panel
+
+Status: Accepted
+
+## Context
+
+The detail panel ran from what needs action to what is static
+([ADR 0036](0036-user-interface.md)): the status, an error, the incoming,
+outgoing, and recent commits, the other branches, and the repository
+section last, so that a small panel cut off the static values first. A
+review of the panel with real repositories at 160 and 100 columns, in a
+comparison with another multi-repository dashboard, found that this order
+mixed metadata and lists: with 20 recent commits, the repository section
+stood below them, far from the status, and in the stacked layout it was
+cut off. The section listed the family, which the table or the tree
+already names, and the source of the entry, which matters only to debug
+the configuration, and `--check` prints it.
+
+## Decision
+
+### Sections
+
+The sections of a fixed height come first, the lists whose length varies
+after them:
+
+1. **Status**, as before.
+2. **Error**.
+3. **Repository**: the path and workspace with the home directory
+   shortened to `~`, the remotes with their names in the label column, and
+   the linked worktrees. The family and the source are no longer listed.
+4. **Incoming commits**, **outgoing commits**, and **recent commits**.
+5. **Other branches**.
+
+The lists are shortened as before. When that is not enough, whole sections
+give way ([ADR 0049](0049-consistency-of-the-user-interface.md)) in this
+order: the other branches, then the repository section, then the others
+from the bottom up to the second. A section that gave way comes back if a
+later one left enough room for it, so that the other branches fill the
+room of a large repository section. A small panel thus keeps the status
+and the newest commits as before, and a large one shows the repository
+beside the status.
+
+Merging the three commit lists into one section, with the symbols of the
+ahead and behind columns before the incoming and outgoing commits, was
+considered and deferred: it would save up to four lines of titles, but in a
+diverged branch the incoming and outgoing commits are parallel lines, not a
+sequence, which separate titles state and one list would hide.
+
+## Consequences
+
+- On a large panel, the static repository section stands between the
+  status and the commits that explain it.
+- In a small panel, the other branches give way as a whole before the
+  repository section; before, their list was shortened and the repository
+  section gave way.
+- The family of a repository is shown by the table, the tree, and the
+  family filter; the source by `--check`.

@@ -16,6 +16,13 @@ not listed.
 
 ## [Unreleased]
 
+### Changed
+
+- The detail panel lists the repository section after the status and
+  before the commit lists, without the family and the source, which the
+  table and `--check` show. In a small panel, the other branches and then
+  the repository section give way before the commits.
+
 ## [2.1.0] – 2026-12-06
 
 ### Upgrading from 2.0
