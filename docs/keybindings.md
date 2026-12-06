@@ -49,8 +49,9 @@ are bracketed, such as `[1 dirty 3]`.
 
 ## Text filter
 
-While you type after `/`, the footer suggests what the token being typed
-can become; see [Filter syntax](#filter-syntax) for the tokens:
+While you type after `/`, the footer shows the text in a field and
+suggests what the token being typed can become; see
+[Filter syntax](#filter-syntax) for the tokens:
 
 | Token being typed | Suggestions |
 |---|---|

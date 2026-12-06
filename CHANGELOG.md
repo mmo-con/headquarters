@@ -48,6 +48,8 @@ not listed.
   in the accent color, such as `filter is:dirty`, instead of plain text,
   so that it is noticed; a filter too long for the header is shortened
   within the badge.
+- While a filter is typed, the footer shows its text in a field in the
+  colors of a keycap instead of as plain text beside the key hints.
 - If a filter hides all repositories, the title line of the list names
   `0 repos` before the total, as the tree does, instead of the total alone.
 

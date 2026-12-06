@@ -157,7 +157,10 @@ padding of a keycap, as in `[Enter]`. The activity that the
 header showed, loading, inspecting, and the progress of a batch, moves to
 the right side of the footer, before a message, which is a solid badge in
 the success or error color. One column of space separates shortened hints
-from the activity and keeps the message off the right edge.
+from the activity and keeps the message off the right edge. While the
+filter is typed, the footer shows its text in a field in the colors of a
+keycap, at least an eighth of the width wide, up to 16 cells, so that the
+prompt stands apart from the key hints and leaves room for suggestions.
 
 Known zeros in the count columns are fainter than dim text, a mix of the
 dim color into the panel background, so that counts stand out.
