@@ -3,8 +3,9 @@
 Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md),
 [ADR 0045](0045-surfaces-and-badges.md),
 [ADR 0046](0046-bounded-table-columns.md),
-[ADR 0047](0047-symbol-state-and-count-titles.md), and
-[ADR 0048](0048-spreading-the-table-on-wide-terminals.md)
+[ADR 0047](0047-symbol-state-and-count-titles.md),
+[ADR 0048](0048-spreading-the-table-on-wide-terminals.md), and
+[ADR 0049](0049-consistency-of-the-user-interface.md)
 
 ## Context
 
@@ -151,7 +152,10 @@ When the panel is small, lines are dropped in this order: older recent
 commits, then outgoing commits down to the newest, then incoming commits
 down to the newest, then blank lines, then other branches, whose list is
 shortened before section titles are dropped. Static values at the bottom
-are cut off first. While the panel has the focus, it scrolls instead
+are cut off first. Section titles are no longer dropped; whole sections
+give way from the bottom instead
+([ADR 0049](0049-consistency-of-the-user-interface.md)). While the panel
+has the focus, it scrolls instead
 ([ADR 0043](0043-inspecting-the-listed-commits.md)).
 
 Commit lines are the same in the detail panel, the update confirmation, and

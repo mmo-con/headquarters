@@ -1720,6 +1720,56 @@ func TestDetailSectionsAndCommitLine(t *testing.T) {
 	}
 }
 
+// TestSmallDetailPanelKeepsEveryLineUnderItsTitle checks that a small panel
+// leaves out whole sections from the bottom instead of section titles, so
+// that no commit stands under the title of another list.
+func TestSmallDetailPanelKeepsEveryLineUnderItsTitle(t *testing.T) {
+	d := &details{omitted: map[detailKind]int{},
+		title:    func(title string, _ lipgloss.Style) string { return "## " + title },
+		more:     func(n int) string { return fmt.Sprintf("+%d more", n) },
+		listMore: func(n int) string { return fmt.Sprintf("+%d more", n) }}
+	d.section("status", lipgloss.Style{})
+	for _, l := range []string{"status branch", "status relation", "status worktree", "status fetched"} {
+		d.add(l, detailText)
+	}
+	add := func(section string, kind detailKind, n int) {
+		d.section(section, lipgloss.Style{})
+		for i := range n {
+			k := kind
+			if kind == detailOlderCommit && i == 0 {
+				k = detailText
+			}
+			d.add(fmt.Sprintf("%s %d", section, i), k)
+		}
+	}
+	add("incoming", detailIncoming, 3)
+	add("outgoing", detailOutgoing, 2)
+	add("recent", detailOlderCommit, 3)
+	add("repository", detailText, 4)
+	for n := 4; n <= 24; n++ {
+		out := d.fit(n)
+		if len(out) > n {
+			t.Fatalf("%d rows: %d lines", n, len(out))
+		}
+		title := ""
+		for _, l := range out {
+			if s, ok := strings.CutPrefix(l, "## "); ok {
+				title = strings.ToLower(s)
+				continue
+			}
+			if section, _, _ := strings.Cut(l, " "); l != "" && !strings.HasPrefix(l, "+") && section != title {
+				t.Fatalf("%d rows: %q stands under the title %q:\n%s", n, l, title, strings.Join(out, "\n"))
+			}
+		}
+	}
+	// Without room for it, the static repository section gives way as a
+	// whole, and the commit sections keep their newest commits.
+	if out := strings.Join(d.fit(14), "\n"); strings.Contains(out, "epository") ||
+		!strings.Contains(out, "incoming 0") || !strings.Contains(out, "outgoing 0") || !strings.Contains(out, "recent 0") {
+		t.Errorf("the static section must give way before the commits:\n%s", out)
+	}
+}
+
 func TestSmallDetailPanelShortensOtherBranchesFirst(t *testing.T) {
 	m := newModel(t)
 	r := &m.repos[m.index[m.current().ID]]
