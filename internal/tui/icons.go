@@ -20,7 +20,7 @@ var iconSets = map[string]icons{
 	"unicode": {
 		clean: "✓", staged: "✚", modified: "●", deleted: "−", conflict: "✘", untracked: "?",
 		ahead: "↑", behind: "↓", upToDate: "✓", detached: "⌀", noUpstream: "∅",
-		unavailable: "✗", failed: "✗", mark: "■", mismatch: "≠", branch: "", queued: "…", branches: "⎇", attention: "!", stash: "≡",
+		unavailable: "✗", failed: "✗", mark: "■", mismatch: "≠", branch: "", queued: "◌", branches: "⎇", attention: "!", stash: "≡",
 		operation: "↻", noCommits: "○", gone: "⊘", stale: "◷",
 		cursor: "▌", collapsed: "▸", expanded: "▾", treeItem: "├─ ", treeLast: "└─ ",
 		spinner: []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"},
@@ -87,6 +87,7 @@ func (ic icons) legend() []Binding {
 		{ic.mismatch, "unexpected remote URL"},
 		{ic.stale, "not fetched within seven days, or never"},
 		{ic.spinner[0], "fetch, update, or cleanup running"},
+		{ic.queued, "fetch, update, or cleanup queued"},
 		{"?", "unknown state or count"},
 		{ic.unavailable, "unavailable or failed"},
 		{ic.mark, "marked"},

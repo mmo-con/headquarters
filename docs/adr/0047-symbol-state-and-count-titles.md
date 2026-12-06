@@ -45,7 +45,7 @@ every row. From critical to routine:
 | operation | `✘` conflicts, otherwise `↻` an operation in progress | worktree, operation |
 | HEAD and upstream | `○` no commits, `⌀` detached HEAD, `∅` no upstream, `⊘` upstream gone | relation |
 | remote | `≠` remote mismatch | remote |
-| fetch | a spinner for a running operation, `…` queued, `✗` failed fetch, otherwise `◷` stale fetch or never fetched | fetched |
+| fetch | a spinner for a running operation, `◌` queued, `✗` failed fetch, otherwise `◷` stale fetch or never fetched | fetched |
 
 Each operation in progress, such as a rebase or a bisect, has the same
 symbol; the detail panel names it. An empty slot stays empty. As the
@@ -83,5 +83,6 @@ which it shared with a missing upstream.
   symbol and the bold name mark the row, and the detail panel names it.
 - The narrowest table needs 73 cells with the `unicode` and `nerd` icon
   sets, one more than with a State column that shrank to 6 cells.
-- With the `unicode` icon set, `…` for a queued operation can be mistaken
-  for an abbreviated cell.
+- With the `unicode` icon set, a queued operation is `◌` instead of `…`,
+  also in the operations view: alone in a slot, `…` looked like an
+  abbreviated cell.
