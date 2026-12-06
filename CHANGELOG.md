@@ -73,6 +73,8 @@ not listed.
 
 - Counts of one are singular, such as `1 conflict`, `≡1 entry`, and
   `Fetch and update 1 repository?`.
+- Another branch whose upstream is gone shows `⊘` under Other branches,
+  as the relation line does, instead of `∅` for no upstream.
 
 ## [2.0.0] – 2026-12-05
 
