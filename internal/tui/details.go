@@ -31,9 +31,13 @@ func (m *Model) detailsBox(w, h int) []string {
 			lines = append(lines, line(append([]seg{m.label("health")}, summary...)...))
 		}
 		actions := len(lines) + 1
-		lines = append(lines, "", t.section("Actions", t.heading, w-2),
-			m.hints("Enter", action+" family"), m.hints("Space", "mark family"), m.hints("f / u", "fetch / update family"),
-			m.hints("d", "delete merged branches"))
+		lines = append(lines, "", t.section("Actions", t.heading, w-2))
+		// The descriptions start in one column, as in the help view.
+		for _, a := range [][2]string{{"Enter", action + " family"}, {"Space", "mark family"},
+			{"f / u", "fetch / update family"}, {"d", "delete merged branches"}} {
+			pad := strings.Repeat(" ", len("Enter")-len(a[0]))
+			lines = append(lines, m.keycap(a[0])+pad+" "+t.dim.Render(a[1]))
+		}
 		return m.panel(string(row.family), "", lines, w, h, false, m.bands(0, actions))
 	}
 	r := m.current()
