@@ -312,7 +312,8 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 			// An unknown count is shown as "?" in the table; a failed
 			// inspection has its own section.
 			if r.Stashes.Valid && r.Stashes.Value > 0 {
-				s := []seg{m.label("stash"), {fmt.Sprintf("%s%d entries", m.icons.stash, r.Stashes.Value), t.warn}}
+				s := []seg{m.label("stash"), {fmt.Sprintf("%s%d %s", m.icons.stash, r.Stashes.Value,
+					plural(r.Stashes.Value, "entry", "entries")), t.warn}}
 				if len(m.worktreeSiblings(r)) > 0 {
 					s = append(s, seg{"  shared by all worktrees", t.dim})
 				}
@@ -522,7 +523,7 @@ func (m *Model) worktreeSegs(w domain.WorktreeState) []seg {
 	var b seg
 	switch {
 	case w.Conflicts > 0:
-		b = t.badge(fmt.Sprintf("%s %d conflicts", ic.conflict, w.Conflicts), tierSolid, t.err)
+		b = t.badge(fmt.Sprintf("%s %d %s", ic.conflict, w.Conflicts, plural(w.Conflicts, "conflict", "conflicts")), tierSolid, t.err)
 	case w.Staged+w.Renamed+w.Modified+w.Deleted+w.Untracked > 0:
 		b = t.badge(ic.modified+" dirty", tierSoft, t.dirty)
 	default:

@@ -69,6 +69,11 @@ not listed.
 - If a filter hides all repositories, the title line of the list names
   `0 repos` before the total, as the tree does, instead of the total alone.
 
+### Fixed
+
+- Counts of one are singular, such as `1 conflict`, `≡1 entry`, and
+  `Fetch and update 1 repository?`.
+
 ## [2.0.0] – 2026-12-05
 
 ### Upgrading from 1.x

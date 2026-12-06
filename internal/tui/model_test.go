@@ -922,6 +922,27 @@ func TestStashHints(t *testing.T) {
 	}
 }
 
+func TestCountsOfOneAreSingular(t *testing.T) {
+	m := newModel(t)
+	r := repo("svc", "Work", false)
+	r.Availability = domain.Available
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true})
+	r.Worktree = domain.KnownValue(domain.WorktreeState{Conflicts: 1, UntrackedChecked: true})
+	r.Stashes = domain.KnownValue(1)
+	v := strings.Join(m.detailLines(&r, 60).fit(100), "\n")
+	if !strings.Contains(v, "1 conflict]") || !strings.Contains(v, "≡1 entry") {
+		t.Errorf("one conflict and one stash entry must be singular:\n%s", v)
+	}
+	if lines := previewLines(m, 96, 0, nil, updatable("api")); !strings.Contains(lines[0], "Fetch and update 1 repository?") {
+		t.Errorf("question = %q", lines[0])
+	}
+	fetchBatch(t, m, "/r/api")
+	if title, _ := m.viewOperations(96, 40); !strings.Contains(title, "1 repository ") {
+		t.Errorf("operations title = %q", title)
+	}
+}
+
 func TestHealthPrefersTheMostImportantState(t *testing.T) {
 	m := newModel(t)
 	r := repo("x", "", false)

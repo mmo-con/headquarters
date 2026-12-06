@@ -168,7 +168,7 @@ func (m *Model) listStatus(listable bool, total int, e incomingEntry, cached boo
 	dim := m.theme.dim
 	switch {
 	case !listable:
-		return line(seg{fmt.Sprintf("%d commits; the upstream commit is unknown, press r", total), dim}), nil
+		return line(seg{fmt.Sprintf("%d %s; the upstream commit is unknown, press r", total, plural(total, "commit", "commits")), dim}), nil
 	case !cached:
 		return line(seg{"loading…", dim}), nil
 	case e.err != nil:

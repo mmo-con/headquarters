@@ -290,8 +290,8 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 	var head []string
 	switch {
 	case p.pending > 0:
-		head = append(head, t.bold.Render(fmt.Sprintf("%s Reading the branches of %d repositories…",
-			m.spinnerFrame(), len(p.read))))
+		head = append(head, t.bold.Render(fmt.Sprintf("%s Reading the branches of %d %s…",
+			m.spinnerFrame(), len(p.read), plural(len(p.read), "repository", "repositories"))))
 	case deletable == 0:
 		head = append(head, t.bold.Render("No merged branches to delete."))
 	default:

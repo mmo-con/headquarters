@@ -500,7 +500,7 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 	body := append(head, operationWindow(list, group, selLine, avail)...)
 	body = append(body, reason...)
 	body = append(body, incoming...)
-	return fmt.Sprintf("%s ─ %d repositories ─ %s", op, total, state), append(body, detail...)
+	return fmt.Sprintf("%s ─ %d %s ─ %s", op, total, plural(total, "repository", "repositories"), state), append(body, detail...)
 }
 
 // opReasonWidth is the most a reason without a label takes in a batch row.
@@ -585,7 +585,7 @@ func (m *Model) viewConfirmQuit(iw, rows int) (string, []string) {
 			open++
 		}
 	}
-	head := fmt.Sprintf("The %s batch has %d unfinished repositories.", b.Op, open)
+	head := fmt.Sprintf("The %s batch has %d unfinished %s.", b.Op, open, plural(open, "repository", "repositories"))
 	if open == 0 && m.ops.UpdatePending() {
 		head = "The update has not started yet; its fetch is being checked."
 	}
@@ -694,7 +694,8 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 		columns += runewidth.FillRight("Branch", branchW) + " "
 	}
 	columns += runewidth.FillRight("Commits", previewCountsWidth) + " " + runewidth.FillRight("Fetched", previewFetchWidth) + " Reason"
-	head := []string{t.bold.Render(fmt.Sprintf("Fetch and update %d repositories?", len(p.ok)+len(p.skip)))}
+	n := len(p.ok) + len(p.skip)
+	head := []string{t.bold.Render(fmt.Sprintf("Fetch and update %d %s?", n, plural(n, "repository", "repositories")))}
 	head = append(head, m.dimLines("Fetches first, then only fast-forwards; local changes stay untouched.", iw)...)
 	if len(p.branches) > 0 {
 		// The rows of branches need a word, as they are not the checked-out branch.
@@ -945,9 +946,9 @@ func (m *Model) incomingCountText(r *domain.Repository) string {
 
 func (m *Model) hiddenMarksNotice(hidden int) string {
 	if m.tree {
-		return fmt.Sprintf("Includes %d marked repos hidden by filters or collapsed groups.", hidden)
+		return fmt.Sprintf("Includes %d marked %s hidden by filters or collapsed groups.", hidden, plural(hidden, "repo", "repos"))
 	}
-	return fmt.Sprintf("Includes %d marked repositories hidden by the filter.", hidden)
+	return fmt.Sprintf("Includes %d marked %s hidden by the filter.", hidden, plural(hidden, "repository", "repositories"))
 }
 
 func (m *Model) viewLaunchers(iw, rows int) (string, []string) {
