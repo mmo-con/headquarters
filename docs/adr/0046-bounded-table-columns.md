@@ -73,6 +73,8 @@ count; a longer one widens its column.
   terminal could show it; the detail panel names it in full.
 - The State column holds only findings without counts. The table gains a
   count column of 3 cells, or 4 with ASCII symbols.
-- With two cells per count column, the narrowest table needs 72 cells
-  instead of 63; in a terminal narrower than 74 columns, the end of the
-  Commit column is cut.
+- With two cells per count column, the narrowest table needed 72 cells
+  instead of 63; with the State column of fixed slots
+  ([ADR 0047](0047-symbol-state-and-count-titles.md)) it needs 73, or 76
+  with ASCII symbols, so in a terminal narrower than 75 columns the end of
+  the Commit column is cut.
