@@ -3527,6 +3527,23 @@ func TestFilterPromptTabCompletes(t *testing.T) {
 	}
 }
 
+// TestFilterPromptIsAField checks that the filter text is shown in a field
+// with a minimum width, which sets it apart from the key hints: in the
+// selection colors, or between brackets without colors.
+func TestFilterPromptIsAField(t *testing.T) {
+	m := filterModel(t)
+	typeFilter(m, "api")
+	// At 120 columns, the text and cursor have 15 cells.
+	if f := ansi.Strip(m.footerLine()); !strings.HasPrefix(f, " [/api█"+strings.Repeat(" ", 11)+"]  ") {
+		t.Errorf("footer = %q", f)
+	}
+	withColors(t)
+	m.theme = newTheme(config.DefaultTheme())
+	if f := m.footerLine(); !strings.Contains(f, m.theme.keycap.Render("api")) {
+		t.Errorf("the text must be on the selection background: %q", f)
+	}
+}
+
 func TestFilterPromptTruncatesSuggestions(t *testing.T) {
 	m := filterModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})

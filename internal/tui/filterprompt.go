@@ -131,11 +131,36 @@ func filterError(text string) error {
 	return nil
 }
 
-// filterPrompt renders the footer of the filter mode: the text, then the
-// error of a finished token or the suggestions for the token being typed,
-// as many as fit beside the key hints and counted as +N otherwise.
+// filterField renders the filter text with its cursor as a field in the
+// selection colors, like a keycap, so that the prompt stands apart from
+// the key hints. Its minimum width, an eighth of the terminal up to 16
+// cells, leaves room for the suggestions beside the key hints.
+func (m *Model) filterField() string {
+	t := m.theme
+	// line makes the text printable as well; the width is measured on the
+	// printable text.
+	text := domain.Printable(m.filter.Text)
+	pad := strings.Repeat(" ", max(min(16, m.width/8)-ansi.StringWidth(text)-1, 0))
+	if t.noColor {
+		return "[/" + text + "█" + pad + "]"
+	}
+	on := t.key.Background(t.selectedBg)
+	// The caps of an empty keycap round the field if the icon set has
+	// them; otherwise one cell of padding takes their place.
+	ends := t.rounded(seg{"  ", t.keycap})
+	left, right := seg{" ", t.keycap}, seg{" ", t.keycap}
+	if len(ends) == 3 {
+		left, right = ends[0], ends[2]
+	}
+	return line(left, seg{"/", on}, seg{text, t.keycap}, seg{"█", on}, seg{pad, t.keycap}, right)
+}
+
+// filterPrompt renders the footer of the filter mode: the text in a
+// field, then the error of a finished token or the suggestions for the
+// token being typed, as many as fit beside the key hints and counted as +N
+// otherwise.
 func (m *Model) filterPrompt() string {
-	prompt := m.theme.key.Render(" /") + domain.Printable(m.filter.Text) + m.theme.key.Render("█") + "  "
+	prompt := " " + m.filterField() + "  "
 	keys := m.hints("Tab", "complete", "Enter", "apply", "Esc", "clear", "Ctrl+U", "erase")
 	room := m.width - ansi.StringWidth(prompt) - ansi.StringWidth(keys) - 2
 	if err := filterError(m.filter.Text); err != nil {
