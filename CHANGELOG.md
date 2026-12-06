@@ -37,6 +37,8 @@ not listed.
   upstream has its own symbol, `⊘`, a stale fetch shows `◷`, and a running,
   queued, or failed operation moved from the relation line of the detail
   panel to its fetch line.
+- With the `unicode` icon set, a queued operation is shown as `◌` instead
+  of `…`, which looked like an abbreviated cell.
 
 ## [2.0.0] – 2026-12-05
 

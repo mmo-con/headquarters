@@ -621,7 +621,7 @@ func stateCases() []stateCase {
 		}, slots(" ", " ", " ", "◷")},
 		{"never fetched", func(_ *testing.T, _ *Model, r *domain.Repository) { r.LastFetch = domain.KnownValue[*time.Time](nil) }, slots(" ", " ", " ", "◷")},
 		{"running fetch", fetch(domain.StatusRunning), slots(" ", " ", " ", "⠋")},
-		{"queued fetch", fetch(domain.StatusQueued), slots(" ", " ", " ", "…")},
+		{"queued fetch", fetch(domain.StatusQueued), slots(" ", " ", " ", "◌")},
 		{"failed fetch", fetch(domain.StatusFailed), slots(" ", " ", " ", "✗")},
 		{"operation with an unknown worktree", func(_ *testing.T, _ *Model, r *domain.Repository) {
 			r.Worktree = domain.Known[domain.WorktreeState]{}
@@ -701,11 +701,30 @@ func TestActivityInFetchLine(t *testing.T) {
 			relation = l
 		}
 	}
-	if !strings.Contains(fetched, "… queued") {
+	if !strings.Contains(fetched, "◌ queued") {
 		t.Errorf("fetch line = %q, want the queued fetch", fetched)
 	}
 	if !strings.Contains(relation, "up to date") || strings.Contains(relation, "queued") {
 		t.Errorf("relation line = %q, want the relation alone", relation)
+	}
+}
+
+// TestLegendExplainsStateSymbols checks that the help legend explains
+// every symbol that the State column shows alone, in every icon set.
+func TestLegendExplainsStateSymbols(t *testing.T) {
+	for name, ic := range iconSets {
+		keys := map[string]bool{}
+		for _, b := range ic.legend() {
+			for _, k := range strings.Split(b.Keys, " / ") {
+				keys[k] = true
+			}
+		}
+		for _, s := range []string{ic.conflict, ic.operation, ic.noCommits, ic.detached, ic.noUpstream, ic.gone,
+			ic.mismatch, ic.queued, ic.failed, ic.stale, ic.spinner[0], "?"} {
+			if !keys[s] {
+				t.Errorf("%s: the legend does not explain %q", name, s)
+			}
+		}
 	}
 }
 
