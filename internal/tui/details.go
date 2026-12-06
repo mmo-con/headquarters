@@ -33,11 +33,11 @@ func (m *Model) detailsBox(w, h int) []string {
 		actions := len(lines) + 1
 		lines = append(lines, "", t.section("Actions", t.heading, w-2),
 			m.hints("Enter", action+" family"), m.hints("Space", "mark family"), m.hints("f / u", "fetch / update family"))
-		return m.panel(string(row.family), "", "", lines, w, h, false, m.bands(0, actions))
+		return m.panel(string(row.family), "", lines, w, h, false, m.bands(0, actions))
 	}
 	r := m.current()
 	if r == nil {
-		return m.panel("Details", "", "", nil, w, h, false, nil)
+		return m.panel("Details", "", nil, w, h, false, nil)
 	}
 	d := m.detailLines(r, w-2)
 	rows := h - 1 - panelGap(h)
@@ -58,7 +58,7 @@ func (m *Model) detailsBox(w, h int) []string {
 		lines, titles = d.fitTitled(rows)
 	}
 	// Section titles reach over the padding of the panel.
-	return m.panel(r.Name, "", "", lines, w, h, m.focus != nil, func(i int) bool { return m.theme.banded() && titles[i] })
+	return m.panel(r.Name, "", lines, w, h, m.focus != nil, func(i int) bool { return m.theme.banded() && titles[i] })
 }
 
 // sourceLabel describes how the repository entered the inventory.

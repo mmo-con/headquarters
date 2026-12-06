@@ -55,16 +55,24 @@ follows as a soft badge in the color of the mark, such as `■ 12 marked`; it
 names no key, because keys are
 keycaps in the footer, which starts with the keys for marks while any are
 set, so that `A`, which clears them, is not cut off beside the progress of
-a batch. The active text filter is named at the right end of the title
-line, after two columns of space, as a solid badge in the accent color,
-`filter <text>`, beside the count it explains, so that it is noticed and
-is recognizable without color. A filter too long for the title line is
-shortened within its badge before the information is; a panel too narrow
-for the title and the shortest badge leaves the badge out. A blank line
-follows the title of a panel of at least eight lines. Header and footer are bands and need no blank line to
-set them apart from the panels. Side by side, one empty column separates
-the panels; without a surface, which would set them apart, the column is
-a rule. Stacked, the title line of the detail panel separates them.
+a batch. The active text filter is named in the title line as a solid
+badge in the accent color, `filter <text>`, so that it is noticed and is
+recognizable without color. The badge ends at the right edge of the
+table, above the end of the last column, so that hiding the detail panel,
+which leaves the table its width, does not move it; aligned to the edge
+of the panel, it jumped to the edge of the terminal. Only if the detail
+panel abbreviated cells, which grow when it is hidden, does the badge
+move with the widened table. The columns follow
+the rows shown, so the badge follows the edge of the table when a filter
+narrows it. Where the information leaves too little room before the
+table edge, the badge reaches further right, after two columns of space,
+up to the edge of the panel; a filter too long for that is shortened
+within its badge before the information is, and a panel too narrow for
+the title and the shortest badge leaves the badge out. A blank line
+follows the title of a panel of at least eight lines. Header and footer
+are bands and need no blank line to set them apart from the panels. Side
+by side, one empty column separates the panels; without a surface, which
+would set them apart, the column is a rule. Stacked, the title line of the detail panel separates them.
 
 Dialogs keep their rounded border: they are drawn over a dimmed view and
 need an edge. The dimmed view and the dialog stay on the surface, so that

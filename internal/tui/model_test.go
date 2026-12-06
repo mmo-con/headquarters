@@ -4441,25 +4441,101 @@ func TestListTitleCountsNoMatches(t *testing.T) {
 	}
 }
 
-// TestPanelTitleNamesTheFilter checks that the text filter is named at the
-// right end of the title line of the repository panel, after the position
-// and the total, and not in the header.
+// TestPanelTitleNamesTheFilter checks that the text filter is named in the
+// title line of the repository panel, after the position and the total,
+// and not in the header.
 func TestPanelTitleNamesTheFilter(t *testing.T) {
 	m := filterModel(t)
 	typeFilter(m, "is:dirty")
 	keys(m, "enter")
-	if l := ansi.Strip(m.mainArea(22)[0]); !strings.HasSuffix(l, "  [filter is:dirty] ") || !strings.Contains(l, "1 of 1 · 4 total") {
-		t.Errorf("the panel title must name the filter at its right end: %q", l)
+	if l := ansi.Strip(m.mainArea(22)[0]); !strings.Contains(l, "1 of 1 · 4 total  ") || !strings.Contains(l, "  [filter is:dirty]") {
+		t.Errorf("the panel title must name the filter: %q", l)
 	}
 	if h := ansi.Strip(m.headerLine()); strings.Contains(h, "is:dirty") {
 		t.Errorf("the header must not repeat the filter: %q", h)
 	}
-	// Side by side, the badge ends at the edge of the repository panel,
-	// before the rule that separates the panels without colors.
-	m.Update(tea.WindowSizeMsg{Width: 160, Height: 30})
-	if l := ansi.Strip(m.mainArea(22)[0]); !strings.Contains(l, "  [filter is:dirty] │") {
-		t.Errorf("the badge must end at the edge of the repository panel: %q", l)
+}
+
+// TestFilterBadgeEndsAtTheTableEdge checks that the filter badge ends at
+// the right edge of the table, above the end of the Commit column, in
+// every layout, so that hiding the detail panel does not move it.
+func TestFilterBadgeEndsAtTheTableEdge(t *testing.T) {
+	m := filterModel(t)
+	typeFilter(m, "is:dirty")
+	keys(m, "enter")
+	for _, tc := range []struct {
+		name  string
+		width int
+		keys  []string
+	}{
+		{"stacked", 120, nil},
+		{"side by side", 160, nil},
+		{"details hidden", 160, []string{"i"}},
+	} {
+		m.Update(tea.WindowSizeMsg{Width: tc.width, Height: 30})
+		keys(m, tc.keys...)
+		badge, table := badgeAndTableEnd(t, m)
+		if badge != table {
+			t.Errorf("%s: the badge ends in column %d, the table in column %d", tc.name, badge, table)
+		}
 	}
+	// The last case left the panel hidden.
+	keys(m, "i")
+	shown, _ := badgeAndTableEnd(t, m)
+	keys(m, "i")
+	hidden, _ := badgeAndTableEnd(t, m)
+	if shown != hidden {
+		t.Errorf("hiding the detail panel moves the badge from column %d to %d", shown, hidden)
+	}
+}
+
+// TestFilterBadgeWithoutInformationFollowsThePill checks that without
+// information in the title line, the badge follows the pill after two
+// columns and needs no room for a gap after the information.
+func TestFilterBadgeWithoutInformationFollowsThePill(t *testing.T) {
+	m := newModel(t)
+	m.Update(inventoryMsg{result: inventory.Result{}})
+	m.Update(tea.WindowSizeMsg{Width: 30, Height: 30})
+	m.filter.Text = "api"
+	if l := ansi.Strip(m.mainArea(22)[0]); !strings.HasPrefix(l, "  Repositories   [filter api]") {
+		t.Errorf("title line = %q", l)
+	}
+}
+
+// TestFilterBadgeReachesPastANarrowTable checks that a badge too wide to end
+// at the table edge beside the title line reaches further right instead of
+// being shortened while the panel has room.
+func TestFilterBadgeReachesPastANarrowTable(t *testing.T) {
+	m := filterModel(t)
+	text := "is:dirty" + strings.Repeat(" api", 12)
+	typeFilter(m, text)
+	keys(m, "enter")
+	l := ansi.Strip(m.mainArea(22)[0])
+	badge, table := badgeAndTableEnd(t, m)
+	if !strings.Contains(l, "[filter "+text+"]") || badge <= table {
+		t.Errorf("the badge must reach past the table edge in full: badge ends %d, table %d: %q", badge, table, l)
+	}
+}
+
+// badgeAndTableEnd returns the columns in which the filter badge in the
+// title line and the Commit title of the table header end.
+func badgeAndTableEnd(t *testing.T, m *Model) (badge, table int) {
+	t.Helper()
+	lines := m.mainArea(22)
+	title := ansi.Strip(lines[0])
+	i := strings.Index(title, "[filter ")
+	j := strings.Index(title[max(i, 0):], "]")
+	if i < 0 || j < 0 {
+		t.Fatalf("no filter badge in %q", title)
+	}
+	badge = ansi.StringWidth(title[:i+j+1])
+	for _, l := range lines[1:] {
+		if l = ansi.Strip(l); strings.Contains(l, "Commit") {
+			return badge, ansi.StringWidth(l[:strings.Index(l, "Commit")+len("Commit")])
+		}
+	}
+	t.Fatalf("no table header in %q", lines)
+	return 0, 0
 }
 
 // TestPanelTitleWithoutRoomForTheFilterKeepsThePill checks that a panel too

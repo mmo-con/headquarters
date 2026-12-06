@@ -62,23 +62,19 @@ func fitANSI(s string, w int) string {
 }
 
 // panel draws a panel of size w×h without a border: a title line with the
-// title as a pill, the rendered info after it, and the rendered right at
-// its right end if the pill fits beside it, a blank line if the panel is
-// tall enough, and the lines, with one cell of padding on each side, on
-// the surface color. Lines for which full reports true are bands that
-// reach over the padding.
-func (m *Model) panel(title, info, right string, lines []string, w, h int, active bool, full func(int) bool) []string {
+// title as a pill and the rendered info after it, a blank line if the panel is tall
+// enough, and the lines, with one cell of padding on each side, on the
+// surface color. Lines for which full reports true are bands that reach
+// over the padding.
+func (m *Model) panel(title, info string, lines []string, w, h int, active bool, full func(int) bool) []string {
 	if w < 4 || h < 1 {
 		return nil
 	}
 	t := m.theme
 	inner := w - 2
-	head := m.panelHead(title, info, active)
-	// Two columns separate right from the info, as the info from the
-	// pill. A panel too narrow for the whole pill beside it leaves right
-	// out rather than cut both.
-	if room := inner - ansi.StringWidth(right) - 2; right != "" && room >= ansi.StringWidth(m.pill(title, active)) {
-		head = fitANSI(head, room) + "  " + right
+	head := m.pill(title, active)
+	if info != "" {
+		head += "  " + info
 	}
 	out := make([]string, 0, h)
 	out = append(out, t.paint(" "+fitANSI(head, inner)+" "))
@@ -97,16 +93,6 @@ func (m *Model) panel(title, info, right string, lines []string, w, h int, activ
 		out = append(out, t.paint(" "+fitANSI(l, inner)+" "))
 	}
 	return out
-}
-
-// panelHead renders the left part of a panel's title line: the title as a
-// pill and the info after it.
-func (m *Model) panelHead(title, info string, active bool) string {
-	head := m.pill(title, active)
-	if info != "" {
-		head += "  " + info
-	}
-	return head
 }
 
 // pill renders a panel title: in the active-border color on a tint of it
