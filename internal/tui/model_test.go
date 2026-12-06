@@ -3911,19 +3911,221 @@ func TestTableRowsFollowTheSpacing(t *testing.T) {
 	}
 }
 
+// detailsVisible reports whether the view shows the detail panel of the
+// selected test repository, whose path only the panel names.
+func detailsVisible(m *Model) bool {
+	return strings.Contains(ansi.Strip(m.View()), m.current().Path)
+}
+
+// repoName matches the names that manyRepos gives.
+var repoName = regexp.MustCompile(`repo\d\d`)
+
+// manyRepos replaces the inventory of m with n repositories.
+func manyRepos(m *Model, n int) {
+	var repos []domain.Repository
+	for i := range n {
+		repos = append(repos, repo(fmt.Sprintf("repo%02d", i), "Work", false))
+	}
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: repos}})
+}
+
+// TestIHidesTheStackedDetailPanel checks that i gives the table the full
+// height of the stacked layout and shows the panel again.
+func TestIHidesTheStackedDetailPanel(t *testing.T) {
+	m := newModel(t)
+	manyRepos(m, 40)
+	if !detailsVisible(m) {
+		t.Fatalf("the detail panel must be visible at the start:\n%s", ansi.Strip(m.View()))
+	}
+	keys(m, "i")
+	v := ansi.Strip(m.View())
+	if detailsVisible(m) {
+		t.Fatalf("i must hide the detail panel:\n%s", v)
+	}
+	if n := len(strings.Split(v, "\n")); n != 30 {
+		t.Errorf("the view has %d lines, want 30", n)
+	}
+	// Header, footer, panel title, its blank line, and the table header
+	// leave 25 of 30 lines to the repositories.
+	if n := len(repoName.FindAllString(v, -1)); n != 25 {
+		t.Errorf("the hidden panel must leave 25 rows to the table, got %d:\n%s", n, v)
+	}
+	keys(m, "i")
+	if !detailsVisible(m) {
+		t.Errorf("a second i must show the detail panel:\n%s", ansi.Strip(m.View()))
+	}
+}
+
+// TestIHidesTheDetailPanelBesideTheTable checks that, beside the table, the
+// hidden panel leaves the repository panel the full width while the table
+// keeps its width and spread and the selection ends at its edge.
+func TestIHidesTheDetailPanelBesideTheTable(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 200, Height: 30})
+	header := func() string { return strings.TrimSpace(ansi.Strip(m.mainArea(m.mainHeight())[2])) }
+	shown, spread := header(), m.measureTable().spread
+	keys(m, "i")
+	if detailsVisible(m) {
+		t.Fatalf("i must hide the detail panel:\n%s", ansi.Strip(m.View()))
+	}
+	main := m.mainArea(m.mainHeight())
+	// Beside the table, the line also holds the title of a panel section.
+	if got := header(); got == "" || !strings.HasPrefix(shown, got) {
+		t.Errorf("the table must keep its columns:\nshown  %q\nhidden %q", shown, got)
+	}
+	if got := m.measureTable().spread; got != spread {
+		t.Errorf("spread = %d, want %d as with the panel", got, spread)
+	}
+	if got := ansi.StringWidth(main[0]); got != 200 {
+		t.Errorf("the repository panel must take the full width, title line is %d wide", got)
+	}
+	edge := m.tableNeed(m.measureTable(), 200)
+	// Cut keeps empty styled segments at the edge, so only a cell printed
+	// on the selected background counts.
+	bg := regexp.MustCompile(`48;[0-9;]*m`).FindString(m.theme.selected.Render("x"))
+	highlighted := regexp.MustCompile(regexp.QuoteMeta(bg) + `[^\x1b]`)
+	for _, l := range main {
+		if strings.Contains(ansi.Strip(l), m.icons.cursor) {
+			if rest := ansi.Cut(l, edge, 200); bg == "" || highlighted.MatchString(rest) {
+				t.Errorf("the selection must end at the table edge (%d): %q", edge, ansi.Strip(l))
+			}
+			return
+		}
+	}
+	t.Fatal("no selected row")
+}
+
+// TestTableRowsFollowTheHiddenDetailPanel checks the rows of the table and
+// the page size of PgDn with the panel hidden and shown, in both layouts.
+func TestTableRowsFollowTheHiddenDetailPanel(t *testing.T) {
+	m := newModel(t)
+	manyRepos(m, 40)
+	for _, c := range []struct{ width, height, shown, hidden int }{
+		{80, 24, 10, 19}, {120, 40, 26, 35}, {160, 30, 25, 25},
+	} {
+		m.Update(tea.WindowSizeMsg{Width: c.width, Height: c.height})
+		for _, hidden := range []bool{false, true} {
+			want := c.shown
+			if hidden {
+				keys(m, "i")
+				want = c.hidden
+			}
+			if got := m.tableRows(); got != want {
+				t.Errorf("%dx%d, hidden %v: table rows = %d, want %d", c.width, c.height, hidden, got, want)
+			}
+			keys(m, "g")
+			m.Update(tea.KeyMsg{Type: tea.KeyPgDown})
+			if m.cursor != want-1 {
+				t.Errorf("%dx%d, hidden %v: PgDn moved to row %d, want %d", c.width, c.height, hidden, m.cursor, want-1)
+			}
+		}
+		keys(m, "i")
+	}
+}
+
+// TestTogglingTheDetailPanelKeepsTheCursorVisible checks that the cursor
+// row stays visible when showing the panel shrinks the table, and that
+// hiding it fills the grown table instead of leaving rows empty.
+func TestTogglingTheDetailPanelKeepsTheCursorVisible(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	manyRepos(m, 40)
+	keys(m, "i", "G")
+	keys(m, "k", "k", "k", "k", "k", "k", "k", "k")
+	name := m.current().Name
+	keys(m, "i")
+	if !strings.Contains(ansi.Strip(strings.Join(m.mainArea(m.mainHeight()), "\n")), name) {
+		t.Errorf("showing the panel must keep the cursor row %s visible:\n%s", name, ansi.Strip(m.View()))
+	}
+	keys(m, "G", "i")
+	v := ansi.Strip(m.View())
+	if n := len(repoName.FindAllString(v, -1)); n != 19 {
+		t.Errorf("hiding the panel must fill the table with 19 rows, got %d:\n%s", n, v)
+	}
+}
+
+// TestFocusShowsTheHiddenDetailPanel checks that c, Tab, and Shift+Tab show
+// the hidden panel for the inspection of its commits, and that Esc returns
+// to the table with the panel hidden again, in both layouts.
+func TestFocusShowsTheHiddenDetailPanel(t *testing.T) {
+	// The focused panel scrolls to its commits, and the small stacked panel
+	// drops the path, so its commit sections or its fetch line mark it.
+	sections := regexp.MustCompile(`── (Incoming|Outgoing|Recent) commits|(?m)^ fetched `)
+	panel := func(m *Model) bool { return sections.MatchString(ansi.Strip(m.View())) }
+	for _, width := range []int{140, 120} {
+		m, _ := focusModel(t)
+		m.Update(tea.WindowSizeMsg{Width: width, Height: 40})
+		keys(m, "i")
+		for _, k := range []string{"c", "tab", "shift+tab"} {
+			if k == "shift+tab" {
+				m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+			} else {
+				keys(m, k)
+			}
+			if m.mode != modeDetail || !panel(m) {
+				t.Errorf("width %d: %s must show the panel with the focus: mode %v\n%s",
+					width, k, m.mode, ansi.Strip(m.View()))
+			}
+			keys(m, "esc")
+			if m.mode != modeNormal || panel(m) {
+				t.Errorf("width %d: Esc after %s must return to the table with the panel hidden: mode %v\n%s",
+					width, k, m.mode, ansi.Strip(m.View()))
+			}
+		}
+	}
+}
+
+// TestReloadKeepsTheDetailPanelHidden checks that R does not show the
+// hidden panel; only a new start does.
+func TestReloadKeepsTheDetailPanelHidden(t *testing.T) {
+	m := newModel(t)
+	keys(m, "i", "R")
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{repo("api", "Work", true)}}})
+	if detailsVisible(m) {
+		t.Errorf("R must keep the detail panel hidden:\n%s", ansi.Strip(m.View()))
+	}
+}
+
+// TestDialogsOverlayTheTableWithoutTheDetailPanel checks that a dialog
+// still overlays the main area while the panel is hidden.
+func TestDialogsOverlayTheTableWithoutTheDetailPanel(t *testing.T) {
+	for _, width := range []int{80, 160} {
+		m := newModel(t)
+		m.Update(tea.WindowSizeMsg{Width: width, Height: 24})
+		keys(m, "i", "s")
+		lines := strings.Split(m.View(), "\n")
+		if len(lines) != 24 || !strings.Contains(ansi.Strip(m.View()), "Sort by") {
+			t.Errorf("width %d: the sort dialog must overlay the %d lines:\n%s", width, len(lines), ansi.Strip(m.View()))
+		}
+		for i, l := range lines {
+			if got := ansi.StringWidth(l); got != width {
+				t.Errorf("width %d: line %d is %d wide", width, i, got)
+			}
+		}
+	}
+}
+
 // TestEveryLineFillsTheWidth checks that every line of the view is exactly
-// as wide as the terminal, with and without colors, stacked and side by side.
+// as wide as the terminal, with and without colors, stacked and side by side,
+// with the detail panel shown and hidden.
 func TestEveryLineFillsTheWidth(t *testing.T) {
 	for _, colors := range []bool{false, true} {
 		if colors {
 			withColors(t)
 		}
 		m := newModel(t)
-		for _, width := range []int{60, 129, 130, 200} {
-			m.Update(tea.WindowSizeMsg{Width: width, Height: 20})
-			for i, l := range strings.Split(m.View(), "\n") {
-				if got := ansi.StringWidth(l); got != width {
-					t.Errorf("colors %v, width %d, line %d is %d wide: %q", colors, width, i, got, ansi.Strip(l))
+		for _, hidden := range []bool{false, true} {
+			if hidden {
+				keys(m, "i")
+			}
+			for _, width := range []int{60, 129, 130, 200} {
+				m.Update(tea.WindowSizeMsg{Width: width, Height: 20})
+				for i, l := range strings.Split(m.View(), "\n") {
+					if got := ansi.StringWidth(l); got != width {
+						t.Errorf("colors %v, hidden %v, width %d, line %d is %d wide: %q",
+							colors, hidden, width, i, got, ansi.Strip(l))
+					}
 				}
 			}
 		}

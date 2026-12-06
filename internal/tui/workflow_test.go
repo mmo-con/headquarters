@@ -292,6 +292,17 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 		t.Fatalf("the oldest commit must be dropped first:\n%s", small)
 	}
 
+	keys(m, "i")
+	m.history = map[domain.RepositoryID]historyEntry{}
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	if m.historyPending == nil {
+		t.Fatal("the recent commits must be read while the detail panel is hidden")
+	}
+	for m.historyPending != nil {
+		m.Update(eventsMsg{events: m.app.Scheduler.Events.Next()})
+	}
+	keys(m, "i")
+
 	m.app.Config.UI.DetailCommits = 1
 	m.history = map[domain.RepositoryID]historyEntry{}
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})

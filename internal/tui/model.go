@@ -198,6 +198,9 @@ type Model struct {
 
 	// focus is the selected commit while the detail panel has the focus.
 	focus *detailFocus
+	// detailsHidden gives the table the place of the detail panel; the
+	// focus shows the panel for as long as it lasts (see detailsShown).
+	detailsHidden bool
 	// commits caches the details of commits for the session; only the
 	// focused commit is ever requested, one at a time.
 	commits       map[commitKey]commitEntry
