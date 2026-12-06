@@ -1,6 +1,6 @@
 # ADR 0047: Symbol state and count titles
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0049](0049-consistency-of-the-user-interface.md)
 
 ## Context
 
@@ -43,7 +43,7 @@ every row. From critical to routine:
 | Slot | Symbols | Detail line |
 |---|---|---|
 | operation | `✘` conflicts, otherwise `↻` an operation in progress | worktree, operation |
-| HEAD and upstream | `○` no commits, `⌀` detached HEAD, `∅` no upstream, `⊘` upstream gone | relation |
+| HEAD and upstream | `○` no commits, `⌀` detached HEAD (`@` since [ADR 0049](0049-consistency-of-the-user-interface.md)), `∅` no upstream, `⊘` upstream gone | relation |
 | remote | `≠` remote mismatch | remote |
 | fetch | a spinner for a running operation, `◌` queued, `✗` failed fetch, otherwise `◷` stale fetch or never fetched | fetched |
 

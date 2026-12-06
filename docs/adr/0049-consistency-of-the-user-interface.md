@@ -21,8 +21,15 @@ remote without a web address and reported the reason only after it was
 chosen, while the copy menu named the same reason in its list. The actions
 of a family row did not list `d`, which also acts on families.
 
+Symbols that share a column were hard to tell apart in common fonts: the
+health column marked errors with `✗` and critical states with `✘`, in the
+same color and weight, and the HEAD and upstream slot of the State column
+([ADR 0047](0047-symbol-state-and-count-titles.md)) showed a detached HEAD
+as `⌀` beside `∅` for no upstream. In the review, an unavailable entry and
+a diverged repository looked the same.
+
 This record adds to the passages of ADR 0036 and ADR 0045 on the footer
-and the dialogs.
+and the dialogs, and amends the symbol of a detached HEAD in ADR 0047.
 
 ## Decision
 
@@ -46,6 +53,19 @@ was not found. Choosing it keeps the menu open and reports the reason.
 
 The actions of a family row list `d` with `f` and `u`.
 
+### Symbols
+
+Symbols that share a column differ in their shape, not in a detail such as
+the weight of a stroke. The health column marks critical states with `▲`
+in the `unicode` icon set; `✘` remains the symbol of conflicts in the
+State column and the worktree badge, where `✗` marks only a failed fetch
+in another slot. A detached HEAD is `@` in the `unicode` icon set, as in
+the `ascii` one and in Git's notation of revisions; the HEAD and upstream
+slot then holds `○`, `@`, `∅`, and `⊘`. The `nerd` icon set already uses
+distinct glyphs. The untracked count keeps `?`, the symbol of Git prompts,
+although `?` also marks an unknown value: a count column is titled with
+the symbol, and an unknown value has the warning color.
+
 ## Consequences
 
 - Every key that a row offers is named in the footer or the detail panel,
@@ -53,3 +73,5 @@ The actions of a family row list `d` with `f` and `u`.
 - On a narrow terminal, the footer leaves out the keys for visible
   repositories before the keys of the row; `?` always remains.
 - The launcher menu is as wide as the copy menu, so that a reason fits.
+- An error and a critical state are told apart by the symbol alone, as
+  are a detached HEAD and a missing upstream.
