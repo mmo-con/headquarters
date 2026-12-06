@@ -4191,6 +4191,18 @@ func TestTreeCountsCollapsedRepositories(t *testing.T) {
 	}
 }
 
+// TestListTitleCountsNoMatches checks that the list names zero matching
+// repositories before the total, as the tree does, when a filter hides
+// all of them.
+func TestListTitleCountsNoMatches(t *testing.T) {
+	m := filterModel(t)
+	typeFilter(m, "xyz")
+	keys(m, "enter")
+	if l := ansi.Strip(m.mainArea(22)[0]); !strings.Contains(l, "0 repos · 4 total") {
+		t.Errorf("title line = %q", l)
+	}
+}
+
 // TestPanelTitleLeavesTheFilterToTheHeader checks that the text filter is
 // named in the header only.
 func TestPanelTitleLeavesTheFilterToTheHeader(t *testing.T) {

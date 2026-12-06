@@ -44,6 +44,8 @@ not listed.
   instead of leaving all free space to the detail panel, which keeps at
   least 35 % of the width, up to 80 columns. Filtering, the tree, and
   expanded families do not change the spread.
+- If a filter hides all repositories, the title line of the list names
+  `0 repos` before the total, as the tree does, instead of the total alone.
 
 ## [2.0.0] – 2026-12-05
 
