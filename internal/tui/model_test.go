@@ -1969,13 +1969,13 @@ func TestSpreadFollowsInspections(t *testing.T) {
 		m.Update(tea.WindowSizeMsg{Width: w, Height: 30})
 	}
 	before := m.measureTable().spread
+	// Only the generation of the inspection tells that the branch changed;
+	// name, family, and availability stay the same.
 	in := r.Inspection
 	in.Head = domain.KnownValue(domain.HeadState{Branch: "feature/a-branch-that-reaches-the-maximum"})
 	r.ApplyInspection(r.Inspected.Generation+1, in, nil, m.now())
-	name := strings.Repeat("n", 38)
-	r.Name = name
 	if after := m.measureTable().spread; after >= before {
-		t.Errorf("spread %d after a wider branch and name, want less than %d", after, before)
+		t.Errorf("spread %d after a wider branch, want less than %d", after, before)
 	}
 }
 
