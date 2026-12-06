@@ -377,6 +377,10 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		info = append(info, fmt.Sprintf("%d %s", matching, noun))
 	case len(m.visible) > 0:
 		info = append(info, fmt.Sprintf("%d of %d", m.cursor+1, len(m.visible)))
+	case len(m.repos) > 0:
+		// Without a cursor position, the count shows that the filter
+		// hides every repository, as in the tree.
+		info = append(info, "0 repos")
 	}
 	if matching != len(m.repos) {
 		info = append(info, fmt.Sprintf("%d total", len(m.repos)))

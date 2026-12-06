@@ -46,9 +46,11 @@ active-border color on a tint of it, an inactive title on the selection
 background. Dim information follows the title: in the repository panel the
 view, the sort order, the family, the position in the list or, in the tree,
 the number of matching repositories, also in collapsed families, and the
-total if a filter hides repositories. Like the list view, sorting by name is
-evident and not named; another sort order is named, such as `by health`, so
-that an order set with `[ui].sort` explains itself. The number of marks
+total if a filter hides repositories; if it hides all of them, the list
+names `0 repos` before the total, as the tree does. Like the list view,
+sorting by name is evident and not named; another sort order is named,
+such as `by health`, so that an order set with `[ui].sort` explains
+itself. The number of marks
 follows as a soft badge in the color of the mark, such as `■ 12 marked`; it
 names no key, because keys are
 keycaps in the footer, which starts with the keys for marks while any are
