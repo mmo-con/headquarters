@@ -486,7 +486,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 
 // addCommit adds the line of a commit, highlighted if it has the focus.
 func (m *Model) addCommit(d *details, now time.Time, c domain.CommitSummary, kind detailKind) {
-	l := m.commitLine(now, c)
+	l := m.commitLine(now, c, d.width)
 	if m.focus != nil && m.focus.commit == c.ID {
 		l = m.theme.selected.Render(fitANSI(ansi.Strip(l), d.width))
 		d.selected = l

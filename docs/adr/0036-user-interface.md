@@ -163,10 +163,12 @@ has the focus, it scrolls instead
 ([ADR 0043](0043-inspecting-the-listed-commits.md)).
 
 Commit lines are the same in the detail panel, the update confirmation, and
-the operations view: short ID, age as in the Commit column, author
-truncated to a fixed width, and subject. Subjects that do not fit are cut
-off at the panel edge. The absolute commit time is not shown; an
-interactive commit list
+the operations view. Since
+[ADR 0050](0050-structure-of-the-detail-panel.md), they show the short
+ID, the subject, the author truncated to a fixed width, and the age as in
+the Commit column; the author and the age are columns at the right edge,
+and a subject that does not fit is cut off before them. The absolute
+commit time is not shown; an interactive commit list
 ([#55](https://github.com/mmo-con/headquarters/issues/55)) may show it.
 
 ### Layout

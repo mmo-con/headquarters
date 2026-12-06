@@ -40,6 +40,21 @@ room of a large repository section. A small panel thus keeps the status
 and the newest commits as before, and a large one shows the repository
 beside the status.
 
+### Commit lines
+
+A commit line shows the short ID, the subject, the author, and the age, in
+the detail panel, the update confirmation, and the operations view alike.
+The author, truncated to a fixed width, and the age are columns at the right
+edge; the subject takes the room between the ID and them and is cut off
+with `…` before them. Before, the age and the author came before the
+subject, which the panel edge cut off: at 160 columns, a subject kept about
+29 cells beside the table. The subject is what a reader scans for; the
+author and the age stay in place, so that they still line up. Leaving out
+the author, which repeats in a repository with one author, was considered
+and deferred until the new order has been used.
+
+### Deferred
+
 Merging the three commit lists into one section, with the symbols of the
 ahead and behind columns before the incoming and outgoing commits, was
 considered and deferred: it would save up to four lines of titles, but in a
@@ -55,3 +70,6 @@ sequence, which separate titles state and one list would hide.
   section gave way.
 - The family of a repository is shown by the table, the tree, and the
   family filter; the source by `--check`.
+- A subject shorter than its room leaves a gap before the author; on a
+  narrow panel, the subject keeps 10 cells and the edge cuts off the age
+  and then the author.
