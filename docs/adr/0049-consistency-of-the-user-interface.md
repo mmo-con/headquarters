@@ -28,8 +28,14 @@ same color and weight, and the HEAD and upstream slot of the State column
 as `⌀` beside `∅` for no upstream. In the review, an unavailable entry and
 a diverged repository looked the same.
 
+A detail panel too small for its content dropped its section titles after
+its blank lines. Below the table, at 117 columns, it then listed an
+incoming commit, `… and 2 more`, and an outgoing commit without a title,
+so that the incoming and the outgoing commit could not be told apart.
+
 This record adds to the passages of ADR 0036 and ADR 0045 on the footer
-and the dialogs, and amends the symbol of a detached HEAD in ADR 0047.
+and the dialogs, and amends the symbol of a detached HEAD in ADR 0047 and
+the passage of ADR 0036 on a small detail panel.
 
 ## Decision
 
@@ -66,6 +72,15 @@ distinct glyphs. The untracked count keeps `?`, the symbol of Git prompts,
 although `?` also marks an unknown value: a count column is titled with
 the symbol, and an unknown value has the warning color.
 
+### Small detail panel
+
+A section title is never dropped. When the lists are shortened and the
+blank lines dropped as before, and the panel is still too small, whole
+sections give way from the bottom, the static repository section first,
+and the remaining sections are fitted again with their lists as long as
+possible. Only a first section that is too long by itself is cut off at
+its end.
+
 ## Consequences
 
 - Every key that a row offers is named in the footer or the detail panel,
@@ -75,3 +90,5 @@ the symbol, and an unknown value has the warning color.
 - The launcher menu is as wide as the copy menu, so that a reason fits.
 - An error and a critical state are told apart by the symbol alone, as
   are a detached HEAD and a missing upstream.
+- Every line of the detail panel stands under the title of its section; a
+  small panel shows fewer sections instead.

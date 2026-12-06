@@ -178,11 +178,14 @@ func (k keep) listed(kind detailKind) int {
 	return k.incoming
 }
 
-// fit returns at most n lines if possible. At most maxBranchLines other
-// branches are listed. If the panel is too small, older commits are dropped
-// first, oldest first, then outgoing commits down to the newest, then
-// incoming commits down to the newest, then blank lines, then the other
-// branches list is shortened, then the section titles are dropped.
+// fit returns at most n lines. At most maxBranchLines other branches are
+// listed. If the panel is too small, older commits are dropped first,
+// oldest first, then outgoing commits down to the newest, then incoming
+// commits down to the newest, then blank lines, then the other branches
+// list is shortened. If that is not enough, whole sections give way from
+// the bottom, the static repository section first, and the rest is fitted
+// again; a section title is never dropped, so that no line stands under
+// the title of another section.
 func (d *details) fit(n int) []string {
 	lines, _ := d.fitTitled(n)
 	return lines
@@ -190,6 +193,46 @@ func (d *details) fit(n int) []string {
 
 // fitTitled returns the lines of fit and whether each is a section title.
 func (d *details) fitTitled(n int) ([]string, []bool) {
+	var starts []int
+	for i, k := range d.kinds {
+		if k == detailSection {
+			starts = append(starts, i)
+		}
+	}
+	// The panel ends after all sections, then before each section from the
+	// bottom up to the second.
+	ends := []int{len(d.lines)}
+	for i := len(starts) - 1; i > 0; i-- {
+		ends = append(ends, starts[i])
+	}
+	for _, end := range ends {
+		if out, titles, ok := d.sections(end).fitSections(n); ok {
+			return out, titles
+		}
+	}
+	// The first section alone is too long; its end is cut off.
+	end := len(d.lines)
+	if len(starts) > 1 {
+		end = starts[1]
+	}
+	out, titles, _ := d.sections(end).fitSections(n)
+	return out[:min(n, len(out))], titles[:min(n, len(titles))]
+}
+
+// sections returns the details up to the line end, without a blank line
+// before it.
+func (d *details) sections(end int) *details {
+	if end > 0 && d.kinds[end-1] == detailBlank {
+		end--
+	}
+	c := *d
+	c.lines, c.kinds = d.lines[:end], d.kinds[:end]
+	return &c
+}
+
+// fitSections shortens the lists of d to fit n lines, as fit describes,
+// and reports whether they fit.
+func (d *details) fitSections(n int) ([]string, []bool, bool) {
 	count := map[detailKind]int{}
 	for _, k := range d.kinds {
 		count[k]++
@@ -203,7 +246,7 @@ func (d *details) fitTitled(n int) ([]string, []bool) {
 	}
 	for ; k.older >= 0; k.older-- {
 		if out, titles, ok := try(); ok {
-			return out, titles
+			return out, titles, true
 		}
 	}
 	k.older = 0
@@ -211,22 +254,17 @@ func (d *details) fitTitled(n int) ([]string, []bool) {
 		for newest := min(*list, 1); *list > newest; {
 			*list--
 			if out, titles, ok := try(); ok {
-				return out, titles
+				return out, titles, true
 			}
 		}
 	}
-	for _, drop := range [][]detailKind{{detailBlank}, {detailBlank, detailSection}} {
-		for b := k.branches; b >= 0; b-- {
-			k.branches = b
-			if out, titles, ok := try(drop...); ok {
-				return out, titles
-			}
+	for b := k.branches; b >= 0; b-- {
+		k.branches = b
+		if out, titles, ok := try(detailBlank); ok {
+			return out, titles, true
 		}
-		k.branches = min(total, maxBranchLines)
 	}
-	k.branches = 0
-	out, titles, _ := try(detailBlank, detailSection)
-	return out, titles
+	return try(detailBlank)
 }
 
 // render returns the lines, and whether each is a section title, with the older commits, outgoing and incoming

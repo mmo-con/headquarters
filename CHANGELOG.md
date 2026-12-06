@@ -42,6 +42,9 @@ not listed.
 - The health column marks critical states with `▲` instead of `✘`, which
   looked like `✗` for errors in many fonts, and a detached HEAD is `@`
   instead of `⌀`, which looked like `∅` for no upstream.
+- A small detail panel no longer drops its section titles, which left
+  incoming and outgoing commits without a heading; whole sections give way
+  from the bottom instead.
 - Plain filter tokens match only the repository name, no longer also the
   path, in the dashboard and in `headquarters status --filter`. A plain
   token matched every repository below a directory of the same name, such
