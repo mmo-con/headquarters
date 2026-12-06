@@ -32,7 +32,8 @@ func (m *Model) detailsBox(w, h int) []string {
 		}
 		actions := len(lines) + 1
 		lines = append(lines, "", t.section("Actions", t.heading, w-2),
-			m.hints("Enter", action+" family"), m.hints("Space", "mark family"), m.hints("f / u", "fetch / update family"))
+			m.hints("Enter", action+" family"), m.hints("Space", "mark family"), m.hints("f / u", "fetch / update family"),
+			m.hints("d", "delete merged branches"))
 		return m.panel(string(row.family), "", lines, w, h, false, m.bands(0, actions))
 	}
 	r := m.current()
@@ -330,7 +331,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	if e := m.firstError(r); e != "" {
 		d.section("error", t.err.Bold(true))
 		d.text(seg{m.icons.failed + " " + firstLine(e), t.err})
-		d.text(seg{"press e for details", t.dim})
+		d.add(m.hints("e", "details"), detailText)
 	}
 
 	if inspected {

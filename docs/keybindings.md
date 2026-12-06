@@ -4,6 +4,12 @@ The help view (`?`) shows these bindings in short form together with a legend
 of the health column and the status symbols. The help view and the footer
 show keys as keycaps; without colors they are bracketed, such as `[Enter]`.
 
+The footer shows the keys that apply to the current view, row, and marks:
+`e` on a row with an error and `c` when the detail panel lists commits.
+When the footer is too narrow, hints give way in this order: `U`, `F`,
+`y`, `c`, `e`, and `/`; the keys for marks, `Enter`, `f`, `u`, `Esc`, and
+`?` stay.
+
 ## Navigation
 
 | Key | Action |
@@ -78,7 +84,7 @@ instead; the token being typed is not checked.
 | Key | Action |
 |---|---|
 | `Enter` | open selected repository in the Git client (`[git_client]`, lazygit by default; the footer shows its name), or expand/collapse a selected family row |
-| `o` | open launcher menu |
+| `o` | open launcher menu; an entry that cannot run for the repository names the reason, such as `no web URL for this remote`, and keeps the menu open when chosen |
 | `y` | copy the worktree path, branch name, primary remote URL, or its web URL to the clipboard |
 | `c` / `Tab` | inspect the commits of the detail panel; see [Commits of the detail panel](#commits-of-the-detail-panel) |
 | `Shift+Tab` | inspect the commits of the last section of the detail panel |
@@ -366,7 +372,7 @@ is updated until the new update is confirmed.
 
 | Key | Action |
 |---|---|
-| `t` | fetch the selected repository in the terminal, for example to enter a passphrase |
+| `t` | after a failed fetch, fetch the selected repository again in the terminal, for example to enter a passphrase |
 
 ## Help view
 

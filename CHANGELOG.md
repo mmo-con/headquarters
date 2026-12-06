@@ -32,6 +32,13 @@ not listed.
 
 ### Changed
 
+- The footer offers `e` on a row with an error and `c` when the detail
+  panel lists commits. When it is too narrow, the hints for visible
+  repositories give way first, so that `?` stays visible.
+- The error view offers `t` only after a failed fetch.
+- The launcher menu names why an entry cannot run, such as *Open remote in
+  browser* without a web address, as the copy menu does, and stays open
+  when it is chosen. The actions of a family row list `d`.
 - Plain filter tokens match only the repository name, no longer also the
   path, in the dashboard and in `headquarters status --filter`. A plain
   token matched every repository below a directory of the same name, such

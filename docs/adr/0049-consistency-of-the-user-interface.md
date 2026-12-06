@@ -1,0 +1,55 @@
+# ADR 0049: Consistency of the user interface
+
+Status: Accepted
+
+## Context
+
+A review of the interface with a set of repositories in every state, at
+205 and 117 columns and without colors, found places where the interface
+was inconsistent with its own principles
+([ADR 0036](0036-user-interface.md),
+[ADR 0045](0045-surfaces-and-badges.md)).
+
+The footer showed only the actions that apply, but not all of them: a row
+with an error said `press e for details` in the detail panel, while the
+footer did not offer `e`, and inspecting the commits of the panel with `c`
+was found only in the help view. Adding hints made the footer too long for
+120 columns, where its end, `? all keys`, was cut off first. The error view
+offered `t fetch in terminal` for every repository, also without a failed
+fetch or a remote. The launcher menu offered *Open remote in browser* for a
+remote without a web address and reported the reason only after it was
+chosen, while the copy menu named the same reason in its list. The actions
+of a family row did not list `d`, which also acts on families.
+
+This record adds to the passages of ADR 0036 and ADR 0045 on the footer
+and the dialogs.
+
+## Decision
+
+### Applicable actions
+
+The footer of the main view adds `e errors` on a row with an error and
+`c commits` when the detail panel lists commits. Hints that do not fit
+give way in a fixed order: `U`, `F`, `y`, `c`, `e`, and `/`, so that the
+keys for marks, `Enter`, `f`, `u`, `Esc`, and `?` stay visible; the
+footer of a family row and of the dialogs is short enough.
+
+The error view offers `t` only when the last operation of the repository
+is a failed fetch, which a fetch in the terminal can retry, for example
+with a passphrase; otherwise `t` does nothing. The detail panel names `e`
+as a keycap, like the footer.
+
+An item of the launcher menu that cannot run for the selected repository
+names the reason, dimmed, as the copy menu does: *Open remote in browser*
+without a remote or without a web address, and a launcher whose program
+was not found. Choosing it keeps the menu open and reports the reason.
+
+The actions of a family row list `d` with `f` and `u`.
+
+## Consequences
+
+- Every key that a row offers is named in the footer or the detail panel,
+  so that the help view is needed only for the rest.
+- On a narrow terminal, the footer leaves out the keys for visible
+  repositories before the keys of the row; `?` always remains.
+- The launcher menu is as wide as the copy menu, so that a reason fits.

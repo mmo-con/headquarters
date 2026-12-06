@@ -230,6 +230,9 @@ func (m *Model) activity() string {
 
 func (m *Model) footerLine() string {
 	var left string
+	// The hints of the main view are fitted once the room beside the
+	// activity and the message is known.
+	var pairs []string
 	switch m.mode {
 	case modeFilter:
 		// The prompt needs the whole line; a toast shows again afterward.
@@ -253,14 +256,18 @@ func (m *Model) footerLine() string {
 	case modeLaunchers, modeCopy:
 		left = " " + m.hints("j/k", "move", "Enter", "choose", "Esc", "close")
 	case modeError:
-		left = " " + m.hints("t", "fetch in terminal", "Esc", "close")
+		if r := m.current(); r != nil && m.fetchFailed(r) {
+			left = " " + m.hints("t", "fetch in terminal", "Esc", "close")
+		} else {
+			left = " " + m.hints("Esc", "close")
+		}
 	case modeHelp:
 		left = " " + m.hints("j/k", "scroll", "any other key", "close")
 	case modeDetail:
 		left = " " + m.hints("j/k", "move", "[/]", "section", "Enter", m.app.CommitViewer.Name(), "y", "copy",
 			"o", "web page", "Esc", "back")
 	default:
-		left = " " + m.hints(m.normalHints()...)
+		pairs = m.normalHints()
 	}
 	right := ""
 	if a := m.activity(); a != "" {
@@ -290,7 +297,34 @@ func (m *Model) footerLine() string {
 		lw = max(lw-1, 0)
 		right = " " + right
 	}
+	if pairs != nil {
+		left = " " + m.fitHints(pairs, lw-1)
+	}
 	return m.theme.paintOn(fitANSI(left, lw)+right, m.theme.band)
+}
+
+// hintDropOrder lists the keys whose hints give way, in this order, when
+// the footer is too narrow for all hints of the main view, so that the
+// keys of marks, Enter, f, u, Esc, and ? stay visible.
+var hintDropOrder = []string{"U", "F", "y", "c", "e", "/"}
+
+// fitHints renders the hints of pairs in at most w cells if dropping hints
+// in hintDropOrder allows it.
+func (m *Model) fitHints(pairs []string, w int) string {
+	s := m.hints(pairs...)
+	for _, k := range hintDropOrder {
+		if ansi.StringWidth(s) <= w {
+			break
+		}
+		for i := 0; i+1 < len(pairs); i += 2 {
+			if pairs[i] == k {
+				pairs = slices.Delete(slices.Clone(pairs), i, i+2)
+				s = m.hints(pairs...)
+				break
+			}
+		}
+	}
+	return s
 }
 
 // normalHints lists the most important actions for the current row and
@@ -308,8 +342,14 @@ func (m *Model) normalHints() []string {
 			action = "collapse"
 		}
 		pairs = append(pairs, "Enter", action)
-	} else if m.current() != nil {
+	} else if r := m.current(); r != nil {
 		pairs = append(pairs, "Enter", m.app.GitClient.Name(), "y", "copy")
+		if m.firstError(r) != "" {
+			pairs = append(pairs, "e", "errors")
+		}
+		if len(m.commitSections(r).listed()) > 0 {
+			pairs = append(pairs, "c", "commits")
+		}
 	}
 	if len(m.marks) == 0 {
 		pairs = append(pairs, "f", "fetch", "F", "fetch shown", "u", "update", "U", "update shown")

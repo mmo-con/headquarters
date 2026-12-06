@@ -1063,6 +1063,71 @@ func TestFooterHintsNameTheGitClient(t *testing.T) {
 	}
 }
 
+func TestFooterOffersErrorsAndCommitsOfTheRow(t *testing.T) {
+	m := newModel(t)
+	hints := func() string { return strings.Join(m.normalHints(), " ") }
+	r := &m.repos[m.index[m.current().ID]]
+	r.EntryError = errors.New("not a repository")
+	if h := hints(); !strings.Contains(h, "e errors") || strings.Contains(h, "c commits") {
+		t.Errorf("an entry with an error offers e, one without commits no c: %q", h)
+	}
+	r.Availability, r.EntryError = domain.Available, nil
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	r.LastCommit = domain.KnownValue(&domain.CommitSummary{ID: "c1", ShortID: "c1", Time: time.Now()})
+	if h := hints(); strings.Contains(h, "e errors") || !strings.Contains(h, "c commits") {
+		t.Errorf("a repository without an error offers no e, one with listed commits c: %q", h)
+	}
+}
+
+func TestFooterKeepsTheHelpKeyWhenHintsDoNotFit(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
+	m.message = ""
+	f := ansi.Strip(m.footerLine())
+	if !strings.Contains(f, "[?] all keys") || !strings.Contains(f, "[u] update") || strings.Contains(f, "update shown") {
+		t.Errorf("hints that do not fit give way in a fixed order, keeping ?: %q", f)
+	}
+}
+
+func TestErrorViewOffersTheTerminalFetchOnlyAfterAFailedFetch(t *testing.T) {
+	m := newModel(t)
+	r := m.current()
+	keys(m, "e")
+	if f := ansi.Strip(m.footerLine()); strings.Contains(f, "fetch in terminal") {
+		t.Errorf("without a failed fetch, t does not apply: %q", f)
+	}
+	if cmd := m.keyError("t"); cmd != nil || m.mode != modeError {
+		t.Error("t must do nothing without a failed fetch")
+	}
+	fetchBatch(t, m, r.ID)
+	setRow(m, 0, domain.StatusFailed, errors.New("passphrase needed"))
+	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, "[t] fetch in terminal") {
+		t.Errorf("after a failed fetch, t applies: %q", f)
+	}
+}
+
+func TestLauncherMenuNamesWhyAnEntryIsUnavailable(t *testing.T) {
+	m := newModel(t)
+	r := &m.repos[m.index[m.current().ID]]
+	r.Availability = domain.Available
+	r.PrimaryRemote = &domain.Remote{Name: "origin", URL: "/srv/git/api.git"}
+	keys(m, "o")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "Open remote in browser  no web URL for this remote") {
+		t.Fatalf("the menu must name the reason, as the copy menu does:\n%s", v)
+	}
+	if cmd := m.keyLaunchers("enter"); cmd != nil || m.mode != modeLaunchers || !m.messageErr {
+		t.Error("choosing an unavailable entry keeps the menu open and reports the reason")
+	}
+}
+
+func TestFamilyActionsListTheBranchCleanup(t *testing.T) {
+	m := newModel(t)
+	keys(m, "v")
+	if v := ansi.Strip(strings.Join(m.detailsBox(60, 20), "\n")); !strings.Contains(v, "delete merged branches") {
+		t.Errorf("the actions of a family must list d:\n%s", v)
+	}
+}
+
 func TestFamilySummaryCountsHealthLevels(t *testing.T) {
 	m := newModel(t)
 	got := plain(m.familySummary([]healthLevel{healthOK, healthDirty, healthError, healthDirty, healthUnknown}))
