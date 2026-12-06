@@ -1770,6 +1770,37 @@ func TestSmallDetailPanelKeepsEveryLineUnderItsTitle(t *testing.T) {
 	}
 }
 
+func TestStackedDetailPanelTakesTheRoomTheTableLeaves(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 110, Height: 40})
+	// Three repositories in two families need at most five rows.
+	if rows, details := m.tableRows(), m.detailRows(); rows != 5 || details != 38-8-2 {
+		t.Errorf("table rows = %d, detail rows = %d; the table needs 8 lines", rows, details)
+	}
+	keys(m, "/", "api", "enter")
+	if rows := m.tableRows(); rows != 5 {
+		t.Errorf("a filter must not move the panels: table rows = %d", rows)
+	}
+	m.focus = &detailFocus{}
+	if rows, details := m.tableRows(), m.detailRows(); rows != 5 || details != 19-2 {
+		t.Errorf("with the focus, the panels share the height: table rows = %d, detail rows = %d", rows, details)
+	}
+	m.focus = nil
+
+	var many []domain.Repository
+	for i := range 40 {
+		many = append(many, repo(fmt.Sprintf("r%02d", i), "Work", false))
+	}
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: many}})
+	if details := m.detailRows(); details != 9-2 {
+		t.Errorf("with many repositories, the detail panel keeps 9 lines: detail rows = %d", details)
+	}
+	m.Update(inventoryMsg{result: inventory.Result{}})
+	if v := ansi.Strip(m.View()); !strings.Contains(v, strings.TrimSpace(m.emptyText())) {
+		t.Errorf("an empty inventory keeps a row for its notice:\n%s", v)
+	}
+}
+
 func TestSmallDetailPanelShortensOtherBranchesFirst(t *testing.T) {
 	m := newModel(t)
 	r := &m.repos[m.index[m.current().ID]]

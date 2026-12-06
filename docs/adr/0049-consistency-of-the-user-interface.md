@@ -32,6 +32,8 @@ A detail panel too small for its content dropped its section titles after
 its blank lines. Below the table, at 117 columns, it then listed an
 incoming commit, `… and 2 more`, and an outgoing commit without a title,
 so that the incoming and the outgoing commit could not be told apart.
+The detail panel below the table had a fixed height of 9 lines, while the
+table above it left many lines empty with a small inventory.
 
 This record adds to the passages of ADR 0036 and ADR 0045 on the footer
 and the dialogs, and amends the symbol of a detached HEAD in ADR 0047 and
@@ -81,6 +83,13 @@ and the remaining sections are fitted again with their lists as long as
 possible. Only a first section that is too long by itself is cut off at
 its end.
 
+Below the table, the detail panel takes the lines that the table does not
+need for the rows of all repositories and families, and at least 9 lines,
+or a third of a small terminal, as before. The table's need follows the
+inventory, not the rows shown, so that filtering, the tree, and expanding
+families do not move the panels. While the panel has the focus, the
+commit box in place of the table and the panel share the height.
+
 ## Consequences
 
 - Every key that a row offers is named in the footer or the detail panel,
@@ -92,3 +101,5 @@ its end.
   are a detached HEAD and a missing upstream.
 - Every line of the detail panel stands under the title of its section; a
   small panel shows fewer sections instead.
+- With a small inventory, the stacked detail panel shows all its sections;
+  with a large one, it keeps 9 lines and the table scrolls.

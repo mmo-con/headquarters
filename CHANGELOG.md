@@ -45,6 +45,9 @@ not listed.
 - A small detail panel no longer drops its section titles, which left
   incoming and outgoing commits without a heading; whole sections give way
   from the bottom instead.
+- Below the table, the detail panel takes the lines that the table does
+  not need for all repositories and families instead of always 9 lines,
+  and half of the height while its commits have the focus.
 - Plain filter tokens match only the repository name, no longer also the
   path, in the dashboard and in `headquarters status --filter`. A plain
   token matched every repository below a directory of the same name, such
