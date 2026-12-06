@@ -20,6 +20,10 @@ not listed.
 
 - The title line of the repository panel names the sort order, such as
   `by health`, unless the repositories are sorted by name.
+- `i` hides the detail panel and shows it again. Hidden, the table takes
+  the whole main area: more rows on a small terminal, fewer abbreviated
+  cells beside the panel. Inspecting the commits of the panel shows it
+  until the focus returns to the table; every start shows it.
 
 ### Changed
 

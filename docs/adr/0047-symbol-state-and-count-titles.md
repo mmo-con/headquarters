@@ -63,7 +63,10 @@ does.
 
 The table shows a state symbol alone; the detail panel shows the same
 symbol with its text, so that the panel explains the table, and the help
-view has a legend. The fetch line of the detail panel therefore shows a
+view has a legend. While the user hides the detail panel
+([ADR 0036](0036-user-interface.md), Layout), only the legend explains the
+symbols; every start shows the panel, so a user who hides it has seen them
+explained. The fetch line of the detail panel therefore shows a
 running, queued, or failed operation, which the relation line showed
 before, and the age of a stale fetch with `◷`; the relation line shows only
 the relation to the upstream. `⊘` gives a gone upstream its own symbol,

@@ -319,6 +319,9 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 		m.focusLastSection()
 	case "t":
 		m.mode, m.overlayIdx, m.familyQuery = modeFamily, m.familyIdx, ""
+	case "i":
+		m.detailsHidden = !m.detailsHidden
+		m.adjustRepoViewport()
 	case "v":
 		m.tree = !m.tree
 		m.recompute()

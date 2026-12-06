@@ -169,6 +169,20 @@ most 70 columns; when the table needs less, the detail panel moves left and
 takes the remaining width. On a wide terminal, the table first spreads its
 columns ([ADR 0048](0048-spreading-the-table-on-wide-terminals.md)). Row highlighting ends at the table edge.
 
+`i` hides the detail panel and shows it again, for a user who scans many
+repositories and needs the details only now and then. Hidden, the
+repository panel takes the whole main area: the full height in the stacked
+layout and the full width beside it. The table keeps its width and spread,
+as in the stacked layout, so hiding the panel does not rearrange it and
+only cells that the panel abbreviated grow. Inspecting the commits of the
+panel ([ADR 0043](0043-inspecting-the-listed-commits.md)) shows it until the
+focus returns to the table. Every start shows the panel; the setting is
+not kept ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)).
+The commit lists of the selection are read as when the panel is shown
+([ADR 0037](0037-commit-lists-of-the-selection.md)), so showing it starts
+no process and the process budget of
+[ADR 0008](0008-compatibility-performance-and-testing.md) is unchanged.
+
 The operations view groups by status and keeps the first visible group's
 title visible while scrolling. Unavailable entries keep their sort position
 and display their state. Rows of dialogs and the operations view show short
@@ -180,6 +194,9 @@ reasons and the selected row its full reason
 - The detail panel reads as label–value pairs; status changes are at the
   top and static values at the bottom, where a small panel cuts off first.
   The incoming and outgoing commits stay next to the status they explain.
+- With the detail panel hidden, the stacked table shows up to 9 more rows
+  and the table beside it abbreviates fewer cells, but only the legend of
+  the help view explains its symbols.
 - Family rows differ from repository rows by position, color, and toggle,
   and their summaries line up with the repositories' State column. An
   expanded family has no summary; its rows show the health.

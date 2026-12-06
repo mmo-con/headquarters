@@ -57,6 +57,11 @@ func (m *Model) mainArea(h int) []string {
 		}
 		return m.reposBox(t, w, h, active)
 	}
+	if !m.detailsShown() {
+		// The table keeps its width and spread, as in the stacked layout,
+		// so that hiding the panel does not rearrange it.
+		return left(m.width, h)
+	}
 	if m.width >= wideLayout {
 		dw := min(m.width*40/100, maxDetailWidth)
 		if need := m.tableNeed(t, m.width-dw); need < m.width-dw {
@@ -86,10 +91,16 @@ func stackedDetailsHeight(h int) int {
 	return 9
 }
 
-// tableRows is the number of repository rows that fit into the table.
+// detailsShown reports whether the main area shows the detail panel: unless
+// the user hid it, and always while it has the focus.
+func (m *Model) detailsShown() bool { return !m.detailsHidden || m.focus != nil }
+
+// tableRows is the number of repository rows that fit into the table. It
+// ignores the focus, which shows the commit box in place of the table, so
+// that leaving the focus finds the viewport of the table unchanged.
 func (m *Model) tableRows() int {
 	h := m.mainHeight()
-	if m.width < wideLayout {
+	if m.width < wideLayout && !m.detailsHidden {
 		h -= stackedDetailsHeight(h)
 	}
 	return max(h-2-panelGap(h), 1)
