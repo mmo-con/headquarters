@@ -169,7 +169,7 @@ type Model struct {
 	// ops runs the fetch and update batches.
 	ops *app.Operations
 	// tableOps holds the queued or running operation of every store while
-	// the table is measured; it is nil otherwise.
+	// the table is measured or rendered; it is nil otherwise.
 	tableOps map[domain.StoreID]storeOp
 	// inventoryWidths caches the widest cells of all repositories for the
 	// spread of the table, with the fingerprint of the repositories it
