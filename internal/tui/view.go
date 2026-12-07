@@ -156,9 +156,14 @@ func (m *Model) headerLine() string {
 	t := m.theme
 	qs := m.quickFilters()
 	counts := make([]int, len(qs))
+	fs := make([]app.CompiledFilter, len(qs))
 	for j, q := range qs {
-		f := app.Filter{Family: m.filter.Family, Text: q.token}
-		for i := range m.repos {
+		fs[j] = m.compile(app.Filter{Family: m.filter.Family, Text: q.token})
+	}
+	// One pass over the repositories, since the header is rendered on every
+	// frame.
+	for i := range m.repos {
+		for j, f := range fs {
 			if m.matches(f, &m.repos[i], false) {
 				counts[j]++
 			}
