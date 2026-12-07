@@ -390,9 +390,10 @@ func (m *Model) recompute() {
 		m.filter.Family = m.families[m.familyIdx-1]
 	}
 	var list []*domain.Repository
+	f := m.compile(m.filter)
 	for i := range m.repos {
 		r := &m.repos[i]
-		if m.matches(m.filter, r, m.marks[r.ID]) {
+		if m.matches(f, r, m.marks[r.ID]) {
 			list = append(list, r)
 		}
 	}
@@ -450,18 +451,22 @@ func (m *Model) moveRepoCursor(to int) {
 	m.adjustRepoViewport()
 }
 
-// filterActive reports whether a text or quick filter is set. It opens the
-// families with matches in the tree.
-// matches reports whether r passes f at the time of the model, the time
-// that also decides the health and the fetch hints.
-func (m *Model) matches(f app.Filter, r *domain.Repository, marked bool) bool {
+// compile compiles f at the time of the model, the time that also decides
+// the health and the fetch hints.
+func (m *Model) compile(f app.Filter) app.CompiledFilter {
 	f.Now = m.now()
-	if last, ok := m.ops.LastResult(r.ID); ok {
-		f.LastResult = &last
-	}
-	return f.Matches(r, marked)
+	return f.Compile()
 }
 
+// matches reports whether r passes f, taking its latest operation result
+// into account.
+func (m *Model) matches(f app.CompiledFilter, r *domain.Repository, marked bool) bool {
+	last, ok := m.ops.LastResult(r.ID)
+	return f.Matches(r, marked, ok && last.Status == domain.StatusFailed)
+}
+
+// filterActive reports whether a text or quick filter is set. It opens the
+// families with matches in the tree.
 func (m *Model) filterActive() bool { return strings.TrimSpace(m.filter.Text) != "" }
 
 // isExpanded reports whether a family is expanded in the tree. While a filter
@@ -496,9 +501,10 @@ func (m *Model) setExpanded(f domain.FamilyID, v bool) {
 // also when the family is collapsed.
 func (m *Model) familyMembers(f domain.FamilyID) []*domain.Repository {
 	var list []*domain.Repository
+	filter := m.compile(m.filter)
 	for i := range m.repos {
 		r := &m.repos[i]
-		if r.Family == f && m.matches(m.filter, r, m.marks[r.ID]) {
+		if r.Family == f && m.matches(filter, r, m.marks[r.ID]) {
 			list = append(list, r)
 		}
 	}

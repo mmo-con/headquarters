@@ -44,35 +44,81 @@ const (
 // match part of the path, and other tokens match part of the name, all
 // case-insensitively.
 func (f Filter) Matches(r *domain.Repository, marked bool) bool {
-	if f.Family != "" && r.Family != f.Family {
-		return false
+	return f.Compile().Matches(r, marked, f.LastResult != nil && f.LastResult.Status == domain.StatusFailed)
+}
+
+// CompiledFilter is a Filter whose text is split into its tokens once, so
+// that matching many repositories, as every frame of the dashboard does,
+// does not split it again for each of them. It ignores LastResult, which
+// differs by repository.
+type CompiledFilter struct {
+	family domain.FamilyID
+	now    time.Time
+	tokens []filterToken
+}
+
+type tokenKind int
+
+const (
+	nameToken tokenKind = iota
+	stateToken
+	familyToken
+	branchToken
+	pathToken
+)
+
+// filterToken is a lowercase token of the filter text without its prefix,
+// except for a state, which keeps "is:".
+type filterToken struct {
+	kind tokenKind
+	text string
+}
+
+// Compile splits the text of f into its tokens; a zero Now becomes the
+// current time.
+func (f Filter) Compile() CompiledFilter {
+	c := CompiledFilter{family: f.Family, now: f.Now}
+	if c.now.IsZero() {
+		c.now = time.Now()
 	}
 	for _, tok := range strings.Fields(strings.ToLower(f.Text)) {
-		if strings.HasPrefix(tok, "is:") {
-			if !f.matchState(tok, r, marked) {
-				return false
-			}
-			continue
+		t := filterToken{nameToken, tok}
+		switch {
+		case strings.HasPrefix(tok, "is:"):
+			t.kind = stateToken
+		case strings.HasPrefix(tok, familyPrefix):
+			t = filterToken{familyToken, tok[len(familyPrefix):]}
+		case strings.HasPrefix(tok, branchPrefix):
+			t = filterToken{branchToken, tok[len(branchPrefix):]}
+		case strings.HasPrefix(tok, pathPrefix):
+			t = filterToken{pathToken, tok[len(pathPrefix):]}
 		}
-		if name, ok := strings.CutPrefix(tok, familyPrefix); ok {
-			if name == "" || !strings.EqualFold(string(r.Family), name) {
-				return false
-			}
-			continue
+		c.tokens = append(c.tokens, t)
+	}
+	return c
+}
+
+// Matches reports whether r passes the filter (see Filter.Matches);
+// lastFailed reports whether the latest fetch or update of r failed.
+func (c CompiledFilter) Matches(r *domain.Repository, marked, lastFailed bool) bool {
+	if c.family != "" && r.Family != c.family {
+		return false
+	}
+	for _, t := range c.tokens {
+		var ok bool
+		switch t.kind {
+		case stateToken:
+			ok = matchState(t.text, r, marked, lastFailed, c.now)
+		case familyToken:
+			ok = t.text != "" && strings.EqualFold(string(r.Family), t.text)
+		case branchToken:
+			ok = t.text != "" && matchBranch(r.Head, t.text)
+		case pathToken:
+			ok = t.text != "" && matchPath(r.Path, t.text)
+		default:
+			ok = strings.Contains(strings.ToLower(r.Name), t.text)
 		}
-		if part, ok := strings.CutPrefix(tok, branchPrefix); ok {
-			if part == "" || !matchBranch(r.Head, part) {
-				return false
-			}
-			continue
-		}
-		if part, ok := strings.CutPrefix(tok, pathPrefix); ok {
-			if part == "" || !matchPath(r.Path, part) {
-				return false
-			}
-			continue
-		}
-		if !strings.Contains(strings.ToLower(r.Name), tok) {
+		if !ok {
 			return false
 		}
 	}
@@ -134,7 +180,7 @@ func matchBranch(h domain.Known[domain.HeadState], part string) bool {
 	return h.Valid && strings.Contains(strings.ToLower(h.Value.Branch), part)
 }
 
-func (f Filter) matchState(tok string, r *domain.Repository, marked bool) bool {
+func matchState(tok string, r *domain.Repository, marked, lastFailed bool, now time.Time) bool {
 	w, u := r.Worktree, r.Upstream
 	switch tok {
 	case "is:dirty":
@@ -152,10 +198,7 @@ func (f Filter) matchState(tok string, r *domain.Repository, marked bool) bool {
 	case "is:noremote":
 		return r.NoRemote()
 	case "is:error":
-		if f.LastResult != nil && f.LastResult.Status == domain.StatusFailed {
-			return true
-		}
-		return r.EntryError != nil || r.Inspected.Err != nil
+		return lastFailed || r.EntryError != nil || r.Inspected.Err != nil
 	case "is:unavailable":
 		return !r.IsAvailable()
 	case "is:mismatch":
@@ -169,10 +212,6 @@ func (f Filter) matchState(tok string, r *domain.Repository, marked bool) bool {
 	case "is:stashed":
 		return r.Stashes.Valid && r.Stashes.Value > 0
 	case "is:stale":
-		now := f.Now
-		if now.IsZero() {
-			now = time.Now()
-		}
 		return r.FetchStale(now)
 	}
 	return false
