@@ -586,6 +586,28 @@ func TestBatchEventsAreApplied(t *testing.T) {
 	}
 }
 
+// TestFinishedFetchAppliesToTheFilter checks that a failed fetch moves its
+// repository into the is:error filter at once, while the running fetch
+// before it leaves the rows as they are.
+func TestFinishedFetchAppliesToTheFilter(t *testing.T) {
+	m := newModel(t)
+	r := m.repos[0]
+	b := fetchBatch(t, m, r.ID)
+	keys(m, "5")
+	event := func(s domain.OperationStatus) {
+		m.Update(eventsMsg{events: []jobs.Event{{BatchID: b.ID, JobID: 0, Repositories: []domain.RepositoryID{r.ID},
+			Result: domain.OperationResult{RepositoryID: r.ID, Operation: domain.OperationFetch, Status: s}}}})
+	}
+	event(domain.StatusRunning)
+	if got := names(m); got != "" {
+		t.Fatalf("a running fetch must not match is:error: %q", got)
+	}
+	event(domain.StatusFailed)
+	if got := names(m); got != r.Name {
+		t.Fatalf("a failed fetch must match is:error at once: %q", got)
+	}
+}
+
 func TestStaleInspectionIsIgnored(t *testing.T) {
 	m := newModel(t)
 	id := m.repos[0].ID

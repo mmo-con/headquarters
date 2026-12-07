@@ -174,9 +174,11 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 
 func (m *Model) applyEvents(events []jobs.Event) {
 	reinspect := map[domain.RepositoryID]bool{}
+	final := false
 	for _, ev := range events {
 		if r := m.routes[ev.BatchID]; r != nil {
 			r(ev, reinspect)
+			final = final || ev.Result.Status.Final()
 		}
 	}
 	if len(reinspect) > 0 {
@@ -186,8 +188,13 @@ func (m *Model) applyEvents(events []jobs.Event) {
 		}
 		m.ops.AwaitInspection(m.refresh(ids))
 	}
-	app.RefreshStoreFetchTimes(m.repos)
-	m.recompute()
+	// Filter and sorting depend on inspections and on the results of
+	// finished operations only; a queued or running operation shows in the
+	// State column, which reads it when the table is rendered.
+	if final {
+		app.RefreshStoreFetchTimes(m.repos)
+		m.recompute()
+	}
 	m.advanceUpdate()
 }
 
