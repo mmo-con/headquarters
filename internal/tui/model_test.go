@@ -3847,6 +3847,47 @@ func TestCommitCopyAndWebPage(t *testing.T) {
 	}
 }
 
+// TestFrameAllocationsDoNotGrowWithTheInventory checks that a frame builds
+// the cells of the rows on screen only: Bubble Tea renders after every
+// message, so a frame that grows with the inventory slows down a large
+// one. Allocations, unlike times, are the same on every machine (ADR 0008).
+func TestFrameAllocationsDoNotGrowWithTheInventory(t *testing.T) {
+	frame := func(t *testing.T, n int, tree bool) float64 {
+		m := newModel(t)
+		m.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
+		rs := make([]domain.Repository, n)
+		for i := range rs {
+			rs[i] = repo(fmt.Sprintf("repo-%04d", i), domain.FamilyID(fmt.Sprintf("family-%d", i%10)), i%3 == 0)
+		}
+		m.Update(inventoryMsg{result: inventory.Result{Repositories: rs}})
+		for i := range m.repos {
+			r := &m.repos[i]
+			r.Availability = domain.Available
+			r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+			r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Behind: i % 3})
+			r.Stashes = domain.KnownValue(i % 2)
+		}
+		if tree {
+			keys(m, "v")
+			for _, f := range m.families {
+				m.expanded[f] = true
+			}
+			m.recompute()
+		}
+		m.View()
+		return testing.AllocsPerRun(3, func() { m.View() })
+	}
+	for _, tree := range []bool{false, true} {
+		t.Run(fmt.Sprintf("tree=%v", tree), func(t *testing.T) {
+			small, large := frame(t, 100, tree), frame(t, 2000, tree)
+			if perRepo := (large - small) / 1900; perRepo > 0.5 {
+				t.Errorf("a frame allocates %.1f times per repository (%.0f for 100, %.0f for 2000 repositories)",
+					perRepo, small, large)
+			}
+		})
+	}
+}
+
 // TestDetailPanelTakesTheSpaceThatSymbolTitlesFree checks that the table
 // beside the detail panel is only as wide as the columns it shows: the count
 // columns use their symbols, and the panel takes the rest (#113).

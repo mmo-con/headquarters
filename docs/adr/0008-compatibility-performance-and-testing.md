@@ -62,8 +62,10 @@ screen, input, resize, redraw, and refresh.
 
 ## Consequences
 
-A counting wrapper around real Git checks the process budget, and a
-scheduler test checks actual parallelism. These deterministic properties
+A counting wrapper around real Git checks the process budget, a
+scheduler test checks actual parallelism, and a TUI test checks that the
+allocations of a frame do not grow with the number of repositories, since
+the view is rendered after every message. These deterministic properties
 guard performance without depending on machine speed.
 
 `make perf` benchmarks 200 generated repositories locally. It is not in CI

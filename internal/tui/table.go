@@ -140,20 +140,20 @@ func (m *Model) rowCells(r *domain.Repository, now time.Time) [][]seg {
 	}, append(m.countSegs(r), []seg{age})...)
 }
 
-// repoTable holds the cells of all rows of the repository table. All
-// repositories are measured, not only the rows shown, so the widths do not
-// change on scrolling or filtering.
+// repoTable holds the measured repository table. All repositories are
+// measured, not only the rows shown, so the widths do not change on
+// scrolling or filtering; the cells of repository rows are built only for
+// the rows that reposBox shows, since building them for every row on every
+// frame made a frame grow with the inventory.
 type repoTable struct {
 	now time.Time
-	// cells holds the cells of a repository row from the health column on;
+	// ops holds the queued or running operation of every store (see
+	// Model.tableOps).
+	ops map[domain.StoreID]storeOp
 	// family holds the toggle, name, and count of a family row of the tree
 	// without the cursor, and summary its health summary.
-	cells   [][][]seg
 	family  [][]seg
 	summary [][]seg
-	// span marks the rows of unavailable entries, whose reason runs from the
-	// State column over the count columns, which such a row leaves empty.
-	span    []bool
 	natural []int
 	// spread is the spread of the columns (see tableSpread).
 	spread int
@@ -162,9 +162,9 @@ type repoTable struct {
 }
 
 func (m *Model) measureTable() repoTable {
-	t := repoTable{now: m.now(), cells: make([][][]seg, len(m.rows)), family: make([][]seg, len(m.rows)),
-		summary: make([][]seg, len(m.rows)), span: make([]bool, len(m.rows)), natural: make([]int, len(colSpecs))}
-	m.tableOps = m.storeOps()
+	t := repoTable{now: m.now(), ops: m.storeOps(), family: make([][]seg, len(m.rows)),
+		summary: make([][]seg, len(m.rows)), natural: make([]int, len(colSpecs))}
+	m.tableOps = t.ops
 	defer func() { m.tableOps = nil }()
 	var health map[domain.FamilyID][]healthLevel
 	if m.tree {
@@ -194,16 +194,14 @@ func (m *Model) measureTable() repoTable {
 			t.familyWidth = max(t.familyWidth, w)
 			continue
 		}
-		t.cells[i] = m.rowCells(m.repo(row.id), t.now)
-		t.span[i] = !m.repo(row.id).IsAvailable()
-		if m.tree {
-			guide := m.icons.treeItem
-			if i+1 == len(m.rows) || m.rows[i+1].count > 0 {
-				guide = m.icons.treeLast
-			}
-			t.cells[i][0] = append([]seg{{guide, m.theme.dim}}, t.cells[i][0]...)
-		}
-		widen(t.natural, t.cells[i])
+		// The inventory below measures the other cells of the row, which
+		// change only with an inspection, apart from the State and Commit
+		// columns, whose widths are fixed. The health symbol also changes
+		// with the latest operation result and with time, and the tree adds
+		// its guides.
+		health, _ := m.health(m.repo(row.id))
+		w := runewidth.StringWidth(m.treeGuide(i)) + runewidth.StringWidth(health.text)
+		t.natural[colHealth] = max(t.natural[colHealth], w)
 	}
 	// The columns are as wide as the widest cells of all repositories, so
 	// that a filter does not move them; the rows shown add the tree guides.
@@ -215,6 +213,17 @@ func (m *Model) measureTable() repoTable {
 		t.spread = tableSpread(m.width, inventory, m.icons)
 	}
 	return t
+}
+
+// treeGuide is the tree guide of the repository row i, or "" in the list.
+func (m *Model) treeGuide(i int) string {
+	switch {
+	case !m.tree:
+		return ""
+	case i+1 == len(m.rows) || m.rows[i+1].count > 0:
+		return m.icons.treeLast
+	}
+	return m.icons.treeItem
 }
 
 // widen raises natural to the widths of the cells of a repository row.
@@ -265,7 +274,8 @@ func (m *Model) tableNeed(t repoTable, w int) int {
 // selection is highlighted to the right edge of the table, not of the panel.
 func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	iw := w - 2
-	cells := t.cells
+	m.tableOps = t.ops
+	defer func() { m.tableOps = nil }()
 	cols := columns(iw, t.natural, m.icons, m.hideFamily(), t.spread)
 	tw := min(tableWidth(cols), iw)
 	var lines []string
@@ -322,7 +332,15 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		if m.marks[entry.id] {
 			mark = seg{m.icons.mark, m.theme.accent}
 		}
-		row := append([][]seg{{{cursor, m.theme.accent}, {" ", m.theme.plain}, mark}}, cells[i]...)
+		r := m.repo(entry.id)
+		cells := m.rowCells(r, t.now)
+		if guide := m.treeGuide(i); guide != "" {
+			cells[0] = append([]seg{{guide, m.theme.dim}}, cells[0]...)
+		}
+		// The reason of an unavailable entry runs from the State column over
+		// the count columns, which such a row leaves empty.
+		span := !r.IsAvailable()
+		row := append([][]seg{{{cursor, m.theme.accent}, {" ", m.theme.plain}, mark}}, cells...)
 		if i == m.cursor {
 			for _, cell := range row {
 				for k := range cell {
@@ -332,14 +350,14 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		}
 		var b strings.Builder
 		for j, c := range cols {
-			if c.hidden || t.span[i] && j > colState && j <= colBehind {
+			if c.hidden || span && j > colState && j <= colBehind {
 				continue
 			}
 			if c.gap > 0 {
 				b.WriteString(base.Render(strings.Repeat(" ", c.gap)))
 			}
 			w := c.width
-			if t.span[i] && j == colState {
+			if span && j == colState {
 				w = tableWidth(cols[:colBehind+1]) - stateStart(cols)
 			}
 			if c.right {
