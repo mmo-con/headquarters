@@ -56,6 +56,7 @@ jobs:
       - run: git --version
       - run: make lint
       - run: make test-installer
+      - run: make test-release-notes
       - name: Test with race detector and coverage
         run: make coverage
       - name: Write coverage to the job summary

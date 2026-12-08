@@ -12,7 +12,7 @@ COVERPKG = $(shell go list ./... | grep -v /internal/testutil | paste -sd, -)
 # knows the newest vulnerability data format.
 GOVULNCHECK_VERSION ?= latest
 
-.PHONY: build install test test-installer test-race coverage perf lint shellcheck vuln tag release installer clean
+.PHONY: build install test test-installer test-release-notes test-race coverage perf lint shellcheck vuln tag release installer clean
 
 build:
 	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/$(BINARY) ./cmd/headquarters
@@ -26,6 +26,9 @@ test:
 
 test-installer:
 	+sh scripts/test-installer.sh
+
+test-release-notes:
+	sh scripts/test-release-notes.sh
 
 test-race:
 	go test -race ./...
