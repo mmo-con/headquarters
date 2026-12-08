@@ -378,8 +378,14 @@ is updated until the new update is confirmed.
 
 ## Error view
 
+The error view wraps long lines, such as the output of Git. When it is
+longer than the screen, its bottom border names the lines shown.
+
 | Key | Action |
 |---|---|
+| `j` / `k` | scroll one line; `↓` / `↑` also work |
+| `PgDn` / `PgUp` | scroll one page; `Space` also scrolls down |
+| `g` / `G` | top / end; `Home` / `End` also work |
 | `t` | after a failed fetch, fetch the selected repository again in the terminal, for example to enter a passphrase |
 
 ## Help view

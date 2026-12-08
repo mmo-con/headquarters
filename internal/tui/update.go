@@ -588,6 +588,9 @@ func (m *Model) keySort(key string) tea.Cmd {
 }
 
 func (m *Model) keyError(key string) tea.Cmd {
+	if m.scrollDialog(key) {
+		return nil
+	}
 	switch key {
 	case "esc", "q", "e":
 		m.mode = modeNormal
