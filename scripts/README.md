@@ -5,7 +5,7 @@
 | `install.sh` | Release installer, published with every release |
 | `test-installer.sh` | Offline tests for the installer (`make test-installer`) |
 | `coverage-summary.sh` | Markdown coverage report (`make coverage`) |
-| `release-notes.sh` | Release notes of a version from `CHANGELOG.md` |
+| `release-notes.sh` | Release notes of a version from `CHANGELOG.md`, used by the release job |
 | `test-release-notes.sh` | Tests for the release notes (`make test-release-notes`) |
 
 `make shellcheck` checks all scripts.
