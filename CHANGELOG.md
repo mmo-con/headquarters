@@ -53,6 +53,9 @@ not listed.
   `k`, `PgDn`, `PgUp`, `g`, and `G` when it is longer than the screen; its
   bottom border names the lines shown. The operations view wraps the
   output of a failed row as well.
+- In a CJK locale, such as `ja_JP.UTF-8`, the columns after the counts and
+  the health column no longer shift against their titles: symbols such as
+  `–` and `●` take one cell everywhere.
 
 ## [2.1.0] – 2026-12-06
 
