@@ -621,7 +621,7 @@ func TestInteractiveFetchRetry(t *testing.T) {
 	if m.ops.StoreActivity(r.StoreID) != "an interactive session" {
 		t.Fatalf("t must hand the failed fetch over to the terminal: message = %q", m.message)
 	}
-	m.Update(handoverDoneMsg{label: "git fetch", repo: r.ID, store: r.StoreID})
+	m.Update(handoverDoneMsg{label: "git fetch", repo: r.ID, store: r.StoreID, fetch: true})
 	pump(t, m)
 	if m.message != "git fetch finished" || m.ops.StoreBusy(r.StoreID) {
 		t.Fatalf("message = %q, busy = %v", m.message, m.ops.StoreBusy(r.StoreID))

@@ -56,6 +56,8 @@ not listed.
 - In a CJK locale, such as `ja_JP.UTF-8`, the columns after the counts and
   the health column no longer shift against their titles: symbols such as
   `–` and `●` take one cell everywhere.
+- `c` in the operations view, pressed again while the fetch of a cancelled
+  update still runs, reports that it cancels the batch.
 
 ## [2.1.0] – 2026-12-06
 
