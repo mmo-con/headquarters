@@ -1,0 +1,70 @@
+# Configuration of the demo and the screenshot. record.sh copies only the
+# families whose roots are listed here, so that the scenarios of the fixtures
+# that the demo does not show leave the recording unchanged.
+
+version = 1
+
+[[discovery]]
+root = 'worktrees/commerce'
+max_depth = 1
+family = 'Commerce'
+
+[[discovery]]
+root = 'worktrees/payments'
+max_depth = 1
+family = 'Payments'
+
+[[discovery]]
+root = 'worktrees/identity'
+max_depth = 1
+family = 'Identity'
+
+[[discovery]]
+root = 'worktrees/platform'
+max_depth = 1
+family = 'Platform'
+
+[[discovery]]
+root = 'worktrees/observability'
+max_depth = 1
+family = 'Observability'
+
+[[discovery]]
+root = 'worktrees/data'
+max_depth = 1
+family = 'Data'
+
+[[discovery]]
+root = 'worktrees/customer-experience'
+max_depth = 1
+family = 'Customer Experience'
+
+[[discovery]]
+root = 'worktrees/logistics'
+max_depth = 1
+family = 'Logistics'
+
+[[discovery]]
+root = 'worktrees/security'
+max_depth = 1
+family = 'Security'
+
+[[discovery]]
+root = 'worktrees/developer-tools'
+max_depth = 1
+family = 'Developer Tools'
+
+[branches]
+# develop is pinned to show the reason "pinned" in the branch cleanup.
+pinned = ["main", "master", "develop"]
+
+[git_client]
+command = "lazygit"
+args = []
+enabled = true
+
+[ui]
+icons = "nerd"
+detail_commits = 20
+view = "tree"
+expanded_families = ["Commerce", "Customer Experience", "Logistics", "Payments", "Security"]
