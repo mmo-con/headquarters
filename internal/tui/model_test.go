@@ -900,6 +900,44 @@ func TestUnavailableReasonSpansCounts(t *testing.T) {
 	}
 }
 
+// TestAmbiguousSymbolsTakeOneCell checks that the table measures symbols of
+// ambiguous East Asian width, such as the dash of a known zero, as one cell
+// like the terminal, so that the columns after the counts stay in line with
+// their titles, also in a CJK locale.
+func TestAmbiguousSymbolsTakeOneCell(t *testing.T) {
+	for _, eastAsian := range []bool{false, true} {
+		saved := runewidth.DefaultCondition.EastAsianWidth
+		// The width that a CJK locale such as ja_JP.UTF-8 sets at start.
+		runewidth.DefaultCondition.EastAsianWidth = eastAsian
+		m := newModel(t)
+		r := &m.repos[m.index[m.current().ID]]
+		r.Availability = domain.Available
+		r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+		r.Operation = domain.KnownValue(domain.NoOperation)
+		r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
+		r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true})
+		r.Branches = domain.KnownValue([]domain.BranchState(nil))
+		r.Stashes = domain.KnownValue(0)
+		r.LastCommit = domain.KnownValue(&domain.CommitSummary{ID: "c1", ShortID: "c1", Time: time.Now()})
+		m.recompute()
+		lines := strings.Split(ansi.Strip(m.View()), "\n")
+		runewidth.DefaultCondition.EastAsianWidth = saved
+		col := func(prefix, s string) int {
+			for _, l := range lines {
+				if i := strings.Index(l, s); i >= 0 && strings.Contains(l, prefix) {
+					return ansi.StringWidth(l[:i])
+				}
+			}
+			t.Fatalf("no line with %q and %q:\n%s", prefix, s, strings.Join(lines, "\n"))
+			return 0
+		}
+		if head, row := col("Repository", "Commit"), col("– ", " now"); row+1 != head {
+			t.Errorf("East Asian width %v: the commit age starts at cell %d, its title at %d:\n%s",
+				eastAsian, row+1, head, strings.Join(lines, "\n"))
+		}
+	}
+}
+
 func TestStatusTexts(t *testing.T) {
 	m := newModel(t)
 	r := repo("x", "", false)

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/clipboard"
@@ -224,6 +225,12 @@ type Model struct {
 
 // New creates the model.
 func New(a *app.Application, version string) *Model {
+	// In a CJK locale, go-runewidth counts symbols of ambiguous East Asian
+	// width, such as – and ●, as two cells, while x/ansi, which Lip Gloss
+	// and the header and footer use, counts one. The table measures with
+	// go-runewidth, so its columns would shift against their titles; both
+	// count one cell instead.
+	runewidth.DefaultCondition.EastAsianWidth = false
 	m := &Model{
 		app:              a,
 		index:            map[domain.RepositoryID]int{},
