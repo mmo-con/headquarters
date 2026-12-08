@@ -397,7 +397,7 @@ func (m *Model) recompute() {
 		m.filter.Family = m.families[m.familyIdx-1]
 	}
 	var list []*domain.Repository
-	f := m.compile(m.filter)
+	f := m.rowFilter()
 	for i := range m.repos {
 		r := &m.repos[i]
 		if m.matches(f, r, m.marks[r.ID]) {
@@ -465,6 +465,36 @@ func (m *Model) compile(f app.Filter) app.CompiledFilter {
 	return f.Compile()
 }
 
+// rowFilter compiles the filter that selects the rows. While the filter is
+// being typed, the token being typed takes part only once it can match, so
+// that typing is:dirty does not hide every row at is:d.
+func (m *Model) rowFilter() app.CompiledFilter {
+	f := m.filter
+	if head, tok := splitFilter(f.Text); m.mode == modeFilter && !m.canMatch(tok) {
+		f.Text = head
+	}
+	return m.compile(f)
+}
+
+// canMatch reports whether tok, a token being typed, can match: a state or
+// family it names in full, text after branch: or path:, or part of a name.
+func (m *Model) canMatch(tok string) bool {
+	tok = strings.ToLower(tok)
+	kind, value, found := strings.Cut(tok, ":")
+	if !found {
+		return true
+	}
+	switch kind + ":" {
+	case "is:":
+		return slices.Contains(app.StateKeywords, tok)
+	case "family:":
+		return slices.ContainsFunc(m.families, func(f domain.FamilyID) bool { return strings.EqualFold(string(f), value) })
+	case "branch:", "path:":
+		return value != ""
+	}
+	return true
+}
+
 // matches reports whether r passes f, taking its latest operation result
 // into account.
 func (m *Model) matches(f app.CompiledFilter, r *domain.Repository, marked bool) bool {
@@ -508,7 +538,7 @@ func (m *Model) setExpanded(f domain.FamilyID, v bool) {
 // also when the family is collapsed.
 func (m *Model) familyMembers(f domain.FamilyID) []*domain.Repository {
 	var list []*domain.Repository
-	filter := m.compile(m.filter)
+	filter := m.rowFilter()
 	for i := range m.repos {
 		r := &m.repos[i]
 		if r.Family == f && m.matches(filter, r, m.marks[r.ID]) {

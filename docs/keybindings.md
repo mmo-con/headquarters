@@ -78,6 +78,12 @@ Suggestions that do not fit are counted as `+N`. A finished token that
 cannot match, such as `is:dirt` followed by a space, is shown as an error
 instead; the token being typed is not checked.
 
+The table follows the filter while you type. A state, family, branch, or
+path token being typed takes part once it can match: `is:dirty` filters,
+`is:d` leaves the table as the tokens before it select. A token without a
+colon is part of a name and filters at once. `Enter` applies the whole
+text.
+
 | Key | Action |
 |---|---|
 | `Tab` | complete the token being typed: a single suggestion replaces it, followed by a space unless it is a kind such as `family:`; several suggestions extend it to their longest common part, as long as that still contains the typed text |

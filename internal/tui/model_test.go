@@ -281,6 +281,48 @@ func TestFilterFamilyAndSelection(t *testing.T) {
 	}
 }
 
+// TestUnfinishedTokenDoesNotHideTheRows checks that a state, family,
+// branch, or path token being typed filters the rows only once it can
+// match, while the tokens before it filter as usual.
+func TestUnfinishedTokenDoesNotHideTheRows(t *testing.T) {
+	all := "api dotfiles frontend"
+	for _, c := range []struct{ typed, want string }{
+		{"is:", all}, {"is:d", all}, {"is:dirt", all}, {"is:dirty", "api"},
+		{"family:", all}, {"family:wo", all}, {"family:work", "api frontend"},
+		{"branch:", all}, {"path:", all},
+		{"front is:d", "frontend"},
+		// Without a colon, the token is part of a name.
+		{"is", ""}, {"fi", "dotfiles"},
+	} {
+		m := newModel(t)
+		keys(m, "/", c.typed)
+		if got := names(m); got != c.want {
+			t.Errorf("typing %q shows %q, want %q", c.typed, got, c.want)
+		}
+	}
+}
+
+// TestUnfinishedTokenKeepsTheFamiliesOfTheTree checks that the tree keeps
+// its family rows while a state token is being typed.
+func TestUnfinishedTokenKeepsTheFamiliesOfTheTree(t *testing.T) {
+	m := newModel(t)
+	keys(m, "v", "/", "is:d")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "Personal (1)") || !strings.Contains(v, "Work (2)") {
+		t.Errorf("the tree must keep its families:\n%s", v)
+	}
+}
+
+// TestEnterAppliesAnUnfinishedToken checks that Enter applies the whole
+// text, so that a token that cannot match is reported and shows no rows,
+// as in headquarters status.
+func TestEnterAppliesAnUnfinishedToken(t *testing.T) {
+	m := newModel(t)
+	keys(m, "/", "is:d", "enter")
+	if names(m) != "" || !m.messageErr {
+		t.Errorf("Enter must apply is:d: rows %q, message %q", names(m), m.message)
+	}
+}
+
 func TestFamilyTreeNavigationSortingAndFiltering(t *testing.T) {
 	m := newModel(t)
 	keys(m, "v")
