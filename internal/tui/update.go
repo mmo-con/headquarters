@@ -709,7 +709,6 @@ func (it launcherItem) reason(r domain.Repository) string {
 func (m *Model) launcherItems() []launcherItem {
 	var items []launcherItem
 	for _, l := range m.app.Launchers {
-		l := l
 		items = append(items, launcherItem{label: l.Name, unavailable: func(domain.Repository) string {
 			if l.Err != nil {
 				return l.Err.Error()
