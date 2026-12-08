@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prints the release notes of a version: its section of the changelog and a
-# link to its changes.
+# link to its changes. The release job passes them to gh release create.
 #
 # Usage: release-notes.sh VERSION [CHANGELOG]
 #
