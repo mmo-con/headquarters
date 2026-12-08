@@ -360,7 +360,7 @@ func (m *Model) health(r *domain.Repository) (s seg, healthy bool) {
 // filter, by family.
 func (m *Model) familyHealth() map[domain.FamilyID][]healthLevel {
 	out := map[domain.FamilyID][]healthLevel{}
-	f := m.compile(m.filter)
+	f := m.rowFilter()
 	for i := range m.repos {
 		r := &m.repos[i]
 		if m.matches(f, r, m.marks[r.ID]) {

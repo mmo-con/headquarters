@@ -61,6 +61,9 @@ not listed.
   `–` and `●` take one cell everywhere.
 - `c` in the operations view, pressed again while the fetch of a cancelled
   update still runs, reports that it cancels the batch.
+- While a filter is typed, a state, family, branch, or path token that is
+  not finished, such as `is:d` on the way to `is:dirty`, no longer hides
+  every repository; it filters once it can match.
 
 ## [2.1.0] – 2026-12-06
 
