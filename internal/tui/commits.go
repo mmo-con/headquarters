@@ -299,8 +299,9 @@ func (m *Model) openCommitPage(r *domain.Repository) {
 }
 
 // commitCopyItems returns the values of the focused commit that can be
-// copied; the author once the details of the commit are read. The message
-// is not offered, because the clipboard refuses line breaks (ADR 0010).
+// copied; the reference and the author once the details of the commit are
+// read. The message is not offered, because the clipboard refuses line
+// breaks (ADR 0010).
 func (m *Model) commitCopyItems() []copyItem {
 	c := m.focus.summary
 	items := []copyItem{
@@ -311,6 +312,11 @@ func (m *Model) commitCopyItems() []copyItem {
 	if r := m.current(); r != nil {
 		if e, ok := m.commits[commitKey{store: r.StoreID, commit: m.focus.commit}]; ok && e.err == nil {
 			d := e.details
+			// The form of git log --format=reference. Git dates it in the
+			// author's time zone, which %at does not keep; the local date is
+			// the one the commit box shows.
+			items = append(items, copyItem{title: "Reference", label: "commit reference",
+				value: fmt.Sprintf("%s (%s, %s)", c.ShortID, c.Subject, d.AuthorTime.Local().Format(time.DateOnly))})
 			if d.Author != "" && d.AuthorEmail != "" {
 				items = append(items, copyItem{title: "Author", label: "author", value: d.Author + " <" + d.AuthorEmail + ">"})
 			}

@@ -126,8 +126,9 @@ the commit object, with the reason `needs Git 2.44`.
   the Git client, and the store is inspected again afterward.
 - `y` offers the full commit ID, the short ID, and the subject for copying
   ([ADR 0010](0010-copying-to-the-clipboard.md)), and since
-  [ADR 0050](0050-structure-of-the-detail-panel.md) the author with the email, the name, and the email once
-  the details are read. The message is not offered, because the clipboard
+  [ADR 0050](0050-structure-of-the-detail-panel.md) a reference in the form of `git log --format=reference`
+  and the author with the email, the name, and the email once the details
+  are read. The message is not offered, because the clipboard
   refuses line breaks.
 - `o` opens `<web URL>/commit/<ID>`, with the web URL of *Open remote in
   browser*; the path is that of GitHub, GitLab, and Gitea.
