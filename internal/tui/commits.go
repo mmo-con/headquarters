@@ -277,7 +277,7 @@ func (m *Model) openCommitViewer(r *domain.Repository) tea.Cmd {
 		m.setError(err.Error())
 		return nil
 	}
-	return m.handover(*r, m.app.CommitViewer.Name(), cmd)
+	return m.handover(*r, m.app.CommitViewer.Name(), cmd, false)
 }
 
 // openCommitPage opens the web page of the focused commit.

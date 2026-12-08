@@ -617,7 +617,7 @@ func (m *Model) keyOperations(key string) tea.Cmd {
 		if update {
 			m.setMessage("update cancelled")
 		}
-		if batch && m.message != "update cancelled" {
+		if batch && !update {
 			m.setMessage("cancelling batch")
 		}
 	case "x":
@@ -716,7 +716,7 @@ func (m *Model) launcherItems() []launcherItem {
 			}
 			return ""
 		}, run: func(r domain.Repository) tea.Cmd {
-			return m.handover(r, l.Name, l.Command(r.Location.WorktreeRoot, r.WorkspaceDir()))
+			return m.handover(r, l.Name, l.Command(r.Location.WorktreeRoot, r.WorkspaceDir()), false)
 		}})
 	}
 	items = append(items, launcherItem{label: "Open remote in browser", unavailable: func(r domain.Repository) string {
@@ -795,7 +795,7 @@ func (m *Model) openGitClient(r *domain.Repository) tea.Cmd {
 		m.setError(m.app.GitClient.Err.Error())
 		return nil
 	}
-	return m.handover(*r, m.app.GitClient.Name(), m.app.GitClient.Command(r.Location.WorktreeRoot))
+	return m.handover(*r, m.app.GitClient.Name(), m.app.GitClient.Command(r.Location.WorktreeRoot), false)
 }
 
 func (m *Model) interactiveFetch(r domain.Repository) tea.Cmd {
@@ -803,12 +803,13 @@ func (m *Model) interactiveFetch(r domain.Repository) tea.Cmd {
 		m.setError(r.Name + " is " + r.Availability.String())
 		return nil
 	}
-	return m.handover(r, "git fetch", m.app.InteractiveFetchCommand(r))
+	return m.handover(r, "git fetch", m.app.InteractiveFetchCommand(r), true)
 }
 
 // handover gives the terminal to cmd. The store is locked so that no job runs
-// for it while the child process owns the terminal.
-func (m *Model) handover(r domain.Repository, label string, cmd *exec.Cmd) tea.Cmd {
+// for it while the child process owns the terminal. fetch marks a fetch,
+// whose end replaces the remembered results of the store.
+func (m *Model) handover(r domain.Repository, label string, cmd *exec.Cmd, fetch bool) tea.Cmd {
 	if busy, ok := m.ops.BeginHandover(r.StoreID); !ok {
 		m.setError(fmt.Sprintf("%s is in progress for %s", busy, r.Name))
 		return nil
@@ -817,7 +818,7 @@ func (m *Model) handover(r domain.Repository, label string, cmd *exec.Cmd) tea.C
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
 		var exitErr *exec.ExitError
 		fatal := err != nil && cmd.ProcessState != nil && !errors.As(err, &exitErr)
-		return handoverDoneMsg{label: label, repo: repo, store: store, err: err, fatal: fatal}
+		return handoverDoneMsg{label: label, repo: repo, store: store, fetch: fetch, err: err, fatal: fatal}
 	})
 }
 
@@ -837,7 +838,7 @@ func (m *Model) finishHandover(msg handoverDoneMsg) tea.Cmd {
 		m.setError(fmt.Sprintf("%s: %v", msg.label, msg.err))
 	} else {
 		m.setMessage(msg.label + " finished")
-		if msg.label == "git fetch" {
+		if msg.fetch {
 			m.ops.ForgetResults(app.StoreMembers(m.repos, map[domain.StoreID]bool{msg.store: true}))
 		}
 	}

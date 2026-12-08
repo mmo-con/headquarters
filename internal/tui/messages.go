@@ -24,6 +24,8 @@ type handoverDoneMsg struct {
 	label string
 	repo  domain.RepositoryID
 	store domain.StoreID
+	// fetch marks the end of a fetch in the terminal.
+	fetch bool
 	err   error
 	fatal bool
 }

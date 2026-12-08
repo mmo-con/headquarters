@@ -2282,6 +2282,26 @@ func TestCancelDuringFetchCancelsUpdate(t *testing.T) {
 	}
 }
 
+// TestCancelAgainNamesTheBatch checks that c, pressed again while the fetch
+// of a cancelled update still runs, names the batch it cancels instead of
+// keeping the message of the update.
+func TestCancelAgainNamesTheBatch(t *testing.T) {
+	m := newModel(t)
+	r := &m.repos[0]
+	r.Availability = domain.Available
+	offline(m)
+	m.preview = &updatePreview{targets: []domain.RepositoryID{r.ID}}
+	m.startUpdate()
+	keys(m, "c")
+	if m.message != "update cancelled" {
+		t.Fatalf("the first c cancels the update: %q", m.message)
+	}
+	keys(m, "c")
+	if m.message != "cancelling batch" {
+		t.Errorf("the second c cancels the batch: %q", m.message)
+	}
+}
+
 // TestNewInventoryCancelsInspections checks that the inspections of a
 // replaced inventory are cancelled instead of running to their timeout in
 // the pool that the new inspections need.
