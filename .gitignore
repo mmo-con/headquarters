@@ -5,3 +5,6 @@
 
 # The Makefile is part of the project, even if a global ignore file excludes it.
 !/Makefile
+
+# Local Claude Code settings; the skills in .claude/ are part of the project.
+/.claude/settings.local.json
