@@ -17,6 +17,36 @@ import (
 
 // modal returns the dialog for the current mode, or nil.
 func (m *Model) modal(h int) []string {
+	mw, rows, title, lines, ok := m.dialog(h)
+	if !ok {
+		return nil
+	}
+	footer := ""
+	if m.mode == modeHelp {
+		footer = "headquarters " + m.version
+	}
+	if m.mode == modeError {
+		// A resized terminal can leave the offset past the end.
+		start := min(m.overlayIdx, max(len(lines)-rows, 0))
+		if len(lines) > rows {
+			footer = fmt.Sprintf("lines %d–%d of %d", start+1, start+rows, len(lines))
+		}
+		lines = lines[start:]
+	}
+	if len(lines) > rows {
+		lines = lines[:rows]
+	}
+	padded := make([]string, len(lines))
+	for i, l := range lines {
+		padded[i] = " " + fitANSI(l, mw-4) + " "
+	}
+	return m.dialogFrame(title, footer, padded, mw, len(padded)+2)
+}
+
+// dialog returns the width, the rows for lines, the title, and all lines of
+// the dialog for the current mode in h lines of the main area; ok is false
+// without a dialog.
+func (m *Model) dialog(h int) (mw, rows int, title string, lines []string, ok bool) {
 	type spec struct {
 		width int
 		build func(iw, rows int) (string, []string)
@@ -35,24 +65,43 @@ func (m *Model) modal(h int) []string {
 	}
 	s, ok := specs[m.mode]
 	if !ok {
-		return nil
+		return 0, 0, "", nil, false
 	}
-	footer := ""
 	if m.mode == modeHelp {
 		s.width = m.helpWidth()
-		footer = "headquarters " + m.version
 	}
-	mw := min(s.width, m.width-4)
-	rows := max(h-4, 3)
-	title, lines := s.build(mw-4, rows)
-	if len(lines) > rows {
-		lines = lines[:rows]
+	mw = min(s.width, m.width-4)
+	rows = max(h-4, 3)
+	title, lines = s.build(mw-4, rows)
+	return mw, rows, title, lines, true
+}
+
+// scrollDialog moves the scroll offset of the dialog by a key that scrolls
+// and reports whether key scrolls. The offset stays within the lines, so
+// that scrolling back takes effect at once.
+func (m *Model) scrollDialog(key string) bool {
+	_, rows, _, lines, _ := m.dialog(m.mainHeight())
+	last := max(len(lines)-rows, 0)
+	// A wider terminal can have left the offset past the end.
+	m.overlayIdx = min(m.overlayIdx, last)
+	switch key {
+	case "j", "down":
+		m.overlayIdx++
+	case "k", "up":
+		m.overlayIdx--
+	case "pgdown", " ":
+		m.overlayIdx += rows
+	case "pgup":
+		m.overlayIdx -= rows
+	case "g", "home":
+		m.overlayIdx = 0
+	case "G", "end":
+		m.overlayIdx = last
+	default:
+		return false
 	}
-	padded := make([]string, len(lines))
-	for i, l := range lines {
-		padded[i] = " " + fitANSI(l, mw-4) + " "
-	}
-	return m.dialogFrame(title, footer, padded, mw, len(padded)+2)
+	m.overlayIdx = min(max(m.overlayIdx, 0), last)
+	return true
 }
 
 // dialogFrame draws the rounded frame of a dialog of size w×h with a title
@@ -234,11 +283,20 @@ func (m *Model) scroll(lines []string, rows int) []string {
 }
 
 // renderLines splits external multi-line text, such as Git error output, into
-// printable lines with a prefix.
-func renderLines(style lipgloss.Style, prefix, text string) []string {
+// printable lines of at most w cells with a prefix; a line that is too wide
+// is wrapped behind the indent of the prefix, so that nothing is cut off.
+func renderLines(style lipgloss.Style, prefix, text string, w int) []string {
+	indent := strings.Repeat(" ", ansi.StringWidth(prefix))
 	var out []string
 	for _, l := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
-		out = append(out, style.Render(prefix+domain.Printable(l)))
+		wrapped := ansi.Wrap(domain.Printable(l), max(w-len(indent), 1), "")
+		for i, part := range strings.Split(wrapped, "\n") {
+			p := prefix
+			if i > 0 {
+				p = indent
+			}
+			out = append(out, style.Render(p+part))
+		}
 	}
 	return out
 }
@@ -251,11 +309,11 @@ func (m *Model) viewError(iw, rows int) (string, []string) {
 		title = r.Name + " ─ errors and warnings"
 		found := false
 		if r.EntryError != nil {
-			body = append(body, renderLines(t.err, "", "entry: "+r.Availability.String()+": "+r.EntryError.Error())...)
+			body = append(body, renderLines(t.err, "", "entry: "+r.Availability.String()+": "+r.EntryError.Error(), iw)...)
 			found = true
 		}
 		if r.Inspected.Err != nil {
-			body = append(body, renderLines(t.err, "", "inspection: "+r.Inspected.Err.Error())...)
+			body = append(body, renderLines(t.err, "", "inspection: "+r.Inspected.Err.Error(), iw)...)
 			found = true
 		}
 		if last := m.lastOp(r.ID); last != nil {
@@ -270,9 +328,9 @@ func (m *Model) viewError(iw, rows int) (string, []string) {
 			if last.Status == domain.StatusFailed {
 				style = t.err
 			}
-			body = append(body, style.Render(domain.Printable(l)))
+			body = append(body, renderLines(style, "", l, iw)...)
 			if s := strings.TrimSpace(last.Stderr); s != "" {
-				body = append(body, renderLines(t.dim, "  ", s)...)
+				body = append(body, renderLines(t.dim, "  ", s, iw)...)
 			}
 			found = true
 		}
@@ -283,7 +341,7 @@ func (m *Model) viewError(iw, rows int) (string, []string) {
 	if len(m.warnings) > 0 {
 		body = append(body, "", t.section("Warnings", t.warn, iw))
 		for _, w := range m.warnings {
-			body = append(body, renderLines(t.warn, "  ", w)...)
+			body = append(body, renderLines(t.warn, "  ", w, iw)...)
 		}
 	}
 	return title, body
@@ -465,7 +523,7 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 		res := b.Rows[m.opSelected].Result
 		if s := strings.TrimSpace(res.Stderr); s != "" && res.Status == domain.StatusFailed {
 			detail = append(detail, "", t.section("stderr", t.heading, iw))
-			detail = append(detail, renderLines(t.dim, "  ", s)...)
+			detail = append(detail, renderLines(t.dim, "  ", s, iw)...)
 			if len(detail) > 8 {
 				detail = append(detail[:8], t.dim.Render("  …"))
 			}

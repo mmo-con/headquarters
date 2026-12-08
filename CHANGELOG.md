@@ -43,6 +43,11 @@ not listed.
   a dialog keeps the key that closes it. Hints that do not fit are left
   out whole instead of cut off, in every view; a message is shortened
   first.
+- The error view wraps long lines instead of cutting off the cause of an
+  error, such as a host that Git could not resolve, and scrolls with `j`,
+  `k`, `PgDn`, `PgUp`, `g`, and `G` when it is longer than the screen; its
+  bottom border names the lines shown. The operations view wraps the
+  output of a failed row as well.
 
 ## [2.1.0] – 2026-12-06
 

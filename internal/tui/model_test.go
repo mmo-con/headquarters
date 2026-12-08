@@ -74,6 +74,14 @@ func keys(m *Model, ks ...string) {
 			msg = tea.KeyMsg{Type: tea.KeyLeft}
 		case "right":
 			msg = tea.KeyMsg{Type: tea.KeyRight}
+		case "pgdown":
+			msg = tea.KeyMsg{Type: tea.KeyPgDown}
+		case "pgup":
+			msg = tea.KeyMsg{Type: tea.KeyPgUp}
+		case "home":
+			msg = tea.KeyMsg{Type: tea.KeyHome}
+		case "end":
+			msg = tea.KeyMsg{Type: tea.KeyEnd}
 		case " ":
 			msg = tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
 		default:
@@ -1304,6 +1312,129 @@ func TestErrorViewOffersTheTerminalFetchOnlyAfterAFailedFetch(t *testing.T) {
 	setRow(m, 0, domain.StatusFailed, errors.New("passphrase needed"))
 	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, "[t] fetch in terminal") {
 		t.Errorf("after a failed fetch, t applies: %q", f)
+	}
+}
+
+// failFetch records a failed fetch of the selected repository with stderr.
+func failFetch(t *testing.T, m *Model, stderr string) {
+	t.Helper()
+	id := m.current().ID
+	b := fetchBatch(t, m, id)
+	m.ops.Handle(jobs.Event{BatchID: b.ID, JobID: 0, Repositories: []domain.RepositoryID{id},
+		Result: domain.OperationResult{RepositoryID: id, Operation: b.Op, Status: domain.StatusFailed,
+			Error: &git.CommandError{ExitCode: 128, Stderr: stderr + "\n"}, Stderr: stderr + "\n"}})
+}
+
+// longStderr is a line of Git error output that is wider than any dialog
+// and ends with the cause.
+const longStderr = "fatal: unable to access 'https://git.invalid.example/a/long/path/to/the/repository.git/': " +
+	"the remote end hung up while the connection was set up: Could not resolve host: git.invalid.example"
+
+// TestErrorViewWrapsLongLines checks that the error view shows a long line
+// of stderr whole, wrapped behind the indent of stderr.
+func TestErrorViewWrapsLongLines(t *testing.T) {
+	m := newModel(t)
+	failFetch(t, m, longStderr)
+	keys(m, "e")
+	v := ansi.Strip(m.View())
+	for _, w := range strings.Fields(longStderr) {
+		if !strings.Contains(v, w) {
+			t.Errorf("the error view must show %q:\n%s", w, v)
+		}
+	}
+	for _, l := range strings.Split(v, "\n") {
+		if strings.Contains(l, "resolve host") && !strings.Contains(l, "│   ") {
+			t.Errorf("a wrapped line keeps the indent of stderr: %q", l)
+		}
+	}
+}
+
+// TestErrorViewScrolls checks that an error view longer than the screen
+// scrolls with the keys of the help view and starts at the top again.
+func TestErrorViewScrolls(t *testing.T) {
+	m := newModel(t)
+	var lines []string
+	for i := 1; i <= 40; i++ {
+		lines = append(lines, fmt.Sprintf("stderr line %02d", i))
+	}
+	failFetch(t, m, strings.Join(lines, "\n"))
+	keys(m, "e")
+	shows := func(s string) bool { return strings.Contains(ansi.Strip(m.View()), s) }
+	if !shows("last fetch") || shows("stderr line 40") {
+		t.Fatal("the error view starts at the top")
+	}
+	keys(m, "j")
+	if shows("last fetch") || !shows("stderr line 01") {
+		t.Error("j scrolls down one line")
+	}
+	keys(m, "G")
+	if !shows("stderr line 40") || shows("stderr line 01") {
+		t.Error("G scrolls to the end")
+	}
+	keys(m, "k")
+	if shows("stderr line 40") {
+		t.Error("k scrolls up one line from the end")
+	}
+	keys(m, "g", "pgdown")
+	if shows("last fetch") || !shows("stderr line 30") {
+		t.Error("PgDn scrolls down one page")
+	}
+	keys(m, "pgup")
+	if !shows("last fetch") {
+		t.Error("PgUp scrolls up one page")
+	}
+	keys(m, "esc", "e")
+	if !shows("last fetch") {
+		t.Error("the error view opens at the top again")
+	}
+}
+
+// TestErrorViewShowsItsPosition checks that the bottom border names the
+// lines on screen and the footer the scroll key while the error view does
+// not fit.
+func TestErrorViewShowsItsPosition(t *testing.T) {
+	m := newModel(t)
+	failFetch(t, m, "short")
+	keys(m, "e")
+	if v := ansi.Strip(m.View()); regexp.MustCompile(`lines \d+–\d+ of`).MatchString(v) || strings.Contains(v, "scroll") {
+		t.Errorf("an error view that fits shows no position and no scroll key:\n%s", v)
+	}
+	keys(m, "esc")
+	failFetch(t, m, strings.Repeat("stderr line\n", 40))
+	keys(m, "e")
+	if v := ansi.Strip(m.View()); !regexp.MustCompile(`lines 1–\d+ of 41`).MatchString(v) || !strings.Contains(v, "[j/k] scroll") {
+		t.Errorf("the position and the scroll key must show at the top:\n%s", v)
+	}
+	keys(m, "G")
+	if v := ansi.Strip(m.View()); !regexp.MustCompile(`lines \d+–41 of 41`).MatchString(v) {
+		t.Errorf("the position must show at the end:\n%s", v)
+	}
+}
+
+// TestErrorViewScrollsBackAtOnceAfterAResize checks that scrolling back
+// moves the view at once after a wider terminal shortened it.
+func TestErrorViewScrollsBackAtOnceAfterAResize(t *testing.T) {
+	m := newModel(t)
+	failFetch(t, m, strings.Repeat(longStderr+"\n", 12))
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
+	keys(m, "e", "G")
+	m.Update(tea.WindowSizeMsg{Width: 200, Height: 30})
+	before := regexp.MustCompile(`lines \d+–\d+ of \d+`).FindString(ansi.Strip(m.View()))
+	keys(m, "k")
+	if after := regexp.MustCompile(`lines \d+–\d+ of \d+`).FindString(ansi.Strip(m.View())); after == before {
+		t.Errorf("k must scroll back at once: %q, then %q", before, after)
+	}
+}
+
+// TestOperationsWrapsStderr checks that the operations view wraps the
+// stderr of the selected row instead of cutting it off at its width.
+func TestOperationsWrapsStderr(t *testing.T) {
+	m := newModel(t)
+	failFetch(t, m, longStderr)
+	keys(m, "b")
+	v := ansi.Strip(m.View())
+	if !strings.Contains(v, "resolve host") {
+		t.Errorf("the stderr must be wrapped:\n%s", v)
 	}
 }
 

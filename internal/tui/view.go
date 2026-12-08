@@ -302,11 +302,13 @@ func (m *Model) footerLine() string {
 	case modeLaunchers, modeCopy:
 		pairs = []string{"j/k", "move", "Enter", "choose", "Esc", "close"}
 	case modeError:
-		if r := m.current(); r != nil && m.fetchFailed(r) {
-			pairs = []string{"t", "fetch in terminal", "Esc", "close"}
-		} else {
-			pairs = []string{"Esc", "close"}
+		if _, rows, _, lines, _ := m.dialog(m.mainHeight()); len(lines) > rows {
+			pairs = append(pairs, "j/k", "scroll")
 		}
+		if r := m.current(); r != nil && m.fetchFailed(r) {
+			pairs = append(pairs, "t", "fetch in terminal")
+		}
+		pairs = append(pairs, "Esc", "close")
 	case modeHelp:
 		pairs = []string{"j/k", "scroll", "any other key", "close"}
 	case modeDetail:
