@@ -268,12 +268,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		m.keyFamily(msg)
 		return nil
 	case modeHelp:
-		switch key {
-		case "j", "down":
-			m.overlayIdx++
-		case "k", "up":
-			m.overlayIdx = max(m.overlayIdx-1, 0)
-		default:
+		if !m.scrollDialog(key) && (key == "?" || key == "q" || key == "esc") {
 			m.mode = m.focusReturn()
 		}
 		return nil

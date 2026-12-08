@@ -3004,6 +3004,74 @@ func helpEntries(m *Model) []Binding {
 	return append(append(out, m.icons.healthLegend()...), m.icons.legend()...)
 }
 
+// helpPosition returns the position in the bottom border of the help, or
+// "" while the help fits.
+func helpPosition(m *Model) string {
+	return regexp.MustCompile(`lines \d+–\d+ of \d+`).FindString(ansi.Strip(m.View()))
+}
+
+// TestHelpPagesThroughItsLines checks that the help scrolls by page and to
+// its ends with the keys of the error view, which are not closing keys.
+func TestHelpPagesThroughItsLines(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	keys(m, "?")
+	top := helpPosition(m)
+	if !strings.HasPrefix(top, "lines 1–") {
+		t.Fatalf("the help must start at the top and not fit: %q", top)
+	}
+	for _, k := range [][]string{{"pgdown"}, {" "}, {"G"}, {"end"}} {
+		keys(m, "g")
+		keys(m, k...)
+		if m.mode != modeHelp || helpPosition(m) == top {
+			t.Errorf("%q must scroll down: mode %v, %q", k, m.mode, helpPosition(m))
+		}
+	}
+	keys(m, "G")
+	end := helpPosition(m)
+	for _, k := range [][]string{{"pgup"}, {"g"}, {"home"}} {
+		keys(m, "G")
+		keys(m, k...)
+		if m.mode != modeHelp || helpPosition(m) == end {
+			t.Errorf("%q must scroll up: mode %v, %q", k, m.mode, helpPosition(m))
+		}
+	}
+}
+
+// TestHelpClosesOnlyWithItsKeys checks that ?, q, and Esc close the help
+// and other keys leave it open.
+func TestHelpClosesOnlyWithItsKeys(t *testing.T) {
+	m := newModel(t)
+	for _, k := range []string{"?", "q", "esc"} {
+		keys(m, "?", "x", "f", "enter")
+		if m.mode != modeHelp {
+			t.Fatalf("other keys must leave the help open, mode %v", m.mode)
+		}
+		keys(m, k)
+		if m.mode != modeNormal {
+			t.Errorf("%q must close the help, mode %v", k, m.mode)
+		}
+	}
+}
+
+// TestHelpShowsItsPositionBesideTheVersion checks that the bottom border
+// names the lines shown beside the version while the help does not fit.
+func TestHelpShowsItsPositionBesideTheVersion(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 200, Height: 80})
+	keys(m, "?")
+	if p := helpPosition(m); p != "" {
+		t.Errorf("a help that fits shows no position: %q", p)
+	}
+	keys(m, "esc")
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
+	keys(m, "?")
+	box := m.modal(m.mainHeight())
+	if bottom := ansi.Strip(box[len(box)-1]); !regexp.MustCompile(`lines 1–\d+ of \d+ · headquarters ` + regexp.QuoteMeta(testVersion)).MatchString(bottom) {
+		t.Errorf("bottom border = %q", bottom)
+	}
+}
+
 func TestHelpShowsEveryEntryOnOneLineInAWideTerminal(t *testing.T) {
 	m := newModel(t)
 	for _, set := range []string{"unicode", "nerd", "ascii"} {

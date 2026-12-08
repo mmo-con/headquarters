@@ -390,12 +390,15 @@ longer than the screen, its bottom border names the lines shown.
 
 ## Help view
 
-The bottom border of the help view shows the version of headquarters.
+The bottom border of the help view shows the version of headquarters and,
+when the help is longer than the screen, the lines shown.
 
 | Key | Action |
 |---|---|
-| `j` / `k` | scroll |
-| any other key | close |
+| `j` / `k` | scroll one line; `↓` / `↑` also work |
+| `PgDn` / `PgUp` | scroll one page; `Space` also scrolls down |
+| `g` / `G` | top / end; `Home` / `End` also work |
+| `?` / `q` / `Esc` | close |
 
 ## Table columns
 

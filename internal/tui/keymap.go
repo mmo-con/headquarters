@@ -89,4 +89,8 @@ var Bindings = []BindingGroup{
 		{"j / k", "scroll; also PgUp / PgDn, g / G"},
 		{"t", "fetch again in terminal after a failure"},
 	}},
+	{Title: "Help view", Right: true, Bindings: []Binding{
+		{"j / k", "scroll; also PgUp / PgDn, g / G"},
+		{"q / Esc", "close; ? too"},
+	}},
 }
