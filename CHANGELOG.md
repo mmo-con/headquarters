@@ -16,6 +16,13 @@ not listed.
 
 ## [Unreleased]
 
+## [2.2.0] – 2026-12-08
+
+### Upgrading from 2.1
+
+- The help view closes only with `?`, `q`, or `Esc`; other keys no longer
+  close it, and `Space`, `g`, `G`, `PgDn`, and `PgUp` page through it.
+
 ### Added
 
 - The commit box shows the full commit ID, the author's email, and the
@@ -642,7 +649,8 @@ status overview, families, list and tree views, filters and sorting,
 concurrent fetch, safe fast-forward updates after one confirmation, and
 handover to lazygit.
 
-[Unreleased]: https://github.com/mmo-con/headquarters/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/mmo-con/headquarters/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/mmo-con/headquarters/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/mmo-con/headquarters/compare/v1.3.0...v2.0.0
 [1.3.0]: https://github.com/mmo-con/headquarters/compare/v1.2.0...v1.3.0
