@@ -236,7 +236,8 @@ headquarters status --fetch --fail-on behind                  # fetch the matchi
 The options, exit statuses, and report fields are described in
 [docs/status.md](docs/status.md), together with
 [recipes](docs/status.md#recipes) for shutdown checks, status bars, cron
-jobs, and running a command in the selected repositories with another tool.
+jobs, a scheduled fetch with a systemd timer, and running a command in the
+selected repositories with another tool.
 
 ## Configuration
 

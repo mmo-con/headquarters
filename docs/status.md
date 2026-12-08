@@ -271,6 +271,71 @@ passphrase fail with `fetch_result.status` `failed`, unless a credential
 helper or an SSH agent is available to the job. cron and systemd run with a
 minimal `PATH`; give the full path of `headquarters` if it is not found.
 
+### Fetch on a schedule
+
+The dashboard fetches only on a key. To keep `behind` and the fetch age
+fresh without pressing `F`, a systemd user timer can run `--fetch`, for
+example for the family `work` every 15 minutes:
+
+```ini
+# ~/.config/systemd/user/headquarters-fetch-work.service
+[Unit]
+Description=headquarters: fetch the repositories of the family work
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/headquarters status --fetch --filter family:work --fail-on error --format ndjson
+# Only if the user manager does not know the socket of the SSH agent:
+# Environment=SSH_AUTH_SOCK=%t/ssh-agent.socket
+```
+
+```ini
+# ~/.config/systemd/user/headquarters-fetch-work.timer
+[Unit]
+Description=Fetch the repositories of the family work every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now headquarters-fetch-work.timer
+systemctl --user list-timers                                  # next run
+systemctl --user status headquarters-fetch-work               # result of the last run
+journalctl --user -u headquarters-fetch-work --since today | grep '"failed"'  # failed fetches
+```
+
+- The report goes to the journal, one repository per line. With
+  `--fail-on error`, a run fails, with exit status 3, if any repository
+  matches `error`: a failed fetch, an entry that cannot be read, or a
+  failed inspection. A failed run shows in
+  `systemctl --user --failed`.
+- Without `--filter`, the timer fetches every configured repository with
+  the configured `fetch_parallelism` and `fetch_timeout`. systemd does not
+  start a run while the previous one still runs, so a slow run delays the
+  next one instead of overlapping it.
+- `Persistent=true` catches up on a run missed while the computer was off
+  or suspended. It works only with `OnCalendar=`, not with
+  `OnUnitActiveSec=`.
+- The job has no terminal. Remotes that need a passphrase fail, unless an
+  SSH agent or a credential helper is available to the user manager. If
+  the agent is started in the graphical session,
+  `systemctl --user import-environment SSH_AUTH_SOCK` in the session
+  startup makes it known to the user manager.
+- systemd runs with a minimal `PATH`. `%h/.local/bin` is where the
+  installer and `make install` put `headquarters`; give the full path if
+  it is elsewhere.
+- `family:` cannot match a family name that contains a space.
+- An open dashboard shows the fetched state after `r` (visible
+  repositories) or `R`. An `F`, `u`, or `U` in the dashboard that runs at
+  the same time on the same repository can fail on a locked ref; `x` in
+  the operations view retries it.
+
 ### Summarize the health per family
 
 Print one line per family, such as `backend: ahead 1, dirty 1, ok 3`:
