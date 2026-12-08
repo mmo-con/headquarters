@@ -4295,7 +4295,8 @@ func TestCommitCopyAndWebPage(t *testing.T) {
 	keys(m, "esc")
 	for i, want := range []string{"Ann <ann@example.com>", "Ann", "ann@example.com"} {
 		keys(m, "y")
-		for range 3 + i {
+		// The author entries follow the IDs, the subject, and the reference.
+		for range 4 + i {
 			keys(m, "j")
 		}
 		if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
@@ -4315,6 +4316,69 @@ func TestCommitCopyAndWebPage(t *testing.T) {
 	if m.message != "cannot derive an HTTPS URL from /srv/git/api.git" {
 		t.Errorf("o with a local remote: %q", m.message)
 	}
+}
+
+// TestCommitCopyReference checks the reference of the focused commit in the
+// form of git log --format=reference, which needs the author date of the
+// details.
+func TestCommitCopyReference(t *testing.T) {
+	// Noon in the local time zone, so that the date is the same in every zone
+	// the tests run in.
+	authored := time.Date(2026, 11, 5, 12, 0, 0, 0, time.Local)
+	reference := func(m *Model) (string, bool) {
+		for _, it := range m.commitCopyItems() {
+			if it.title == "Reference" {
+				return it.value, true
+			}
+		}
+		return "", false
+	}
+	read := func(m *Model, r *domain.Repository, committed time.Time) {
+		m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{details: domain.CommitDetails{ID: in1.ID, Author: "Ann",
+			AuthorEmail: "ann@example.com", AuthorTime: authored, CommitTime: committed, Message: "incoming new"}}
+	}
+
+	t.Run("copied once the details are read", func(t *testing.T) {
+		m, r := focusModel(t)
+		var copied []string
+		m.clipboard = func(_ context.Context, text string) (string, error) {
+			copied = append(copied, text)
+			return "fake-copy", nil
+		}
+		keys(m, "c")
+		read(m, r, authored)
+		keys(m, "y")
+		if v := ansi.Strip(m.View()); !strings.Contains(v, "Reference") {
+			t.Fatalf("the commit copy menu lacks the reference:\n%s", v)
+		}
+		// The reference follows the subject, so the IDs and the subject keep
+		// their places.
+		keys(m, "j", "j", "j")
+		if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
+			m.Update(cmd())
+		}
+		if want := in1.ShortID + " (incoming new, 2026-11-05)"; len(copied) != 1 || copied[0] != want {
+			t.Errorf("copied %q, want %q", copied, want)
+		}
+	})
+
+	t.Run("not offered while the details are read", func(t *testing.T) {
+		m, _ := focusModel(t)
+		keys(m, "c")
+		if v, ok := reference(m); ok {
+			t.Errorf("the reference must wait for the author date of the details, got %q", v)
+		}
+	})
+
+	t.Run("dated by the author, not the commit", func(t *testing.T) {
+		m, r := focusModel(t)
+		keys(m, "c")
+		// A rebase two days later keeps the author date.
+		read(m, r, authored.AddDate(0, 0, 2))
+		if v, _ := reference(m); !strings.HasSuffix(v, ", 2026-11-05)") {
+			t.Errorf("the reference must carry the author date: %q", v)
+		}
+	})
 }
 
 // TestFrameAllocationsDoNotGrowWithTheInventory checks that a frame builds

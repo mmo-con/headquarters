@@ -22,6 +22,10 @@ not listed.
   author time, and the committer and the commit time where they differ,
   as after a rebase or a squash merge on a forge. `y` also copies the
   author as `Name <email>`, the name, or the email.
+- `y` in the commit box copies a reference to the commit as
+  `git log --format=reference` writes it, such as
+  `e6b0da3 (docs: add a recipe, 2026-12-08)`, for citing it in a commit
+  message or an issue.
 
 ### Changed
 

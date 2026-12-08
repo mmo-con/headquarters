@@ -75,9 +75,15 @@ committed <age>   <absolute commit time>   only if the time differs
 ```
 
 The fields are read by the same `git diff-tree` process with `%ae`, `%at`,
-`%cn`, and `%ce` in its format; no process is added. `y` offers the
-author as `Name <email>`, the name, and the email once the details are
-read; while they are loading, it offers the IDs and the subject as before.
+`%cn`, and `%ce` in its format; no process is added. `y` offers a
+reference in the form of `git log --format=reference`, such as
+`e6b0da3 (docs: add a recipe, 2026-12-08)`, and the author as
+`Name <email>`, the name, and the email once the details are read; while
+they are loading, it offers the IDs and the subject as before. The
+reference needs the author date, which only the details hold. Git writes
+that date in the author's time zone, which `%at` does not keep; the
+reference uses the local date, as the commit box shows it, so near
+midnight it can differ from Git's by a day.
 The message is still not offered
 ([ADR 0010](0010-copying-to-the-clipboard.md)).
 

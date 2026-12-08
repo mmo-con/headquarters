@@ -154,7 +154,7 @@ and back to the table when no commit is left.
 | `[` / `]` | previous / next section; they stop at the first and the last |
 | `Shift+Tab` / `Tab` | previous / next section; before the first and after the last, back to the table, so that `Tab` and `Shift+Tab` move in a ring through the table and the sections |
 | `Enter` | show the commit in the commit viewer (`[commit_viewer]`, `git show` by default; the footer shows its name) in the terminal |
-| `y` | copy the full commit ID, the short ID, the subject, or, once the details are read, the author as `Name <email>`, the name, or the email; the message is not offered, because line breaks are never copied |
+| `y` | copy the full commit ID, the short ID, the subject, or, once the details are read, a reference as `git log --format=reference` writes it, such as `e6b0da3 (docs: add a recipe, 2026-12-08)`, or the author as `Name <email>`, the name, or the email; the message is not offered, because line breaks are never copied |
 | `o` | open the web page of the commit on the host of the primary remote |
 | `Esc` / `c` | back to the table; `q` also works |
 
