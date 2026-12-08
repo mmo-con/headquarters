@@ -1,5 +1,5 @@
 # Demo of headquarters for the README. Run it with record.sh, which provides
-# env.sh and the anonymized repositories. The configuration of the fixtures
+# env.sh and the anonymized repositories. config.toml next to this tape
 # opens the tree with Commerce, Customer Experience, Logistics, Payments, and
 # Security expanded, in the default theme with nerd icons.
 

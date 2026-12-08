@@ -7,10 +7,11 @@
 # read from the directory of this script.
 #
 # FIXTURES defaults to HQ_DEMO_FIXTURES. The fixtures are not part of the
-# repository. FIXTURES is a directory with a config.toml whose discovery roots are
-# worktrees/<family>, the repositories below worktrees/, and their bare
-# remotes below remotes/. The script works on an anonymized copy, so the
-# fixtures stay unchanged and the GIF shows no local paths:
+# repository. FIXTURES is a directory with the repositories below
+# worktrees/<family> and their bare remotes below remotes/. config.toml next
+# to this script is the configuration of the demo; its discovery roots name
+# the families that are copied. The script works on an anonymized copy, so
+# the fixtures stay unchanged and the GIF shows no local paths:
 #   - the repositories are copied to $HOME/src of a temporary HOME, so
 #     headquarters shows them as ~/src/<family>/<repository>
 #   - remote URLs are rewritten to https://github.com/acme/<name>.git; an
@@ -27,7 +28,7 @@
 # delays each fetch by 0.4 to 1.1 seconds, so that the progress bar of a
 # batch can be seen.
 #
-# VERSION is the version that the help view shows, by default v2.0.0.
+# VERSION is the version that the help view shows, by default the latest tag.
 #
 # TAPE is a tape next to this script, by default demo.tape. Its demo.gif is
 # saved as OUTDIR/headquarters-demo.gif, its screenshot.png as
@@ -45,7 +46,17 @@ trap 'rm -rf "$work"' EXIT
 home=$work/home
 
 mkdir -p "$home/src" "$home/.config/headquarters" "$home/.config/lazygit" "$work/bin"
-cp -a "$src/worktrees/." "$home/src/"
+# Other scenarios of the fixtures would leave local paths in the copy, such
+# as linked worktrees outside the roots, and their fetches would move the
+# fetch times of the demo.
+families=$(sed -n "s#^root = 'worktrees/\([^']*\)'.*#\1#p" "$here/config.toml")
+if [ -z "$families" ]; then
+	echo "record.sh: no discovery roots in $here/config.toml" >&2
+	exit 1
+fi
+for family in $families; do
+	cp -a "$src/worktrees/$family" "$home/src/"
+done
 cp -a "$src/remotes" "$work/remotes"
 
 # Keep the modification times: FETCH_HEAD dates the last fetch.
@@ -61,6 +72,17 @@ if grep -rlF "$src" "$work"; then
 	echo "record.sh: paths of the fixtures left in the copy" >&2
 	exit 1
 fi
+# Paths outside the fixtures are not rewritten above, such as those of a copy
+# of the fixtures whose repositories still point to the original.
+case $work in
+"$HOME"/*) ;;
+*)
+	if grep -rlF "$HOME/" "$work"; then
+		echo "record.sh: paths below $HOME left in the copy" >&2
+		exit 1
+	fi
+	;;
+esac
 
 # Move the fetch times forward; the newest fetch becomes an hour old.
 newest=$(find "$home/src" -name FETCH_HEAD -exec stat -c %Y {} + | sort -n | tail -1)
@@ -94,10 +116,10 @@ for f in "$home"/src/*/*/.gitmodules; do
 done
 
 printf 'disableStartupPopups: true\n' >"$home/.config/lazygit/config.yml"
-sed -e "s#root = 'worktrees/#root = '~/src/#" "$src/config.toml" \
+sed -e "s#root = 'worktrees/#root = '~/src/#" "$here/config.toml" \
 	>"$home/.config/headquarters/config.toml"
 
-(cd "$repo" && go build -trimpath -ldflags "-X main.version=${VERSION:-v2.0.0}" \
+(cd "$repo" && go build -trimpath -ldflags "-X main.version=${VERSION:-$(git describe --tags --abbrev=0)}" \
 	-o "$work/bin/headquarters" ./cmd/headquarters)
 
 git=$(command -v git)
