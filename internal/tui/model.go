@@ -570,7 +570,7 @@ func (m *Model) rebuildFamilies() {
 			m.families = append(m.families, r.Family)
 		}
 	}
-	sortFamilies(m.families)
+	slices.Sort(m.families)
 	m.familyIdx = 0
 	for i, f := range m.families {
 		if f == current {
@@ -579,14 +579,6 @@ func (m *Model) rebuildFamilies() {
 	}
 	if m.mode == modeFamily {
 		m.overlayIdx = min(m.overlayIdx, max(len(m.familyChoices())-1, 0))
-	}
-}
-
-func sortFamilies(f []domain.FamilyID) {
-	for i := 1; i < len(f); i++ {
-		for j := i; j > 0 && f[j] < f[j-1]; j-- {
-			f[j], f[j-1] = f[j-1], f[j]
-		}
 	}
 }
 
