@@ -1490,6 +1490,22 @@ func TestLauncherMenuNamesWhyAnEntryIsUnavailable(t *testing.T) {
 	}
 }
 
+// TestEmptyLauncherMenuPointsAtTheConfiguration checks that the launcher
+// menu without configured launchers names where to add them.
+func TestEmptyLauncherMenuPointsAtTheConfiguration(t *testing.T) {
+	m := newModel(t)
+	keys(m, "o")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "[[launchers]]") {
+		t.Errorf("an empty launcher menu must name [[launchers]]:\n%s", v)
+	}
+	keys(m, "esc")
+	m.app.Launchers = launcher.NewCustom([]config.Launcher{{Name: "shell", Command: []string{"true"}}})
+	keys(m, "o")
+	if v := ansi.Strip(m.View()); strings.Contains(v, "[[launchers]]") {
+		t.Errorf("configured launchers need no hint:\n%s", v)
+	}
+}
+
 func TestFamilyActionsListTheBranchCleanup(t *testing.T) {
 	m := newModel(t)
 	keys(m, "v")

@@ -90,7 +90,7 @@ instead; the token being typed is not checked.
 | Key | Action |
 |---|---|
 | `Enter` | open selected repository in the Git client (`[git_client]`, lazygit by default; the footer shows its name), or expand/collapse a selected family row |
-| `o` | open launcher menu; an entry that cannot run for the repository names the reason, such as `no web URL for this remote`, and keeps the menu open when chosen |
+| `o` | open launcher menu; an entry that cannot run for the repository names the reason, such as `no web URL for this remote`, and keeps the menu open when chosen; without configured launchers, the menu points at `[[launchers]]` in the configuration |
 | `y` | copy the worktree path, branch name, primary remote URL, or its web URL to the clipboard |
 | `c` / `Tab` | inspect the commits of the detail panel; see [Commits of the detail panel](#commits-of-the-detail-panel) |
 | `Shift+Tab` | inspect the commits of the last section of the detail panel |

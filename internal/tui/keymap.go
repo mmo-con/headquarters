@@ -37,7 +37,7 @@ var Bindings = []BindingGroup{
 		{"v", "switch between list and family tree"},
 		{"z", "tree: expand/collapse all"},
 		{"i", "hide / show the detail panel"},
-		{"s", "choose sorting; then h: by health"},
+		{"s", "sort menu; n f c w u h sort at once"},
 		{"r", "refresh visible repositories"},
 		{"R", "reload config and inventory"},
 		{"e", "errors and warnings"},
