@@ -1157,6 +1157,139 @@ func TestFooterKeepsTheHelpKeyWhenHintsDoNotFit(t *testing.T) {
 	}
 }
 
+// footerMessage is the error message of footerVariants.
+const footerMessage = "fetch finished: 0 succeeded, 1 failed (press b for details)"
+
+// footerHints returns the footer without the error message of
+// footerVariants, which starts with its icon.
+func footerHints(m *Model) string {
+	f := ansi.Strip(m.footerLine())
+	if i := strings.Index(f, m.icons.failed+" "+footerMessage[:5]); i >= 0 {
+		return f[:i]
+	}
+	return f
+}
+
+// footerVariants calls check with the footer at widths from minWidth to 200
+// columns, with and without an error message and an activity.
+func footerVariants(t *testing.T, m *Model, minWidth int, check func(desc string)) {
+	t.Helper()
+	for w := minWidth; w <= 200; w += 5 {
+		for _, toast := range []bool{false, true} {
+			for _, busy := range []bool{false, true} {
+				m.width, m.message, m.messageErr, m.loadingInventory = w, "", false, busy
+				if toast {
+					m.setError(footerMessage)
+				}
+				check(fmt.Sprintf("width %d, toast %v, activity %v", w, toast, busy))
+			}
+		}
+	}
+}
+
+// TestFooterAlwaysKeepsTheHelpKey checks that the main view names ? at every
+// width that leaves room for it, also beside a message and an activity.
+func TestFooterAlwaysKeepsTheHelpKey(t *testing.T) {
+	m := newModel(t)
+	r := &m.repos[m.index[m.current().ID]]
+	r.EntryError = errors.New("not a repository")
+	m.filter.Text = "api"
+	m.recompute()
+	footerVariants(t, m, 40, func(desc string) {
+		if f := footerHints(m); !strings.Contains(f, "[?] all keys") {
+			t.Errorf("%s: footer = %q", desc, f)
+		}
+	})
+}
+
+// TestFooterKeepsTheHelpKeyBesideABatch checks that ? stays beside the
+// progress of a batch, which is wider than loading, and the first key of
+// marks without a message, which may take their room.
+func TestFooterKeepsTheHelpKeyBesideABatch(t *testing.T) {
+	m := newModel(t)
+	keys(m, " ", "j", " ")
+	fetchBatch(t, m, "/r/api", "/r/frontend")
+	setRow(m, 0, domain.StatusRunning, nil)
+	footerVariants(t, m, 60, func(desc string) {
+		f := footerHints(m)
+		if !strings.Contains(f, "[?] all keys") || m.message == "" && !strings.Contains(f, "[f] fetch marked") {
+			t.Errorf("%s: footer = %q", desc, f)
+		}
+	})
+}
+
+// TestFooterMessageKeepsItsRoomBesideMarks checks that a message is
+// shortened, not left out, beside the keys of marks and ?.
+func TestFooterMessageKeepsItsRoomBesideMarks(t *testing.T) {
+	m := newModel(t)
+	keys(m, " ", "j", " ")
+	m.setError(footerMessage)
+	for _, w := range []int{70, 80, 90, 100} {
+		m.width = w
+		f := ansi.Strip(m.footerLine())
+		i := strings.Index(f, m.icons.failed+" fetch f")
+		if i < 0 || !strings.Contains(f[:i], "[?] all keys") || !strings.Contains(f[:i], "[f] fetch marked") {
+			t.Errorf("width %d: footer = %q", w, f)
+		}
+	}
+}
+
+// footerModes sets up each mode of the footer with hints and returns the
+// label of its last hint, which leaves the mode.
+var footerModes = []struct {
+	mode  mode
+	setup func(*testing.T, *Model)
+	last  string
+}{
+	{modeNormal, nil, "all keys"},
+	{modeFamily, nil, "cancel"},
+	{modeOperations, func(t *testing.T, m *Model) { fetchBatch(t, m, "a") }, "close"},
+	{modeUpdatePreview, nil, "cancel"},
+	{modeCleanupPreview, func(_ *testing.T, m *Model) { m.cleanup = &cleanupPreview{} }, "close"},
+	{modeConfirmQuit, nil, "keep running"},
+	{modeSort, nil, "close"},
+	{modeLaunchers, nil, "close"},
+	{modeCopy, nil, "close"},
+	{modeError, nil, "close"},
+	{modeHelp, nil, "close"},
+	{modeDetail, nil, "back"},
+}
+
+// TestFooterLeavesOutWholeHints checks that no mode cuts a hint off in the
+// middle: hints that do not fit are left out whole.
+func TestFooterLeavesOutWholeHints(t *testing.T) {
+	for _, fm := range footerModes {
+		m := newModel(t)
+		if fm.setup != nil {
+			fm.setup(t, m)
+		}
+		m.mode = fm.mode
+		footerVariants(t, m, 40, func(desc string) {
+			// The sort menu names its keys n…h on purpose.
+			if f := footerHints(m); strings.Contains(strings.ReplaceAll(f, "n…h", ""), "…") {
+				t.Errorf("mode %d, %s: footer = %q", fm.mode, desc, f)
+			}
+		})
+	}
+}
+
+// TestFooterKeepsTheWayOutOfADialog checks that the last hint of every mode,
+// which closes the dialog or leaves the mode, stays when others give way.
+func TestFooterKeepsTheWayOutOfADialog(t *testing.T) {
+	for _, fm := range footerModes {
+		m := newModel(t)
+		if fm.setup != nil {
+			fm.setup(t, m)
+		}
+		m.mode = fm.mode
+		footerVariants(t, m, 60, func(desc string) {
+			if f := footerHints(m); !strings.Contains(f, " "+fm.last) {
+				t.Errorf("mode %d, %s: footer = %q", fm.mode, desc, f)
+			}
+		})
+	}
+}
+
 func TestErrorViewOffersTheTerminalFetchOnlyAfterAFailedFetch(t *testing.T) {
 	m := newModel(t)
 	r := m.current()
@@ -5104,13 +5237,15 @@ func TestPanelsAreSeparatedWithoutSurface(t *testing.T) {
 	}
 }
 
-// TestShortenedHintsKeepApartFromTheActivity checks that shortened key
-// hints end one column before the activity at the right of the footer.
-func TestShortenedHintsKeepApartFromTheActivity(t *testing.T) {
+// TestHintsKeepApartFromTheActivity checks that hints that give way leave
+// whole hints and one column of space before the activity.
+func TestHintsKeepApartFromTheActivity(t *testing.T) {
 	m := newModel(t)
 	m.message, m.loadingInventory = "", true
 	m.Update(tea.WindowSizeMsg{Width: 70, Height: 24})
-	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, "…") || regexp.MustCompile(`…\S`).MatchString(f) {
+	f := ansi.Strip(m.footerLine())
+	i := strings.Index(f, m.spinnerFrame())
+	if strings.Contains(f, "…") || i < 1 || f[i-1] != ' ' {
 		t.Errorf("footer = %q", f)
 	}
 }
