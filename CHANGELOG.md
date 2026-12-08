@@ -37,6 +37,13 @@ not listed.
   with 2000 repositories, a frame takes about a tenth of the time and a
   fortieth of the memory.
 
+### Fixed
+
+- The footer keeps `?` beside a message and the progress of a batch, and
+  a dialog keeps the key that closes it. Hints that do not fit are left
+  out whole instead of cut off, in every view; a message is shortened
+  first.
+
 ## [2.1.0] – 2026-12-06
 
 ### Upgrading from 2.0

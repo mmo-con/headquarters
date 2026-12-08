@@ -57,8 +57,13 @@ ADR 0045 on the column widths and the filter badge.
 The footer of the main view adds `e errors` on a row with an error and
 `c commits` when the detail panel lists commits. Hints that do not fit
 give way in a fixed order: `U`, `F`, `y`, `c`, `e`, and `/`, so that the
-keys for marks, `Enter`, `f`, `u`, `Esc`, and `?` stay visible; the
-footer of a family row and of the dialogs is short enough.
+keys for marks, `Enter`, `f`, `u`, `Esc`, and `?` stay visible; if they
+do not fit either, they give way from the right, except `?`. In the
+footer of a family row and of the dialogs, hints give way from the right,
+except the last one, which closes the dialog. A hint gives way whole and
+is never cut off. A message in the footer is shortened so that `?` or the
+key that closes the dialog keeps its room, and beyond a short minimum
+also the keys of marks; with less room, the message is left out.
 
 The error view offers `t` only when the last operation of the repository
 is a failed fetch, which a fetch in the terminal can retry, for example

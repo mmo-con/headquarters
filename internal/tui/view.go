@@ -278,90 +278,115 @@ func (m *Model) activity() string {
 }
 
 func (m *Model) footerLine() string {
-	var left string
-	// The hints of the main view are fitted once the room beside the
-	// activity and the message is known.
-	var pairs []string
+	var pairs, dropOrder, kept []string
 	switch m.mode {
 	case modeFilter:
 		// The prompt needs the whole line; a toast shows again afterward.
 		return m.theme.paintOn(fitANSI(m.filterPrompt(), m.width), m.theme.band)
 	case modeFamily:
-		left = " " + m.hints("↑/↓", "move", "Enter", "choose", "Esc", "cancel", "Ctrl+U", "erase search")
+		pairs = []string{"↑/↓", "move", "Enter", "choose", "Ctrl+U", "erase search", "Esc", "cancel"}
 	case modeOperations:
-		left = " " + m.hints(m.operationHints()...)
+		pairs = m.operationHints()
 	case modeUpdatePreview:
-		left = " " + m.hints("Enter/y", "fetch and update", "j/k", "move", "Esc/n", "cancel")
+		pairs = []string{"Enter/y", "fetch and update", "j/k", "move", "Esc/n", "cancel"}
 	case modeCleanupPreview:
 		if m.cleanupLoading() || slices.ContainsFunc(m.cleanup.rows(), app.CleanupCandidate.Deletable) {
-			left = " " + m.hints("Enter/y", "delete", "j/k", "move", "Esc/n", "cancel")
+			pairs = []string{"Enter/y", "delete", "j/k", "move", "Esc/n", "cancel"}
 		} else {
-			left = " " + m.hints("j/k", "move", "Esc/n", "close")
+			pairs = []string{"j/k", "move", "Esc/n", "close"}
 		}
 	case modeConfirmQuit:
-		left = " " + m.hints("Enter/y", "quit", "Esc/n", "keep running")
+		pairs = []string{"Enter/y", "quit", "Esc/n", "keep running"}
 	case modeSort:
-		left = " " + m.hints("j/k", "move", "Enter", "choose", "n…h", "sort at once", "Esc", "close")
+		pairs = []string{"j/k", "move", "Enter", "choose", "n…h", "sort at once", "Esc", "close"}
 	case modeLaunchers, modeCopy:
-		left = " " + m.hints("j/k", "move", "Enter", "choose", "Esc", "close")
+		pairs = []string{"j/k", "move", "Enter", "choose", "Esc", "close"}
 	case modeError:
 		if r := m.current(); r != nil && m.fetchFailed(r) {
-			left = " " + m.hints("t", "fetch in terminal", "Esc", "close")
+			pairs = []string{"t", "fetch in terminal", "Esc", "close"}
 		} else {
-			left = " " + m.hints("Esc", "close")
+			pairs = []string{"Esc", "close"}
 		}
 	case modeHelp:
-		left = " " + m.hints("j/k", "scroll", "any other key", "close")
+		pairs = []string{"j/k", "scroll", "any other key", "close"}
 	case modeDetail:
-		left = " " + m.hints("j/k", "move", "[/]", "section", "Enter", m.app.CommitViewer.Name(), "y", "copy",
-			"o", "web page", "Esc", "back")
+		pairs = []string{"j/k", "move", "[/]", "section", "Enter", m.app.CommitViewer.Name(), "y", "copy",
+			"o", "web page", "Esc", "back"}
 	default:
-		pairs = m.normalHints()
+		pairs, dropOrder = m.normalHints(), hintDropOrder
+		kept = m.markHints()
 	}
 	right := ""
 	if a := m.activity(); a != "" {
 		right = a + " "
 	}
+	// The last hint, ? or the way out of a dialog, keeps its room beside
+	// the activity and the message: a space before it and one column apart
+	// from the activity. The message keeps at least minToast cells and
+	// beyond them gives way to the keys of marks.
 	if m.message != "" {
-		style, icon := m.theme.success, m.icons.clean
-		if m.messageErr {
-			style, icon = m.theme.err, m.icons.failed
+		room := m.width - ansi.StringWidth(right) - ansi.StringWidth(m.hints(pairs[len(pairs)-2:]...)) - 2
+		want := room
+		if len(kept) > 0 {
+			want -= ansi.StringWidth(m.hints(kept...)) + 3
 		}
-		msg := icon + " " + m.message
-		maxMsg := max(m.width/2, 20) - 2
-		if ansi.StringWidth(msg) > maxMsg {
-			msg = ansi.Truncate(msg, maxMsg, "…")
-		}
-		b := m.theme.badge(msg, tierSolid, style)
-		// One column of space keeps the message off the edge, like the
-		// filter in the header.
-		right += line(m.theme.rounded(b)...) + " "
+		right += m.toast(room, want)
 	}
 	lw := max(m.width-ansi.StringWidth(right), 0)
 	if lw == 0 {
 		return m.theme.paintOn(fitANSI(right, m.width), m.theme.band)
 	}
 	if right != "" {
-		// One column keeps shortened hints apart from the activity.
+		// One column keeps the hints apart from the activity.
 		lw = max(lw-1, 0)
 		right = " " + right
 	}
-	if pairs != nil {
-		left = " " + m.fitHints(pairs, lw-1)
-	}
+	left := " " + m.fitHints(pairs, dropOrder, lw-1)
 	return m.theme.paintOn(fitANSI(left, lw)+right, m.theme.band)
 }
+
+// toast renders the message of the footer in want cells, but in at least
+// minToast cells for the text and at most room cells and about half the
+// width. It is empty if room leaves fewer than minToast cells for the text.
+func (m *Model) toast(room, want int) string {
+	style, icon := m.theme.success, m.icons.clean
+	if m.messageErr {
+		style, icon = m.theme.err, m.icons.failed
+	}
+	render := func(msg string) string {
+		b := m.theme.badge(msg, tierSolid, style)
+		// One column of space keeps the message off the edge, like the
+		// filter in the header.
+		return line(m.theme.rounded(b)...) + " "
+	}
+	frame := ansi.StringWidth(render(""))
+	w := min(max(m.width/2, 20)-2, max(want-frame, minToast), room-frame)
+	if w < minToast {
+		return ""
+	}
+	msg := icon + " " + m.message
+	if ansi.StringWidth(msg) > w {
+		msg = ansi.Truncate(msg, w, "…")
+	}
+	return render(msg)
+}
+
+// minToast is the narrowest text of a message in the footer, as narrow as
+// half of a narrow terminal made it before other hints kept their room.
+const minToast = 18
 
 // hintDropOrder lists the keys whose hints give way, in this order, when
 // the footer is too narrow for all hints of the main view, so that the
 // keys of marks, Enter, f, u, Esc, and ? stay visible.
 var hintDropOrder = []string{"U", "F", "y", "c", "e", "/"}
 
-// fitHints renders the hints of pairs in at most w cells if dropping hints
-// in hintDropOrder allows it.
-func (m *Model) fitHints(pairs []string, w int) string {
+// fitHints renders the hints of pairs in at most w cells. Hints give way
+// whole: first those of the keys in dropOrder, then from the right, except
+// the last one, which names ? or leaves a dialog and goes only when it does
+// not fit alone.
+func (m *Model) fitHints(pairs, dropOrder []string, w int) string {
 	s := m.hints(pairs...)
-	for _, k := range hintDropOrder {
+	for _, k := range dropOrder {
 		if ansi.StringWidth(s) <= w {
 			break
 		}
@@ -373,7 +398,23 @@ func (m *Model) fitHints(pairs []string, w int) string {
 			}
 		}
 	}
+	for ansi.StringWidth(s) > w && len(pairs) > 2 {
+		pairs = slices.Delete(slices.Clone(pairs), len(pairs)-4, len(pairs)-2)
+		s = m.hints(pairs...)
+	}
+	if ansi.StringWidth(s) > w {
+		return ""
+	}
 	return s
+}
+
+// markHints lists the hints of the keys of marks, which lead the hints of
+// the main view and keep their room beside a batch and a message.
+func (m *Model) markHints() []string {
+	if len(m.marks) == 0 {
+		return nil
+	}
+	return []string{"f", "fetch marked", "u", "update marked", "A", "clear marks"}
 }
 
 // normalHints lists the most important actions for the current row and
@@ -382,9 +423,7 @@ func (m *Model) normalHints() []string {
 	var pairs []string
 	// With marks, their keys lead, so that the key that clears them stays
 	// visible beside the progress of a batch.
-	if len(m.marks) > 0 {
-		pairs = append(pairs, "f", "fetch marked", "u", "update marked", "A", "clear marks")
-	}
+	pairs = append(pairs, m.markHints()...)
 	if row := m.currentRow(); row.count > 0 {
 		action := "expand"
 		if m.isExpanded(row.family) {

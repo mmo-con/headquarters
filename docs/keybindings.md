@@ -8,7 +8,11 @@ The footer shows the keys that apply to the current view, row, and marks:
 `e` on a row with an error and `c` when the detail panel lists commits.
 When the footer is too narrow, hints give way in this order: `U`, `F`,
 `y`, `c`, `e`, and `/`; the keys for marks, `Enter`, `f`, `u`, `Esc`, and
-`?` stay.
+`?` stay as long as they fit, and then give way from the right, except
+`?`. In dialogs, hints give way from the right, and the key that closes
+the dialog stays. A hint gives way whole. A message in the footer is
+shortened so that `?` keeps its room, and beyond a short minimum also the
+keys of marks.
 
 ## Navigation
 
