@@ -25,11 +25,14 @@ func (m *Model) modal(h int) []string {
 	if m.mode == modeHelp {
 		footer = "headquarters " + m.version
 	}
-	if m.mode == modeError {
+	if m.mode == modeHelp || m.mode == modeError {
 		// A resized terminal can leave the offset past the end.
 		start := min(m.overlayIdx, max(len(lines)-rows, 0))
 		if len(lines) > rows {
-			footer = fmt.Sprintf("lines %d–%d of %d", start+1, start+rows, len(lines))
+			pos := fmt.Sprintf("lines %d–%d of %d", start+1, start+rows, len(lines))
+			// The position leads, so that a narrow frame shortens the
+			// version instead.
+			footer = strings.TrimSuffix(pos+" · "+footer, " · ")
 		}
 		lines = lines[start:]
 	}
@@ -74,6 +77,12 @@ func (m *Model) dialog(h int) (mw, rows int, title string, lines []string, ok bo
 	rows = max(h-4, 3)
 	title, lines = s.build(mw-4, rows)
 	return mw, rows, title, lines, true
+}
+
+// dialogScrolls reports whether the dialog has more lines than room.
+func (m *Model) dialogScrolls() bool {
+	_, rows, _, lines, _ := m.dialog(m.mainHeight())
+	return len(lines) > rows
 }
 
 // scrollDialog moves the scroll offset of the dialog by a key that scrolls
@@ -249,10 +258,10 @@ func (m *Model) helpWidth() int {
 	return left.natural + 2 + right.natural + 4
 }
 
-func (m *Model) viewHelp(iw, rows int) (string, []string) {
+func (m *Model) viewHelp(iw, _ int) (string, []string) {
 	left, right, single := m.helpColumns()
 	if iw < left.indent()+minHelpAction+2+right.indent()+minHelpAction {
-		return "Help", m.scroll(single.render(m, iw), rows)
+		return "Help", single.render(m, iw)
 	}
 	// Share the width in proportion to the natural widths.
 	lw := left.natural
@@ -272,14 +281,7 @@ func (m *Model) viewHelp(iw, rows int) (string, []string) {
 		}
 		out[i] = fitANSI(a, lw) + "  " + b
 	}
-	return "Help", m.scroll(out, rows)
-}
-
-// scroll applies the help scroll offset.
-func (m *Model) scroll(lines []string, rows int) []string {
-	maxOffset := max(len(lines)-rows, 0)
-	m.overlayIdx = min(m.overlayIdx, maxOffset)
-	return lines[m.overlayIdx:]
+	return "Help", out
 }
 
 // renderLines splits external multi-line text, such as Git error output, into

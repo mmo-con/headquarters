@@ -36,6 +36,11 @@ not listed.
   quick filters in one pass, so that a large inventory stays responsive:
   with 2000 repositories, a frame takes about a tenth of the time and a
   fortieth of the memory.
+- The help view scrolls by page with `PgDn`, `PgUp`, and `Space` and to
+  its ends with `g`, `G`, `Home`, and `End`, and its bottom border names
+  the lines shown when it is longer than the screen. Only `?`, `q`, and
+  `Esc` close it; other keys no longer do, so that paging does not close
+  it by accident.
 
 ### Fixed
 

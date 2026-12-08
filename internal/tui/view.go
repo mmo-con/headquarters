@@ -302,7 +302,7 @@ func (m *Model) footerLine() string {
 	case modeLaunchers, modeCopy:
 		pairs = []string{"j/k", "move", "Enter", "choose", "Esc", "close"}
 	case modeError:
-		if _, rows, _, lines, _ := m.dialog(m.mainHeight()); len(lines) > rows {
+		if m.dialogScrolls() {
 			pairs = append(pairs, "j/k", "scroll")
 		}
 		if r := m.current(); r != nil && m.fetchFailed(r) {
@@ -310,7 +310,10 @@ func (m *Model) footerLine() string {
 		}
 		pairs = append(pairs, "Esc", "close")
 	case modeHelp:
-		pairs = []string{"j/k", "scroll", "any other key", "close"}
+		if m.dialogScrolls() {
+			pairs = append(pairs, "j/k", "scroll", "PgDn/PgUp", "page")
+		}
+		pairs = append(pairs, "Esc", "close")
 	case modeDetail:
 		pairs = []string{"j/k", "move", "[/]", "section", "Enter", m.app.CommitViewer.Name(), "y", "copy",
 			"o", "web page", "Esc", "back"}
