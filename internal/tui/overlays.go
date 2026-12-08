@@ -1031,6 +1031,10 @@ func (m *Model) viewLaunchers(iw, rows int) (string, []string) {
 		}
 		body = append(body, m.selectable(text, i == m.overlayIdx, iw, style))
 	}
+	if len(m.app.Launchers) == 0 {
+		body = append(body, "")
+		body = append(body, m.dimLines("Add editors, terminals, and other tools as [[launchers]] in the configuration.", iw)...)
+	}
 	title := "Launch"
 	if r != nil {
 		title += " ─ " + r.Name

@@ -41,6 +41,9 @@ not listed.
   the lines shown when it is longer than the screen. Only `?`, `q`, and
   `Esc` close it; other keys no longer do, so that paging does not close
   it by accident.
+- The launcher menu without configured launchers points at
+  `[[launchers]]` in the configuration, and the help names every key of
+  the sort menu.
 
 ### Fixed
 
