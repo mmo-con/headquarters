@@ -50,7 +50,7 @@ lint:
 
 # Not part of lint, because shellcheck is not installed everywhere lint runs.
 shellcheck:
-	shellcheck scripts/*.sh
+	shellcheck scripts/*.sh scripts/demo/*.sh
 
 # Reports known vulnerabilities that the code reaches, in the modules and in
 # the standard library of the Go toolchain on PATH.

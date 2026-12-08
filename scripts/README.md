@@ -7,6 +7,7 @@
 | `coverage-summary.sh` | Markdown coverage report (`make coverage`) |
 | `release-notes.sh` | Release notes of a version from `CHANGELOG.md`, used by the release job |
 | `test-release-notes.sh` | Tests for the release notes (`make test-release-notes`) |
+| `demo/record.sh` | Records the demo GIF and the screenshot of the README |
 
 `make shellcheck` checks all scripts.
 
@@ -82,3 +83,24 @@ whose `PATH` holds only the mocks and links to the required tools, both as a
 file and from standard input. It also runs every truncated prefix of the
 script and checks that none of them does anything. It does not contact
 GitHub.
+
+## Demo recording
+
+`demo/record.sh` records `docs/images/headquarters-demo.gif` from
+`demo/demo.tape` and `docs/images/headquarters-screenshot.png` from
+`demo/screenshot.tape` with [vhs](https://github.com/charmbracelet/vhs) and
+the font MesloLGS Nerd Font Mono:
+
+```sh
+HQ_DEMO_FIXTURES=~/path/to/fixtures VERSION=v2.2.0 scripts/demo/record.sh
+HQ_DEMO_FIXTURES=~/path/to/fixtures VERSION=v2.2.0 TAPE=screenshot.tape scripts/demo/record.sh
+```
+
+The fixtures, Git repositories with their remotes and a configuration, are
+not part of the repository; the comment at the top of `record.sh` describes
+their layout. The script records from an anonymized copy and leaves them
+unchanged.
+
+Every recording adds its images to the history of the repository for good.
+Retake them only for a visible change of the interface or a feature that
+the README shows.
