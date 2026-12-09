@@ -97,7 +97,7 @@ var ThemePresets = map[string]Theme{
 	"gruvbox-dark": {
 		ActiveBorder: "#88a99c", InactiveBorder: "#665c54", Title: "#fe8019",
 		SelectedBackground: "#504945", SelectedForeground: "#ebdbb2", SelectedAccent: "#88a99c",
-		HeaderBackground: "#83a598", HeaderForeground: "#282828",
+		HeaderBackground: "#88a99c", HeaderForeground: "#282828",
 		Key: "#8ec07c", Branch: "#88a99c", Clean: "#b8bb26", Dirty: "#fabd2f",
 		Ahead: "#d68da1", Behind: "#8ec07c", Success: "#b8bb26",
 		Error: "#fc7565", Warning: "#fe8019", Dim: "#928374",
