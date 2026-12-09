@@ -2287,16 +2287,17 @@ func TestDetailSectionsAndCommitLine(t *testing.T) {
 	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main"})
 	r.LastCommit = domain.KnownValue(&domain.CommitSummary{ShortID: "c28633b", Author: "Sam",
 		Time: now.Add(-5 * time.Hour), Subject: "Show delivery estimate"})
-	lines := m.detailLines(&r, 60).fit(100)
+	// 61 cells leave the subject 30 beside the full author column.
+	lines := m.detailLines(&r, 61).fit(100)
 	v := strings.Join(lines, "\n")
 	// The subject comes first; the author and the age are columns at the
 	// edge of the panel.
-	if l := lineWith(t, v, "c28633b"); l != "c28633b  Show delivery estimate         Sam              5 h" {
+	if l := lineWith(t, v, "c28633b"); l != "c28633b  Show delivery estimate          Sam              5 h" {
 		t.Fatalf("the commit must be one line of hash, subject, author, and age:\n%q", l)
 	}
 	r.LastCommit.Value.Subject = "Show the delivery estimate on the order page and in the confirmation"
-	v = strings.Join(m.detailLines(&r, 60).fit(100), "\n")
-	if l := lineWith(t, v, "c28633b"); l != "c28633b  Show the delivery estimate o…  Sam              5 h" {
+	v = strings.Join(m.detailLines(&r, 61).fit(100), "\n")
+	if l := lineWith(t, v, "c28633b"); l != "c28633b  Show the delivery estimate on…  Sam              5 h" {
 		t.Fatalf("a long subject must be cut off before the author:\n%q", l)
 	}
 	lines = m.detailLines(&r, 40).fit(100)
@@ -2334,6 +2335,34 @@ func TestDetailSectionsAndCommitLine(t *testing.T) {
 	m.repos[0].LastCommit = domain.KnownValue(&domain.CommitSummary{Time: now.Add(-21 * 24 * time.Hour)})
 	if v := ansi.Strip(strings.Join(m.reposBox(m.measureTable(), 160, 10, true), "\n")); !strings.Contains(v, "21 d") || strings.Contains(v, "Nov  1") {
 		t.Errorf("the table must show the commit age:\n%s", v)
+	}
+}
+
+// TestNarrowLineShortensTheAuthorColumn checks that the author column of
+// commit lines takes 4 cells once the subject beside a full column would
+// keep fewer than 30 cells, and that a name that fits stays whole.
+func TestNarrowLineShortensTheAuthorColumn(t *testing.T) {
+	m := newModel(t)
+	now := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
+	m.now = func() time.Time { return now }
+	r := repo("svc", "Work", false)
+	r.Availability = domain.Available
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	for _, c := range []struct {
+		author string
+		width  int
+		want   string
+	}{
+		{"Samantha Smith", 61, "c28633b  Show delivery estimate          Samantha Sm…     5 h"},
+		{"Samantha Smith", 60, "c28633b  Show delivery estimate                 Sam…     5 h"},
+		{"Sam", 60, "c28633b  Show delivery estimate                 Sam      5 h"},
+	} {
+		r.LastCommit = domain.KnownValue(&domain.CommitSummary{ShortID: "c28633b", Author: c.author,
+			Time: now.Add(-5 * time.Hour), Subject: "Show delivery estimate"})
+		v := strings.Join(m.detailLines(&r, c.width).fit(100), "\n")
+		if l := lineWith(t, v, "c28633b"); l != c.want {
+			t.Errorf("author %q at %d cells:\n got %q\nwant %q", c.author, c.width, l, c.want)
+		}
 	}
 }
 

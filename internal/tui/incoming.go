@@ -12,13 +12,28 @@ import (
 )
 
 // Widths of the age and author columns of commit lines; "59 min" is the
-// longest age. A subject keeps commitSubjectMin cells on a narrow panel,
-// whose edge then cuts off the age and the author.
+// longest age. The author column narrows to commitAuthorNarrow once a
+// subject beside a short ID of Git's default length would keep fewer than
+// commitSubjectRoom cells (ADR 0052). A subject keeps commitSubjectMin
+// cells on a narrow panel, whose edge then cuts off the age and the author.
 const (
-	commitAgeWidth    = 6
-	commitAuthorWidth = 12
-	commitSubjectMin  = 10
+	commitAgeWidth     = 6
+	commitShortIDWidth = 7
+	commitAuthorWidth  = 12
+	commitAuthorNarrow = 4
+	commitSubjectRoom  = 30
+	commitSubjectMin   = 10
 )
+
+// commitAuthorCells returns the width of the author column of commit lines
+// in width cells. It ignores the short IDs, so that all lines of a width
+// keep one column.
+func commitAuthorCells(width int) int {
+	if width-commitShortIDWidth-2-2-commitAuthorWidth-2-commitAgeWidth < commitSubjectRoom {
+		return commitAuthorNarrow
+	}
+	return commitAuthorWidth
+}
 
 // incomingCount returns the configured number of listed incoming commits.
 func (m *Model) incomingCount() int { return m.app.Config.UI.IncomingCommits }
@@ -148,8 +163,9 @@ func (m *Model) cachedIncoming(id domain.RepositoryID, rng app.IncomingRange) (i
 func (m *Model) commitLine(now time.Time, c domain.CommitSummary, width int) string {
 	t := m.theme
 	age := runewidth.FillLeft(commitAge(now, c.Time), commitAgeWidth)
-	author := runewidth.FillRight(runewidth.Truncate(domain.Printable(c.Author), commitAuthorWidth, "…"), commitAuthorWidth)
-	sw := max(width-runewidth.StringWidth(c.ShortID)-2-2-commitAuthorWidth-2-commitAgeWidth, commitSubjectMin)
+	aw := commitAuthorCells(width)
+	author := runewidth.FillRight(runewidth.Truncate(domain.Printable(c.Author), aw, "…"), aw)
+	sw := max(width-runewidth.StringWidth(c.ShortID)-2-2-aw-2-commitAgeWidth, commitSubjectMin)
 	subject := runewidth.FillRight(runewidth.Truncate(domain.Printable(c.Subject), sw, "…"), sw)
 	return line(seg{c.ShortID, t.warn}, seg{"  ", t.plain}, seg{subject, t.plain}, seg{"  " + author + "  " + age, t.dim})
 }
