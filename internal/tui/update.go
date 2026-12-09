@@ -715,7 +715,7 @@ func (m *Model) launcherItems() []launcherItem {
 			}
 			return ""
 		}, run: func(r domain.Repository) tea.Cmd {
-			return m.handover(r, l.Name, l.Command(r.Location.WorktreeRoot, r.WorkspaceDir()), false)
+			return m.handover(r, l.Name, l.Command(launcher.Values{Path: r.Location.WorktreeRoot, Workspace: r.WorkspaceDir()}), false)
 		}})
 	}
 	items = append(items, launcherItem{label: "Open remote in browser", unavailable: func(r domain.Repository) string {

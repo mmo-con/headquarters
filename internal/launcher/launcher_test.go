@@ -37,9 +37,72 @@ func TestBrowserURL(t *testing.T) {
 }
 
 func TestExpandArgs(t *testing.T) {
-	got := ExpandArgs([]string{"{path}", "--dir={path}", "{workspace}", "."}, "/ws/repo", "/ws")
-	if strings.Join(got, " ") != "/ws/repo --dir={path} /ws ." {
+	v := Values{
+		Path:      "/ws/repo",
+		Workspace: "/ws",
+		WebURL:    "https://example.com/api",
+		Commit:    "abc123",
+		CommitURL: "https://example.com/api/commit/abc123",
+	}
+	got := ExpandArgs([]string{"{path}", "--dir={path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}", "."}, v)
+	want := "/ws/repo --dir={path} /ws https://example.com/api abc123 https://example.com/api/commit/abc123 ."
+	if strings.Join(got, " ") != want {
 		t.Fatalf("got %v", got)
+	}
+}
+
+func TestLauncherForCommits(t *testing.T) {
+	tests := map[string]bool{
+		"{path}":       false,
+		"{workspace}":  false,
+		"{web_url}":    false,
+		"{commit}":     true,
+		"{commit_url}": true,
+	}
+	for arg, want := range tests {
+		l := NewCustom([]config.Launcher{{Name: "x", Command: []string{"true", "--flag", arg}}})[0]
+		if got := l.ForCommits(); got != want {
+			t.Errorf("a launcher with %s: ForCommits() = %v; want %v", arg, got, want)
+		}
+	}
+}
+
+// TestDetachedLauncher checks that a detached launcher runs in the worktree
+// root with its arguments and that Start does not wait for it: the program
+// waits for a file that the test creates only after Start has returned.
+func TestDetachedLauncher(t *testing.T) {
+	dir := t.TempDir()
+	repo, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	gate, out := filepath.Join(dir, "gate"), filepath.Join(dir, "out")
+	exe := filepath.Join(dir, "detached")
+	script := "#!/bin/sh\ni=0\nwhile [ ! -e " + gate + " ] && [ $i -lt 500 ]; do sleep 0.01; i=$((i+1)); done\n" +
+		"[ -e " + gate + " ] || exit 1\n{ pwd; echo \"$@\"; } > " + out + ".tmp && mv " + out + ".tmp " + out + "\n"
+	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	l := NewCustom([]config.Launcher{{Name: "x", Command: []string{exe, "{web_url}"}, Detach: true}})[0]
+	if err := l.Start(Values{Path: repo, WebURL: "https://example.com/api"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		data, err := os.ReadFile(out)
+		if err == nil {
+			if got := strings.Split(strings.TrimSpace(string(data)), "\n"); len(got) != 2 || got[0] != repo || got[1] != "https://example.com/api" {
+				t.Fatalf("the launcher must run in the worktree root with its arguments: %q", got)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the detached launcher did not run after Start returned")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
@@ -112,11 +175,14 @@ func TestGitClientUnavailable(t *testing.T) {
 func TestCustomLauncher(t *testing.T) {
 	exe, out := helper(t)
 	repo, _ := filepath.EvalSymlinks(t.TempDir())
-	ls := NewCustom([]config.Launcher{{Name: "x", Command: []string{exe, "{path}"}}, {Name: "y", Command: []string{"nope-xyz"}}})
+	ls := NewCustom([]config.Launcher{{Name: "x", Command: []string{exe, "{path}"}, Key: "x", Detach: true}, {Name: "y", Command: []string{"nope-xyz"}}})
 	if ls[0].Err != nil || ls[1].Err == nil {
 		t.Fatalf("resolution: %v %v", ls[0].Err, ls[1].Err)
 	}
-	_ = ls[0].Command(repo, repo).Run()
+	if ls[0].Key != "x" || !ls[0].Detach || ls[1].Key != "" || ls[1].Detach {
+		t.Errorf("key and detach must be kept: %+v %+v", ls[0], ls[1])
+	}
+	_ = ls[0].Command(Values{Path: repo, Workspace: repo}).Run()
 	data, _ := os.ReadFile(out)
 	if !strings.HasSuffix(strings.TrimSpace(string(data)), repo) {
 		t.Fatalf("output: %q", data)
