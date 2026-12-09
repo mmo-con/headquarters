@@ -56,6 +56,13 @@ type theme struct {
 func newTheme(t config.Theme) theme {
 	c := func(v string) lipgloss.Color { return lipgloss.Color(config.ResolveColor(v)) }
 	fg := func(v string) lipgloss.Style { return lipgloss.NewStyle().Foreground(c(v)) }
+	// A section title is in the selected foreground on its band; without a
+	// band it is a rule on the panel, where the selected foreground, bright
+	// white in the ANSI presets, may not show.
+	heading := t.SelectedForeground
+	if c(t.Band) == "" {
+		heading = t.Foreground
+	}
 	return theme{
 		activeBorder:   fg(t.ActiveBorder),
 		inactiveBorder: fg(t.InactiveBorder),
@@ -77,7 +84,7 @@ func newTheme(t config.Theme) theme {
 		backdrop:       fg(t.Dim).Faint(true),
 		appName:        lipgloss.NewStyle().Background(c(t.HeaderBackground)).Foreground(c(t.HeaderForeground)).Bold(true),
 		keycap:         lipgloss.NewStyle().Background(c(t.SelectedBackground)).Foreground(c(t.SelectedForeground)),
-		heading:        fg(t.SelectedForeground).Bold(true),
+		heading:        fg(heading).Bold(true),
 		faint:          fg(faint(t)),
 		glow:           fg(glow(t)),
 		dimColor:       c(t.Dim),

@@ -53,6 +53,12 @@ not listed.
 - The built-in launcher entry *Open remote in browser* and the commit page
   on `o`; launchers with `{web_url}` and `{commit_url}` replace them.
 
+### Fixed
+
+- Section titles drawn as rules, in the presets without a band such as
+  `ansi`, are in the foreground color; they were bright white, which a light
+  terminal background hid.
+
 ## [2.2.0] – 2026-12-08
 
 ### Upgrading from 2.1

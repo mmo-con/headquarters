@@ -5586,6 +5586,26 @@ func TestSectionTitleIsABand(t *testing.T) {
 	}
 }
 
+// TestSectionTitleWithoutABandIsInTheForeground checks that the title of a
+// rule is in the foreground color: the selected foreground is meant for the
+// band and, in the ANSI presets, is bright white, which a light terminal
+// background hides.
+func TestSectionTitleWithoutABandIsInTheForeground(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	r := statusRepo(domain.UpstreamState{})
+	th := config.ThemePresets["ansi"]
+	th.Foreground, th.SelectedForeground = "#123456", "#abcdef"
+	m.theme = newTheme(th)
+	l := m.detailLines(&r, 60).fit(100)[0]
+	if !strings.HasPrefix(ansi.Strip(l), "── Status ─") {
+		t.Fatalf("without a band the title is a rule: %q", ansi.Strip(l))
+	}
+	if !strings.Contains(l, "38;2;18;52;86") || strings.Contains(l, "38;2;171;205;239") {
+		t.Errorf("the title of a rule must be in the foreground, not the selected foreground: %q", l)
+	}
+}
+
 // TestRelationIsABadge checks that the relation to the upstream has its own
 // line with a badge, and that the branch line names only the branch and its
 // upstream.
