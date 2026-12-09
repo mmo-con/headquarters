@@ -14,7 +14,6 @@ import (
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/domain"
 	"github.com/mmo-con/headquarters/internal/jobs"
-	"github.com/mmo-con/headquarters/internal/launcher"
 )
 
 // detailFocus is the commit selected in the focused detail panel. The
@@ -96,10 +95,10 @@ func (m *Model) setFocus(r *domain.Repository, pc panelCommit) {
 // the focused panel or from the quit dialog opened there.
 func (m *Model) leaveFocus() {
 	m.focus = nil
-	if m.mode == modeDetail || m.mode == modeCopy || m.mode == modeHelp {
+	if m.mode == modeDetail || m.mode == modeCopy || m.mode == modeLaunchers || m.mode == modeHelp {
 		m.mode = modeNormal
 	}
-	if m.quitReturn == modeDetail || m.quitReturn == modeCopy || m.quitReturn == modeHelp {
+	if m.quitReturn == modeDetail || m.quitReturn == modeCopy || m.quitReturn == modeLaunchers || m.quitReturn == modeHelp {
 		m.quitReturn = modeNormal
 	}
 }
@@ -259,7 +258,7 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 	case "y":
 		m.mode, m.overlayIdx = modeCopy, 0
 	case "o":
-		m.openCommitPage(r)
+		m.openLaunchers()
 	case "?":
 		m.mode, m.overlayIdx = modeHelp, 0
 	}
@@ -278,24 +277,6 @@ func (m *Model) openCommitViewer(r *domain.Repository) tea.Cmd {
 		return nil
 	}
 	return m.handover(*r, m.app.CommitViewer.Name(), cmd, false)
-}
-
-// openCommitPage opens the web page of the focused commit.
-func (m *Model) openCommitPage(r *domain.Repository) {
-	if r.PrimaryRemote == nil {
-		m.setError("no remote configured")
-		return
-	}
-	u, ok := launcher.CommitURL(r.PrimaryRemote.URL, m.focus.commit)
-	if !ok {
-		m.setError("cannot derive an HTTPS URL from " + domain.RedactURL(r.PrimaryRemote.URL))
-		return
-	}
-	if err := launcher.OpenBrowser(u); err != nil {
-		m.setError(err.Error())
-		return
-	}
-	m.setMessage("opened " + u)
 }
 
 // commitCopyItems returns the values of the focused commit that can be

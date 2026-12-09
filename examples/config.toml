@@ -140,8 +140,13 @@ enabled = true
 # delta side by side; the commit ID is passed to the shell as $1:
 # command = ["sh", "-c", "git show --no-ext-diff --no-textconv --no-show-signature --diff-merges=first-parent \"$1\" | delta --paging=always --side-by-side", "sh", "{commit}"]
 
-# Launchers are argument arrays; no shell is involved. {path} is replaced by
-# the worktree root when it is a complete argument.
+# Launchers are the entries of the o menu; headquarters has no built-in
+# ones. They are argument arrays; no shell is involved. Placeholders are
+# replaced when they are a complete argument: {path} by the worktree root,
+# {workspace} by the workspace, {web_url} by the HTTPS address of the
+# primary remote, and {commit} and {commit_url} by the ID and the web page
+# of the focused commit. A launcher with {commit} or {commit_url} is listed
+# only in the menu of a focused commit.
 [[launchers]]
 name = "Shell"
 command = ["bash"]
@@ -151,9 +156,24 @@ name = "Editor"
 command = ["nvim", "."]
 
 # Open the workspace (by default the repository) in a new VS Code window.
+# detach starts a graphical program without the terminal; headquarters
+# neither waits for it nor refreshes the repository afterward.
 [[launchers]]
 name = "VS Code"
 command = ["code", "--new-window", "{workspace}"]
+detach = true
+
+# The repository and a focused commit in the default browser; on macOS,
+# use "open" instead of "xdg-open".
+[[launchers]]
+name = "Open in browser"
+command = ["xdg-open", "{web_url}"]
+detach = true
+
+[[launchers]]
+name = "Commit in browser"
+command = ["xdg-open", "{commit_url}"]
+detach = true
 
 # A new tmux window in the repository; headquarters stays open in the
 # current window. Works only inside a tmux session.

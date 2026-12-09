@@ -363,12 +363,14 @@ own colors are.
 
 ## `[[launchers]]`
 
-Launchers appear in the menu opened with `o`.
+Launchers are the entries of the menu opened with `o`; headquarters has
+no built-in entries.
 
 | Key | Type | Description |
 |---|---|---|
 | `name` | string | label in the menu |
 | `command` | array of strings | executable and arguments |
+| `detach` | boolean | `true` starts the program without the terminal; default `false` |
 
 No shell is involved. Placeholders must be complete arguments:
 
@@ -376,9 +378,25 @@ No shell is involved. Placeholders must be complete arguments:
 - `{workspace}` is replaced by the repository's `workspace`, or the worktree
   root if none is configured. Use it to open a directory that contains the
   repository, for example `hsm1` for the repository `hsm1/src`.
+- `{web_url}` is replaced by the HTTPS address of the primary remote. For
+  SSH remotes it uses the remote host and repository path, dropping the
+  SSH user and port. This assumes the web interface is available on that
+  host at the same path; SSH host aliases are not resolved.
+- `{commit}` is replaced by the full ID of the focused commit, and
+  `{commit_url}` by its page on the host, `{web_url}/commit/{commit}`, the
+  path of GitHub, GitLab, and Gitea.
+
+A launcher with `{commit}` or `{commit_url}` is listed only in the menu of
+a focused commit, after the launchers of the repository. Without a remote
+or a web address, a launcher with `{web_url}` or `{commit_url}` names the
+reason in the menu and cannot run.
 
 Launchers start in the worktree root, take over the terminal like the Git client,
-and the repository is refreshed afterward.
+and the repository is refreshed afterward. A launcher with `detach = true`,
+for a graphical program such as a browser or an editor window, starts
+without the terminal: headquarters does not wait for it and does not
+refresh the repository, and only a failed start is reported. A program
+that needs the terminal must not be detached.
 
 ```toml
 [[discovery]]
@@ -390,13 +408,8 @@ workspace = ".."
 [[launchers]]
 name = "VS Code"
 command = ["code", "--new-window", "{workspace}"]
+detach = true
 ```
-
-The built-in menu entry *Open remote in browser* converts the primary remote
-to an HTTPS URL and opens it with `xdg-open` or `open`. For SSH remotes it
-uses the remote host and repository path, dropping the SSH user and port.
-This assumes the web interface is available on that host at the same path;
-SSH host aliases are not resolved.
 
 ### Recipes
 
@@ -405,6 +418,22 @@ it names. headquarters returns as soon as a command ends, so a command that
 only prints and exits needs a pause before it ends, as in some examples
 below. Placeholders must be complete arguments, so a shell script receives
 `{path}` as `$1`: `["sh", "-c", "script", "sh", "{path}"]`.
+
+#### Browser
+
+```toml
+# Open the repository and a focused commit in the default browser; on
+# macOS, use "open" instead of "xdg-open".
+[[launchers]]
+name = "Open in browser"
+command = ["xdg-open", "{web_url}"]
+detach = true
+
+[[launchers]]
+name = "Commit in browser"
+command = ["xdg-open", "{commit_url}"]
+detach = true
+```
 
 #### Terminal and files
 

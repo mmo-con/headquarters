@@ -315,8 +315,11 @@ func (m *Model) footerLine() string {
 		}
 		pairs = append(pairs, "Esc", "close")
 	case modeDetail:
-		pairs = []string{"j/k", "move", "[/]", "section", "Enter", m.app.CommitViewer.Name(), "y", "copy",
-			"o", "web page", "Esc", "back"}
+		pairs = []string{"j/k", "move", "[/]", "section", "Enter", m.app.CommitViewer.Name(), "y", "copy"}
+		if len(m.menuLaunchers()) > 0 {
+			pairs = append(pairs, "o", "launch")
+		}
+		pairs = append(pairs, "Esc", "back")
 	default:
 		pairs, dropOrder = m.normalHints(), hintDropOrder
 		kept = m.markHints()

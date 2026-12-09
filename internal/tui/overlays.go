@@ -1020,24 +1020,24 @@ func (m *Model) hiddenMarksNotice(hidden int) string {
 // viewLaunchers lists the launchers; like the copy menu, an item that
 // cannot run for the selected repository names the reason, dimmed.
 func (m *Model) viewLaunchers(iw, rows int) (string, []string) {
+	title := "Launch"
 	r := m.current()
+	if r == nil {
+		return title, nil
+	}
+	if m.focus != nil {
+		title += " ─ " + m.focus.summary.ShortID
+	} else {
+		title += " ─ " + r.Name
+	}
+	_, webReason := m.launcherValues(r)
 	var body []string
-	for i, it := range m.launcherItems() {
-		text, style := "  "+it.label, m.theme.plain
-		if r != nil {
-			if reason := it.reason(*r); reason != "" {
-				text, style = text+"  "+reason, m.theme.dim
-			}
+	for i, l := range m.menuLaunchers() {
+		text, style := "  "+l.Name, m.theme.plain
+		if reason := launcherReason(l, webReason); reason != "" {
+			text, style = text+"  "+reason, m.theme.dim
 		}
 		body = append(body, m.selectable(text, i == m.overlayIdx, iw, style))
-	}
-	if len(m.app.Launchers) == 0 {
-		body = append(body, "")
-		body = append(body, m.dimLines("Add editors, terminals, and other tools as [[launchers]] in the configuration.", iw)...)
-	}
-	title := "Launch"
-	if r != nil {
-		title += " ─ " + r.Name
 	}
 	return title, body
 }

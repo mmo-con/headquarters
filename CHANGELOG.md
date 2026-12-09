@@ -16,6 +16,35 @@ not listed.
 
 ## [Unreleased]
 
+### Upgrading from 2.2
+
+- The launcher menu no longer has the built-in entry *Open remote in
+  browser*, and `o` on a focused commit opens the launcher menu instead of
+  the commit page. Add launchers for both, for example
+  `command = ["xdg-open", "{web_url}"]` and
+  `command = ["xdg-open", "{commit_url}"]` with `detach = true`; see
+  [docs/configuration.md](docs/configuration.md).
+
+### Added
+
+- Launchers get the placeholders `{web_url}`, the HTTPS address of the
+  primary remote, and `{commit}` and `{commit_url}` of the focused commit.
+  `o` on a focused commit opens the launcher menu, which lists the
+  launchers with a commit placeholder after those of the repository.
+- `detach = true` starts a launcher without the terminal, for graphical
+  programs such as a browser or an editor window: headquarters neither
+  waits for it nor refreshes the repository afterward.
+
+### Changed
+
+- Without a launcher for the repository or the commit, `o` names
+  `[[launchers]]` in the configuration instead of opening a menu.
+
+### Removed
+
+- The built-in launcher entry *Open remote in browser* and the commit page
+  on `o`; launchers with `{web_url}` and `{commit_url}` replace them.
+
 ## [2.2.0] – 2026-12-08
 
 ### Upgrading from 2.1

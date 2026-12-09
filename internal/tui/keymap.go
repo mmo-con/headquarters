@@ -58,7 +58,7 @@ var Bindings = []BindingGroup{
 		{"Tab / S-Tab", "next / previous section, then the table"},
 		{"Enter", "show in the commit viewer"},
 		{"y", "copy commit ID or subject"},
-		{"o", "open the commit web page"},
+		{"o", "launcher menu"},
 		{"Esc / c", "back to the table"},
 	}},
 	{Title: "Batch", Right: true, Bindings: []Binding{

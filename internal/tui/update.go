@@ -400,9 +400,7 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 			m.moveToFamilyRow(1)
 		}
 	case "o":
-		if m.current() != nil {
-			m.mode, m.overlayIdx = modeLaunchers, 0
-		}
+		m.openLaunchers()
 	case "y":
 		m.openCopy()
 	case "c":
@@ -691,83 +689,111 @@ func (m *Model) startUpdate() {
 	}
 }
 
-type launcherItem struct {
-	label string
-	// unavailable names why the item cannot run for r, or is "".
-	unavailable func(r domain.Repository) string
-	run         func(r domain.Repository) tea.Cmd
-}
-
-// reason is why the item cannot run for r, or "".
-func (it launcherItem) reason(r domain.Repository) string {
-	if it.unavailable == nil {
-		return ""
-	}
-	return it.unavailable(r)
-}
-
-func (m *Model) launcherItems() []launcherItem {
-	var items []launcherItem
+// menuLaunchers returns the entries of the launcher menu: the repository
+// launchers, and on a focused commit the commit launchers after them, each
+// in the order of the configuration.
+func (m *Model) menuLaunchers() []launcher.Custom {
+	var repo, commit []launcher.Custom
 	for _, l := range m.app.Launchers {
-		items = append(items, launcherItem{label: l.Name, unavailable: func(domain.Repository) string {
-			if l.Err != nil {
-				return l.Err.Error()
-			}
-			return ""
-		}, run: func(r domain.Repository) tea.Cmd {
-			return m.handover(r, l.Name, l.Command(launcher.Values{Path: r.Location.WorktreeRoot, Workspace: r.WorkspaceDir()}), false)
-		}})
+		if l.ForCommits() {
+			commit = append(commit, l)
+		} else {
+			repo = append(repo, l)
+		}
 	}
-	items = append(items, launcherItem{label: "Open remote in browser", unavailable: func(r domain.Repository) string {
-		// The same reasons as for the web URL of the copy menu.
-		if r.PrimaryRemote == nil {
-			return "no remote configured"
+	if m.focus != nil {
+		return append(repo, commit...)
+	}
+	return repo
+}
+
+// launcherValues returns the values of the placeholders for r and the
+// focused commit, and why {web_url} and {commit_url} have none.
+func (m *Model) launcherValues(r *domain.Repository) (launcher.Values, string) {
+	v := launcher.Values{Path: r.Location.WorktreeRoot, Workspace: r.WorkspaceDir()}
+	web, reason := webURL(r)
+	v.WebURL = web
+	if m.focus != nil {
+		v.Commit = m.focus.commit
+		if web != "" {
+			v.CommitURL, _ = launcher.CommitURL(r.PrimaryRemote.URL, v.Commit)
 		}
-		if _, ok := launcher.BrowserURL(r.PrimaryRemote.URL); !ok {
-			return "no web URL for this remote"
+	}
+	return v, reason
+}
+
+// launcherReason is why l cannot run, given why the web address is missing,
+// or "".
+func launcherReason(l launcher.Custom, webReason string) string {
+	if l.Err != nil {
+		return l.Err.Error()
+	}
+	if webReason != "" && (l.Uses(launcher.WebURLPlaceholder) || l.Uses(launcher.CommitURLPlaceholder)) {
+		return webReason
+	}
+	return ""
+}
+
+// openLaunchers opens the launcher menu, or names where to add launchers
+// when none applies, instead of a menu without entries.
+func (m *Model) openLaunchers() {
+	if m.current() == nil {
+		return
+	}
+	if len(m.menuLaunchers()) == 0 {
+		kind := "repositories"
+		if m.focus != nil {
+			kind = "commits"
 		}
-		return ""
-	}, run: func(r domain.Repository) tea.Cmd {
-		u, _ := launcher.BrowserURL(r.PrimaryRemote.URL)
-		if err := launcher.OpenBrowser(u); err != nil {
-			m.setError(err.Error())
-			return nil
-		}
-		m.setMessage("opened " + u)
-		return nil
-	}})
-	return items
+		m.setMessage("no launchers for " + kind + "; add [[launchers]] to the configuration")
+		return
+	}
+	m.mode, m.overlayIdx = modeLaunchers, 0
 }
 
 func (m *Model) keyLaunchers(key string) tea.Cmd {
-	items := m.launcherItems()
-	if m.moveOverlay(key, len(items)) {
+	ls := m.menuLaunchers()
+	if m.moveOverlay(key, len(ls)) {
 		return nil
 	}
 	switch key {
 	case "enter":
 		r := m.current()
-		if r == nil || m.overlayIdx >= len(items) {
-			m.mode = modeNormal
+		if r == nil || m.overlayIdx >= len(ls) {
+			m.mode = m.focusReturn()
 			return nil
 		}
 		if !r.IsAvailable() {
-			m.mode = modeNormal
+			m.mode = m.focusReturn()
 			m.setError(r.Name + " is " + r.Availability.String())
 			return nil
 		}
-		it := items[m.overlayIdx]
-		// Like the copy menu, an unavailable item keeps the menu open.
-		if reason := it.reason(*r); reason != "" {
-			m.setError(it.label + ": " + reason)
-			return nil
-		}
-		m.mode = modeNormal
-		return it.run(*r)
+		return m.runLauncher(r, ls[m.overlayIdx])
 	case "esc", "q", "o":
-		m.mode = modeNormal
+		m.mode = m.focusReturn()
 	}
 	return nil
+}
+
+// runLauncher starts l for r. A launcher that cannot run keeps the menu
+// open, as in the copy menu; a detached one starts without the terminal,
+// the store lock, or an inspection afterward (ADR 0051).
+func (m *Model) runLauncher(r *domain.Repository, l launcher.Custom) tea.Cmd {
+	v, webReason := m.launcherValues(r)
+	if reason := launcherReason(l, webReason); reason != "" {
+		m.setError(l.Name + ": " + reason)
+		return nil
+	}
+	m.mode = m.focusReturn()
+	if l.Detach {
+		if err := l.Start(v); err != nil {
+			m.setError(l.Name + ": " + err.Error())
+			return nil
+		}
+		m.setMessage("started " + l.Name)
+		return nil
+	}
+	return m.handover(*r, l.Name, l.Command(v), false)
 }
 
 func (m *Model) startFetch(targets []domain.Repository, hidden int) {

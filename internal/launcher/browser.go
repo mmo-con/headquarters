@@ -1,12 +1,8 @@
 package launcher
 
 import (
-	"errors"
 	"net/url"
-	"os/exec"
-	"runtime"
 	"strings"
-	"syscall"
 )
 
 // BrowserURL converts a remote URL to an HTTPS URL. HTTPS remotes are used as
@@ -55,26 +51,6 @@ func BrowserURL(remote string) (string, bool) {
 	}
 	u.Path = "/" + path
 	return u.String(), true
-}
-
-// OpenBrowser opens url with xdg-open on Linux or open on macOS. The opener
-// runs detached from the terminal.
-func OpenBrowser(target string) error {
-	opener := "xdg-open"
-	if runtime.GOOS == "darwin" {
-		opener = "open"
-	}
-	path, err := Resolve(opener)
-	if err != nil {
-		return errors.New("cannot open browser: " + err.Error())
-	}
-	cmd := exec.Command(path, target)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	go func() { _ = cmd.Wait() }()
-	return nil
 }
 
 // CommitURL returns the web page of a commit on the host of a remote, with
