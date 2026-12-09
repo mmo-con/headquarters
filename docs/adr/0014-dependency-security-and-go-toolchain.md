@@ -1,6 +1,6 @@
 # ADR 0014: Dependency security and Go toolchain
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0053](0053-go-version-of-the-macos-tests.md)
 
 ## Context
 
@@ -19,7 +19,9 @@ The `go` line of `go.mod` is the oldest Go minor version that still receives
 security fixes, with patch level `.0`. It is raised when a new Go minor
 version is released. The test matrix of
 [ADR 0008](0008-compatibility-performance-and-testing.md) builds with this
-minimum, so it shows that the stated requirement holds.
+minimum, except for the macOS job
+([ADR 0053](0053-go-version-of-the-macos-tests.md)), so it shows that the
+stated requirement holds.
 
 Releases are built with the newest stable Go release, including its latest
 patch, not with the minimum from `go.mod`. The release build and the

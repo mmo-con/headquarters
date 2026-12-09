@@ -32,9 +32,13 @@ jobs:
           - name: latest git
             os: ubuntu-latest
             container: ""
+          # The newest stable Go, as for releases, instead of the minimum from
+          # go.mod: the race detector of Go 1.26.0 to 1.26.4 hangs forked
+          # children on darwin (golang/go#79804, ADR 0053).
           - name: macos
             os: macos-latest
             container: ""
+            go: stable
     steps:
       - name: Install Git and build tools (container)
         if: matrix.container != ''
@@ -50,9 +54,13 @@ jobs:
       - name: Trust the checkout (container)
         if: matrix.container != ''
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # Only one of go-version and go-version-file is set; with both,
+      # setup-go warns and ignores the file.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ matrix.go }}
+          go-version-file: ${{ matrix.go == '' && 'go.mod' || '' }}
+          check-latest: ${{ matrix.go != '' }}
       - run: git --version
       - run: make lint
       - run: make test-installer
