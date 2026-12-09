@@ -472,6 +472,18 @@ func TestFixedPresetsAreReadable(t *testing.T) {
 	}
 }
 
+// TestFixedPresetsShareTheAccent checks that the cursor, the marks, the
+// active panel title, and the application name have one color, as in the
+// headquarters theme.
+func TestFixedPresetsShareTheAccent(t *testing.T) {
+	for name, p := range fixedPresets() {
+		if p.ActiveBorder != p.SelectedAccent || p.HeaderBackground != p.SelectedAccent {
+			t.Errorf("preset %s: selected accent %s, active border %s, and header background %s must be one color",
+				name, p.SelectedAccent, p.ActiveBorder, p.HeaderBackground)
+		}
+	}
+}
+
 // TestFixedPresetsTellStatesApart checks that the states of the health and
 // the relation have colors of their own, as in the headquarters theme: clean
 // is not dim, ahead is not success, and the accent of the cursor, the marks,
