@@ -39,7 +39,7 @@ The local path, not a URL, identifies an existing checkout. A configured
 remote is an assertion: report a mismatch, never fix it. Repositories can
 have several remotes, different URLs can name the same repository, and host
 aliases depend on the environment. Where one remote has to be chosen, as
-for the browser, the clipboard, and the default branch of the branch
+for the web address, the clipboard, and the default branch of the branch
 cleanup, the **primary remote** is the configured `remote_name`, else
 `origin`, else the alphabetically first remote. Automatic cloning is not implemented; a
 future clone would require an explicit user action through the Git CLI.

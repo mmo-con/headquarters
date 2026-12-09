@@ -1,6 +1,7 @@
 # ADR 0049: Consistency of the user interface
 
 Status: Accepted, amended by [ADR 0050](0050-structure-of-the-detail-panel.md)
+and [ADR 0051](0051-launchers-and-keys-in-menus.md)
 
 ## Context
 
@@ -71,9 +72,11 @@ with a passphrase; otherwise `t` does nothing. The detail panel names `e`
 as a keycap, like the footer.
 
 An item of the launcher menu that cannot run for the selected repository
-names the reason, dimmed, as the copy menu does: *Open remote in browser*
-without a remote or without a web address, and a launcher whose program
-was not found. Choosing it keeps the menu open and reports the reason.
+names the reason, dimmed, as the copy menu does: since
+[ADR 0051](0051-launchers-and-keys-in-menus.md), a launcher whose
+placeholder has no value, such as `{web_url}` without a remote, and a
+launcher whose program was not found. Choosing it keeps the
+menu open and reports the reason.
 
 The actions of a family row list `d` with `f` and `u`.
 

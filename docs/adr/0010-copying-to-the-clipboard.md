@@ -1,6 +1,6 @@
 # ADR 0010: Copying values to the clipboard
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0051](0051-launchers-and-keys-in-menus.md)
 
 ## Context
 
@@ -15,10 +15,11 @@ states that headquarters emits no escape sequences of its own.
 
 `y` on a repository row opens a copy menu with the worktree path, the
 checked-out branch, the URL of the primary remote as defined in
-[ADR 0002](0002-inventory-and-repository-identity.md), and its web URL.
-The web URL uses the derivation of the browser launcher, so
-an SSH remote yields an address that a browser can open; no SSH URL is
-derived from an HTTPS remote, because the SSH user and port are unknown. A value that is unknown or does not exist is unavailable with its
+[ADR 0002](0002-inventory-and-repository-identity.md), and its web URL,
+each with a key ([ADR 0051](0051-launchers-and-keys-in-menus.md)).
+The web URL is the value of the launcher placeholder `{web_url}`
+(ADR 0051), so an SSH remote yields an address that a browser can open;
+no SSH URL is derived from an HTTPS remote, because the SSH user and port are unknown. A value that is unknown or does not exist is unavailable with its
 reason; no placeholder is ever copied. An unborn HEAD has a branch name, a
 detached HEAD has none.
 

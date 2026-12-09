@@ -1,7 +1,8 @@
 # ADR 0043: Inspecting the listed commits
 
-Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md) and
-[ADR 0050](0050-structure-of-the-detail-panel.md)
+Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md),
+[ADR 0050](0050-structure-of-the-detail-panel.md), and
+[ADR 0051](0051-launchers-and-keys-in-menus.md)
 
 ## Context
 
@@ -130,8 +131,9 @@ the commit object, with the reason `needs Git 2.44`.
   and the author with the email, the name, and the email once the details
   are read. The message is not offered, because the clipboard
   refuses line breaks.
-- `o` opens `<web URL>/commit/<ID>`, with the web URL of *Open remote in
-  browser*; the path is that of GitHub, GitLab, and Gitea.
+- `o` opens the launcher menu with the repository and the commit
+  launchers, which can open the commit page with `{commit_url}`
+  ([ADR 0051](0051-launchers-and-keys-in-menus.md)).
 
 `[commit_viewer].command` names the viewer; `{commit}` is a complete
 argument replaced by the full commit ID. Without it, headquarters runs:

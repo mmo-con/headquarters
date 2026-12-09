@@ -1,6 +1,7 @@
 # ADR 0005: Terminal handover and job coordination
 
 Status: Accepted, amended by [ADR 0032](0032-finishing-started-local-changes.md)
+and [ADR 0051](0051-launchers-and-keys-in-menus.md)
 
 ## Context
 
@@ -10,9 +11,10 @@ Linked worktrees share a store and can contend over Git data.
 
 ## Decision
 
-Run the Git client, interactive fetch retry, and launchers as synchronous
-foreground children through Bubble Tea's `tea.ExecProcess`. The working
-directory is the worktree root; stdin, stdout, and stderr are the terminal.
+Run the Git client, interactive fetch retry, and launchers, unless they
+are detached ([ADR 0051](0051-launchers-and-keys-in-menus.md)), as
+synchronous foreground children through Bubble Tea's `tea.ExecProcess`.
+The working directory is the worktree root; stdin, stdout, and stderr are the terminal.
 Use the user's environment without the redirecting `GIT_*` variables listed
 in [ADR 0003](0003-git-cli-and-process-isolation.md). Interactive children
 are not bound to a cancellable context. headquarters emits no terminal
@@ -50,16 +52,9 @@ inspect all entries of the affected stores. A full rebuild (`R`) is separate
 because it can add or remove discovered repositories.
 
 Launchers use argument arrays without a shell. They start in the worktree
-root; `{path}` and `{workspace}` must be complete arguments. Opening a
-remote in a browser derives an HTTPS URL from the primary remote of
-[ADR 0002](0002-inventory-and-repository-identity.md). For SSH remotes,
-assume the web interface uses the same host and path.
-
-The built-in browser entry of the launcher menu is not a handover: the
-browser runs outside the terminal and headquarters does not wait for it.
-`xdg-open` or `open` is resolved when used and started without a shell, in
-its own session, with the URL as its only argument and no terminal
-attached. It takes no store lock and triggers no inspection.
+root; their placeholders must be complete arguments. A detached launcher
+is not a handover; it replaces the built-in browser entry of the launcher
+menu ([ADR 0051](0051-launchers-and-keys-in-menus.md)).
 
 ## Consequences
 
