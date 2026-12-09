@@ -42,6 +42,9 @@ not listed.
 
 ### Changed
 
+- On a narrow detail panel, such as beside the table from 130 to about 160
+  columns, commit lines show only the start of the author's name, such as
+  `Sam…`, so that the subject keeps 8 more cells.
 - Without a launcher for the repository or the commit, `o` names
   `[[launchers]]` in the configuration instead of opening a menu.
 
