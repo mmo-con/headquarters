@@ -1518,33 +1518,229 @@ func TestOperationsWrapsStderr(t *testing.T) {
 	}
 }
 
-func TestLauncherMenuNamesWhyAnEntryIsUnavailable(t *testing.T) {
-	m := newModel(t)
-	r := &m.repos[m.index[m.current().ID]]
+// launcherModel returns a model with the commit lists of focusModel, an
+// available repository with a web address, and the given launchers.
+func launcherModel(t *testing.T, ls ...config.Launcher) (*Model, *domain.Repository) {
+	t.Helper()
+	m, r := focusModel(t)
 	r.Availability = domain.Available
-	r.PrimaryRemote = &domain.Remote{Name: "origin", URL: "/srv/git/api.git"}
-	keys(m, "o")
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "Open remote in browser  no web URL for this remote") {
-		t.Fatalf("the menu must name the reason, as the copy menu does:\n%s", v)
+	r.Location.WorktreeRoot = t.TempDir()
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@host:o/api.git"}})
+	r.PrimaryRemote = &r.Remotes.Value[0]
+	m.app.Launchers = launcher.NewCustom(ls)
+	return m, r
+}
+
+// recorder returns an executable that writes its arguments to out.
+func recorder(t *testing.T) (exe, out string) {
+	t.Helper()
+	dir := t.TempDir()
+	exe, out = filepath.Join(dir, "recorder"), filepath.Join(dir, "out")
+	script := "#!/bin/sh\necho \"$@\" > " + out + ".tmp && mv " + out + ".tmp " + out + "\n"
+	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	if cmd := m.keyLaunchers("enter"); cmd != nil || m.mode != modeLaunchers || !m.messageErr {
-		t.Error("choosing an unavailable entry keeps the menu open and reports the reason")
+	return exe, out
+}
+
+// waitForFile returns the trimmed content of path once it exists.
+func waitForFile(t *testing.T, path string) string {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if data, err := os.ReadFile(path); err == nil {
+			return strings.TrimSpace(string(data))
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s was not written", path)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
-// TestEmptyLauncherMenuPointsAtTheConfiguration checks that the launcher
-// menu without configured launchers names where to add them.
-func TestEmptyLauncherMenuPointsAtTheConfiguration(t *testing.T) {
-	m := newModel(t)
+var (
+	shellLauncher      = config.Launcher{Name: "Shell", Command: []string{"true"}}
+	commitPageLauncher = config.Launcher{Name: "Commit page", Command: []string{"true", "{commit_url}"}, Detach: true}
+)
+
+// TestLauncherMenuListsRepositoryLaunchers checks that the menu of a
+// repository lists only the configured repository launchers, without a
+// built-in entry.
+func TestLauncherMenuListsRepositoryLaunchers(t *testing.T) {
+	m, _ := launcherModel(t, shellLauncher, commitPageLauncher)
 	keys(m, "o")
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "[[launchers]]") {
-		t.Errorf("an empty launcher menu must name [[launchers]]:\n%s", v)
+	if m.mode != modeLaunchers {
+		t.Fatalf("o must open the launcher menu: mode %v", m.mode)
+	}
+	v := ansi.Strip(m.View())
+	if !strings.Contains(v, "Launch ─ api") || !strings.Contains(v, "Shell") {
+		t.Errorf("the menu must list the repository launchers:\n%s", v)
+	}
+	for _, unwanted := range []string{"Commit page", "Open remote in browser"} {
+		if strings.Contains(v, unwanted) {
+			t.Errorf("the menu of a repository must not list %q:\n%s", unwanted, v)
+		}
+	}
+}
+
+// TestLauncherMenuOnACommit checks that o on a focused commit opens the
+// launcher menu with the repository launchers and then the commit
+// launchers, and that closing it returns to the commit.
+func TestLauncherMenuOnACommit(t *testing.T) {
+	m, _ := launcherModel(t, commitPageLauncher, shellLauncher)
+	for _, closeKey := range []string{"esc", "q", "o"} {
+		keys(m, "c", "o")
+		if m.mode != modeLaunchers {
+			t.Fatalf("o on a commit must open the launcher menu: mode %v", m.mode)
+		}
+		v := ansi.Strip(m.View())
+		if !strings.Contains(v, "Launch ─ "+in1.ShortID) {
+			t.Errorf("the title must name the commit:\n%s", v)
+		}
+		if s, c := strings.Index(v, "Shell"), strings.Index(v, "Commit page"); s < 0 || c < 0 || s > c {
+			t.Errorf("the repository launchers must precede the commit launchers:\n%s", v)
+		}
+		keys(m, closeKey)
+		if m.mode != modeDetail || focused(m) != in1.ID {
+			t.Errorf("%s must return to the commit: mode %v, commit %q", closeKey, m.mode, focused(m))
+		}
+		keys(m, "esc")
+	}
+}
+
+// TestLauncherMenuOfACommitClosesWhenTheFocusIsGone checks that the menu
+// opened on a commit closes when the commit is gone, as the copy menu does.
+func TestLauncherMenuOfACommitClosesWhenTheFocusIsGone(t *testing.T) {
+	m, r := launcherModel(t, shellLauncher)
+	keys(m, "c", "o")
+	if m.mode != modeLaunchers {
+		t.Fatalf("o on a commit must open the launcher menu: mode %v", m.mode)
+	}
+	r.Availability = domain.NotARepository
+	m.Update(tickMsg{})
+	if m.mode != modeNormal || m.focus != nil {
+		t.Errorf("the menu of a commit that is gone must close: mode %v", m.mode)
+	}
+}
+
+// TestLauncherWithoutWebURLNamesTheReason checks that an entry whose
+// placeholder has no value names the reason of the copy menu and stays
+// open when chosen.
+func TestLauncherWithoutWebURLNamesTheReason(t *testing.T) {
+	browser := config.Launcher{Name: "Browser", Command: []string{"true", "{web_url}"}, Detach: true}
+	tests := []struct {
+		name   string
+		remote func(r *domain.Repository)
+		want   string
+	}{
+		{"unknown remotes", func(r *domain.Repository) { r.Remotes, r.PrimaryRemote = domain.Known[[]domain.Remote]{}, nil }, "remotes unknown"},
+		{"no remote", func(r *domain.Repository) { r.Remotes, r.PrimaryRemote = domain.KnownValue([]domain.Remote(nil)), nil }, "no remote configured"},
+		{"local remote", func(r *domain.Repository) {
+			r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "/srv/git/api.git"}})
+			r.PrimaryRemote = &r.Remotes.Value[0]
+		}, "no web URL for this remote"},
+	}
+	for _, tt := range tests {
+		for _, ctx := range []struct {
+			name, label string
+			keys        []string
+		}{{"repository", "Browser", []string{"o"}}, {"commit", "Commit page", []string{"c", "o"}}} {
+			t.Run(tt.name+" on a "+ctx.name, func(t *testing.T) {
+				m, r := launcherModel(t, browser, commitPageLauncher)
+				tt.remote(r)
+				keys(m, ctx.keys...)
+				if line := lineWith(t, ansi.Strip(m.View()), ctx.label); !strings.Contains(line, tt.want) {
+					t.Errorf("the entry must name the reason %q: %q", tt.want, line)
+				}
+				if ctx.name == "commit" {
+					keys(m, "j")
+				}
+				if cmd := m.keyLaunchers("enter"); cmd != nil || m.mode != modeLaunchers || !m.messageErr ||
+					m.message != ctx.label+": "+tt.want {
+					t.Errorf("choosing it must keep the menu open and report the reason: mode %v, message %q", m.mode, m.message)
+				}
+			})
+		}
+	}
+}
+
+// TestDetachedLauncherStartsWithoutHandover checks that a detached launcher
+// gets its placeholders, does not take over the terminal or the store, and
+// starts while a fetch holds the store.
+func TestDetachedLauncherStartsWithoutHandover(t *testing.T) {
+	exe, out := recorder(t)
+	m, r := launcherModel(t, config.Launcher{Name: "Pages", Command: []string{exe, "{path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}"}, Detach: true})
+	r.Workspace = filepath.Dir(r.Location.WorktreeRoot)
+	offline(m)
+	if n, ok := m.ops.Fetch(m.repos, []domain.Repository{*r}); !ok {
+		t.Fatal(n.Text)
+	}
+	keys(m, "c", "o")
+	if cmd := m.keyLaunchers("enter"); cmd != nil {
+		t.Error("a detached launcher must not hand over the terminal")
+	}
+	if m.mode != modeDetail || m.messageErr || m.message != "started Pages" {
+		t.Errorf("mode %v, message %q", m.mode, m.message)
+	}
+	if got := m.ops.StoreActivity(r.StoreID); got != "a fetch" {
+		t.Errorf("a detached launcher must not take the store: activity %q", got)
+	}
+	want := r.Location.WorktreeRoot + " " + r.Workspace + " https://host/o/api " + in1.ID + " https://host/o/api/commit/" + in1.ID
+	if got := waitForFile(t, out); got != want {
+		t.Errorf("arguments %q; want %q", got, want)
+	}
+}
+
+// TestDetachedLauncherReportsAFailedStart checks that a launcher whose
+// program is gone after the configuration was loaded reports the error.
+func TestDetachedLauncherReportsAFailedStart(t *testing.T) {
+	exe, _ := recorder(t)
+	m, _ := launcherModel(t, config.Launcher{Name: "Gone", Command: []string{exe}, Detach: true})
+	if err := os.Remove(exe); err != nil {
+		t.Fatal(err)
+	}
+	keys(m, "o", "enter")
+	if !m.messageErr || !strings.HasPrefix(m.message, "Gone: ") {
+		t.Errorf("a failed start must be reported: %q", m.message)
+	}
+}
+
+// TestLauncherMenuWithoutLaunchers checks that o opens no empty menu and
+// points at the configuration instead.
+func TestLauncherMenuWithoutLaunchers(t *testing.T) {
+	const repos = "no launchers for repositories; add [[launchers]] to the configuration"
+	m, _ := launcherModel(t)
+	keys(m, "o")
+	if m.mode != modeNormal || m.message != repos {
+		t.Errorf("without launchers: mode %v, message %q", m.mode, m.message)
+	}
+	keys(m, "c", "o")
+	if want := "no launchers for commits; add [[launchers]] to the configuration"; m.mode != modeDetail || m.message != want {
+		t.Errorf("on a commit without launchers: mode %v, message %q", m.mode, m.message)
 	}
 	keys(m, "esc")
-	m.app.Launchers = launcher.NewCustom([]config.Launcher{{Name: "shell", Command: []string{"true"}}})
+	m.app.Launchers = launcher.NewCustom([]config.Launcher{commitPageLauncher})
 	keys(m, "o")
-	if v := ansi.Strip(m.View()); strings.Contains(v, "[[launchers]]") {
-		t.Errorf("configured launchers need no hint:\n%s", v)
+	if m.mode != modeNormal || m.message != repos {
+		t.Errorf("with only commit launchers: mode %v, message %q", m.mode, m.message)
+	}
+	keys(m, "c", "o")
+	if m.mode != modeLaunchers {
+		t.Errorf("a commit launcher must open the menu on a commit: mode %v", m.mode)
+	}
+}
+
+// TestCommitFooterOffersLaunchersOnlyWhenConfigured checks that the footer
+// of a focused commit offers o only when a launcher applies.
+func TestCommitFooterOffersLaunchersOnlyWhenConfigured(t *testing.T) {
+	m, _ := launcherModel(t)
+	keys(m, "c")
+	if f := hintText(m.footerLine()); strings.Contains(f, "o ") {
+		t.Errorf("without launchers, the footer must not offer o: %q", f)
+	}
+	m.app.Launchers = launcher.NewCustom([]config.Launcher{shellLauncher})
+	if f := hintText(m.footerLine()); !strings.Contains(f, "o launch") {
+		t.Errorf("with a launcher, the footer must offer o: %q", f)
 	}
 }
 
@@ -3950,7 +4146,7 @@ func TestDetailFocusMovesOverCommitLines(t *testing.T) {
 		}
 	}
 	f := hintText(m.footerLine())
-	for _, want := range []string{"j/k move", "[/] section", "Enter git show", "y copy", "o web page", "Esc back"} {
+	for _, want := range []string{"j/k move", "[/] section", "Enter git show", "y copy", "Esc back"} {
 		if !strings.Contains(f, want) {
 			t.Errorf("footer %q lacks %q", f, want)
 		}
@@ -4139,8 +4335,9 @@ func TestCommitBoxShowsTheAuthorAndADifferingCommitter(t *testing.T) {
 // quit dialog does not return to the focused panel or one of its overlays
 // after the focus was left while the dialog was open.
 func TestQuitDialogReturnsToTheTableWhenTheFocusIsGone(t *testing.T) {
-	for _, overlay := range []string{"", "y"} {
+	for _, overlay := range []string{"", "y", "o"} {
 		m, r := focusModel(t)
+		m.app.Launchers = launcher.NewCustom([]config.Launcher{shellLauncher})
 		offline(m)
 		if n, ok := m.ops.Fetch(m.repos, []domain.Repository{*r}); !ok {
 			t.Fatal(n.Text)
@@ -4243,7 +4440,7 @@ func TestCommitViewerHandover(t *testing.T) {
 	}
 }
 
-func TestCommitCopyAndWebPage(t *testing.T) {
+func TestCommitCopy(t *testing.T) {
 	m, r := focusModel(t)
 	var copied []string
 	m.clipboard = func(_ context.Context, text string) (string, error) {
@@ -4305,16 +4502,6 @@ func TestCommitCopyAndWebPage(t *testing.T) {
 		if got := copied[len(copied)-1]; m.mode != modeDetail || got != want {
 			t.Fatalf("author entry %d: mode %v, copied %q, want %q", i, m.mode, got, want)
 		}
-	}
-
-	keys(m, "o")
-	if m.message != "no remote configured" {
-		t.Errorf("o without remote: %q", m.message)
-	}
-	r.PrimaryRemote = &domain.Remote{Name: "origin", URL: "/srv/git/api.git"}
-	keys(m, "o")
-	if m.message != "cannot derive an HTTPS URL from /srv/git/api.git" {
-		t.Errorf("o with a local remote: %q", m.message)
 	}
 }
 

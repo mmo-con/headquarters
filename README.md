@@ -104,9 +104,9 @@ shortcuts.
 - [`headquarters status`](#status-for-scripts) prints the same status as a
   versioned JSON report for scripts, status bars, and AI agents, so no
   plugin or MCP interface is needed.
-- Configurable launchers for a shell, an editor, a file manager, or a forge
-  CLI such as `gh` or `glab` for pull requests and CI, and opening the
-  remote in the browser.
+- Configurable launchers for a shell, an editor, a file manager, a browser,
+  or a forge CLI such as `gh` or `glab` for pull requests and CI, for the
+  repository or a focused commit, in the terminal or detached from it.
 - `y` copies the worktree path, branch name, primary remote URL, or its web
   URL (HTTPS, also for SSH remotes) of the selected repository to the
   clipboard.

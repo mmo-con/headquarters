@@ -652,15 +652,6 @@ func TestLauncherMenu(t *testing.T) {
 	if !m.messageErr || !strings.HasPrefix(m.message, "broken: ") || m.mode != modeLaunchers {
 		t.Errorf("broken launcher: message = %q", m.message)
 	}
-	choose(2)
-	if m.message != "Open remote in browser: no remote configured" || m.mode != modeLaunchers {
-		t.Errorf("browser without remote: message = %q", m.message)
-	}
-	api.PrimaryRemote = &domain.Remote{Name: "origin", URL: "/srv/git/api.git"}
-	choose(2)
-	if m.message != "Open remote in browser: no web URL for this remote" || m.mode != modeLaunchers {
-		t.Errorf("browser with local remote: message = %q", m.message)
-	}
 
 	offline(m)
 	if n, ok := m.ops.Fetch(m.repos, []domain.Repository{*api}); !ok {

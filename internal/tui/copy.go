@@ -51,24 +51,34 @@ func copyItems(r *domain.Repository) []copyItem {
 	items = append(items, branch)
 
 	remote := copyItem{title: "Remote URL", label: "remote URL"}
-	web := copyItem{title: "Web URL", label: "web URL"}
 	switch {
 	case !r.Remotes.Valid:
-		remote.reason, web.reason = "remotes unknown", "remotes unknown"
+		remote.reason = "remotes unknown"
 	case r.PrimaryRemote == nil:
-		remote.reason, web.reason = "no remote configured", "no remote configured"
+		remote.reason = "no remote configured"
 	default:
 		remote.value = domain.StripURLUserInfo(r.PrimaryRemote.URL)
-		// The same derivation as "Open remote in browser", so that an SSH
-		// remote can be pasted into a browser.
-		if u, ok := launcher.BrowserURL(r.PrimaryRemote.URL); ok {
-			web.value = u
-		} else {
-			web.reason = "no web URL for this remote"
-		}
 	}
+	web := copyItem{title: "Web URL", label: "web URL"}
+	web.value, web.reason = webURL(r)
 	items = append(items, remote, web)
 	return checkCopyItems(items)
+}
+
+// webURL returns the web address of the primary remote of r, the value of
+// {web_url}, so that an SSH remote can be pasted into a browser, or why it
+// has none. The copy menu and the launchers name the same reasons.
+func webURL(r *domain.Repository) (url, reason string) {
+	switch {
+	case !r.Remotes.Valid:
+		return "", "remotes unknown"
+	case r.PrimaryRemote == nil:
+		return "", "no remote configured"
+	}
+	if u, ok := launcher.BrowserURL(r.PrimaryRemote.URL); ok {
+		return u, ""
+	}
+	return "", "no web URL for this remote"
 }
 
 // checkCopyItems marks the items whose values the clipboard refuses as

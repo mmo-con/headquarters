@@ -17,7 +17,7 @@ constraints.
 | `internal/git` | isolated Git command runner, parsers, inspection, fetch, update, branch fast-forward, branch deletion |
 | `internal/jobs` | scheduler, timeouts, store locks, event queue |
 | `internal/app` | application services, inspections, operations, branch cleanup, handover, health classification, filters, sorting, status collection and report |
-| `internal/launcher` | Git client, custom launchers, browser |
+| `internal/launcher` | Git client, commit viewer, launchers, web addresses |
 | `internal/clipboard` | native clipboard tools, value checks |
 | `internal/domain` | repository and operation models |
 | `internal/tui` | Bubble Tea model, views, layout, theme, icons, key map |

@@ -23,7 +23,7 @@ func TestParseExample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Repositories) != 4 || len(cfg.Discovery) != 2 || len(cfg.Launchers) != 3 {
+	if len(cfg.Repositories) != 4 || len(cfg.Discovery) != 2 || len(cfg.Launchers) != 5 {
 		t.Fatalf("unexpected counts: %+v", cfg)
 	}
 	if cfg.Repositories[0].Path != "/home/u/devrepos/dotfiles" || !cfg.Repositories[0].Enabled {
