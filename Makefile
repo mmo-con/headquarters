@@ -36,9 +36,12 @@ test-race:
 # Runs the tests with the race detector, writes coverage.out, and prints a
 # Markdown report. -count=1 bypasses the test cache: with -coverpkg, a cached
 # profile is not invalidated when a covered package outside the test's imports
-# changes, and its stale blocks would inflate the statement total.
+# changes, and its stale blocks would inflate the statement total. -timeout
+# makes a hanging test fail sooner than the default of ten minutes, with a
+# goroutine dump that names it; the slowest package takes about two minutes
+# on macOS.
 coverage:
-	go test -count=1 -race -covermode=atomic -coverpkg=$(COVERPKG) -coverprofile=coverage.out ./...
+	go test -count=1 -race -timeout=5m -covermode=atomic -coverpkg=$(COVERPKG) -coverprofile=coverage.out ./...
 	@sh scripts/coverage-summary.sh coverage.out
 
 perf:
