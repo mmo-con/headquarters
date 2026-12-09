@@ -149,6 +149,10 @@ type Theme struct {
 type Launcher struct {
 	Name    string
 	Command []string
+	// Key starts the launcher in the open menu; "" means none.
+	Key string
+	// Detach starts the program without the terminal.
+	Detach bool
 }
 
 // Duration decodes Go duration strings such as "10s".
@@ -294,4 +298,6 @@ type fileCommitViewer struct {
 type fileLauncher struct {
 	Name    string   `toml:"name"`
 	Command []string `toml:"command"`
+	Key     *string  `toml:"key"`
+	Detach  bool     `toml:"detach"`
 }

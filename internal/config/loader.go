@@ -110,6 +110,7 @@ func build(f *file, baseDir string, getenv func(string) string) (*Config, error)
 	for i, l := range f.Launchers {
 		b.launcher(i, l)
 	}
+	b.launcherKeys(f.Launchers)
 	if len(b.errs) > 0 {
 		return nil, errors.Join(b.errs...)
 	}
@@ -428,13 +429,50 @@ func (b *builder) launcher(i int, l fileLauncher) {
 	}
 	cmd := append([]string{exe}, l.Command[1:]...)
 	for _, a := range cmd[1:] {
-		for _, ph := range []string{"{path}", "{workspace}"} {
+		for _, ph := range launcherPlaceholders {
 			if strings.Contains(a, ph) && a != ph {
 				b.errorf("launchers[%d]: %s must be a complete argument, not part of %q", i, ph, a)
 			}
 		}
 	}
-	b.cfg.Launchers = append(b.cfg.Launchers, Launcher{Name: l.Name, Command: cmd})
+	key := ""
+	if l.Key != nil {
+		key = *l.Key
+	}
+	b.cfg.Launchers = append(b.cfg.Launchers, Launcher{Name: l.Name, Command: cmd, Key: key, Detach: l.Detach})
+}
+
+// launcherPlaceholders are replaced in the arguments of a launcher only when
+// they form a complete argument.
+var launcherPlaceholders = []string{"{path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}"}
+
+// menuKeys are the keys that the launcher menu itself uses (ADR 0051).
+// Reserving another one rejects configurations that use it.
+const menuKeys = "jkoq"
+
+// launcherKeys checks that each key can start its launcher in the menu: one
+// letter or digit, not a key of the menu, and unique, because the menu of a
+// commit lists the launchers of repositories and commits together.
+func (b *builder) launcherKeys(ls []fileLauncher) {
+	first := map[string]int{}
+	for i, l := range ls {
+		if l.Key == nil {
+			continue
+		}
+		k := *l.Key
+		switch {
+		case len(k) != 1 || !(k[0] >= 'a' && k[0] <= 'z' || k[0] >= '0' && k[0] <= '9'):
+			b.errorf("launchers[%d] %q: key %q must be a letter a-z or a digit 0-9", i, l.Name, k)
+		case strings.Contains(menuKeys, k):
+			b.errorf("launchers[%d] %q: key %q is reserved for the menu", i, l.Name, k)
+		default:
+			if j, ok := first[k]; ok {
+				b.errorf("launchers[%d] %q: key %q is already used by launchers[%d] %q", i, l.Name, k, j, ls[j].Name)
+				continue
+			}
+			first[k] = i
+		}
+	}
 }
 
 func validUntracked(v string) bool { return v == "normal" || v == "no" }

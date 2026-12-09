@@ -71,6 +71,9 @@ func TestRejectsInvalidConfiguration(t *testing.T) {
 		"partial {path}":      "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={path}\"]\n",
 		"partial {workspace}": "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={workspace}\"]\n",
 		"empty launcher":      "version = 1\n[[launchers]]\nname = \"x\"\ncommand = []\n",
+		"partial {web_url}":   "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--url={web_url}\"]\n",
+		"launcher {commit}":   "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"tig\", \"show\", \"{commit}^!\"]\n",
+		"partial commit URL":  "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--url={commit_url}\"]\n",
 		"partial {commit}":    "version = 1\n[commit_viewer]\ncommand = [\"tig\", \"show\", \"{commit}^!\"]\n",
 		"empty viewer":        "version = 1\n[commit_viewer]\ncommand = []\n",
 		"bad pattern":         "version = 1\n[[discovery]]\nroot = \"/r\"\nexclude = [\"[\"]\n",
@@ -97,6 +100,79 @@ func TestRejectsInvalidConfiguration(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if _, err := Parse([]byte(data), "/x", env(map[string]string{"HOME": "/h"})); err == nil {
 				t.Fatal("expected error")
+			}
+		})
+	}
+}
+
+func TestLauncherKeyAndDetach(t *testing.T) {
+	cfg, err := Parse([]byte(`version = 1
+[[launchers]]
+name = "Browser"
+key = "b"
+command = ["xdg-open", "{web_url}"]
+detach = true
+
+[[launchers]]
+name = "Commit"
+key = "7"
+command = ["xdg-open", "{commit_url}"]
+
+[[launchers]]
+name = "Shell"
+command = ["bash"]
+`), "/x", env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]struct {
+		key    string
+		detach bool
+	}, len(cfg.Launchers))
+	for i, l := range cfg.Launchers {
+		got[i].key, got[i].detach = l.Key, l.Detach
+	}
+	want := []struct {
+		key    string
+		detach bool
+	}{{"b", true}, {"7", false}, {"", false}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("keys and detach = %+v; want %+v", got, want)
+	}
+}
+
+// TestRejectsInvalidLauncherKeys checks that a launcher key that the menu
+// cannot use is a configuration error that names the launcher.
+func TestRejectsInvalidLauncherKeys(t *testing.T) {
+	launcher := func(name, key string) string {
+		return "[[launchers]]\nname = \"" + name + "\"\nkey = \"" + key + "\"\ncommand = [\"x\"]\n"
+	}
+	tests := []struct {
+		name, data string
+		want       []string
+	}{
+		{"upper case", launcher("Files", "F"), []string{`launchers[0] "Files": key "F" must be a letter a-z or a digit 0-9`}},
+		{"two characters", launcher("Files", "ab"), []string{`launchers[0] "Files": key "ab" must be`}},
+		{"punctuation", launcher("Files", "?"), []string{`launchers[0] "Files": key "?" must be`}},
+		{"non-ASCII letter", launcher("Files", "é"), []string{`launchers[0] "Files": key "é" must be`}},
+		{"empty", "[[launchers]]\nname = \"Files\"\nkey = \"\"\ncommand = [\"x\"]\n", []string{`launchers[0] "Files": key "" must be`}},
+		{"j", launcher("Shell", "j"), []string{`launchers[0] "Shell": key "j" is reserved for the menu`}},
+		{"k", launcher("Shell", "k"), []string{`launchers[0] "Shell": key "k" is reserved for the menu`}},
+		{"o", launcher("Shell", "o"), []string{`launchers[0] "Shell": key "o" is reserved for the menu`}},
+		{"q", launcher("Shell", "q"), []string{`launchers[0] "Shell": key "q" is reserved for the menu`}},
+		{"duplicate", launcher("VS Code", "w") + launcher("Shell", "s") + launcher("Watch checks", "w"),
+			[]string{`launchers[2] "Watch checks": key "w" is already used by launchers[0] "VS Code"`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse([]byte("version = 1\n"+tt.data), "/x", env(nil))
+			if err == nil {
+				t.Fatal("expected error")
+			}
+			for _, w := range tt.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error = %v; want it to contain %q", err, w)
+				}
 			}
 		})
 	}
