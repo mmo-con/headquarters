@@ -96,15 +96,15 @@ func (m *Model) panel(title, info string, lines []string, w, h int, active bool,
 }
 
 // pill renders a panel title: in the active-border color on a tint of it
-// if the panel is active, otherwise in the inactive-border color on the
-// selection background.
+// if the panel is active, otherwise in the selected foreground on the
+// selection background, like a keycap.
 func (m *Model) pill(title string, active bool) string {
 	t := m.theme
 	text := " " + domain.Printable(title) + " "
 	if t.noColor {
 		return text
 	}
-	style := t.inactiveBorder.Bold(true).Background(t.selectedBg)
+	style := t.keycap.Bold(true)
 	if active {
 		style = t.badge(domain.Printable(title), tierSoft, t.activeBorder).style
 	}

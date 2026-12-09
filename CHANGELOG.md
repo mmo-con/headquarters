@@ -58,6 +58,9 @@ not listed.
 - Section titles drawn as rules, in the presets without a band such as
   `ansi`, are in the foreground color; they were bright white, which a light
   terminal background hid.
+- The title of an inactive panel is in the selected foreground, like the
+  key hints; in the presets other than `default` its color was hard to read
+  on the selection background.
 
 ## [2.2.0] – 2026-12-08
 

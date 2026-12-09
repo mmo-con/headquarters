@@ -1,7 +1,8 @@
 # ADR 0045: Surfaces and badges
 
-Status: Accepted, amended by [ADR 0049](0049-consistency-of-the-user-interface.md)
-and [ADR 0050](0050-structure-of-the-detail-panel.md)
+Status: Accepted, amended by [ADR 0049](0049-consistency-of-the-user-interface.md),
+[ADR 0050](0050-structure-of-the-detail-panel.md), and
+[ADR 0054](0054-theme-colors-and-presets.md)
 
 ## Context
 
@@ -44,7 +45,8 @@ the table have no border. A panel is a title line followed by its content,
 with one cell of padding on the left and right, so a panel needs the same
 width as before. The title is a pill: the active panel's title in the
 active-border color on a tint of it, an inactive title on the selection
-background. Dim information follows the title: in the repository panel the
+background, in the selected foreground since
+[ADR 0054](0054-theme-colors-and-presets.md). Dim information follows the title: in the repository panel the
 view, the sort order, the family, the position in the list or, in the tree,
 the number of matching repositories, also in collapsed families, and the
 total if a filter hides repositories; if it hides all of them, the list
@@ -91,9 +93,10 @@ foreground, which is unreadable when a dark preset runs in a light terminal
 or the reverse. The ANSI-based presets, `ansi` included, set all three to
 `default` and keep the terminal's colors, so they suit light and dark
 backgrounds; without a band, section titles are rules. Existing theme keys keep working with a new meaning:
-`active_border` colors the active panel title, `inactive_border` inactive
-titles and the rules drawn without color, and `header_background` and
-`header_foreground` the application name.
+`active_border` colors the active panel title, `inactive_border` the rules
+drawn without color, and `header_background` and `header_foreground` the
+application name. Since [ADR 0054](0054-theme-colors-and-presets.md),
+`inactive_border` no longer colors inactive titles.
 
 The default colors are the palette of the design review, the theme family
 `headquarters` with a dark and a light variant; `preset = "default"` selects
