@@ -2,8 +2,9 @@
 
 Status: Accepted, amended by [ADR 0024](0024-configurable-git-client.md),
 [ADR 0038](0038-batch-fetch-and-safe-update.md),
-[ADR 0039](0039-branch-cleanup.md), and
-[ADR 0043](0043-inspecting-the-listed-commits.md)
+[ADR 0039](0039-branch-cleanup.md),
+[ADR 0043](0043-inspecting-the-listed-commits.md), and
+[ADR 0051](0051-launchers-and-keys-in-menus.md)
 
 ## Context
 
@@ -59,7 +60,8 @@ tests, builds, or `git pull` with a chosen strategy:
   that dedicated multi-repository tools already fill.
 
 Launchers start one user-defined command in one repository after an
-explicit choice, in the terminal like the Git client. To run a command
+explicit choice, in the terminal like the Git client, or detached from
+it ([ADR 0051](0051-launchers-and-keys-in-menus.md)). To run a command
 across repositories, `headquarters status` selects them with a filter and
 another tool runs the command on the reported paths
 ([ADR 0016](0016-non-interactive-status-command.md)).
