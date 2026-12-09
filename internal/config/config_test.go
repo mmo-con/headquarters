@@ -1,10 +1,13 @@
 package config
 
 import (
+	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -369,6 +372,137 @@ func TestFixedPresetsSetTheForeground(t *testing.T) {
 	for name, p := range ThemePresets {
 		if p.Surface != "default" && p.Foreground == "default" {
 			t.Errorf("preset %s has a surface but no foreground: %+v", name, p)
+		}
+	}
+}
+
+// hexRGB returns the channels of a #rrggbb color.
+func hexRGB(t *testing.T, c string) [3]float64 {
+	t.Helper()
+	n, err := strconv.ParseUint(strings.TrimPrefix(c, "#"), 16, 32)
+	if err != nil || len(c) != 7 {
+		t.Fatalf("not a #rrggbb color: %q", c)
+	}
+	return [3]float64{float64(n >> 16 & 0xff), float64(n >> 8 & 0xff), float64(n & 0xff)}
+}
+
+// contrast returns the contrast ratio of two #rrggbb colors as defined by
+// WCAG 2.
+func contrast(t *testing.T, a, b string) float64 {
+	t.Helper()
+	lum := func(c string) float64 {
+		var l [3]float64
+		for i, v := range hexRGB(t, c) {
+			v /= 255
+			if v <= 0.03928 {
+				l[i] = v / 12.92
+			} else {
+				l[i] = math.Pow((v+0.055)/1.055, 2.4)
+			}
+		}
+		return 0.2126*l[0] + 0.7152*l[1] + 0.0722*l[2]
+	}
+	la, lb := lum(a), lum(b)
+	return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+}
+
+// tint mixes a quarter of color c into the band b, as the background of a
+// soft badge does.
+func tint(t *testing.T, c, b string) string {
+	t.Helper()
+	ca, cb := hexRGB(t, c), hexRGB(t, b)
+	var out [3]int
+	for i := range out {
+		out[i] = int(ca[i]*0.25 + cb[i]*0.75 + 0.5)
+	}
+	return fmt.Sprintf("#%02x%02x%02x", out[0], out[1], out[2])
+}
+
+// fixedPresets returns the presets with #rrggbb colors, whose contrast is
+// known.
+func fixedPresets() map[string]Theme {
+	out := map[string]Theme{}
+	for name, p := range ThemePresets {
+		if strings.HasPrefix(p.Surface, "#") {
+			out[name] = p
+		}
+	}
+	return out
+}
+
+// TestFixedPresetsAreReadable checks the contrast of the colors that the
+// view puts on each other: text on the panels and bands, state colors as
+// text, as solid badges, as soft badges on their tint, and in the selected
+// row, and the application name.
+func TestFixedPresetsAreReadable(t *testing.T) {
+	for name, p := range fixedPresets() {
+		v, fixed := reflect.ValueOf(p), true
+		for i := range v.NumField() {
+			if c := v.Field(i).String(); !strings.HasPrefix(c, "#") {
+				t.Errorf("preset %s: %s must be a #rrggbb color like the surface: %q", name, v.Type().Field(i).Name, c)
+				fixed = false
+			}
+		}
+		if !fixed {
+			continue
+		}
+		check := func(what, fg, bg string, least float64) {
+			if c := contrast(t, fg, bg); c < least {
+				t.Errorf("preset %s: %s %s on %s has a contrast of %.2f, less than %.1f", name, what, fg, bg, c, least)
+			}
+		}
+		check("foreground", p.Foreground, p.Surface, 4.5)
+		check("foreground", p.Foreground, p.Band, 4.5)
+		check("selected foreground", p.SelectedForeground, p.SelectedBackground, 4.5)
+		check("selected foreground", p.SelectedForeground, p.Band, 4.5)
+		check("header foreground", p.HeaderForeground, p.HeaderBackground, 4.5)
+		check("dim", p.Dim, p.Surface, 3.5)
+		check("dim", p.Dim, p.Band, 3)
+		check("title", p.Title, p.Band, 4.5)
+		for _, s := range []struct{ what, color string }{
+			{"clean", p.Clean}, {"dirty", p.Dirty}, {"ahead", p.Ahead}, {"behind", p.Behind},
+			{"success", p.Success}, {"error", p.Error}, {"warning", p.Warning}, {"key", p.Key},
+			{"branch", p.Branch}, {"title", p.Title}, {"selected accent", p.SelectedAccent},
+			{"active border", p.ActiveBorder},
+		} {
+			check(s.what, s.color, p.Surface, 4.5)
+			check(s.what+" in a soft badge", s.color, tint(t, s.color, p.Band), 3)
+			check(s.what+" in the selected row", s.color, p.SelectedBackground, 3)
+		}
+	}
+}
+
+// TestFixedPresetsTellStatesApart checks that the states of the health and
+// the relation have colors of their own, as in the headquarters theme: clean
+// is not dim, ahead is not success, and the accent of the cursor, the marks,
+// and the filter badge is none of the states that a filter or badge names.
+func TestFixedPresetsTellStatesApart(t *testing.T) {
+	apart := func(t *testing.T, a, b string) bool {
+		ca, cb := hexRGB(t, a), hexRGB(t, b)
+		return math.Hypot(math.Hypot(ca[0]-cb[0], ca[1]-cb[1]), ca[2]-cb[2]) >= 40
+	}
+	for name, p := range fixedPresets() {
+		states := []struct{ what, color string }{
+			{"clean", p.Clean}, {"dirty", p.Dirty}, {"ahead", p.Ahead}, {"behind", p.Behind}, {"error", p.Error},
+		}
+		for i, a := range states {
+			for _, b := range states[i+1:] {
+				if !apart(t, a.color, b.color) {
+					t.Errorf("preset %s: %s %s and %s %s are too alike", name, a.what, a.color, b.what, b.color)
+				}
+			}
+		}
+		for _, s := range []struct{ what, a, b string }{
+			{"clean and dim", p.Clean, p.Dim},
+			{"ahead and success", p.Ahead, p.Success},
+			{"accent and clean", p.SelectedAccent, p.Clean},
+			{"accent and dirty", p.SelectedAccent, p.Dirty},
+			{"accent and error", p.SelectedAccent, p.Error},
+			{"accent and warning", p.SelectedAccent, p.Warning},
+		} {
+			if !apart(t, s.a, s.b) {
+				t.Errorf("preset %s: %s are too alike: %s, %s", name, s.what, s.a, s.b)
+			}
 		}
 	}
 }
