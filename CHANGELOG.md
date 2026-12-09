@@ -47,6 +47,12 @@ not listed.
   `Sam…`, so that the subject keeps 8 more cells.
 - Without a launcher for the repository or the commit, `o` names
   `[[launchers]]` in the configuration instead of opening a menu.
+- The theme presets other than `headquarters` give the states the roles of
+  the headquarters colors: clean and up-to-date states are green instead of
+  dim, ahead is purple or magenta instead of the green of success, and
+  behind is cyan. The light presets and a few colors of the dark ones are
+  adjusted to the contrast of the headquarters colors, so that badges stay
+  readable; Gruvbox Light shows dirty entries in orange.
 
 ### Removed
 

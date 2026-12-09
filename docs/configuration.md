@@ -310,6 +310,9 @@ The ANSI-based presets (`ansi`, `high-contrast`, `low-color`, and
 `monochrome`) follow the terminal's palette and suit light and dark
 backgrounds. The other presets use fixed `#rrggbb` colors and look best in
 a terminal with true color support; others get the nearest of 256 colors.
+They give the states the roles of the headquarters colors, such as green for
+clean and up-to-date states, and adjust the colors of their palette where
+these are too faint for the view.
 `default`, `catppuccin`, `gruvbox`, `one`, and `tokyonight` choose the dark
 or light variant themselves: headquarters asks the terminal
 for its background color once at startup and keeps the answer for reloads
