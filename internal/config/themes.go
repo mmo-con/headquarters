@@ -15,7 +15,7 @@ var ThemePresets = map[string]Theme{
 	"ansi":               AnsiTheme(),
 	"high-contrast": {
 		ActiveBorder: "bright-cyan", InactiveBorder: "default", Title: "bright-cyan",
-		SelectedBackground: "blue", SelectedForeground: "bright-white", SelectedAccent: "bright-yellow",
+		SelectedBackground: "bright-black", SelectedForeground: "bright-white", SelectedAccent: "bright-yellow",
 		HeaderBackground: "white", HeaderForeground: "black",
 		Key: "bright-cyan", Branch: "bright-cyan", Clean: "default", Dirty: "bright-yellow",
 		Ahead: "bright-green", Behind: "bright-magenta", Success: "bright-green",
