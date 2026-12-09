@@ -53,6 +53,9 @@ not listed.
   behind is cyan. The light presets and a few colors of the dark ones are
   adjusted to the contrast of the headquarters colors, so that badges stay
   readable; Gruvbox Light shows dirty entries in orange.
+- The `high-contrast` preset selects rows on bright black instead of blue,
+  which many terminal palettes show so light that the white text of the
+  row was hard to read.
 
 ### Removed
 
