@@ -118,7 +118,8 @@ menu.
 
 The sort, launcher, and copy menus show an entry's key as a keycap in a
 column before its title, as the footer and the help view show keys; an
-entry without a key leaves the column empty.
+entry without a key leaves the column empty, and a launcher menu in which
+no launcher has a key has no such column.
 
 ### Validation
 

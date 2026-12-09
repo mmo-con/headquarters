@@ -96,8 +96,8 @@ text.
 | Key | Action |
 |---|---|
 | `Enter` | open selected repository in the Git client (`[git_client]`, lazygit by default; the footer shows its name), or expand/collapse a selected family row |
-| `o` | open the menu of the launchers for the repository (`[[launchers]]`); an entry that cannot run for the repository names the reason, such as `no web URL for this remote`, and keeps the menu open when chosen; without such launchers, `o` names `[[launchers]]` in the configuration instead of opening a menu |
-| `y` | copy the worktree path, branch name, primary remote URL, or its web URL to the clipboard |
+| `o` | open the menu of the launchers for the repository (`[[launchers]]`); an entry that cannot run for the repository names the reason, such as `no web URL for this remote`, and keeps the menu open when chosen; without such launchers, `o` names `[[launchers]]` in the configuration instead of opening a menu. In the menu, a launcher's `key` starts it at once |
+| `y` | copy the worktree path, branch name, primary remote URL, or its web URL to the clipboard; in the menu, `p`, `b`, `u`, or `w` copies at once |
 | `c` / `Tab` | inspect the commits of the detail panel; see [Commits of the detail panel](#commits-of-the-detail-panel) |
 | `Shift+Tab` | inspect the commits of the last section of the detail panel |
 
@@ -154,7 +154,7 @@ and back to the table when no commit is left.
 | `[` / `]` | previous / next section; they stop at the first and the last |
 | `Shift+Tab` / `Tab` | previous / next section; before the first and after the last, back to the table, so that `Tab` and `Shift+Tab` move in a ring through the table and the sections |
 | `Enter` | show the commit in the commit viewer (`[commit_viewer]`, `git show` by default; the footer shows its name) in the terminal |
-| `y` | copy the full commit ID, the short ID, the subject, or, once the details are read, a reference as `git log --format=reference` writes it, such as `e6b0da3 (docs: add a recipe, 2026-12-08)`, or the author as `Name <email>`, the name, or the email; the message is not offered, because line breaks are never copied |
+| `y` | copy the full commit ID, the short ID, the subject, or, once the details are read, a reference as `git log --format=reference` writes it, such as `e6b0da3 (docs: add a recipe, 2026-12-08)`, or the author as `Name <email>`, the name, or the email; the message is not offered, because line breaks are never copied. In the menu, `c`, `s`, `t`, `r`, `a`, `n`, or `e` copies at once |
 | `o` | open the launcher menu with the launchers for the repository and then those for commits, such as one that opens the commit page with `{commit_url}`; closing it returns to the commit |
 | `Esc` / `c` | back to the table; `q` also works |
 

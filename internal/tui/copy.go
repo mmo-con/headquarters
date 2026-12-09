@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/mattn/go-runewidth"
@@ -15,6 +16,7 @@ import (
 // copyItem is an entry of the copy menu. An entry with a reason is
 // unavailable and cannot be copied.
 type copyItem struct {
+	key    string // chooses the entry in the menu (ADR 0051)
 	title  string // shown in the menu
 	label  string // used in messages
 	value  string
@@ -35,9 +37,9 @@ func copyItems(r *domain.Repository) []copyItem {
 	if path == "" {
 		path = r.Path
 	}
-	items := []copyItem{{title: "Path", label: "path", value: path}}
+	items := []copyItem{{key: "p", title: "Path", label: "path", value: path}}
 
-	branch := copyItem{title: "Branch", label: "branch"}
+	branch := copyItem{key: "b", title: "Branch", label: "branch"}
 	switch {
 	case !r.Head.Valid:
 		branch.reason = "branch unknown"
@@ -50,7 +52,7 @@ func copyItems(r *domain.Repository) []copyItem {
 	}
 	items = append(items, branch)
 
-	remote := copyItem{title: "Remote URL", label: "remote URL"}
+	remote := copyItem{key: "u", title: "Remote URL", label: "remote URL"}
 	switch {
 	case !r.Remotes.Valid:
 		remote.reason = "remotes unknown"
@@ -59,7 +61,7 @@ func copyItems(r *domain.Repository) []copyItem {
 	default:
 		remote.value = domain.StripURLUserInfo(r.PrimaryRemote.URL)
 	}
-	web := copyItem{title: "Web URL", label: "web URL"}
+	web := copyItem{key: "w", title: "Web URL", label: "web URL"}
 	web.value, web.reason = webURL(r)
 	items = append(items, remote, web)
 	return checkCopyItems(items)
@@ -123,6 +125,9 @@ func (m *Model) keyCopy(key string) tea.Cmd {
 	if m.moveOverlay(key, len(items)) {
 		return nil
 	}
+	if i := slices.IndexFunc(items, func(it copyItem) bool { return it.key == key }); i >= 0 {
+		m.overlayIdx, key = i, "enter"
+	}
 	switch key {
 	case "enter":
 		it := items[min(m.overlayIdx, len(items)-1)]
@@ -170,11 +175,11 @@ func (m *Model) viewCopy(iw, rows int) (string, []string) {
 		tw = max(tw, runewidth.StringWidth(it.title)+2)
 	}
 	for i, it := range items {
-		text, style := "  "+runewidth.FillRight(it.title, tw)+it.value, m.theme.plain
+		text, style := runewidth.FillRight(it.title, tw)+it.value, m.theme.plain
 		if it.reason != "" {
-			text, style = "  "+runewidth.FillRight(it.title, tw)+it.reason, m.theme.dim
+			text, style = runewidth.FillRight(it.title, tw)+it.reason, m.theme.dim
 		}
-		body = append(body, m.selectable(text, i == m.overlayIdx, iw, style))
+		body = append(body, m.menuLine("  ", it.key, true, text, i == m.overlayIdx, iw, style))
 	}
 	return title, body
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/config"
 	"github.com/mmo-con/headquarters/internal/domain"
+	"github.com/mmo-con/headquarters/internal/launcher"
 )
 
 // modal returns the dialog for the current mode, or nil.
@@ -177,6 +178,28 @@ func (m *Model) selectable(text string, selected bool, iw int, style lipgloss.St
 		return m.theme.selected.Render(fitANSI(text, iw))
 	}
 	return style.Render(text)
+}
+
+// menuLine renders an entry of a menu (ADR 0051): lead, such as the mark of
+// the current sort order, then, if the menu has keys, the entry's key as a
+// keycap or blank cells as wide as one, and text. The selected entry is
+// highlighted across the line; its keycap keeps its colors, as in the
+// footer.
+func (m *Model) menuLine(lead, key string, keyed bool, text string, selected bool, iw int, style lipgloss.Style) string {
+	lead, text = domain.Printable(lead), domain.Printable(text)
+	keyCol := ""
+	if keyed {
+		keyCol = strings.Repeat(" ", ansi.StringWidth(m.keycap("x")))
+		if key != "" {
+			keyCol = m.keycap(key)
+		}
+		text = " " + text
+	}
+	if !selected {
+		return style.Render(lead) + keyCol + style.Render(text)
+	}
+	rest := max(iw-ansi.StringWidth(lead)-ansi.StringWidth(keyCol), 0)
+	return m.theme.selected.Render(lead) + keyCol + m.theme.selected.Render(fitANSI(text, rest))
 }
 
 // helpColumn is a column of the help view. Keys are aligned to the widest
@@ -357,8 +380,7 @@ func (m *Model) viewSort(iw, rows int) (string, []string) {
 			mark = m.icons.clean
 		}
 		// The first letter of the configuration name selects the order.
-		text := mark + " " + config.SortOrders[i][:1] + "  " + k.String()
-		body = append(body, m.selectable(text, i == m.overlayIdx, iw, m.theme.plain))
+		body = append(body, m.menuLine(mark+" ", config.SortOrders[i][:1], true, k.String(), i == m.overlayIdx, iw, m.theme.plain))
 	}
 	return "Sort by", body
 }
@@ -1031,13 +1053,16 @@ func (m *Model) viewLaunchers(iw, rows int) (string, []string) {
 		title += " ─ " + r.Name
 	}
 	_, webReason := m.launcherValues(r)
+	ls := m.menuLaunchers()
+	// Without any key, the menu needs no column for them.
+	keyed := slices.ContainsFunc(ls, func(l launcher.Custom) bool { return l.Key != "" })
 	var body []string
-	for i, l := range m.menuLaunchers() {
-		text, style := "  "+l.Name, m.theme.plain
+	for i, l := range ls {
+		text, style := l.Name, m.theme.plain
 		if reason := launcherReason(l, webReason); reason != "" {
 			text, style = text+"  "+reason, m.theme.dim
 		}
-		body = append(body, m.selectable(text, i == m.overlayIdx, iw, style))
+		body = append(body, m.menuLine("  ", l.Key, keyed, text, i == m.overlayIdx, iw, style))
 	}
 	return title, body
 }

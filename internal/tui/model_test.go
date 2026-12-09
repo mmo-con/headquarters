@@ -4505,6 +4505,142 @@ func TestCommitCopy(t *testing.T) {
 	}
 }
 
+// TestLauncherKeyStartsIt checks that a launcher's key in the open menu
+// starts it like Enter, detached or in the terminal.
+func TestLauncherKeyStartsIt(t *testing.T) {
+	exe, out := recorder(t)
+	m, r := launcherModel(t,
+		config.Launcher{Name: "Shell", Key: "s", Command: []string{"true"}},
+		config.Launcher{Name: "Open", Key: "b", Command: []string{exe, "{web_url}"}, Detach: true})
+	keys(m, "o", "b")
+	if m.mode != modeNormal || m.messageErr || m.message != "started Open" {
+		t.Errorf("b must start the detached launcher: mode %v, message %q", m.mode, m.message)
+	}
+	if got := waitForFile(t, out); got != "https://host/o/api" {
+		t.Errorf("arguments %q", got)
+	}
+	keys(m, "o", "s")
+	if m.mode != modeNormal || m.ops.StoreActivity(r.StoreID) != "an interactive session" {
+		t.Errorf("s must hand the terminal to the launcher: mode %v, message %q", m.mode, m.message)
+	}
+}
+
+// TestUnavailableLauncherChosenByKey checks that a key of an entry that
+// cannot run moves the cursor to it, keeps the menu open, and reports the
+// reason, as Enter does.
+func TestUnavailableLauncherChosenByKey(t *testing.T) {
+	m, r := launcherModel(t, shellLauncher,
+		config.Launcher{Name: "Browser", Key: "b", Command: []string{"true", "{web_url}"}, Detach: true})
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "/srv/git/api.git"}})
+	r.PrimaryRemote = &r.Remotes.Value[0]
+	keys(m, "o", "b")
+	if m.mode != modeLaunchers || m.overlayIdx != 1 || !m.messageErr || m.message != "Browser: no web URL for this remote" {
+		t.Errorf("mode %v, cursor %d, message %q", m.mode, m.overlayIdx, m.message)
+	}
+}
+
+// TestLauncherMenuKeyWithoutEntry checks that a key that no entry has does
+// nothing.
+func TestLauncherMenuKeyWithoutEntry(t *testing.T) {
+	m, _ := launcherModel(t, shellLauncher, config.Launcher{Name: "Files", Key: "f", Command: []string{"true"}})
+	keys(m, "o")
+	before := m.message
+	keys(m, "x")
+	if m.mode != modeLaunchers || m.overlayIdx != 0 || m.message != before {
+		t.Errorf("a key without an entry must do nothing: mode %v, cursor %d, message %q", m.mode, m.overlayIdx, m.message)
+	}
+}
+
+// copyByKey opens the copy menu, presses key, and delivers the result of
+// the copy command.
+func copyByKey(m *Model, key string) {
+	keys(m, "y")
+	if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)}); cmd != nil {
+		m.Update(cmd())
+	}
+}
+
+// TestCopyMenuKeys checks that the fixed keys of the copy menu of a
+// repository copy their values.
+func TestCopyMenuKeys(t *testing.T) {
+	m, copied := copyModel(t, copyRepo(), nil)
+	for _, tc := range []struct{ key, want string }{
+		{"p", "/r/api"}, {"b", "main"}, {"u", "git@host:o/api.git"}, {"w", "https://host/o/api"},
+	} {
+		copyByKey(m, tc.key)
+		if n := len(*copied); n == 0 || (*copied)[n-1] != tc.want || m.mode != modeNormal {
+			t.Errorf("%s: copied %q, mode %v; want %q", tc.key, *copied, m.mode, tc.want)
+		}
+	}
+}
+
+// TestCommitCopyMenuKeys checks the fixed keys of the copy menu of a
+// commit, and that the key of an entry that is not shown yet does nothing.
+func TestCommitCopyMenuKeys(t *testing.T) {
+	m, r := focusModel(t)
+	var copied []string
+	m.clipboard = func(_ context.Context, text string) (string, error) {
+		copied = append(copied, text)
+		return "fake-copy", nil
+	}
+	keys(m, "c")
+	keys(m, "y", "a")
+	if m.mode != modeCopy || len(copied) != 0 {
+		t.Fatalf("a before the details are read must do nothing: mode %v, copied %q", m.mode, copied)
+	}
+	keys(m, "esc")
+	m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{details: domain.CommitDetails{ID: in1.ID, Author: "Ann",
+		AuthorEmail: "ann@example.com", Message: "incoming new", AuthorTime: time.Date(2026, 11, 5, 12, 0, 0, 0, time.Local)}}
+	for _, tc := range []struct{ key, want string }{
+		{"c", in1.ID}, {"s", in1.ShortID}, {"t", "incoming new"}, {"r", in1.ShortID + " (incoming new, 2026-11-05)"},
+		{"a", "Ann <ann@example.com>"}, {"n", "Ann"}, {"e", "ann@example.com"},
+	} {
+		copyByKey(m, tc.key)
+		if n := len(copied); n == 0 || copied[n-1] != tc.want || m.mode != modeDetail {
+			t.Errorf("%s: copied %q, mode %v; want %q", tc.key, copied, m.mode, tc.want)
+		}
+	}
+}
+
+// TestUnavailableCopyEntryChosenByKey checks that the key of an entry that
+// cannot be copied keeps the menu open and reports the reason.
+func TestUnavailableCopyEntryChosenByKey(t *testing.T) {
+	r := copyRepo()
+	r.Head.Value = domain.HeadState{CommitID: "abc", Detached: true}
+	m, copied := copyModel(t, r, nil)
+	copyByKey(m, "b")
+	if len(*copied) != 0 || m.mode != modeCopy || m.overlayIdx != 1 || !m.messageErr || !strings.Contains(m.message, "detached HEAD") {
+		t.Errorf("copied %q, mode %v, cursor %d, message %q", *copied, m.mode, m.overlayIdx, m.message)
+	}
+}
+
+// TestMenusShowKeysAsKeycaps checks that the sort, launcher, and copy menus
+// show an entry's key as a keycap in a column before its title, and that an
+// entry without a key keeps its title in that column.
+func TestMenusShowKeysAsKeycaps(t *testing.T) {
+	m, _ := launcherModel(t, shellLauncher, config.Launcher{Name: "Files", Key: "f", Command: []string{"true"}})
+	keys(m, "o")
+	v := ansi.Strip(m.View())
+	shell, files := lineWith(t, v, "Shell"), lineWith(t, v, "Files")
+	if !strings.Contains(files, ansi.Strip(m.keycap("f"))+" Files") || colOf(shell, "Shell") != colOf(files, "Files") {
+		t.Errorf("launcher menu: the key must be a keycap before the title, and titles aligned:\n%s\n%s", files, shell)
+	}
+	keys(m, "esc", "y")
+	v = ansi.Strip(m.View())
+	for _, want := range []string{ansi.Strip(m.keycap("p")) + " Path", ansi.Strip(m.keycap("w")) + " Web URL"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("copy menu lacks %q:\n%s", want, v)
+		}
+	}
+	keys(m, "esc", "s")
+	v = ansi.Strip(m.View())
+	for _, want := range []string{ansi.Strip(m.keycap("n")) + " name", ansi.Strip(m.keycap("h")) + " health"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("sort menu lacks %q:\n%s", want, v)
+		}
+	}
+}
+
 // TestCommitCopyReference checks the reference of the focused commit in the
 // form of git log --format=reference, which needs the author date of the
 // details.

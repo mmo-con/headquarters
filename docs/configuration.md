@@ -370,6 +370,7 @@ no built-in entries.
 |---|---|---|
 | `name` | string | label in the menu |
 | `command` | array of strings | executable and arguments |
+| `key` | string | optional; a letter `a` to `z` or a digit `0` to `9` that starts the launcher in the open menu |
 | `detach` | boolean | `true` starts the program without the terminal; default `false` |
 
 No shell is involved. Placeholders must be complete arguments:
@@ -385,6 +386,11 @@ No shell is involved. Placeholders must be complete arguments:
 - `{commit}` is replaced by the full ID of the focused commit, and
   `{commit_url}` by its page on the host, `{web_url}/commit/{commit}`, the
   path of GitHub, GitLab, and Gitea.
+
+The menu shows a launcher's `key` as a keycap before its name; `o` and the
+key start it. `j`, `k`, `o`, and `q` are keys of the menu itself, and a
+key may belong to only one launcher; otherwise the configuration is
+rejected. A key acts only in the open menu, never in the main view.
 
 A launcher with `{commit}` or `{commit_url}` is listed only in the menu of
 a focused commit, after the launchers of the repository. Without a remote
@@ -426,11 +432,13 @@ below. Placeholders must be complete arguments, so a shell script receives
 # macOS, use "open" instead of "xdg-open".
 [[launchers]]
 name = "Open in browser"
+key = "b"
 command = ["xdg-open", "{web_url}"]
 detach = true
 
 [[launchers]]
 name = "Commit in browser"
+key = "c"
 command = ["xdg-open", "{commit_url}"]
 detach = true
 ```

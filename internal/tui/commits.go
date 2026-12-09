@@ -286,9 +286,9 @@ func (m *Model) openCommitViewer(r *domain.Repository) tea.Cmd {
 func (m *Model) commitCopyItems() []copyItem {
 	c := m.focus.summary
 	items := []copyItem{
-		{title: "Commit ID", label: "commit ID", value: m.focus.commit},
-		{title: "Short ID", label: "short commit ID", value: c.ShortID},
-		{title: "Subject", label: "subject", value: c.Subject},
+		{key: "c", title: "Commit ID", label: "commit ID", value: m.focus.commit},
+		{key: "s", title: "Short ID", label: "short commit ID", value: c.ShortID},
+		{key: "t", title: "Subject", label: "subject", value: c.Subject},
 	}
 	if r := m.current(); r != nil {
 		if e, ok := m.commits[commitKey{store: r.StoreID, commit: m.focus.commit}]; ok && e.err == nil {
@@ -296,16 +296,16 @@ func (m *Model) commitCopyItems() []copyItem {
 			// The form of git log --format=reference. Git dates it in the
 			// author's time zone, which %at does not keep; the local date is
 			// the one the commit box shows.
-			items = append(items, copyItem{title: "Reference", label: "commit reference",
+			items = append(items, copyItem{key: "r", title: "Reference", label: "commit reference",
 				value: fmt.Sprintf("%s (%s, %s)", c.ShortID, c.Subject, d.AuthorTime.Local().Format(time.DateOnly))})
 			if d.Author != "" && d.AuthorEmail != "" {
-				items = append(items, copyItem{title: "Author", label: "author", value: d.Author + " <" + d.AuthorEmail + ">"})
+				items = append(items, copyItem{key: "a", title: "Author", label: "author", value: d.Author + " <" + d.AuthorEmail + ">"})
 			}
 			if d.Author != "" {
-				items = append(items, copyItem{title: "Author name", label: "author name", value: d.Author})
+				items = append(items, copyItem{key: "n", title: "Author name", label: "author name", value: d.Author})
 			}
 			if d.AuthorEmail != "" {
-				items = append(items, copyItem{title: "Author email", label: "author email", value: d.AuthorEmail})
+				items = append(items, copyItem{key: "e", title: "Author email", label: "author email", value: d.AuthorEmail})
 			}
 		}
 	}

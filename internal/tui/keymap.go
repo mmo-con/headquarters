@@ -47,8 +47,8 @@ var Bindings = []BindingGroup{
 	}},
 	{Title: "Repository", Bindings: []Binding{
 		{"Enter", "open in Git client; tree: toggle family"},
-		{"o", "launcher menu"},
-		{"y", "copy path, branch, remote or web URL"},
+		{"o", "launcher menu; a key starts at once"},
+		{"y", "copy menu; p b u w copy at once"},
 		{"c / Tab", "inspect the commits of the detail panel"},
 		{"S-Tab", "inspect the last commit section"},
 	}},
@@ -57,8 +57,8 @@ var Bindings = []BindingGroup{
 		{"[ / ]", "previous / next section"},
 		{"Tab / S-Tab", "next / previous section, then the table"},
 		{"Enter", "show in the commit viewer"},
-		{"y", "copy commit ID or subject"},
-		{"o", "launcher menu"},
+		{"y", "copy menu; c s t r a n e copy at once"},
+		{"o", "launcher menu; a key starts at once"},
 		{"Esc / c", "back to the table"},
 	}},
 	{Title: "Batch", Right: true, Bindings: []Binding{
