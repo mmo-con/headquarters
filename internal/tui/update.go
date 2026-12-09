@@ -756,6 +756,9 @@ func (m *Model) keyLaunchers(key string) tea.Cmd {
 	if m.moveOverlay(key, len(ls)) {
 		return nil
 	}
+	if i := slices.IndexFunc(ls, func(l launcher.Custom) bool { return l.Key == key }); i >= 0 {
+		m.overlayIdx, key = i, "enter"
+	}
 	switch key {
 	case "enter":
 		r := m.current()

@@ -146,13 +146,16 @@ enabled = true
 # {workspace} by the workspace, {web_url} by the HTTPS address of the
 # primary remote, and {commit} and {commit_url} by the ID and the web page
 # of the focused commit. A launcher with {commit} or {commit_url} is listed
-# only in the menu of a focused commit.
+# only in the menu of a focused commit. An optional key, a letter or a
+# digit other than j, k, o, and q, starts a launcher in the open menu.
 [[launchers]]
 name = "Shell"
+key = "s"
 command = ["bash"]
 
 [[launchers]]
 name = "Editor"
+key = "e"
 command = ["nvim", "."]
 
 # Open the workspace (by default the repository) in a new VS Code window.
@@ -160,6 +163,7 @@ command = ["nvim", "."]
 # neither waits for it nor refreshes the repository afterward.
 [[launchers]]
 name = "VS Code"
+key = "v"
 command = ["code", "--new-window", "{workspace}"]
 detach = true
 
@@ -167,11 +171,13 @@ detach = true
 # use "open" instead of "xdg-open".
 [[launchers]]
 name = "Open in browser"
+key = "b"
 command = ["xdg-open", "{web_url}"]
 detach = true
 
 [[launchers]]
 name = "Commit in browser"
+key = "c"
 command = ["xdg-open", "{commit_url}"]
 detach = true
 

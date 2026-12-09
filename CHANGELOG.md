@@ -34,6 +34,11 @@ not listed.
 - `detach = true` starts a launcher without the terminal, for graphical
   programs such as a browser or an editor window: headquarters neither
   waits for it nor refreshes the repository afterward.
+- A launcher's optional `key`, a letter or a digit, starts it in the open
+  launcher menu, so `o` and the key start any launcher. The copy menus
+  copy with fixed keys: `p`, `b`, `u`, and `w` on a repository, and `c`,
+  `s`, `t`, `r`, `a`, `n`, and `e` on a commit. The sort, launcher, and
+  copy menus show the keys as keycaps.
 
 ### Changed
 
