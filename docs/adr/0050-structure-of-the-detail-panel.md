@@ -1,6 +1,6 @@
 # ADR 0050: Structure of the detail panel
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0052](0052-narrow-author-column-of-commit-lines.md)
 
 ## Context
 
@@ -44,7 +44,8 @@ beside the status.
 
 A commit line shows the short ID, the subject, the author, and the age, in
 the detail panel, the update confirmation, and the operations view alike.
-The author, truncated to a fixed width, and the age are columns at the right
+The author, truncated to a fixed width that a narrow line reduces
+([ADR 0052](0052-narrow-author-column-of-commit-lines.md)), and the age are columns at the right
 edge; the subject takes the room between the ID and them and is cut off
 with `…` before them. Before, the age and the author came before the
 subject, which the panel edge cut off: at 160 columns, a subject kept about
