@@ -66,6 +66,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Consistency of the user interface | [ADR 0049](adr/0049-consistency-of-the-user-interface.md) |
 | Structure of the detail panel | [ADR 0050](adr/0050-structure-of-the-detail-panel.md) |
 | Launchers and keys in menus | [ADR 0051](adr/0051-launchers-and-keys-in-menus.md) |
+| Narrow author column of commit lines | [ADR 0052](adr/0052-narrow-author-column-of-commit-lines.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

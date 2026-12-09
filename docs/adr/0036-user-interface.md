@@ -5,8 +5,9 @@ Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md),
 [ADR 0046](0046-bounded-table-columns.md),
 [ADR 0047](0047-symbol-state-and-count-titles.md),
 [ADR 0048](0048-spreading-the-table-on-wide-terminals.md),
-[ADR 0049](0049-consistency-of-the-user-interface.md), and
-[ADR 0050](0050-structure-of-the-detail-panel.md)
+[ADR 0049](0049-consistency-of-the-user-interface.md),
+[ADR 0050](0050-structure-of-the-detail-panel.md), and
+[ADR 0052](0052-narrow-author-column-of-commit-lines.md)
 
 ## Context
 
@@ -165,7 +166,8 @@ has the focus, it scrolls instead
 Commit lines are the same in the detail panel, the update confirmation, and
 the operations view. Since
 [ADR 0050](0050-structure-of-the-detail-panel.md), they show the short
-ID, the subject, the author truncated to a fixed width, and the age as in
+ID, the subject, the author truncated to a fixed width, narrower on a
+narrow line ([ADR 0052](0052-narrow-author-column-of-commit-lines.md)), and the age as in
 the Commit column; the author and the age are columns at the right edge,
 and a subject that does not fit is cut off before them. The absolute
 commit time is not shown; an interactive commit list
