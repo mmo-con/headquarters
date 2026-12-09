@@ -5211,6 +5211,22 @@ func TestPanelTitleLine(t *testing.T) {
 	}
 }
 
+// TestInactivePanelTitleIsInTheSelectedForeground checks that the title of
+// an inactive panel, a pill on the selection background like a keycap, has
+// the selected foreground as its text color, which is meant for that
+// background, and not the inactive-border color of the rules.
+func TestInactivePanelTitleIsInTheSelectedForeground(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	th := config.ThemePresets["ansi"]
+	th.InactiveBorder, th.SelectedForeground, th.SelectedBackground = "#111111", "#abcdef", "#222222"
+	m.theme = newTheme(th)
+	p := m.pill("Details", false)
+	if !strings.Contains(p, "38;2;171;205;239") || !strings.Contains(p, "48;2;34;34;34") || strings.Contains(p, "38;2;17;17;17") {
+		t.Errorf("an inactive title must be in the selected foreground on the selection background: %q", p)
+	}
+}
+
 // TestPanelTitleNamesTheSortOrder checks that the title line names a sort
 // order other than name before the position.
 func TestPanelTitleNamesTheSortOrder(t *testing.T) {

@@ -68,6 +68,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Launchers and keys in menus | [ADR 0051](adr/0051-launchers-and-keys-in-menus.md) |
 | Narrow author column of commit lines | [ADR 0052](adr/0052-narrow-author-column-of-commit-lines.md) |
 | Go version of the macOS tests | [ADR 0053](adr/0053-go-version-of-the-macos-tests.md) |
+| Theme colors and presets | [ADR 0054](adr/0054-theme-colors-and-presets.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
