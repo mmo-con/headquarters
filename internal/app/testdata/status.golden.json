@@ -35,6 +35,8 @@
     {
       "name": "headquarters",
       "path": "/home/me/src/headquarters",
+      "store": "/home/me/src/headquarters/.git",
+      "linked": false,
       "family": "mmo-con",
       "availability": "available",
       "known": true,
@@ -130,6 +132,8 @@
     {
       "name": "notes",
       "path": "/home/me/notes",
+      "store": "/home/me/notes/.git",
+      "linked": false,
       "family": null,
       "availability": "available",
       "known": true,
@@ -182,6 +186,8 @@
     {
       "name": "old",
       "path": "/home/me/old",
+      "store": null,
+      "linked": null,
       "family": "archive",
       "availability": "missing",
       "known": false,

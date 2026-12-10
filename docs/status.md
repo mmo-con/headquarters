@@ -68,6 +68,8 @@ field is renamed, removed, or changes its meaning:
     {
       "name": "headquarters",
       "path": "/home/me/src/headquarters",
+      "store": "/home/me/src/headquarters/.git",
+      "linked": false,
       "family": "mmo-con",
       "availability": "available",
       "known": true,
@@ -117,6 +119,11 @@ own `schema` field; there is no `generated_at` and no `summary`.
   last fetch at the same moment, so they agree on `stale`.
 - `health` is the level of the dashboard's health column: `error`,
   `critical`, `dirty`, `behind`, `ahead`, `attention`, `ok`, or `unknown`.
+- `store` is the common Git directory, which the worktrees of a repository
+  share, and `linked` is `true` for a linked worktree; both are `null` for
+  an unavailable entry. Stash entries and refs belong to the store, so
+  group by `store` to count `stashes` once per repository, and leave out
+  `linked` entries when cloning.
 - `family` is `null` for repositories without a family, which the dashboard
   shows as Ungrouped and `--filter family:ungrouped` selects.
 - `availability` is `available`, `missing`, `not_a_repository`,
