@@ -480,6 +480,45 @@ journalctl --user -u headquarters-fetch-work --since today | grep '"failed"'  # 
   the same time on the same repository can fail on a locked ref; `x` in
   the operations view retries it.
 
+### Speed up fetches
+
+A fetch of a remote over SSH spends most of its time setting up the
+connection, often more than a second, and little on the transfer when
+there is not much new. Inspecting the repositories, the report format, and
+`[git].fetch_prune` hardly count, so leave them as they are. Two settings
+shorten `--fetch` and `F` in the dashboard alike:
+
+- `[git].fetch_parallelism` runs more fetches at once; with 15 repositories,
+  the default of 4 takes four rounds, 8 takes two. Some servers limit
+  concurrent connections, and the value also limits `u` and `U`.
+- SSH can reuse a connection instead of setting up a new one for each
+  fetch:
+
+  ```text
+  # ~/.ssh/config
+  Host github.com
+      ControlMaster auto
+      ControlPath ~/.ssh/cm-%C
+      ControlPersist 10m
+  ```
+
+  The first fetch to a host opens a connection that later fetches to the
+  same host share; fetches that start before it is up open their own. In
+  the dashboard, the connection stays open between two `F` for
+  `ControlPersist`. A systemd service as in
+  [Fetch on a schedule](#fetch-on-a-schedule) stops it at the end of each
+  run, so there it saves time only within a run with more repositories
+  than `fetch_parallelism`.
+
+To compare the settings on your own repositories, keep a copy of the
+configuration with the changed value:
+
+```sh
+hyperfine -r 5 \
+  'headquarters status --fetch --filter family:work --format json' \
+  'headquarters status --config ~/fast.toml --fetch --filter family:work --format json'
+```
+
 ### Summarize the health per family
 
 Print one line per family, such as `backend: ahead 1, dirty 1, ok 3`:
