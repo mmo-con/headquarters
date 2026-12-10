@@ -166,7 +166,9 @@ own `schema` field; there is no `generated_at` and no `summary`.
 
   | `null` | explained by |
   |---|---|
+  | `family` | the repository has no family; the dashboard shows it as Ungrouped |
   | `head.branch`, `head.commit` | `head.state` `detached` or `unborn` |
+  | `name` of an upstream | no upstream is configured; for a branch, its `state` `noupstream` |
   | `ahead`, `behind` of an upstream | its `name` `null` (no upstream) or `gone` |
   | `upstream`, `commit` of an entry of `branches` | its `state` `missing` |
   | `store`, `linked`, and the inspected state | `availability` other than `available` |
@@ -175,6 +177,7 @@ own `schema` field; there is no `generated_at` and no `summary`.
   | `remote` | `remotes` `[]` |
   | `expected_remote` | no `remote` configured for the entry |
   | `fetch_result` | no `--fetch`, or the repository was not fetched |
+  | `fetch_result.error` | `fetch_result.status` other than `failed` |
   | `error` | no error |
 
   Any other `null`, such as `worktree`, `stashes`, `head`, or

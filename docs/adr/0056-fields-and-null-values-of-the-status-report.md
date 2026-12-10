@@ -45,7 +45,9 @@ value does not apply. The one exception is `branches`, which
 
 | `null` | explained by |
 |---|---|
+| `family` | the repository has no family; the dashboard shows it as Ungrouped |
 | `head.branch`, `head.commit` | `head.state` `detached` or `unborn` |
+| `name` of an upstream | no upstream is configured; for a branch, its `state` `noupstream` |
 | `ahead`, `behind` of an upstream | its `name` `null` (no upstream) or `gone` |
 | `upstream`, `commit` of an entry of `branches` | its `state` `missing` |
 | `store`, `linked`, and the inspected state | `availability` other than `available` |
@@ -54,6 +56,7 @@ value does not apply. The one exception is `branches`, which
 | `remote` | `remotes` `[]` |
 | `expected_remote` | no `remote` configured for the entry |
 | `fetch_result` | no `--fetch`, or the repository was not fetched |
+| `fetch_result.error` | `fetch_result.status` other than `failed` |
 | `error` | no error |
 
 With `known: true`, `last_fetch` `null` therefore means that the
@@ -80,7 +83,9 @@ This amends ADR 0016.
 - A consumer can tell unknown from not applicable without knowing the
   rules of each field: `known` and the explaining fields are in the data.
 - A new field needs an entry in the table above if it can be `null`, and a
-  `null` value that nothing explains is a defect.
+  `null` value that nothing explains is a defect. A test walks the report
+  of every entry with `known: true` and checks each `null` against the
+  table and its explanation.
 - A URL from the report can be passed to Git or a browser. Whether a URL
   had user information is no longer visible in the report.
 - The changes of this record keep `schema` 1, although they rename,
