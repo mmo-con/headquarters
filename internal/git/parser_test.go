@@ -271,6 +271,18 @@ func TestParseBranches(t *testing.T) {
 	}
 }
 
+func TestParseBranchesKeepsTheLatestCommit(t *testing.T) {
+	out := " \x00refs/heads/wip\x00\x00\x00\x00\x00aaa\x00a\x00Ann\x00100\x00work in progress\n"
+	refs, err := parseBranches([]byte(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := refs.branches[0]
+	if b.CommitID != "aaa" || b.ShortID != "a" || b.Author != "Ann" || b.Subject != "work in progress" || b.CommitTime.Unix() != 100 {
+		t.Errorf("branch = %+v", b)
+	}
+}
+
 func TestQuoteAlternate(t *testing.T) {
 	if got, want := quoteAlternate(`/a:b/"q"\x`+"\n"), `"/a:b/\"q\"\\x\012"`; got != want {
 		t.Errorf("quoteAlternate = %s, want %s", got, want)

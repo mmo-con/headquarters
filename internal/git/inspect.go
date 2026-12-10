@@ -197,6 +197,7 @@ func parseBranches(out []byte) (branchRefs, error) {
 		}
 		b := domain.BranchState{
 			Name: name, CommitID: f[6], Upstream: f[2], UpstreamRef: f[3], CommitTime: time.Unix(ts, 0),
+			ShortID: f[7], Author: f[8], Subject: f[10],
 			Current: f[0] == "*", Worktree: f[5],
 		}
 		if b.Current {
