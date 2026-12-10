@@ -292,13 +292,25 @@ the search covers the first 200 commits of the default branch since the
 branch, and they are deleted only if they still point to the checked
 commit. Remote branches are not
 changed.
+
+A merged branch that is checked out in the selected repository is
+finished: the preview lists it under `Delete` with `after switch`, and
+the question counts the worktrees that switch. The local default branch,
+such as `main` for `origin/main`, is fast-forwarded to `origin/main` if it
+is behind, the worktree switches to it, and the branch is deleted. This
+needs a worktree without changes to tracked files and without an operation
+in progress, and a local default branch that exists, has no commits of its
+own, and is not checked out elsewhere; otherwise the branch is kept with
+`checked out` and the condition. Untracked files stay; a switch that would
+overwrite an ignored or untracked file fails, and the branch stays checked
+out. Submodules stay at their commits.
 Branches that are merged or whose upstream is gone, but are kept, and every
 other branch that the detail panel reports under "Other branches" are
 listed with the reason:
 
 | Reason | Row | Meaning |
 |---|---|---|
-| `checked out` | `checked out` | checked out in this or another worktree |
+| `checked out`, `checked out in …`, `checked out with local changes …`, `checked out; there is no local branch …`, `checked out; … has commits that … lacks`, `checked out; … is checked out in …` | `checked out` | checked out in another worktree, or checked out here and it cannot be finished for the reason given |
 | `pinned` | `pinned` | a pinned branch of `[branches]` or of any entry of the repository store |
 | `upstream gone, changes not in …` | `changes left` | merging it into any commit of the default branch since the branch would change something, for example because it was never merged or applied with different whitespace; check it in the Git client |
 | `upstream gone, changes not in the first 200 commits of … since the branch` | `search limit` | no commit within the first 200 commits of the default branch since the branch had all its changes; it may have been merged later; check it in the Git client |
@@ -330,7 +342,8 @@ Below the list, a detail block describes the selected row: for a branch,
 its upstream with the age of the last fetch, how the default branch
 contains it, after a squash or rebase merge with the first commit at which
 it had all its changes, its last commit, and the decision, which names the deletion
-method (`git branch -d`, or a compare-and-delete at the checked commit) or
+method (`git branch -d`, or a compare-and-delete at the checked commit),
+preceded by the switch to the default branch for a finished branch, or
 the full reason to keep it; for a repository that cannot be planned, its
 primary remote, the age of the last fetch, and the reason with its remedy.
 The block is left out if the terminal is too short.

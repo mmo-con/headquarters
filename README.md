@@ -99,7 +99,9 @@ shortcuts.
 - Delete merged local branches across repositories after a preview: only
   branches whose changes are all in the default branch, also after squash
   and rebase merges, and that no longer exist on the server; every kept
-  branch is listed with the reason. Each row shows whether the branch still
+  branch is listed with the reason. A merged branch that is still checked
+  out is finished: the worktree switches to the updated default branch
+  first. Each row shows whether the branch still
   exists on the server, how it was merged, and its age; a detail block
   explains the selected branch.
 - [`headquarters status`](#status-for-scripts) prints the same status as a

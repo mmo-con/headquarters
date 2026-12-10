@@ -54,6 +54,12 @@ not listed.
   another field; see [docs/status.md](docs/status.md).
 - `[ui].detail_panel = false` starts with the detail panel hidden; `i`
   shows it as before.
+- The branch cleanup (`d`, `D`) also deletes a merged branch that is still
+  checked out, for example after its pull request was merged: it
+  fast-forwards the local default branch, switches the worktree to it, and
+  then deletes the branch. The preview lists such a branch with
+  `after switch`; a worktree with changes to tracked files or an operation
+  in progress keeps its branch.
 
 ### Changed
 
