@@ -783,7 +783,8 @@ func TestStatusSanitizesRepositoryText(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := entry(t, doc, "notes")
-	if got := field(r, "remote.url"); got != "https://***@example.com/notes.git" {
+	// The token is left out, not redacted, so the URL stays usable (ADR 0056).
+	if got := field(r, "remote.url"); got != "https://example.com/notes.git" {
 		t.Errorf("remote.url = %v", got)
 	}
 }

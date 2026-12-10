@@ -87,6 +87,21 @@ func TestReportStoreOfUnavailableEntry(t *testing.T) {
 	}
 }
 
+func TestReportRemoteURLStaysUsable(t *testing.T) {
+	for url, want := range map[string]string{
+		"https://user:token@github.com/o/r.git": "https://github.com/o/r.git",
+		"https://ghp_token@github.com/o/r.git":  "https://github.com/o/r.git",
+		"ssh://git@github.com/o/r.git":          "ssh://git@github.com/o/r.git",
+		"ssh://me:secret@host/r.git":            "ssh://me@host/r.git",
+		"git@github.com:o/r.git":                "git@github.com:o/r.git",
+	} {
+		r := domain.Repository{Name: "r", PrimaryRemote: &domain.Remote{Name: "origin", URL: url}}
+		if rr := repositoryReport(reportStatus(r), &r); rr.Remote == nil || rr.Remote.URL != want {
+			t.Errorf("%s: remote = %+v, want %s", url, rr.Remote, want)
+		}
+	}
+}
+
 var updateGolden = flag.Bool("update", false, "rewrite the golden files in testdata")
 
 // goldenStatus returns a fixed status that fills every field of the report

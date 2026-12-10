@@ -169,8 +169,10 @@ own `schema` field; there is no `generated_at` and no `summary`.
 - `error` collects configuration and inspection errors. A failed fetch is
   reported only in `fetch_result`, but it also sets `health` to `error` and
   adds `error` to `states`.
-- Text from repositories is stripped of control characters, and user
-  information in URLs is redacted.
+- Text from repositories is stripped of control characters. URLs in fields,
+  such as `remote.url`, lose the user information of HTTP(S) URLs and the
+  password of other URLs, so that they stay usable; SSH user names such as
+  `git@` stay. URLs within text, such as `error`, are redacted with `***@`.
 
 ## Recipes
 

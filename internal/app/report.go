@@ -141,6 +141,13 @@ type RemoteReport struct {
 	URL  string `json:"url"`
 }
 
+// remoteReport is the report of rem. Its URL loses the user information of
+// an HTTP(S) URL and the password of another one instead of a redaction
+// marker, so that it stays usable (ADR 0056).
+func remoteReport(rem domain.Remote) *RemoteReport {
+	return &RemoteReport{Name: clean(rem.Name), URL: clean(domain.StripURLUserInfo(rem.URL))}
+}
+
 type CommitReport struct {
 	Hash      string    `json:"hash"`
 	ShortHash string    `json:"short_hash"`
@@ -250,7 +257,7 @@ func repositoryReport(s *Status, r *domain.Repository) RepositoryReport {
 		}
 	}
 	if p := r.PrimaryRemote; p != nil {
-		rr.Remote = &RemoteReport{Name: clean(p.Name), URL: clean(domain.RedactURL(p.URL))}
+		rr.Remote = remoteReport(*p)
 	}
 	if r.LastFetch.Valid && r.LastFetch.Value != nil {
 		rr.LastFetch = ptr(reportTime(*r.LastFetch.Value))
