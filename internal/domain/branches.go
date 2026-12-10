@@ -19,7 +19,11 @@ type BranchState struct {
 	Gone        bool
 	Ahead       int
 	Behind      int
-	CommitTime  time.Time
+	// CommitTime, ShortID, Author, and Subject describe the latest commit.
+	CommitTime time.Time
+	ShortID    string
+	Author     string
+	Subject    string
 	// Current is set for the branch checked out in this worktree; Worktree
 	// holds the path of another worktree that has the branch checked out.
 	Current  bool
