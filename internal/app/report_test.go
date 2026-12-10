@@ -7,6 +7,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -169,6 +170,24 @@ func TestReportSubmoduleCommits(t *testing.T) {
 	rr := repositoryReport(reportStatus(r), &r)
 	if rr.Worktree == nil || rr.Worktree.SubmoduleCommits != 2 || rr.Worktree.Modified != 3 {
 		t.Errorf("worktree = %+v, want 2 submodule commits among 3 modified entries", rr.Worktree)
+	}
+}
+
+func TestReportUntrackedMode(t *testing.T) {
+	for _, tc := range []struct {
+		w         domain.WorktreeState
+		untracked *int
+		mode      string
+	}{
+		{domain.WorktreeState{Untracked: 4, UntrackedChecked: true}, ptr(4), "normal"},
+		{domain.WorktreeState{}, nil, "no"},
+	} {
+		r := domain.Repository{Name: "r"}
+		r.Worktree = domain.KnownValue(tc.w)
+		rr := repositoryReport(reportStatus(r), &r)
+		if rr.Worktree == nil || !reflect.DeepEqual(rr.Worktree.Untracked, tc.untracked) || rr.Worktree.UntrackedMode != tc.mode {
+			t.Errorf("%+v: worktree = %+v, want untracked %v with mode %q", tc.w, rr.Worktree, tc.untracked, tc.mode)
+		}
 	}
 }
 

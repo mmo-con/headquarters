@@ -86,7 +86,7 @@ field is renamed, removed, or changes its meaning:
       },
       "worktree": { "operation": "none", "staged": 0, "modified": 2,
                     "submodule_commits": 0, "deleted": 0, "renamed": 0,
-                    "conflicts": 0, "untracked": 1 },
+                    "conflicts": 0, "untracked": 1, "untracked_mode": "normal" },
       "stashes": 1,
       "branches": [
         { "name": "release", "state": "behind", "pinned": true,
@@ -145,7 +145,10 @@ own `schema` field; there is no `generated_at` and no `summary`.
   the upstream exists.
 - `worktree` counts the changed entries of the worktree; its `operation` is
   `none` or the operation in progress: `merging`, `rebasing`,
-  `cherry_picking`, `reverting`, or `bisecting`. `submodule_commits` counts
+  `cherry_picking`, `reverting`, or `bisecting`. `untracked_mode` is
+  `normal` when untracked files are counted in `untracked`, and `no` when
+  `untracked = "no"` in the configuration leaves them unchecked.
+  `submodule_commits` counts
   the `modified` entries that are submodules whose only change is that they
   are at another commit than HEAD records, which `git submodule update`
   resolves. `stashes` is the number of stash entries,
@@ -154,14 +157,30 @@ own `schema` field; there is no `generated_at` and no `summary`.
 - Values are stable identifiers, not display text. Values taken from the
   filter language, such as the `--fail-on` states, are spelled as there;
   all others use snake_case.
-- Unknown state is `null`, and `known` is `false` if any part of the state
-  could not be determined; an unknown repository is never reported as clean
-  or up to date. `worktree.untracked` is `null` when untracked files are not
-  checked, `worktree` and `stashes` when they cannot be read, `last_fetch`
-  when the repository was never fetched, or when the time cannot be read,
-  which fails the inspection and sets `known` to `false`; `head` when
-  HEAD cannot be read, and `head.upstream` when the upstream state is
-  unknown. A count is `0` only when it is known to be zero.
+- Every field is always present; none is left out. `0`, `false`, `""`,
+  and `[]` are known values, and `null` means that there is no value. Each
+  `null` is explained ([ADR 0056](adr/0056-fields-and-null-values-of-the-status-report.md)):
+  either `known` is `false`, because a part of the state could not be
+  determined, or another field of the entry says why the value does not
+  apply. An unknown repository is never reported as clean or up to date.
+
+  | `null` | explained by |
+  |---|---|
+  | `head.branch`, `head.commit` | `head.state` `detached` or `unborn` |
+  | `ahead`, `behind` of an upstream | its `name` `null` (no upstream) or `gone` |
+  | `upstream`, `commit` of an entry of `branches` | its `state` `missing` |
+  | `store`, `linked`, and the inspected state | `availability` other than `available` |
+  | `worktree.untracked` | `worktree.untracked_mode` `no` |
+  | `branches` | `known` `false`, or `[branches].enabled = false` in the configuration |
+  | `remote` | `remotes` `[]` |
+  | `expected_remote` | no `remote` configured for the entry |
+  | `fetch_result` | no `--fetch`, or the repository was not fetched |
+  | `error` | no error |
+
+  Any other `null`, such as `worktree`, `stashes`, `head`, or
+  `head.upstream`, comes with `known: false`. With `known: true`,
+  `last_fetch` `null` means that the repository was never fetched; a fetch
+  time that cannot be read fails the inspection.
 - `branches` lists the other local branches that need attention, as in the
   detail panel: pinned branches first, then the others by latest commit.
   `state` is `missing`, `noupstream`, `gone`, `diverged`, `ahead`, or

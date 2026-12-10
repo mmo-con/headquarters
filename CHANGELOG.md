@@ -48,6 +48,10 @@ not listed.
   configuration expects in `expected_remote`, also for a missing entry.
 - The report of `headquarters status` counts the submodules whose only
   change is their commit in `worktree.submodule_commits`.
+- `worktree.untracked_mode` in the report of `headquarters status` says
+  whether untracked files are checked, which explains an `untracked` of
+  `null`. Every `null` of the report is now explained by `known` or by
+  another field; see [docs/status.md](docs/status.md).
 
 ### Changed
 
@@ -84,7 +88,6 @@ not listed.
   `FETCH_HEAD` is not accessible, fails its inspection with the reason;
   `headquarters status` reported it with `known: true` and `last_fetch:
   null`, like a repository that was never fetched.
-
 - Section titles drawn as rules, in the presets without a band such as
   `ansi`, are in the foreground color; they were bright white, which a light
   terminal background hid.
