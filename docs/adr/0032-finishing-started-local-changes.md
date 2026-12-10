@@ -1,6 +1,6 @@
 # ADR 0032: Finishing started local changes
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0055](0055-finishing-a-merged-checked-out-branch.md)
 
 ## Context
 
@@ -23,9 +23,11 @@ two problems with local changes:
 Cancellation stops queued jobs and running network and read-only
 processes. A local change that has started runs to completion: the
 fast-forward of the checked-out branch (`git merge --ff-only`), the
-fast-forward of another branch (`git update-ref`), and the deletion of a
-branch (`git update-ref -d`, `git branch -d`). Cancellation is checked
-before the process starts. A started local change is stopped only after
+fast-forward of another branch (`git update-ref`), the deletion of a
+branch (`git update-ref -d`, `git branch -d`), and the switch of a
+finished branch (`git switch`,
+[ADR 0055](0055-finishing-a-merged-checked-out-branch.md)). Cancellation
+is checked before the process starts. A started local change is stopped only after
 30 minutes, an emergency brake far beyond the time any of them takes; its
 error says that the repository may be partly changed.
 

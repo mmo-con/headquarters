@@ -1,7 +1,8 @@
 # ADR 0038: Batch fetch and safe update
 
-Status: Accepted, amended by [ADR 0040](0040-unpublished-checked-out-branch-and-local-only-repositories.md) and
-[ADR 0045](0045-surfaces-and-badges.md)
+Status: Accepted, amended by [ADR 0040](0040-unpublished-checked-out-branch-and-local-only-repositories.md),
+[ADR 0045](0045-surfaces-and-badges.md), and
+[ADR 0055](0055-finishing-a-merged-checked-out-branch.md)
 
 ## Context
 
@@ -96,7 +97,9 @@ and a second result list. Moving a branch that no worktree has checked out
 touches no worktree, index, or HEAD, so it is less invasive than the
 fast-forward of the checked-out branch. A batch switch to the default
 branch was rejected: it changes HEAD and the worktree under a running
-editor.
+editor. The branch cleanup switches a worktree only to finish a branch
+that it deletes, which the preview lists
+([ADR 0055](0055-finishing-a-merged-checked-out-branch.md)).
 
 **Candidates.** `[branches].pinned`, by default `["main", "master"]`, names
 the candidates; no other option and no key are added. The pinned branches

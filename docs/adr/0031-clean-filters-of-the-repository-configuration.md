@@ -1,6 +1,6 @@
 # ADR 0031: Clean filters of the repository configuration
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0055](0055-finishing-a-merged-checked-out-branch.md)
 
 ## Context
 
@@ -84,7 +84,9 @@ up to a depth of eight.
 - A submodule that `.gitmodules` does not list counts only if it is at
   another commit, not for changes in its worktree.
 - Filters still run after an explicit key: the fast-forward of the safe
-  update runs clean and smudge filters for the files it changes, like
+  update and the switch of a branch that the branch cleanup finishes
+  ([ADR 0055](0055-finishing-a-merged-checked-out-branch.md)) run clean
+  and smudge filters for the files they change, like
   merge drivers and hooks
   ([ADR 0021](0021-untrusted-repository-configuration.md)).
 - An integration test defines a required clean filter in the repository
