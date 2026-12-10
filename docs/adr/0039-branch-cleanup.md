@@ -1,6 +1,7 @@
 # ADR 0039: Branch cleanup
 
 Status: Accepted, amended by [ADR 0042](0042-reported-branches-in-the-cleanup-preview.md)
+and [ADR 0055](0055-finishing-a-merged-checked-out-branch.md)
 
 ## Context
 
@@ -105,7 +106,7 @@ detail panel reports (amended by [ADR 0042](0042-reported-branches-in-the-cleanu
 
 | Reason | Condition |
 |---|---|
-| checked out | in this or another worktree of the store |
+| checked out | in another worktree of the store, or in this worktree and it cannot be finished ([ADR 0055](0055-finishing-a-merged-checked-out-branch.md)) |
 | pinned | named in the pinned branches of any entry of the store |
 | upstream still exists | merged, upstream exists |
 | unpushed commits | ahead of its existing upstream |

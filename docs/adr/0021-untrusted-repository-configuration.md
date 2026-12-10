@@ -1,6 +1,7 @@
 # ADR 0021: Untrusted repository configuration
 
 Status: Accepted, amended by [ADR 0031](0031-clean-filters-of-the-repository-configuration.md)
+and [ADR 0055](0055-finishing-a-merged-checked-out-branch.md)
 
 ## Context
 
@@ -63,12 +64,16 @@ changed.
   merge drivers named in the configuration and in `.gitattributes`
   during the containment check of the branch cleanup preview (`d`, `D`,
   [ADR 0039](0039-branch-cleanup.md)), and
-  clean and smudge filters during the fast-forward of the safe update
-  ([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)).
+  clean and smudge filters during the fast-forward of the safe update and
+  the switch of a finished branch
+  ([ADR 0031](0031-clean-filters-of-the-repository-configuration.md),
+  [ADR 0055](0055-finishing-a-merged-checked-out-branch.md)).
   Hooks run after an explicit key as well: the safe update (`u`, `U`)
   starts `reference-transaction` and, for the checked-out branch,
   `post-merge`; the branch cleanup (`d`, `D`) starts
-  `reference-transaction` ([ADR 0038](0038-batch-fetch-and-safe-update.md)).
+  `reference-transaction` ([ADR 0038](0038-batch-fetch-and-safe-update.md)),
+  and `post-checkout` when it finishes a checked-out branch
+  ([ADR 0055](0055-finishing-a-merged-checked-out-branch.md)).
   `SECURITY.md` describes this trust assumption.
 - An integration test configures both settings with a program that leaves
   a marker and checks that inspection and fast-forward do not start it; CI

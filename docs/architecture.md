@@ -69,6 +69,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Narrow author column of commit lines | [ADR 0052](adr/0052-narrow-author-column-of-commit-lines.md) |
 | Go version of the macOS tests | [ADR 0053](adr/0053-go-version-of-the-macos-tests.md) |
 | Theme colors and presets | [ADR 0054](adr/0054-theme-colors-and-presets.md) |
+| Finishing a merged checked-out branch | [ADR 0055](adr/0055-finishing-a-merged-checked-out-branch.md) |
 | Fields and null values of the status report | [ADR 0056](adr/0056-fields-and-null-values-of-the-status-report.md) |
 | Configured detail panel | [ADR 0057](adr/0057-configured-detail-panel.md) |
 | Status inspects only the candidates of the filter | [ADR 0058](adr/0058-status-inspects-only-filter-candidates.md) |
