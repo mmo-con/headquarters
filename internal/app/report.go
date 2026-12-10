@@ -81,9 +81,12 @@ type WorktreeReport struct {
 	Operation *string `json:"operation"`
 	Staged    int     `json:"staged"`
 	Modified  int     `json:"modified"`
-	Deleted   int     `json:"deleted"`
-	Renamed   int     `json:"renamed"`
-	Conflicts int     `json:"conflicts"`
+	// SubmoduleCommits counts the modified entries that are submodules
+	// whose only change is their commit.
+	SubmoduleCommits int `json:"submodule_commits"`
+	Deleted          int `json:"deleted"`
+	Renamed          int `json:"renamed"`
+	Conflicts        int `json:"conflicts"`
 	// Untracked is null if untracked files are not checked.
 	Untracked *int `json:"untracked"`
 }
@@ -249,7 +252,8 @@ func repositoryReport(s *Status, r *domain.Repository) RepositoryReport {
 	}
 	if r.Worktree.Valid {
 		w := r.Worktree.Value
-		wr := &WorktreeReport{Staged: w.Staged, Modified: w.Modified, Deleted: w.Deleted, Renamed: w.Renamed, Conflicts: w.Conflicts}
+		wr := &WorktreeReport{Staged: w.Staged, Modified: w.Modified, SubmoduleCommits: w.SubmoduleCommits,
+			Deleted: w.Deleted, Renamed: w.Renamed, Conflicts: w.Conflicts}
 		if r.Operation.Valid {
 			wr.Operation = ptr(operationValue(r.Operation.Value))
 		}

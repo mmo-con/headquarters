@@ -46,6 +46,8 @@ not listed.
   the detail panel does; `remote` stays the primary one.
 - The report of `headquarters status` names the remote that the
   configuration expects in `expected_remote`, also for a missing entry.
+- The report of `headquarters status` counts the submodules whose only
+  change is their commit in `worktree.submodule_commits`.
 
 ### Changed
 
