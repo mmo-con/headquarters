@@ -293,8 +293,8 @@ branch, and they are deleted only if they still point to the checked
 commit. Remote branches are not
 changed.
 
-A merged branch that is checked out in the selected repository is
-finished: the preview lists it under `Delete` with `after switch`, and
+A merged branch that is checked out in the worktree of a target
+repository is finished: the preview lists it under `Delete` with `after switch`, and
 the question counts the worktrees that switch. The local default branch,
 such as `main` for `origin/main`, is fast-forwarded to `origin/main` if it
 is behind, the worktree switches to it, and the branch is deleted. This
