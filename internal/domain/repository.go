@@ -100,6 +100,15 @@ type ExpectedRemote struct {
 	URL  string
 }
 
+// RemoteName is the name of the remote that URL is expected for: the
+// configured name, else origin.
+func (e ExpectedRemote) RemoteName() string {
+	if e.Name == "" {
+		return "origin"
+	}
+	return e.Name
+}
+
 type Remote struct {
 	Name string
 	URL  string
@@ -362,10 +371,7 @@ func (r *Repository) RemoteMismatch() bool {
 	if r.ExpectedRemote == nil || r.ExpectedRemote.URL == "" || !r.Remotes.Valid {
 		return false
 	}
-	name := r.ExpectedRemote.Name
-	if name == "" {
-		name = "origin"
-	}
+	name := r.ExpectedRemote.RemoteName()
 	for _, rem := range r.Remotes.Value {
 		if rem.Name == name {
 			return NormalizeRemoteURL(rem.URL) != NormalizeRemoteURL(r.ExpectedRemote.URL)

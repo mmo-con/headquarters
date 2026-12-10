@@ -61,8 +61,11 @@ type RepositoryReport struct {
 	Remote *RemoteReport `json:"remote"`
 	// Remotes lists every remote in the order of the configuration; null if
 	// unknown.
-	Remotes   []RemoteReport `json:"remotes"`
-	LastFetch *time.Time     `json:"last_fetch"`
+	Remotes []RemoteReport `json:"remotes"`
+	// ExpectedRemote is the remote that the configuration asserts, null if
+	// it asserts none.
+	ExpectedRemote *RemoteReport `json:"expected_remote"`
+	LastFetch      *time.Time    `json:"last_fetch"`
 	// FetchResult is the result of the fetch of this run, null if the
 	// repository was not fetched.
 	FetchResult *FetchReport `json:"fetch_result"`
@@ -262,6 +265,9 @@ func repositoryReport(s *Status, r *domain.Repository) RepositoryReport {
 	}
 	if p := r.PrimaryRemote; p != nil {
 		rr.Remote = remoteReport(*p)
+	}
+	if e := r.ExpectedRemote; e != nil {
+		rr.ExpectedRemote = remoteReport(domain.Remote{Name: e.RemoteName(), URL: e.URL})
 	}
 	if r.Remotes.Valid {
 		rr.Remotes = make([]RemoteReport, 0, len(r.Remotes.Value))
