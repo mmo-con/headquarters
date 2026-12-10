@@ -329,3 +329,82 @@ func TestReportStatesAndHealthUseTheSameTime(t *testing.T) {
 		t.Errorf("health = %s, states = %v, want ok and not stale", rr.Health, rr.States)
 	}
 }
+
+// nullExplanations maps every field that can be null in an entry with known
+// true, with array indices written as [], to the check that the entry
+// explains the null (ADR 0056). up holds the enclosing objects, the nearest
+// first; the last one is the entry.
+var nullExplanations = map[string]func(up []map[string]any) bool{
+	// No family: the dashboard shows it as Ungrouped.
+	"family":                     func([]map[string]any) bool { return true },
+	"head.branch":                func(up []map[string]any) bool { return up[0]["state"] == "detached" },
+	"head.commit":                func(up []map[string]any) bool { return up[0]["state"] == "unborn" },
+	"head.upstream.name":         func([]map[string]any) bool { return true },
+	"head.upstream.ahead":        upstreamMissing,
+	"head.upstream.behind":       upstreamMissing,
+	"worktree.untracked":         func(up []map[string]any) bool { return up[0]["untracked_mode"] == "no" },
+	"branches[].upstream":        func(up []map[string]any) bool { return up[0]["state"] == "missing" },
+	"branches[].commit":          func(up []map[string]any) bool { return up[0]["state"] == "missing" },
+	"branches[].upstream.name":   func(up []map[string]any) bool { return up[1]["state"] == "noupstream" },
+	"branches[].upstream.ahead":  upstreamMissing,
+	"branches[].upstream.behind": upstreamMissing,
+	// [branches].enabled = false, the one null that only the configuration
+	// explains.
+	"branches":        func([]map[string]any) bool { return true },
+	"remote":          func(up []map[string]any) bool { r, ok := up[0]["remotes"].([]any); return ok && len(r) == 0 },
+	"expected_remote": func([]map[string]any) bool { return true },
+	// With known true, never fetched.
+	"last_fetch":         func([]map[string]any) bool { return true },
+	"fetch_result":       func([]map[string]any) bool { return true },
+	"fetch_result.error": func(up []map[string]any) bool { return up[0]["status"] != "failed" },
+	"error":              func([]map[string]any) bool { return true },
+}
+
+// upstreamMissing explains a null ahead or behind: the upstream has no name
+// or is gone.
+func upstreamMissing(up []map[string]any) bool { return up[0]["name"] == nil || up[0]["gone"] == true }
+
+// TestReportExplainsEveryNull checks the rule of ADR 0056 on the golden
+// report: in an entry with known true, every null is listed in
+// nullExplanations, and the entry explains it.
+func TestReportExplainsEveryNull(t *testing.T) {
+	s := goldenStatus()
+	data, err := json.Marshal(NewReport(s, s.now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct{ Repositories []map[string]any }
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var walk func(name, path string, v any, up []map[string]any)
+	walk = func(name, path string, v any, up []map[string]any) {
+		switch v := v.(type) {
+		case nil:
+			explained, listed := nullExplanations[path]
+			switch {
+			case !listed:
+				t.Errorf("%s: %s is null without an explanation in ADR 0056", name, path)
+			case !explained(up):
+				t.Errorf("%s: %s is null, but the entry does not explain it", name, path)
+			}
+		case map[string]any:
+			for k, f := range v {
+				p := k
+				if path != "" {
+					p = path + "." + k
+				}
+				walk(name, p, f, append([]map[string]any{v}, up...))
+			}
+		case []any:
+			for _, e := range v {
+				walk(name, path+"[]", e, up)
+			}
+		}
+	}
+	for _, r := range doc.Repositories {
+		if r["known"] == true {
+			walk(r["name"].(string), "", r, nil)
+		}
+	}
+}
