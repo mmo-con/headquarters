@@ -725,6 +725,11 @@ func TestLinkedWorktreesShareStore(t *testing.T) {
 	if a.CommonDir != b.CommonDir {
 		t.Fatalf("common dirs differ: %s vs %s", a.CommonDir, b.CommonDir)
 	}
+	// The status report marks an entry as linked when its Git directory is
+	// not the common one (ADR 0056).
+	if a.GitDir != a.CommonDir || b.GitDir == b.CommonDir {
+		t.Fatalf("git dirs = %s and %s, common dir = %s; want only the linked worktree apart", a.GitDir, b.GitDir, a.CommonDir)
+	}
 	if a.Markers.FetchHead == b.Markers.FetchHead {
 		t.Fatal("FETCH_HEAD must be resolved per worktree")
 	}
