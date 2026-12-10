@@ -125,6 +125,12 @@
         "name": "origin",
         "url": "https://github.com/mmo-con/headquarters.git"
       },
+      "remotes": [
+        {
+          "name": "origin",
+          "url": "https://github.com/mmo-con/headquarters.git"
+        }
+      ],
       "last_fetch": "2026-10-01T08:12:00Z",
       "fetch_result": null,
       "error": null
@@ -176,6 +182,12 @@
         "name": "origin",
         "url": "https://example.com/notes.git"
       },
+      "remotes": [
+        {
+          "name": "origin",
+          "url": "https://example.com/notes.git"
+        }
+      ],
       "last_fetch": null,
       "fetch_result": {
         "status": "failed",
@@ -202,6 +214,7 @@
       "stashes": null,
       "branches": null,
       "remote": null,
+      "remotes": null,
       "last_fetch": null,
       "fetch_result": null,
       "error": "stat /home/me/old: no such file or directory"

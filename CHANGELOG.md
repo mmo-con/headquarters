@@ -42,6 +42,8 @@ not listed.
 - `headquarters status` reports `store`, the common Git directory, and
   `linked` for a linked worktree, so that scripts can tell the worktrees
   of one repository from separate clones.
+- The report of `headquarters status` lists every remote in `remotes`, as
+  the detail panel does; `remote` stays the primary one.
 
 ### Changed
 

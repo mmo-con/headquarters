@@ -102,6 +102,24 @@ func TestReportRemoteURLStaysUsable(t *testing.T) {
 	}
 }
 
+func TestReportRemotes(t *testing.T) {
+	r := domain.Repository{Name: "r"}
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "https://u:t@host/r.git"}, {Name: "upstream", URL: "git@host:o/r.git"}})
+	rr := repositoryReport(reportStatus(r), &r)
+	want := []RemoteReport{{Name: "origin", URL: "https://host/r.git"}, {Name: "upstream", URL: "git@host:o/r.git"}}
+	if !slices.Equal(rr.Remotes, want) {
+		t.Errorf("remotes = %+v, want %+v", rr.Remotes, want)
+	}
+	r.Remotes = domain.KnownValue([]domain.Remote{})
+	if rr := repositoryReport(reportStatus(r), &r); rr.Remotes == nil || len(rr.Remotes) != 0 {
+		t.Errorf("remotes without a remote = %#v, want []", rr.Remotes)
+	}
+	r.Remotes = domain.Known[[]domain.Remote]{}
+	if rr := repositoryReport(reportStatus(r), &r); rr.Remotes != nil {
+		t.Errorf("unknown remotes = %#v, want null", rr.Remotes)
+	}
+}
+
 var updateGolden = flag.Bool("update", false, "rewrite the golden files in testdata")
 
 // goldenStatus returns a fixed status that fills every field of the report
