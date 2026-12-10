@@ -34,7 +34,11 @@ type CleanupCandidate struct {
 	// unknown.
 	// Keep is the kind of Reason of a kept branch; it is KeepNone for a
 	// deleted branch and for a repository row.
-	Keep       CleanupKeep
+	Keep CleanupKeep
+	// Switch is set for a checked-out branch that is finished: its worktree
+	// switches to the local default branch before the branch is deleted
+	// (ADR 0055).
+	Switch     CleanupSwitch
 	Server     CleanupServer
 	Merge      CleanupMerge
 	Upstream   string
@@ -89,6 +93,17 @@ const (
 	// 2.38.
 	MergeUnchecked
 )
+
+// CleanupSwitch is the switch of a worktree to the local default branch
+// Branch, which is fast-forwarded from From to To, the commit of the default
+// branch, first if they differ.
+type CleanupSwitch struct {
+	Branch, From, To string
+}
+
+// Finishes reports whether the worktree switches away from the branch
+// before it is deleted.
+func (c CleanupCandidate) Finishes() bool { return c.Switch.Branch != "" }
 
 // Deletable reports whether the branch is deleted.
 func (c CleanupCandidate) Deletable() bool { return c.Branch != "" && c.Reason == "" }
@@ -151,57 +166,12 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 			Upstream: b.Upstream, Default: def, CommitTime: b.CommitTime, Subject: b.Subject}
 		switch {
 		case b.Worktree == r.Location.WorktreeRoot:
-			c.Reason, c.Keep = "checked out", KeepCheckedOut
+			planBranch(&c, r, st, b, def, head)
+			planFinish(&c, r, st, b, local, def)
 		case b.Worktree != "":
 			c.Reason, c.Keep = "checked out in "+b.Worktree, KeepCheckedOut
-		case slices.Contains(r.BranchPolicy.Pinned, b.Name):
-			c.Reason, c.Keep = "pinned", KeepPinned
-		case !b.MergedDefault && !gone:
-			// A reported branch that is not merged is kept, so that the
-			// preview names every branch the detail panel reports.
-			switch {
-			case b.Upstream == "":
-				c.Reason, c.Keep = "has no upstream and is not merged into "+def+"; push it or delete it in the Git client", KeepNotMerged
-			case b.Ahead > 0:
-				c.Reason, c.Keep = "has commits not pushed to "+b.Upstream, KeepUnpushed
-			default:
-				c.Reason, c.Keep = "upstream "+b.Upstream+" still exists", KeepOnServer
-			}
-		case !b.MergedDefault && !st.ContainmentChecked && st.PartialClone:
-			c.Reason, c.Keep = "upstream gone; squash check in a partial clone needs Git 2.44", KeepPartialClone
-		case !b.MergedDefault && !st.ContainmentChecked:
-			c.Reason, c.Keep = "upstream gone; squash check needs Git 2.38", KeepUnchecked
-		case !b.MergedDefault && b.MissingObjects:
-			c.Reason, c.Keep = "upstream gone; squash check needs objects missing from this partial clone", KeepPartialClone
-		case !b.MergedDefault && b.SearchLimited:
-			c.Reason, c.Keep = "upstream gone, changes not in the first "+strconv.Itoa(st.SearchLimit)+
-				" commits of "+def+" since the branch", KeepSearchLimit
-		case !b.MergedDefault && b.ContainedIn == "":
-			c.Reason, c.Keep = "upstream gone, changes not in "+def, KeepChangesLeft
-		case b.Gone && (!b.MergedDefault || !b.MergedHead) && st.InProgress != domain.NoOperation:
-			// The checked ref would be deleted without Git's check of the
-			// worktrees, which refuses a branch that a rebase or bisect uses
-			// while its worktree's HEAD is detached.
-			c.Reason, c.Keep = operationName(st.InProgress)+" in progress; finish it first", operationKeep(st.InProgress)
-		case b.Gone:
-			// Everything is in the default branch: by ancestry, or because a
-			// squash or rebase merge left nothing to merge. git branch -d
-			// checks HEAD or would refuse a squash-merged branch, so the
-			// checked ref is deleted instead.
-			c.RefDelete = !b.MergedDefault || !b.MergedHead
-		case b.Upstream != "" && b.Ahead > 0:
-			c.Reason, c.Keep = "has commits not pushed to "+b.Upstream, KeepUnpushed
-		case b.Upstream != "":
-			// A branch that still exists on the server, such as develop or
-			// a release branch, is in use even if it is merged.
-			c.Reason, c.Keep = "upstream "+b.Upstream+" still exists", KeepOnServer
-		case b.CommitID == st.DefaultID || b.OnlyCreated:
-			// A branch that was only created, perhaps for work about to
-			// start, is merged into the default branch as soon as that
-			// moves on (ADR 0039).
-			c.Reason, c.Keep = "no commits of its own", KeepNoOwnCommits
-		case !b.MergedHead:
-			c.Reason, c.Keep = "merged into "+def+" but not into "+head+"; update "+head+" first", KeepUpdateFirst
+		default:
+			planBranch(&c, r, st, b, def, head)
 		}
 		if c.Reason == "" {
 			deletable = append(deletable, c)
@@ -210,6 +180,101 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 		}
 	}
 	return append(deletable, skipped...)
+}
+
+// planBranch decides whether the branch b, as read by st, is deleted, as if
+// no worktree had it checked out: it leaves the reason empty for a deleted
+// branch and sets RefDelete if git branch -d would refuse it. def is the
+// short name of the default branch, head the branch checked out in the
+// worktree of r.
+func planBranch(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, b git.CleanupBranch, def, head string) {
+	gone := b.Upstream != "" && b.Gone
+	switch {
+	case slices.Contains(r.BranchPolicy.Pinned, b.Name):
+		c.Reason, c.Keep = "pinned", KeepPinned
+	case !b.MergedDefault && !gone:
+		// A reported branch that is not merged is kept, so that the
+		// preview names every branch the detail panel reports.
+		switch {
+		case b.Upstream == "":
+			c.Reason, c.Keep = "has no upstream and is not merged into "+def+"; push it or delete it in the Git client", KeepNotMerged
+		case b.Ahead > 0:
+			c.Reason, c.Keep = "has commits not pushed to "+b.Upstream, KeepUnpushed
+		default:
+			c.Reason, c.Keep = "upstream "+b.Upstream+" still exists", KeepOnServer
+		}
+	case !b.MergedDefault && !st.ContainmentChecked && st.PartialClone:
+		c.Reason, c.Keep = "upstream gone; squash check in a partial clone needs Git 2.44", KeepPartialClone
+	case !b.MergedDefault && !st.ContainmentChecked:
+		c.Reason, c.Keep = "upstream gone; squash check needs Git 2.38", KeepUnchecked
+	case !b.MergedDefault && b.MissingObjects:
+		c.Reason, c.Keep = "upstream gone; squash check needs objects missing from this partial clone", KeepPartialClone
+	case !b.MergedDefault && b.SearchLimited:
+		c.Reason, c.Keep = "upstream gone, changes not in the first "+strconv.Itoa(st.SearchLimit)+
+			" commits of "+def+" since the branch", KeepSearchLimit
+	case !b.MergedDefault && b.ContainedIn == "":
+		c.Reason, c.Keep = "upstream gone, changes not in "+def, KeepChangesLeft
+	case b.Gone && (!b.MergedDefault || !b.MergedHead) && st.InProgress != domain.NoOperation:
+		// The checked ref would be deleted without Git's check of the
+		// worktrees, which refuses a branch that a rebase or bisect uses
+		// while its worktree's HEAD is detached.
+		c.Reason, c.Keep = operationName(st.InProgress)+" in progress; finish it first", operationKeep(st.InProgress)
+	case b.Gone:
+		// Everything is in the default branch: by ancestry, or because a
+		// squash or rebase merge left nothing to merge. git branch -d
+		// checks HEAD or would refuse a squash-merged branch, so the
+		// checked ref is deleted instead.
+		c.RefDelete = !b.MergedDefault || !b.MergedHead
+	case b.Upstream != "" && b.Ahead > 0:
+		c.Reason, c.Keep = "has commits not pushed to "+b.Upstream, KeepUnpushed
+	case b.Upstream != "":
+		// A branch that still exists on the server, such as develop or
+		// a release branch, is in use even if it is merged.
+		c.Reason, c.Keep = "upstream "+b.Upstream+" still exists", KeepOnServer
+	case b.CommitID == st.DefaultID || b.OnlyCreated:
+		// A branch that was only created, perhaps for work about to
+		// start, is merged into the default branch as soon as that
+		// moves on (ADR 0039).
+		c.Reason, c.Keep = "no commits of its own", KeepNoOwnCommits
+	case !b.MergedHead:
+		c.Reason, c.Keep = "merged into "+def+" but not into "+head+"; update "+head+" first", KeepUpdateFirst
+	}
+}
+
+// planFinish decides for the branch b, checked out in the worktree of r and
+// planned by planBranch, whether it is finished: if it would be deleted, the
+// worktree switches to the local default branch local first, fast-forwarded
+// to the default branch (ADR 0055). Otherwise it is kept as checked out.
+func planFinish(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, b git.CleanupBranch, local, def string) {
+	if !c.Deletable() {
+		c.Reason, c.Keep = "checked out", KeepCheckedOut
+		return
+	}
+	keep := func(reason string) { c.Reason, c.Keep, c.RefDelete = reason, KeepCheckedOut, false }
+	i := slices.IndexFunc(st.Branches, func(l git.CleanupBranch) bool { return l.Name == local })
+	switch {
+	case r.Inspected.Err != nil || !r.Head.Valid || !r.Worktree.Valid || !r.Operation.Valid || r.Head.Value.Branch != b.Name:
+		keep("checked out; the state of the worktree is unknown; press r, then d again")
+	case r.Operation.Value != domain.NoOperation:
+		keep("checked out, " + operationName(r.Operation.Value) + " in progress; finish or abort it first")
+	case st.InProgress != domain.NoOperation:
+		// The fast-forward of the local default branch moves a ref that a
+		// rebase or bisect in another worktree may use.
+		c.Reason, c.Keep, c.RefDelete = operationName(st.InProgress)+" in progress; finish it first", operationKeep(st.InProgress), false
+	case r.Worktree.Value.HasTrackedChanges():
+		keep("checked out with local changes to tracked files; commit or stash them, then press d again")
+	case i < 0:
+		keep("checked out; there is no local branch " + local + " to switch to")
+	case !st.Branches[i].MergedDefault:
+		keep("checked out; " + local + " has commits that " + def + " lacks")
+	case st.Branches[i].Worktree != "":
+		keep("checked out; " + local + " is checked out in " + st.Branches[i].Worktree)
+	default:
+		c.Switch = CleanupSwitch{Branch: local, From: st.Branches[i].CommitID, To: st.DefaultID}
+		// After the switch, HEAD is at the default branch, so git branch -d
+		// accepts a branch that the default branch contains by ancestry.
+		c.RefDelete = !b.MergedDefault
+	}
 }
 
 // reportedBranches returns the names of the branches of st that the detail
@@ -304,11 +369,14 @@ func operationName(op domain.OperationInProgress) string {
 // CleanupJobs creates one job per deletable branch. Each job reads the
 // branches again while holding the store lock and skips the branch if it is
 // gone, moved since the preview, or no longer deletable. The recheck checks
-// the containment of this branch only, at the commit the preview found.
+// the containment of this branch only, at the commit the preview found. A
+// branch that the preview finishes has its worktree inspected again too;
+// the job fast-forwards the local default branch, switches the worktree to
+// it, and then deletes the branch (ADR 0055).
 func CleanupJobs(client git.Interface, all []domain.Repository, deletable []CleanupCandidate, timeout time.Duration) []jobs.Job {
 	var out []jobs.Job
 	for _, c := range deletable {
-		r, name, commit := c.Repository, c.Branch, c.CommitID
+		r, name, commit, finishes := c.Repository, c.Branch, c.CommitID, c.Finishes()
 		recheck := &git.Recheck{Branch: name, CommitID: commit, ContainedIn: c.ContainedIn}
 		out = append(out, jobs.Job{
 			Kind:         jobs.KindUpdate,
@@ -330,13 +398,35 @@ func CleanupJobs(client git.Interface, all []domain.Repository, deletable []Clea
 				if st.Branches[i].CommitID != commit {
 					return nil, &jobs.SkipError{Reason: "branch moved since the preview; press d to try again"}
 				}
-				fresh := PlanCleanup(r, st)
+				cur := r
+				if finishes {
+					in, err := client.Inspect(ctx, r.Location, git.InspectOptions{Untracked: domain.UntrackedNo})
+					if err != nil {
+						return nil, fmt.Errorf("recheck failed: %w", err)
+					}
+					cur.ApplyInspection(cur.Inspected.Generation, in, nil, time.Now())
+				}
+				fresh := PlanCleanup(cur, st)
 				j := slices.IndexFunc(fresh, func(c CleanupCandidate) bool { return c.Branch == name })
 				switch {
 				case j < 0:
 					return nil, &jobs.SkipError{Reason: "branch is no longer merged"}
 				case !fresh[j].Deletable():
 					return nil, &jobs.SkipError{Reason: fresh[j].Reason}
+				case fresh[j].Finishes() && !finishes:
+					// The worktree was not inspected again, because the
+					// preview did not switch it.
+					return nil, &jobs.SkipError{Reason: "checked out since the preview; press d to try again"}
+				}
+				if sw := fresh[j].Switch; sw.Branch != "" {
+					if sw.From != sw.To {
+						if err := client.FastForwardBranch(ctx, r.Location, sw.Branch, sw.From, sw.To); err != nil {
+							return nil, fmt.Errorf("fast-forward of %s failed: %w", sw.Branch, err)
+						}
+					}
+					if err := client.SwitchBranch(ctx, r.Location, sw.Branch); err != nil {
+						return nil, fmt.Errorf("switch to %s failed: %w", sw.Branch, err)
+					}
 				}
 				if fresh[j].RefDelete {
 					return nil, client.DeleteBranchRef(ctx, r.Location, name, commit)

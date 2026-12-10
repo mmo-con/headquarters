@@ -3785,6 +3785,51 @@ func TestCleanupPreviewLeavesOutColumnsWhenNarrow(t *testing.T) {
 	}
 }
 
+// finishedRow is a merged branch that is checked out and finished: the
+// worktree switches to main, fast-forwarded from m0 to d0, first.
+func finishedRow() app.CleanupCandidate {
+	return app.CleanupCandidate{Branch: "feature/done", CommitID: "c1c1c1c1", Server: app.ServerGone,
+		Merge: app.MergedByAncestry, Upstream: "origin/feature/done", Default: "origin/main",
+		Switch: app.CleanupSwitch{Branch: "main", From: "m0m0m0m0m0", To: "d0d0d0d0d0"}}
+}
+
+func TestCleanupPreviewMarksAFinishedBranch(t *testing.T) {
+	m := cleanupModel(t, 120, 30, finishedRow(),
+		app.CleanupCandidate{Branch: "chore/old-script", CommitID: "c2", Merge: app.MergedByAncestry, Default: "origin/main"})
+	if l := strings.TrimRight(cleanupLine(t, m, "feature/done"), " │"); !strings.HasSuffix(l, "  after switch") {
+		t.Errorf("row %q must end with after switch", l)
+	}
+	if l := strings.TrimRight(cleanupLine(t, m, "chore/old-script"), " │"); strings.Contains(l, "switch") {
+		t.Errorf("row %q must not mention a switch", l)
+	}
+	m = cleanupModel(t, 80, 30, finishedRow())
+	if l := cleanupLine(t, m, "feature/done"); !strings.Contains(l, "feature/done  after switching to main") {
+		t.Errorf("narrow row %q must name the switch", l)
+	}
+}
+
+func TestCleanupPreviewCountsFinishedBranches(t *testing.T) {
+	other := app.CleanupCandidate{Branch: "chore/old-script", CommitID: "c2", Merge: app.MergedByAncestry, Default: "origin/main"}
+	m := cleanupModel(t, 120, 30, finishedRow(), other)
+	cleanupLine(t, m, "Delete 2 merged branches in 1 repository?")
+	cleanupLine(t, m, "1 of them after switching its worktree to the default branch.")
+	m = cleanupModel(t, 120, 30, finishedRow(), func() app.CleanupCandidate { c := finishedRow(); c.Branch = "fix/done"; return c }())
+	cleanupLine(t, m, "2 of them after switching their worktrees to the default branch.")
+	m = cleanupModel(t, 120, 30, other)
+	if v := ansi.Strip(m.View()); strings.Contains(v, "after switching") {
+		t.Errorf("the question must not mention a switch without one:\n%s", v)
+	}
+}
+
+func TestCleanupPreviewDetailNamesTheSwitch(t *testing.T) {
+	m := cleanupModel(t, 120, 40, finishedRow())
+	wantDetail(t, m, map[string]string{"decision  ": "switch to main, fast-forwarded to d0d0d0d, then delete: git branch -d"})
+	row := finishedRow()
+	row.Switch.From, row.RefDelete = row.Switch.To, true
+	m = cleanupModel(t, 120, 40, row)
+	wantDetail(t, m, map[string]string{"decision  ": "switch to main, then delete: compare-and-delete at c1c1c1c"})
+}
+
 // cleanupDetailRows are a squash-merged branch, a merged branch without
 // upstream, and a kept branch, in the order of the preview.
 func cleanupDetailRows() []app.CleanupCandidate {

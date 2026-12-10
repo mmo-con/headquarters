@@ -245,6 +245,9 @@ func (m *Model) cleanupRow(c app.CleanupCandidate, columns, selected bool, iw in
 		branchCell := ansi.Cut(cells, w[0], w[0]+w[1])
 		rest := ansi.Cut(cells, w[0]+w[1], ansi.StringWidth(cells))
 		ss := []seg{{nameCell, t.plain}, {branchCell, t.branch}, {rest, t.dim}, {cleanupKeepLabel(c.Keep), t.warn}}
+		if c.Finishes() {
+			ss[3] = seg{"after switch", t.key}
+		}
 		return m.listRow(trimSegs(ss), selected, iw)
 	}
 	if columns {
@@ -255,7 +258,10 @@ func (m *Model) cleanupRow(c app.CleanupCandidate, columns, selected bool, iw in
 	}
 	ss := []seg{{runewidth.FillRight(runewidth.Truncate(name, 24, "…"), 24) + " ", t.plain},
 		{runewidth.Truncate(branch, 32, "…"), t.branch}}
-	if !c.Deletable() {
+	switch {
+	case c.Finishes():
+		ss = append(ss, seg{"  after switching to " + domain.Printable(c.Switch.Branch), t.key})
+	case !c.Deletable():
 		if branch != "" {
 			ss = append(ss, seg{"  ", t.plain})
 		}
@@ -270,11 +276,14 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 	t, p := m.theme, m.cleanup
 	columns := cleanupColumns(iw)
 	all := p.rows()
-	deletable, repos := 0, map[domain.RepositoryID]bool{}
+	deletable, finishing, repos := 0, 0, map[domain.RepositoryID]bool{}
 	for _, c := range all {
 		if c.Deletable() {
 			deletable++
 			repos[c.Repository.ID] = true
+		}
+		if c.Finishes() {
+			finishing++
 		}
 	}
 	groups := []listGroup{{title: "Delete", style: t.key}, {title: "Keep", style: t.warn}}
@@ -297,6 +306,10 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 	default:
 		head = append(head, t.bold.Render(fmt.Sprintf("Delete %d merged %s in %d %s?",
 			deletable, plural(deletable, "branch", "branches"), len(repos), plural(len(repos), "repository", "repositories"))))
+		if finishing > 0 {
+			head = append(head, t.bold.Render(fmt.Sprintf("%d of them after switching %s to the default branch.",
+				finishing, plural(finishing, "its worktree", "their worktrees"))))
+		}
 	}
 	head = append(head, m.dimLines("Deletes merged local branches, also after squash and rebase merges; remote branches stay.", iw)...)
 	if n := notFetchedSince(p.read, m.started); n > 0 {
@@ -348,6 +361,13 @@ func (m *Model) cleanupDetail(c app.CleanupCandidate, iw int) []string {
 		decision = "delete: compare-and-delete at " + t.warn.Render(shortID(c.CommitID))
 	case c.Deletable():
 		decision = "delete: git branch -d"
+	}
+	if sw := c.Switch; c.Finishes() {
+		ff := ""
+		if sw.From != sw.To {
+			ff = ", fast-forwarded to " + t.warn.Render(shortID(sw.To))
+		}
+		decision = "switch to " + domain.Printable(sw.Branch) + ff + ", then " + decision
 	}
 	var lines []string
 	if c.Branch == "" {

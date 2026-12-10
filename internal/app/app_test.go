@@ -169,6 +169,9 @@ type fakeGit struct {
 	tips  []git.BranchTip
 	ffErr error
 	ff    []string
+	// switched records the calls of SwitchBranch, which switchErr fails.
+	switched  []string
+	switchErr error
 }
 
 func (f *fakeGit) ReadBranchTip(context.Context, domain.Location, string, string) (git.BranchTip, error) {
@@ -204,6 +207,16 @@ func (f *fakeGit) DeleteBranchRef(_ context.Context, _ domain.Location, name, co
 		return f.deleteErr
 	}
 	f.deleted = append(f.deleted, name+"@"+commit)
+	return nil
+}
+
+func (f *fakeGit) SwitchBranch(_ context.Context, _ domain.Location, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.switchErr != nil {
+		return f.switchErr
+	}
+	f.switched = append(f.switched, name)
 	return nil
 }
 
