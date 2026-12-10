@@ -294,16 +294,18 @@ commit. Remote branches are not
 changed.
 
 A merged branch that is checked out in the worktree of a target
-repository is finished: the preview lists it under `Delete` with `after switch`, and
-the question counts the worktrees that switch. The local default branch,
-such as `main` for `origin/main`, is fast-forwarded to `origin/main` if it
-is behind, the worktree switches to it, and the branch is deleted. This
-needs a worktree without changes to tracked files and without an operation
-in progress, and a local default branch that exists, has no commits of its
-own, and is not checked out elsewhere; otherwise the branch is kept with
-`checked out` and the condition. Untracked files stay; a switch that would
-overwrite an ignored or untracked file fails, and the branch stays checked
-out. Submodules stay at their commits.
+repository is finished: the preview lists it under `Delete` with
+`after switch`, and the question counts the worktrees that switch. The
+local default branch, such as `main` for `origin/main`, is fast-forwarded
+to `origin/main` if it is behind, the worktree switches to it, and the
+branch is deleted. This needs a worktree without changes to tracked files
+and without an operation in progress, and a local default branch that
+exists, has no commits of its own, and is not checked out elsewhere;
+otherwise the branch is kept with `checked out` and the condition.
+Untracked files stay; a switch that would overwrite an ignored or
+untracked file fails, and the branch stays checked out. Submodules stay at
+their commits.
+
 Branches that are merged or whose upstream is gone, but are kept, and every
 other branch that the detail panel reports under "Other branches" are
 listed with the reason:
