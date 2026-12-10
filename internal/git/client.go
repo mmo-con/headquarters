@@ -67,6 +67,7 @@ type Interface interface {
 	DeleteBranchRef(ctx context.Context, loc domain.Location, name, commit string) error
 	ReadBranchTip(ctx context.Context, loc domain.Location, name, upstream string) (BranchTip, error)
 	FastForwardBranch(ctx context.Context, loc domain.Location, name, from, to string) error
+	SwitchBranch(ctx context.Context, loc domain.Location, name string) error
 }
 
 var _ Interface = (*Client)(nil)

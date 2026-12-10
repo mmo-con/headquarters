@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -121,6 +122,111 @@ func TestPlanCleanup(t *testing.T) {
 				t.Fatalf("got %q, want %q", reason, tc.want)
 			}
 		})
+	}
+}
+
+// finishRepo is the repository of finishState, inspected with done checked
+// out and a clean worktree.
+func finishRepo() domain.Repository {
+	r := cleanupRepo()
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "done", CommitID: "c-done"})
+	r.Worktree = domain.KnownValue(domain.WorktreeState{})
+	r.Operation = domain.KnownValue(domain.NoOperation)
+	return r
+}
+
+// finishState is a store whose worktree /w/r has done checked out: its
+// upstream is gone and origin/main, at d0, contains it. The local main is
+// behind origin/main at m0 and not checked out.
+func finishState() git.BranchCleanup {
+	st := cleanupState(git.CleanupBranch{Name: "done", CommitID: "c-done", Upstream: "origin/done", Gone: true,
+		Worktree: "/w/r", MergedDefault: true, MergedHead: true})
+	st.Branches[0].CommitID, st.Branches[0].Worktree, st.Branches[0].Behind = "m0", "", 2
+	return st
+}
+
+func TestPlanCleanupFinishesCheckedOutBranch(t *testing.T) {
+	tests := []struct {
+		name string
+		edit func(r *domain.Repository, st *git.BranchCleanup)
+		want CleanupSwitch
+		ref  bool   // deleted with the checked update-ref
+		keep string // a reason substring if the branch is kept
+		kind CleanupKeep
+	}{
+		{name: "merged by ancestry", want: CleanupSwitch{Branch: "main", From: "m0", To: "d0"}},
+		{name: "squash-merged", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
+			st.Branches[1].MergedDefault, st.Branches[1].ContainedIn = false, "c1"
+		}, want: CleanupSwitch{Branch: "main", From: "m0", To: "d0"}, ref: true},
+		{name: "local main at the default commit", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
+			st.Branches[0].CommitID, st.Branches[0].Behind = "d0", 0
+		}, want: CleanupSwitch{Branch: "main", From: "d0", To: "d0"}},
+		{name: "untracked files", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
+			r.Worktree.Value.Untracked = 3
+		}, want: CleanupSwitch{Branch: "main", From: "m0", To: "d0"}},
+		{name: "changes to tracked files", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
+			r.Worktree.Value.Modified = 1
+		}, keep: "local changes to tracked files", kind: KeepCheckedOut},
+		{name: "merge in progress", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
+			r.Operation.Value = domain.Merging
+		}, keep: "merging in progress", kind: KeepCheckedOut},
+		{name: "worktree state unknown", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
+			r.Worktree.Valid = false
+		}, keep: "state of the worktree is unknown", kind: KeepCheckedOut},
+		{name: "inspected with another branch", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
+			r.Head.Value.Branch = "other"
+		}, keep: "state of the worktree is unknown", kind: KeepCheckedOut},
+		{name: "no local main", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
+			st.Branches = st.Branches[1:]
+		}, keep: "no local branch main", kind: KeepCheckedOut},
+		{name: "local main with commits of its own", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
+			st.Branches[0].MergedDefault = false
+		}, keep: "main has commits that origin/main lacks", kind: KeepCheckedOut},
+		{name: "local main checked out elsewhere", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
+			st.Branches[0].Worktree = "/w/other"
+		}, keep: "main is checked out in /w/other", kind: KeepCheckedOut},
+		{name: "rebase in the store", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
+			st.InProgress = domain.Rebasing
+		}, keep: "rebase in progress", kind: KeepRebase},
+		{name: "upstream still exists", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
+			st.Branches[1].Gone = false
+		}, keep: "checked out", kind: KeepCheckedOut},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r, st := finishRepo(), finishState()
+			if tc.edit != nil {
+				tc.edit(&r, &st)
+			}
+			rows := PlanCleanup(r, st)
+			i := slices.IndexFunc(rows, func(c CleanupCandidate) bool { return c.Branch == "done" })
+			if i < 0 {
+				t.Fatalf("done is not listed: %v", planned(rows))
+			}
+			c := rows[i]
+			if tc.keep != "" {
+				if c.Deletable() || !strings.Contains(c.Reason, tc.keep) || c.Keep != tc.kind || c.Finishes() {
+					t.Fatalf("got reason %q, keep %v, switch %+v; want kept with %q", c.Reason, c.Keep, c.Switch, tc.keep)
+				}
+				return
+			}
+			if !c.Deletable() || !c.Finishes() || c.Switch != tc.want || c.RefDelete != tc.ref {
+				t.Fatalf("got deletable %v, switch %+v, ref %v; want switch %+v, ref %v",
+					c.Deletable(), c.Switch, c.RefDelete, tc.want, tc.ref)
+			}
+		})
+	}
+}
+
+// TestPlanCleanupFinishesOnlyInTheReadingWorktree checks that a branch
+// checked out in another worktree of the store is kept: the preview does
+// not know the state of that worktree.
+func TestPlanCleanupFinishesOnlyInTheReadingWorktree(t *testing.T) {
+	st := finishState()
+	st.Branches[1].Worktree = "/w/other"
+	rows := PlanCleanup(finishRepo(), st)
+	if got := planned(rows)["done"]; got != "checked out in /w/other" {
+		t.Fatalf("done = %q", got)
 	}
 }
 
@@ -486,6 +592,148 @@ func TestCleanupJobRechecksBeforeDeleting(t *testing.T) {
 				t.Fatalf("deleted = %v", f.deleted)
 			}
 		})
+	}
+}
+
+func TestCleanupJobFinishesCheckedOutBranch(t *testing.T) {
+	r := finishRepo()
+	clean := domain.Inspection{Head: r.Head, Operation: r.Operation, Worktree: r.Worktree}
+	dirty := clean
+	dirty.Worktree.Value.Modified = 1
+	switchedAway := clean
+	switchedAway.Head.Value.Branch = "main"
+	atDefault := finishState()
+	atDefault.Branches[0].CommitID = "d0"
+	notCheckedOut := finishState()
+	notCheckedOut.Branches[0].Worktree, notCheckedOut.Branches[1].Worktree = "/w/r", ""
+	tests := []struct {
+		name      string
+		in        domain.Inspection
+		state     git.BranchCleanup
+		ffErr     error
+		switchErr error
+		status    domain.OperationStatus
+		reason    string
+		ff        []string
+		switched  []string
+		deleted   []string
+	}{
+		{name: "finished", in: clean, state: finishState(), status: domain.StatusSucceeded,
+			ff: []string{"main:m0..d0"}, switched: []string{"main"}, deleted: []string{"done"}},
+		{name: "local main at the default commit", in: clean, state: atDefault, status: domain.StatusSucceeded,
+			switched: []string{"main"}, deleted: []string{"done"}},
+		{name: "changed since the preview", in: dirty, state: finishState(), status: domain.StatusSkipped,
+			reason: "checked out with local changes"},
+		{name: "switched away meanwhile", in: switchedAway, state: notCheckedOut, status: domain.StatusSucceeded,
+			deleted: []string{"done"}},
+		{name: "fast-forward fails", in: clean, state: finishState(), ffErr: errors.New("cannot lock ref"),
+			status: domain.StatusFailed, reason: "cannot lock ref", ff: []string{"main:m0..d0"}},
+		{name: "switch fails", in: clean, state: finishState(), switchErr: errors.New("would be overwritten"),
+			status: domain.StatusFailed, reason: "would be overwritten", ff: []string{"main:m0..d0"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeGit{inspection: tc.in, cleanup: tc.state, ffErr: tc.ffErr, switchErr: tc.switchErr}
+			planned := PlanCleanup(r, finishState())
+			if !planned[0].Finishes() {
+				t.Fatalf("the preview must finish done: %+v", planned[0])
+			}
+			ev := runJobs(t, CleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result
+			if ev.Status != tc.status || (tc.reason != "" && (ev.Error == nil || !strings.Contains(ev.Error.Error(), tc.reason))) {
+				t.Fatalf("result = %v %v", ev.Status, ev.Error)
+			}
+			if !slices.Equal(f.ff, tc.ff) || !slices.Equal(f.switched, tc.switched) || !slices.Equal(f.deleted, tc.deleted) {
+				t.Fatalf("fast-forwarded %v, switched %v, deleted %v; want %v, %v, %v",
+					f.ff, f.switched, f.deleted, tc.ff, tc.switched, tc.deleted)
+			}
+		})
+	}
+}
+
+// TestCleanupJobSkipsBranchCheckedOutSinceThePreview checks that a branch
+// planned for an ordinary deletion is neither switched away from nor
+// deleted when the recheck finds it checked out: the job did not inspect
+// the worktree again, so it cannot finish the branch.
+func TestCleanupJobSkipsBranchCheckedOutSinceThePreview(t *testing.T) {
+	r := finishRepo()
+	st := finishState()
+	st.Branches[1].Worktree = ""
+	planned := PlanCleanup(r, st)
+	if !planned[0].Deletable() || planned[0].Finishes() {
+		t.Fatalf("the preview must delete done without a switch: %+v", planned[0])
+	}
+	f := &fakeGit{inspection: domain.Inspection{Head: r.Head, Operation: r.Operation, Worktree: r.Worktree}, cleanup: finishState()}
+	ev := runJobs(t, CleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result
+	if ev.Status != domain.StatusSkipped || ev.Error == nil || !strings.HasPrefix(ev.Error.Error(), "checked out since the preview") {
+		t.Fatalf("result = %v %v", ev.Status, ev.Error)
+	}
+	if len(f.ff) != 0 || len(f.switched) != 0 || len(f.deleted) != 0 {
+		t.Fatalf("fast-forwarded %v, switched %v, deleted %v", f.ff, f.switched, f.deleted)
+	}
+}
+
+// TestCleanupFinishesMergedCheckedOutBranch finishes a branch that is
+// checked out after its pull request was merged and deleted on the server,
+// while the local main is behind: the worktree ends on main at the commit
+// of origin/main, clean, and the branch is deleted. A merge commit keeps the
+// test independent of the squash check of Git 2.38.
+func TestCleanupFinishesMergedCheckedOutBranch(t *testing.T) {
+	tu.IsolateGit(t)
+	dir := tu.Canonical(t, t.TempDir())
+	up := filepath.Join(dir, "up.git")
+	tu.Git(t, "", "init", "-q", "--bare", up)
+	clone := filepath.Join(dir, "clone")
+	tu.Git(t, "", "clone", "-q", up, clone)
+	tu.Commit(t, clone, "a", "a\n", "init")
+	tu.Git(t, clone, "push", "-q", "origin", "main")
+	tu.Git(t, clone, "remote", "set-head", "origin", "--auto")
+	tu.Git(t, clone, "switch", "-q", "-c", "done")
+	tu.Commit(t, clone, "b", "b\n", "done one")
+	tu.Commit(t, clone, "c", "c\n", "done two")
+	tu.Git(t, clone, "push", "-q", "-u", "origin", "done")
+	other := filepath.Join(dir, "other")
+	tu.Git(t, "", "clone", "-q", up, other)
+	tu.Git(t, other, "merge", "-q", "--no-ff", "-m", "merge done (#1)", "origin/done")
+	tu.Commit(t, other, "d", "d\n", "after done")
+	tu.Git(t, other, "push", "-q", "origin", "main", ":done")
+	tu.Git(t, clone, "fetch", "-q", "--prune")
+	tu.WriteFile(t, filepath.Join(clone, "notes"), "untracked\n")
+
+	c := git.New("git")
+	ctx := context.Background()
+	v := c.Validate(ctx, clone)
+	r := domain.Repository{ID: domain.RepositoryID(clone), StoreID: domain.StoreID(v.Location.CommonDir),
+		Availability: v.Availability, Location: v.Location, PrimaryRemote: &domain.Remote{Name: "origin"}}
+	in, err := c.Inspect(ctx, r.Location, git.InspectOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.ApplyInspection(1, in, nil, time.Now())
+	st, err := c.ReadBranchCleanup(ctx, r.Location, "origin", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := PlanCleanup(r, st)
+	if len(rows) != 1 || rows[0].Branch != "done" || !rows[0].Finishes() {
+		t.Fatalf("rows = %v", planned(rows))
+	}
+	if ev := runJobs(t, CleanupJobs(c, []domain.Repository{r}, rows, 10*time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
+		t.Fatalf("result = %v %v", ev.Status, ev.Error)
+	}
+	if head := tu.Git(t, clone, "symbolic-ref", "HEAD"); head != "refs/heads/main" {
+		t.Fatalf("HEAD = %s", head)
+	}
+	if main, def := tu.Git(t, clone, "rev-parse", "main"), tu.Git(t, clone, "rev-parse", "origin/main"); main != def {
+		t.Fatalf("main = %s, want origin/main %s", main, def)
+	}
+	if status := tu.Git(t, clone, "status", "--porcelain", "--untracked-files=no"); status != "" {
+		t.Fatalf("worktree not clean:\n%s", status)
+	}
+	if out, err := tu.TryGit(clone, "rev-parse", "--verify", "-q", "refs/heads/done"); err == nil {
+		t.Fatalf("done still exists: %s", out)
+	}
+	if got, _ := os.ReadFile(filepath.Join(clone, "notes")); string(got) != "untracked\n" {
+		t.Fatalf("untracked file = %q", got)
 	}
 }
 
