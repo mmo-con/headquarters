@@ -138,6 +138,31 @@ func TestReportExpectedRemote(t *testing.T) {
 	}
 }
 
+func TestReportBranchCommit(t *testing.T) {
+	at := time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC)
+	r := domain.Repository{Name: "r"}
+	r.Branches = domain.KnownValue([]domain.BranchState{
+		{Name: "release", CommitID: "abc123def", ShortID: "abc123d", Author: "Jane Doe", Subject: "Prepare release",
+			CommitTime: at, Upstream: "origin/release", Behind: 2, Pinned: true},
+		{Name: "stable", Pinned: true, Missing: true},
+	})
+	rr := repositoryReport(reportStatus(r), &r)
+	want := CommitReport{Hash: "abc123def", ShortHash: "abc123d", Author: "Jane Doe", Subject: "Prepare release", Time: at}
+	if c := rr.Branches[0].Commit; c == nil || *c != want {
+		t.Errorf("commit of release = %+v, want %+v", c, want)
+	}
+	if c := rr.Branches[1].Commit; c != nil {
+		t.Errorf("commit of a missing branch = %+v, want null", c)
+	}
+	data, err := json.Marshal(rr.Branches[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte("commit_time")) {
+		t.Errorf("a branch must have commit instead of commit_time: %s", data)
+	}
+}
+
 var updateGolden = flag.Bool("update", false, "rewrite the golden files in testdata")
 
 // goldenStatus returns a fixed status that fills every field of the report
@@ -171,10 +196,13 @@ func goldenStatus() *Status {
 	hq.LastCommit = domain.KnownValue(&domain.CommitSummary{ID: "3077302d4c1e0b6f1a2b3c4d5e6f708192a3b4c5",
 		ShortID: "3077302", Author: "Jane Doe", Subject: "docs: streamline README", Time: at("2026-11-22T20:41:00Z")})
 	hq.Branches = domain.KnownValue([]domain.BranchState{
-		{Name: "release", Upstream: "origin/release", Behind: 2, Pinned: true, CommitTime: at("2026-11-20T09:30:00Z")},
+		{Name: "release", Upstream: "origin/release", Behind: 2, Pinned: true, CommitID: "5c1a0e2b7d3f4a6c8e9b0d1f2a3c4e5f60718293",
+			ShortID: "5c1a0e2", Author: "Jane Doe", Subject: "Prepare 2.1", CommitTime: at("2026-11-20T09:30:00Z")},
 		{Name: "stable", Pinned: true, Missing: true},
-		{Name: "feature/x", Upstream: "origin/feature/x", Gone: true, CommitTime: at("2026-11-19T10:00:00Z")},
-		{Name: "spike", CommitTime: at("2026-11-18T11:00:00Z")},
+		{Name: "feature/x", Upstream: "origin/feature/x", Gone: true, CommitID: "7e2f1a0c9b8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f",
+			ShortID: "7e2f1a0", Author: "Sam Roe", Subject: "Add the x feature", CommitTime: at("2026-11-19T10:00:00Z")},
+		{Name: "spike", CommitID: "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d", ShortID: "0a1b2c3", Author: "Jane Doe",
+			Subject: "Try a new parser", CommitTime: at("2026-11-18T11:00:00Z")},
 	})
 
 	notes := domain.Repository{ID: "/home/me/notes", Name: "notes", Path: "/home/me/notes",
@@ -245,7 +273,7 @@ func TestReportTimesHaveWholeSeconds(t *testing.T) {
 	rr := rep.Repositories[0]
 	for name, got := range map[string]*time.Time{
 		"generated_at": &rep.GeneratedAt, "last_fetch": rr.LastFetch,
-		"head.commit.time": &rr.Head.Commit.Time, "branches[0].commit_time": rr.Branches[0].CommitTime,
+		"head.commit.time": &rr.Head.Commit.Time, "branches[0].commit.time": &rr.Branches[0].Commit.Time,
 	} {
 		if got == nil || !got.Equal(want) || got.Location() != time.UTC {
 			t.Errorf("%s = %v, want %v", name, got, want)
