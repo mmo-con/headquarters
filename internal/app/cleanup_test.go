@@ -166,7 +166,7 @@ func TestPlanCleanupFinishesCheckedOutBranch(t *testing.T) {
 		}, want: CleanupSwitch{Branch: "main", From: "m0", To: "d0"}},
 		{name: "changes to tracked files", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
 			r.Worktree.Value.Modified = 1
-		}, keep: "local changes to tracked files", kind: KeepCheckedOut},
+		}, keep: "checked out with changes to tracked files", kind: KeepCheckedOut},
 		{name: "merge in progress", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
 			r.Operation.Value = domain.Merging
 		}, keep: "merging in progress", kind: KeepCheckedOut},
@@ -623,7 +623,7 @@ func TestCleanupJobFinishesCheckedOutBranch(t *testing.T) {
 		{name: "local main at the default commit", in: clean, state: atDefault, status: domain.StatusSucceeded,
 			switched: []string{"main"}, deleted: []string{"done"}},
 		{name: "changed since the preview", in: dirty, state: finishState(), status: domain.StatusSkipped,
-			reason: "checked out with local changes"},
+			reason: "checked out with changes to tracked files"},
 		{name: "switched away meanwhile", in: switchedAway, state: notCheckedOut, status: domain.StatusSucceeded,
 			deleted: []string{"done"}},
 		{name: "fast-forward fails", in: clean, state: finishState(), ffErr: errors.New("cannot lock ref"),
