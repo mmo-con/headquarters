@@ -650,6 +650,27 @@ func TestCleanupJobFinishesCheckedOutBranch(t *testing.T) {
 	}
 }
 
+// TestCleanupJobFinishesSquashMergedBranch checks that a squash-merged
+// branch is deleted with the compare-and-delete after the switch, because
+// git branch -d would refuse it.
+func TestCleanupJobFinishesSquashMergedBranch(t *testing.T) {
+	r := finishRepo()
+	st := finishState()
+	st.Branches[1].MergedDefault, st.Branches[1].ContainedIn = false, "c1"
+	planned := PlanCleanup(r, st)
+	if !planned[0].Finishes() || !planned[0].RefDelete {
+		t.Fatalf("the preview must finish done with a compare-and-delete: %+v", planned[0])
+	}
+	f := &fakeGit{inspection: domain.Inspection{Head: r.Head, Operation: r.Operation, Worktree: r.Worktree}, cleanup: st}
+	if ev := runJobs(t, CleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
+		t.Fatalf("result = %v %v", ev.Status, ev.Error)
+	}
+	if !slices.Equal(f.ff, []string{"main:m0..d0"}) || !slices.Equal(f.switched, []string{"main"}) ||
+		!slices.Equal(f.deleted, []string{"done@c-done"}) {
+		t.Fatalf("fast-forwarded %v, switched %v, deleted %v", f.ff, f.switched, f.deleted)
+	}
+}
+
 // TestCleanupJobSkipsBranchCheckedOutSinceThePreview checks that a branch
 // planned for an ordinary deletion is neither switched away from nor
 // deleted when the recheck finds it checked out: the job did not inspect
