@@ -310,7 +310,7 @@ listed with the reason:
 
 | Reason | Row | Meaning |
 |---|---|---|
-| `checked out`, `checked out in …`, `checked out with local changes …`, `checked out; there is no local branch …`, `checked out; … has commits that … lacks`, `checked out; … is checked out in …` | `checked out` | checked out in another worktree, or checked out here and it cannot be finished for the reason given |
+| `checked out`, `checked out in …`, `checked out with changes to tracked files …`, `checked out; there is no local branch …`, `checked out; … has commits that … lacks`, `checked out; … is checked out in …` | `checked out` | checked out in another worktree, or checked out here and it cannot be finished for the reason given |
 | `pinned` | `pinned` | a pinned branch of `[branches]` or of any entry of the repository store |
 | `upstream gone, changes not in …` | `changes left` | merging it into any commit of the default branch since the branch would change something, for example because it was never merged or applied with different whitespace; check it in the Git client |
 | `upstream gone, changes not in the first 200 commits of … since the branch` | `search limit` | no commit within the first 200 commits of the default branch since the branch had all its changes; it may have been merged later; check it in the Git client |

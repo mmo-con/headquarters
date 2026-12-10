@@ -54,11 +54,11 @@ information.
 
 A checked-out branch that cannot be finished is kept with the reason
 `checked out` and a text that names the condition and its remedy, such as
-`checked out with local changes to tracked files; commit or stash them,
-then press d again`. A branch that the cleanup would keep anyway keeps
-`checked out` as before. A branch checked out in another worktree of the
-store is kept with `checked out in <path>`: switching it would need the
-state of that worktree, and linked worktrees are left to the Git client
+`checked out with changes to tracked files; commit or stash them first`.
+A branch that the cleanup would keep anyway keeps `checked out` as
+before. A branch checked out in another worktree of the store is kept
+with `checked out in <path>`: switching it would need the state of that
+worktree, and linked worktrees are left to the Git client
 ([#144](https://github.com/mmo-con/headquarters/issues/144)).
 
 ### Finishing

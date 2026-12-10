@@ -262,7 +262,7 @@ func planFinish(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 		// rebase or bisect in another worktree may use.
 		c.Reason, c.Keep, c.RefDelete = operationName(st.InProgress)+" in progress; finish it first", operationKeep(st.InProgress), false
 	case r.Worktree.Value.HasTrackedChanges():
-		keep("checked out with local changes to tracked files; commit or stash them, then press d again")
+		keep("checked out with changes to tracked files; commit or stash them first")
 	case i < 0:
 		keep("checked out; there is no local branch " + local + " to switch to")
 	case !st.Branches[i].MergedDefault:
