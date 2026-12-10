@@ -34,6 +34,10 @@ type Summary struct {
 type RepositoryReport struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
+	// Store is the common Git directory of the repository store, and Linked
+	// reports a linked worktree; both are null if the entry is unavailable.
+	Store  *string `json:"store"`
+	Linked *bool   `json:"linked"`
 	// Family is null for the repositories without a family.
 	Family       *string `json:"family"`
 	Availability string  `json:"availability"`
@@ -185,6 +189,10 @@ func repositoryReport(s *Status, r *domain.Repository) RepositoryReport {
 		Known:        Known(r),
 		Health:       s.Health(r).String(),
 		States:       []string{},
+	}
+	if r.IsAvailable() && r.StoreID != "" {
+		rr.Store = ptr(clean(string(r.StoreID)))
+		rr.Linked = ptr(r.Location.GitDir != r.Location.CommonDir)
 	}
 	if r.Family != domain.UngroupedFamily {
 		rr.Family = ptr(clean(string(r.Family)))

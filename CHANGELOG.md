@@ -39,6 +39,9 @@ not listed.
   copy with fixed keys: `p`, `b`, `u`, and `w` on a repository, and `c`,
   `s`, `t`, `r`, `a`, `n`, and `e` on a commit. The sort, launcher, and
   copy menus show the keys as keycaps.
+- `headquarters status` reports `store`, the common Git directory, and
+  `linked` for a linked worktree, so that scripts can tell the worktrees
+  of one repository from separate clones.
 
 ### Changed
 

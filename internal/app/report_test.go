@@ -64,6 +64,29 @@ func TestReportStashesWithUnknownWorktree(t *testing.T) {
 	}
 }
 
+func TestReportStoreOfWorktrees(t *testing.T) {
+	main := domain.Repository{Name: "api", StoreID: "/src/api/.git",
+		Location: domain.Location{WorktreeRoot: "/src/api", GitDir: "/src/api/.git", CommonDir: "/src/api/.git"}}
+	linked := domain.Repository{Name: "api-hotfix", StoreID: "/src/api/.git",
+		Location: domain.Location{WorktreeRoot: "/src/api-hotfix", GitDir: "/src/api/.git/worktrees/api-hotfix", CommonDir: "/src/api/.git"}}
+	for _, tc := range []struct {
+		r      domain.Repository
+		linked bool
+	}{{main, false}, {linked, true}} {
+		rr := repositoryReport(reportStatus(tc.r), &tc.r)
+		if rr.Store == nil || *rr.Store != "/src/api/.git" || rr.Linked == nil || *rr.Linked != tc.linked {
+			t.Errorf("%s: store = %v, linked = %v; want /src/api/.git and %v", tc.r.Name, rr.Store, rr.Linked, tc.linked)
+		}
+	}
+}
+
+func TestReportStoreOfUnavailableEntry(t *testing.T) {
+	r := domain.Repository{Name: "old", Path: "/src/old", Availability: domain.Missing}
+	if rr := repositoryReport(reportStatus(r), &r); rr.Store != nil || rr.Linked != nil {
+		t.Errorf("store = %v, linked = %v; want null", rr.Store, rr.Linked)
+	}
+}
+
 var updateGolden = flag.Bool("update", false, "rewrite the golden files in testdata")
 
 // goldenStatus returns a fixed status that fills every field of the report
@@ -83,7 +106,9 @@ func goldenStatus() *Status {
 	}
 
 	hq := domain.Repository{ID: "/home/me/src/headquarters", Name: "headquarters",
-		Path: "/home/me/src/headquarters", Family: "mmo-con", Inspected: inspected}
+		Path: "/home/me/src/headquarters", Family: "mmo-con", Inspected: inspected,
+		StoreID: "/home/me/src/headquarters/.git", Location: domain.Location{WorktreeRoot: "/home/me/src/headquarters",
+			GitDir: "/home/me/src/headquarters/.git", CommonDir: "/home/me/src/headquarters/.git"}}
 	hq.Head = domain.KnownValue(domain.HeadState{Branch: "main", CommitID: "3077302d"})
 	hq.Operation = domain.KnownValue(domain.NoOperation)
 	hq.Worktree = domain.KnownValue(domain.WorktreeState{Modified: 2, Untracked: 1, UntrackedChecked: true})
@@ -102,7 +127,9 @@ func goldenStatus() *Status {
 	})
 
 	notes := domain.Repository{ID: "/home/me/notes", Name: "notes", Path: "/home/me/notes",
-		Family: domain.UngroupedFamily, Inspected: inspected}
+		Family: domain.UngroupedFamily, Inspected: inspected,
+		StoreID: "/home/me/notes/.git", Location: domain.Location{WorktreeRoot: "/home/me/notes",
+			GitDir: "/home/me/notes/.git", CommonDir: "/home/me/notes/.git"}}
 	notes.Head = domain.KnownValue(domain.HeadState{CommitID: "9ebb42d0", Detached: true})
 	notes.Operation = domain.KnownValue(domain.Rebasing)
 	notes.Worktree = domain.KnownValue(domain.WorktreeState{Conflicts: 1})
