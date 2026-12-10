@@ -131,6 +131,7 @@
           "url": "https://github.com/mmo-con/headquarters.git"
         }
       ],
+      "expected_remote": null,
       "last_fetch": "2026-10-01T08:12:00Z",
       "fetch_result": null,
       "error": null
@@ -188,6 +189,7 @@
           "url": "https://example.com/notes.git"
         }
       ],
+      "expected_remote": null,
       "last_fetch": null,
       "fetch_result": {
         "status": "failed",
@@ -215,6 +217,10 @@
       "branches": null,
       "remote": null,
       "remotes": null,
+      "expected_remote": {
+        "name": "origin",
+        "url": "git@github.com:me/old.git"
+      },
       "last_fetch": null,
       "fetch_result": null,
       "error": "stat /home/me/old: no such file or directory"

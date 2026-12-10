@@ -94,6 +94,7 @@ field is renamed, removed, or changes its meaning:
       ],
       "remote": { "name": "origin", "url": "git@github.com:mmo-con/headquarters.git" },
       "remotes": [ { "name": "origin", "url": "git@github.com:mmo-con/headquarters.git" } ],
+      "expected_remote": null,
       "last_fetch": "2026-11-23T08:12:00Z",
       "fetch_result": null,
       "error": null
@@ -175,6 +176,11 @@ own `schema` field; there is no `generated_at` and no `summary`.
   primary one among them, as for the web address and the branch cleanup:
   the configured `remote_name`, else `origin`, else the alphabetically
   first; it is `null` without a remote.
+- `expected_remote` is the remote that the `remote` and `remote_name` of a
+  `[[repositories]]` entry assert, with `name` `origin` if no
+  `remote_name` is given; `null` if the entry asserts none. A `missing`
+  entry reports it too, and `mismatch` means that the remote of that name
+  has another URL or does not exist.
 - Text from repositories is stripped of control characters. URLs in fields,
   such as `remote.url`, lose the user information of HTTP(S) URLs and the
   password of other URLs, so that they stay usable; SSH user names such as

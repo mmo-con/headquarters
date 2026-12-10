@@ -44,6 +44,8 @@ not listed.
   of one repository from separate clones.
 - The report of `headquarters status` lists every remote in `remotes`, as
   the detail panel does; `remote` stays the primary one.
+- The report of `headquarters status` names the remote that the
+  configuration expects in `expected_remote`, also for a missing entry.
 
 ### Changed
 

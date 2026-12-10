@@ -120,6 +120,24 @@ func TestReportRemotes(t *testing.T) {
 	}
 }
 
+func TestReportExpectedRemote(t *testing.T) {
+	for _, tc := range []struct {
+		expected *domain.ExpectedRemote
+		want     *RemoteReport
+	}{
+		{&domain.ExpectedRemote{URL: "https://u:t@host/r.git"}, &RemoteReport{Name: "origin", URL: "https://host/r.git"}},
+		{&domain.ExpectedRemote{Name: "upstream", URL: "git@host:o/r.git"}, &RemoteReport{Name: "upstream", URL: "git@host:o/r.git"}},
+		{nil, nil},
+	} {
+		// A missing entry still reports the remote that it should have.
+		r := domain.Repository{Name: "r", Availability: domain.Missing, ExpectedRemote: tc.expected}
+		rr := repositoryReport(reportStatus(r), &r)
+		if (rr.ExpectedRemote == nil) != (tc.want == nil) || (tc.want != nil && *rr.ExpectedRemote != *tc.want) {
+			t.Errorf("%+v: expected_remote = %+v, want %+v", tc.expected, rr.ExpectedRemote, tc.want)
+		}
+	}
+}
+
 var updateGolden = flag.Bool("update", false, "rewrite the golden files in testdata")
 
 // goldenStatus returns a fixed status that fills every field of the report
@@ -176,7 +194,7 @@ func goldenStatus() *Status {
 	notes.Branches = domain.KnownValue([]domain.BranchState{})
 
 	missing := domain.Repository{ID: "/home/me/old", Name: "old", Path: "/home/me/old", Family: "archive",
-		Availability: domain.Missing, EntryError: errors.New("stat /home/me/old: no such file or directory")}
+		Availability: domain.Missing, ExpectedRemote: &domain.ExpectedRemote{URL: "git@github.com:me/old.git"}, EntryError: errors.New("stat /home/me/old: no such file or directory")}
 
 	s := &Status{Repositories: []domain.Repository{hq, notes, missing},
 		ops: NewOperations(nil, nil, time.Now), now: at("2026-11-23T17:00:00Z")}
