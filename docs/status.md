@@ -93,6 +93,7 @@ field is renamed, removed, or changes its meaning:
           "commit_time": "2026-11-20T09:30:00Z" }
       ],
       "remote": { "name": "origin", "url": "git@github.com:mmo-con/headquarters.git" },
+      "remotes": [ { "name": "origin", "url": "git@github.com:mmo-con/headquarters.git" } ],
       "last_fetch": "2026-11-23T08:12:00Z",
       "fetch_result": null,
       "error": null
@@ -169,6 +170,11 @@ own `schema` field; there is no `generated_at` and no `summary`.
 - `error` collects configuration and inspection errors. A failed fetch is
   reported only in `fetch_result`, but it also sets `health` to `error` and
   adds `error` to `states`.
+- `remotes` lists every remote with its `name` and `url`, in the order of
+  the Git configuration, and is `[]` without a remote. `remote` is the
+  primary one among them, as for the web address and the branch cleanup:
+  the configured `remote_name`, else `origin`, else the alphabetically
+  first; it is `null` without a remote.
 - Text from repositories is stripped of control characters. URLs in fields,
   such as `remote.url`, lose the user information of HTTP(S) URLs and the
   password of other URLs, so that they stay usable; SSH user names such as

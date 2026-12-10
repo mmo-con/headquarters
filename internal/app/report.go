@@ -56,8 +56,12 @@ type RepositoryReport struct {
 	Stashes *int `json:"stashes"`
 	// Branches lists the other local branches that need attention, in the
 	// order of the detail panel; null if their state is unknown or not read.
-	Branches  []BranchReport `json:"branches"`
-	Remote    *RemoteReport  `json:"remote"`
+	Branches []BranchReport `json:"branches"`
+	// Remote is the primary remote of Remotes, null without one.
+	Remote *RemoteReport `json:"remote"`
+	// Remotes lists every remote in the order of the configuration; null if
+	// unknown.
+	Remotes   []RemoteReport `json:"remotes"`
 	LastFetch *time.Time     `json:"last_fetch"`
 	// FetchResult is the result of the fetch of this run, null if the
 	// repository was not fetched.
@@ -258,6 +262,12 @@ func repositoryReport(s *Status, r *domain.Repository) RepositoryReport {
 	}
 	if p := r.PrimaryRemote; p != nil {
 		rr.Remote = remoteReport(*p)
+	}
+	if r.Remotes.Valid {
+		rr.Remotes = make([]RemoteReport, 0, len(r.Remotes.Value))
+		for _, rem := range r.Remotes.Value {
+			rr.Remotes = append(rr.Remotes, *remoteReport(rem))
+		}
 	}
 	if r.LastFetch.Valid && r.LastFetch.Value != nil {
 		rr.LastFetch = ptr(reportTime(*r.LastFetch.Value))
