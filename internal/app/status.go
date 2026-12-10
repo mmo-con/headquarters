@@ -87,9 +87,15 @@ func (s *Status) Is(r *domain.Repository, state string) bool {
 // It consumes the events of the scheduler until its batches are finished, so
 // it must not run while another frontend of a consumes them. Cancelling ctx
 // cancels the running jobs; their entries keep the state determined so far.
-func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) Status {
+// A "family:" token of the filter that no entry belongs to is an error,
+// reported before any Git process runs; the Status then holds only the
+// warnings of the inventory.
+func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) (Status, error) {
 	inv := a.LoadInventory(ctx)
 	repos := inv.Repositories
+	if err := checkFamilies(opts.Filter.Text, repos); err != nil {
+		return Status{Warnings: inv.Warnings}, err
+	}
 	index := make(map[domain.RepositoryID]int, len(repos))
 	for i, r := range repos {
 		index[r.ID] = i
@@ -127,7 +133,7 @@ func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) Sta
 			st.Fetched = true
 			d.wait(ops.Batch().Done)
 			if ctx.Err() != nil {
-				return st
+				return st, nil
 			}
 			var ids []domain.RepositoryID
 			for id := range reinspect {
@@ -150,7 +156,7 @@ func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) Sta
 	for _, p := range ptrs {
 		st.Repositories = append(st.Repositories, *p)
 	}
-	return st
+	return st, nil
 }
 
 // selectRepos returns the repositories that pass f; last returns the latest

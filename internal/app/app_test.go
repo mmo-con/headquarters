@@ -503,6 +503,47 @@ func TestValidateFilter(t *testing.T) {
 	}
 }
 
+func TestCheckFamiliesAcceptsAFamilyOfARepository(t *testing.T) {
+	repos := []domain.Repository{
+		{Family: "Work", Availability: domain.Available},
+		{Family: "Archive", Availability: domain.Missing},
+	}
+	for _, text := range []string{"", "api is:dirty", "family:work", "FAMILY:Work", "family:archive is:unavailable"} {
+		if err := checkFamilies(text, repos); err != nil {
+			t.Errorf("%q: %v", text, err)
+		}
+	}
+}
+
+func TestCheckFamiliesRejectsAFamilyWithoutRepositories(t *testing.T) {
+	repos := []domain.Repository{{Family: "My Work"}, {Family: "Other"}, {Family: "My Work"}}
+	err := checkFamilies("is:dirty family:My Work", repos)
+	if err == nil {
+		t.Fatal("family:my must be rejected")
+	}
+	if want := `family:my: no repository in family "my"; use one of "My Work", "Other"`; err.Error() != want {
+		t.Errorf("error = %q, want %q", err, want)
+	}
+	if err := checkFamilies("family:work", nil); err == nil || err.Error() != `family:work: no repository in family "work"` {
+		t.Errorf("without repositories: %v", err)
+	}
+}
+
+// TestCheckFamiliesAgreesWithMatches checks that a family token passes the
+// check exactly when the filter selects a repository, also for a name whose
+// lowercase form folds differently, so that no accepted filter selects
+// nothing.
+func TestCheckFamiliesAgreesWithMatches(t *testing.T) {
+	for _, family := range []domain.FamilyID{"Work", "İstanbul", "Ärger"} {
+		repos := []domain.Repository{{Family: family}}
+		text := "family:" + string(family)
+		selects := (Filter{Text: text}).Matches(&repos[0], false)
+		if accepted := checkFamilies(text, repos) == nil; accepted != selects {
+			t.Errorf("%s: accepted=%v, selects=%v", text, accepted, selects)
+		}
+	}
+}
+
 func TestFilterBranch(t *testing.T) {
 	repo := func(name string, head domain.Known[domain.HeadState], modified int) *domain.Repository {
 		return &domain.Repository{Name: name, Path: "/w/" + name, Availability: domain.Available,
