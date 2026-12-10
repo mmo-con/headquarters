@@ -74,7 +74,8 @@
         "deleted": 0,
         "renamed": 0,
         "conflicts": 0,
-        "untracked": 1
+        "untracked": 1,
+        "untracked_mode": "normal"
       },
       "stashes": 1,
       "branches": [
@@ -195,7 +196,8 @@
         "deleted": 0,
         "renamed": 0,
         "conflicts": 1,
-        "untracked": null
+        "untracked": null,
+        "untracked_mode": "no"
       },
       "stashes": 0,
       "branches": [],

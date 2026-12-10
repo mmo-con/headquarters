@@ -87,8 +87,10 @@ type WorktreeReport struct {
 	Deleted          int `json:"deleted"`
 	Renamed          int `json:"renamed"`
 	Conflicts        int `json:"conflicts"`
-	// Untracked is null if untracked files are not checked.
-	Untracked *int `json:"untracked"`
+	// Untracked is null if untracked files are not checked, which
+	// UntrackedMode "no" says.
+	Untracked     *int   `json:"untracked"`
+	UntrackedMode string `json:"untracked_mode"`
 }
 
 // HeadReport is the state of HEAD. State is "attached", "detached", or
@@ -257,8 +259,9 @@ func repositoryReport(s *Status, r *domain.Repository) RepositoryReport {
 		if r.Operation.Valid {
 			wr.Operation = ptr(operationValue(r.Operation.Value))
 		}
+		wr.UntrackedMode = string(domain.UntrackedNo)
 		if w.UntrackedChecked {
-			wr.Untracked = ptr(w.Untracked)
+			wr.Untracked, wr.UntrackedMode = ptr(w.Untracked), string(domain.UntrackedNormal)
 		}
 		rr.Worktree = wr
 	}
