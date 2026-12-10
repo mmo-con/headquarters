@@ -6,8 +6,9 @@ Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md),
 [ADR 0047](0047-symbol-state-and-count-titles.md),
 [ADR 0048](0048-spreading-the-table-on-wide-terminals.md),
 [ADR 0049](0049-consistency-of-the-user-interface.md),
-[ADR 0050](0050-structure-of-the-detail-panel.md), and
-[ADR 0052](0052-narrow-author-column-of-commit-lines.md)
+[ADR 0050](0050-structure-of-the-detail-panel.md),
+[ADR 0052](0052-narrow-author-column-of-commit-lines.md), and
+[ADR 0057](0057-configured-detail-panel.md)
 
 ## Context
 
@@ -188,8 +189,10 @@ layout and the full width beside it. The table keeps its width and spread,
 as in the stacked layout, so hiding the panel does not rearrange it and
 only cells that the panel abbreviated grow. Inspecting the commits of the
 panel ([ADR 0043](0043-inspecting-the-listed-commits.md)) shows it until the
-focus returns to the table. Every start shows the panel; the setting is
-not kept ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)).
+focus returns to the table. Since
+[ADR 0057](0057-configured-detail-panel.md), `[ui].detail_panel` decides
+whether a start shows the panel; the choice made with `i` is not kept
+([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)).
 The commit lists of the selection are read as when the panel is shown
 ([ADR 0037](0037-commit-lists-of-the-selection.md)), so showing it starts
 no process and the process budget of

@@ -5322,6 +5322,52 @@ func TestIHidesTheStackedDetailPanel(t *testing.T) {
 	}
 }
 
+// TestConfiguredDetailPanel checks that detail_panel = false starts with
+// the detail panel hidden, that i shows it, and that a reload keeps the
+// choice made with i unless the configured default changes.
+func TestConfiguredDetailPanel(t *testing.T) {
+	cfg := config.Default()
+	cfg.UI.DetailPanel = false
+	a := app.New("/none", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	m := New(a, testVersion)
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	manyRepos(m, 3)
+	if detailsVisible(m) {
+		t.Fatalf("detail_panel = false must start with the detail panel hidden:\n%s", ansi.Strip(m.View()))
+	}
+	keys(m, "i")
+	if !detailsVisible(m) {
+		t.Fatalf("i must show the detail panel:\n%s", ansi.Strip(m.View()))
+	}
+
+	reload := func(shown bool) {
+		c := config.Default()
+		c.UI.DetailPanel = shown
+		m.Update(inventoryMsg{loaded: &app.Loaded{Config: c, Git: a.Git},
+			result: inventory.Result{Repositories: []domain.Repository{repo("repo00", "Work", false)}}})
+	}
+	reload(false)
+	if !detailsVisible(m) {
+		t.Fatal("an unchanged detail_panel = false must keep the panel shown with i")
+	}
+	reload(true)
+	keys(m, "i")
+	reload(true)
+	if detailsVisible(m) {
+		t.Fatal("an unchanged detail_panel = true must keep the panel hidden with i")
+	}
+	keys(m, "i")
+	reload(false)
+	if detailsVisible(m) {
+		t.Fatal("a change to detail_panel = false must hide the shown panel")
+	}
+	reload(true)
+	if !detailsVisible(m) {
+		t.Fatal("a change to detail_panel = true must show the hidden panel")
+	}
+}
+
 // TestIHidesTheDetailPanelBesideTheTable checks that, beside the table, the
 // hidden panel leaves the repository panel the full width while the table
 // keeps its width and spread and the selection ends at its edge.

@@ -52,6 +52,8 @@ not listed.
   whether untracked files are checked, which explains an `untracked` of
   `null`. Every `null` of the report is now explained by `known` or by
   another field; see [docs/status.md](docs/status.md).
+- `[ui].detail_panel = false` starts with the detail panel hidden; `i`
+  shows it as before.
 
 ### Changed
 
