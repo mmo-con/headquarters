@@ -1566,3 +1566,91 @@ func TestInspectReportsUnreadableFetchTime(t *testing.T) {
 			in.FetchHead, in.Head.Valid, in.Worktree.Valid)
 	}
 }
+
+func TestSwitchBranch(t *testing.T) {
+	clone := pinnedBehindFixture(t)
+	c := git.New("git")
+	hook, marker := markerProgram(t)
+	tu.Git(t, clone, "config", "core.fsmonitor", hook)
+	loc := validate(t, c, clone)
+	tu.WriteFile(t, filepath.Join(clone, "untracked"), "u\n")
+
+	if err := c.SwitchBranch(context.Background(), loc, "main"); err != nil {
+		t.Fatal(err)
+	}
+	if head := tu.Git(t, clone, "symbolic-ref", "HEAD"); head != "refs/heads/main" {
+		t.Fatalf("HEAD = %s", head)
+	}
+	if got, _ := os.ReadFile(filepath.Join(clone, "untracked")); string(got) != "u\n" {
+		t.Fatalf("untracked file = %q", got)
+	}
+	assertNotRun(t, marker, "the switch")
+}
+
+func TestSwitchBranchKeepsIgnoredFiles(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, ".gitignore", "local.conf\n", "ignore local.conf")
+	tu.Git(t, repo, "branch", "feature")
+	tu.WriteFile(t, filepath.Join(repo, "local.conf"), "tracked\n")
+	tu.Git(t, repo, "add", "-f", "local.conf")
+	tu.Git(t, repo, "commit", "-q", "-m", "track local.conf")
+	tu.Git(t, repo, "switch", "-q", "feature")
+	tu.WriteFile(t, filepath.Join(repo, "local.conf"), "local\n")
+	loc := validate(t, c, repo)
+
+	if err := c.SwitchBranch(context.Background(), loc, "main"); err == nil {
+		t.Fatal("a switch that overwrites an ignored file must fail")
+	}
+	if got, _ := os.ReadFile(filepath.Join(repo, "local.conf")); string(got) != "local\n" {
+		t.Fatalf("ignored file was overwritten: %q", got)
+	}
+	if head := tu.Git(t, repo, "symbolic-ref", "HEAD"); head != "refs/heads/feature" {
+		t.Fatalf("HEAD = %s", head)
+	}
+}
+
+func TestSwitchBranchLeavesSubmodulesBehind(t *testing.T) {
+	repo, sub := submoduleFixture(t)
+	c := git.New("git")
+	tu.Git(t, repo, "branch", "feature")
+	before := tu.Git(t, sub, "rev-parse", "HEAD")
+	tu.Commit(t, sub, "m.txt", "m\n", "lib moves")
+	tu.Git(t, repo, "commit", "-q", "-am", "bump lib")
+	tu.Git(t, repo, "-c", "protocol.file.allow=always", "switch", "-q", "--recurse-submodules", "feature")
+	tu.Git(t, repo, "config", "submodule.recurse", "true")
+	loc := validate(t, c, repo)
+
+	if err := c.SwitchBranch(context.Background(), loc, "main"); err != nil {
+		t.Fatal(err)
+	}
+	if head := tu.Git(t, repo, "symbolic-ref", "HEAD"); head != "refs/heads/main" {
+		t.Fatalf("HEAD = %s", head)
+	}
+	if got := tu.Git(t, sub, "rev-parse", "HEAD"); got != before {
+		t.Fatalf("submodule moved to %s, want %s", got, before)
+	}
+}
+
+func TestSwitchBranchDoesNotCreateBranches(t *testing.T) {
+	clone := pinnedBehindFixture(t)
+	c := git.New("git")
+	loc := validate(t, c, clone)
+	tu.Git(t, clone, "update-ref", "refs/remotes/origin/remote-only", "origin/main")
+
+	if err := c.SwitchBranch(context.Background(), loc, "remote-only"); err == nil {
+		t.Fatal("a switch to a branch that exists only on the remote must fail")
+	}
+	if out, err := tu.TryGit(clone, "rev-parse", "--verify", "-q", "refs/heads/remote-only"); err == nil {
+		t.Fatalf("the switch created a branch: %s", out)
+	}
+	for _, name := range []string{"", "-f", "--detach"} {
+		if err := c.SwitchBranch(context.Background(), loc, name); err == nil {
+			t.Errorf("SwitchBranch(%q) must be rejected", name)
+		}
+	}
+	if head := tu.Git(t, clone, "symbolic-ref", "HEAD"); head != "refs/heads/feature" {
+		t.Fatalf("HEAD = %s", head)
+	}
+}
