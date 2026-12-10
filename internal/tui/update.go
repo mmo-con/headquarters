@@ -133,6 +133,10 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 		if sort := msg.loaded.Config.UI.Sort; sort != m.app.Config.UI.Sort {
 			m.sortKey = configuredSort(msg.loaded.Config.UI)
 		}
+		// And for the detail panel hidden or shown with i.
+		if shown := msg.loaded.Config.UI.DetailPanel; shown != m.app.Config.UI.DetailPanel {
+			m.detailsHidden = !shown
+		}
 		// And for the families expanded at runtime.
 		if !sameFamilies(msg.loaded.Config.UI.ExpandedFamilies, m.app.Config.UI.ExpandedFamilies) {
 			m.expanded = map[domain.FamilyID]bool{}

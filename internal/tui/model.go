@@ -249,6 +249,7 @@ func New(a *app.Application, version string) *Model {
 		dark:             true,
 		tree:             a.Config.UI.View == "tree",
 		sortKey:          configuredSort(a.Config.UI),
+		detailsHidden:    !a.Config.UI.DetailPanel,
 		clipboard:        clipboard.System().Copy,
 		version:          version,
 	}

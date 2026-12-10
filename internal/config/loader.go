@@ -335,6 +335,9 @@ func (b *builder) ui(u fileUI) {
 		}
 	}
 	cfg.ExpandedFamilies = u.ExpandedFamilies
+	if u.DetailPanel != nil {
+		cfg.DetailPanel = *u.DetailPanel
+	}
 	if n := u.DetailCommits; n != nil {
 		if *n < 1 || *n > MaxDetailCommits {
 			b.errorf("[ui].detail_commits must be between 1 and %d, not %d", MaxDetailCommits, *n)
