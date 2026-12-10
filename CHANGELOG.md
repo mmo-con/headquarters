@@ -80,6 +80,11 @@ not listed.
 
 ### Fixed
 
+- A repository whose fetch time cannot be read, for example because
+  `FETCH_HEAD` is not accessible, fails its inspection with the reason;
+  `headquarters status` reported it with `known: true` and `last_fetch:
+  null`, like a repository that was never fetched.
+
 - Section titles drawn as rules, in the presets without a band such as
   `ansi`, are in the foreground color; they were bright white, which a light
   terminal background hid.
