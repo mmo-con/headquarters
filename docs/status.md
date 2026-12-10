@@ -246,6 +246,95 @@ esac
 Exit status 3 means that the report was written and a repository matches;
 any other status than 0 or 3 is an error of the check itself.
 
+### Restore the collection on a new machine
+
+headquarters does not clone repositories
+([ADR 0001](adr/0001-product-boundaries-and-technology.md)), but its report
+records where each repository lives and where it comes from. Two small
+scripts restore the collection from it: one records the repositories in a
+file before the machine is set up again, the other clones them afterward.
+Keep the file with your dotfiles, next to the configuration of
+headquarters, whose discovery roots and families apply to the clones.
+
+Save the scripts in a directory on your `PATH`, such as `~/.local/bin`, and
+make them executable. `headquarters-record` writes one line per repository
+with its path, the name of its remote, and the URL, separated by tabs.
+Paths below the home directory start with `~/`, so that a new user name or
+home directory does not matter:
+
+```sh
+#!/bin/sh
+# Record every repository with the URL of its remote, to clone it again on
+# a new machine. Paths below the home directory are written as ~/.
+file=${1:?usage: headquarters-record FILE}
+home=$(cd ~ && pwd -P)
+report=$(headquarters status --format ndjson) || exit 1
+printf '%s\n' "$report" | jq -r --arg home "$home/" '
+    select(.linked != true)
+    | (.remote // .expected_remote) as $r
+    | select($r != null)
+    | [if .path | startswith($home) then "~/" + .path[($home | length):] else .path end,
+       $r.name, $r.url]
+    | @tsv' > "$file" || exit 1
+printf '%s\n' "$report" | jq -r '
+    select(.linked == true or (.remote == null and .expected_remote == null))
+    | "not recorded (\(if .linked == true then "linked worktree"
+        elif .availability != "available" then .availability
+        elif .known == false then "state unknown"
+        else "no remote" end)): \(.path)"' >&2
+```
+
+`headquarters-restore` clones every recorded repository whose path does not
+exist, six at a time:
+
+```sh
+#!/bin/sh
+# Clone every recorded repository whose path does not exist, six at a time.
+file=${1:?usage: headquarters-restore FILE}
+tr '\t\n' '\0\0' < "$file" | xargs -0 -r -n 3 -P 6 sh -c '
+    case $1 in "~/"*) dir=$HOME/${1#"~/"} ;; *) dir=$1 ;; esac
+    if [ -e "$dir" ]; then echo "exists: $dir"; exit 0; fi
+    mkdir -p "$(dirname "$dir")" &&
+        git clone -q --origin "$2" -- "$3" "$dir" &&
+        echo "cloned: $dir" || { echo "failed: $dir" >&2; exit 1; }
+' sh
+```
+
+Before the machine is set up again, run
+[the check for work left behind](#check-for-work-left-behind), then record
+the collection and commit the file with your dotfiles:
+
+```sh
+headquarters-record ~/dotfiles/headquarters/repositories.tsv
+```
+
+On the new machine, after the dotfiles and the configuration are back:
+
+```sh
+headquarters-restore ~/dotfiles/headquarters/repositories.tsv
+```
+
+- A repository is recorded with its primary remote, or, if its path is
+  missing, with the remote that its `[[repositories]]` entry expects, so
+  that an entry that is already missing is not dropped from the file.
+- `headquarters-record` lists what it leaves out on standard error: linked
+  worktrees, which belong to a repository and are created again with
+  `git worktree add`, repositories without a remote, and entries whose
+  state or remote is unknown.
+- A clone checks out the default branch. Local branches, stash entries,
+  uncommitted work, remotes other than the primary one, and submodules are
+  not restored; run `git submodule update --init` in repositories with
+  submodules.
+- An existing path is never changed, and `git clone` removes the directory
+  of a clone that fails, so running `headquarters-restore` again clones only
+  what is still missing. It exits with a non-zero status if a clone failed.
+- Six clones run at the same time, so prompts for a passphrase or password
+  would mix. Use an SSH agent or a credential helper, or change `-P 6` to
+  `-P 1` so that one clone at a time can ask.
+- Both scripts need `jq` and an `xargs` with `-0`, `-r`, and `-P`, such as
+  the ones of GNU and of macOS. Paths that contain a tab or a line break are
+  not supported.
+
 ### List the paths of repositories in some states
 
 `--filter` combines its tokens with AND. To select repositories in any of
