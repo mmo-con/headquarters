@@ -90,7 +90,9 @@ field is renamed, removed, or changes its meaning:
       "branches": [
         { "name": "release", "state": "behind", "pinned": true,
           "upstream": { "name": "origin/release", "gone": false, "ahead": 0, "behind": 2 },
-          "commit_time": "2026-11-20T09:30:00Z" }
+          "commit": { "hash": "5c1a0e2b7d3f…", "short_hash": "5c1a0e2",
+                      "author": "Jane Doe", "subject": "Prepare 2.1",
+                      "time": "2026-11-20T09:30:00Z" } }
       ],
       "remote": { "name": "origin", "url": "git@github.com:mmo-con/headquarters.git" },
       "remotes": [ { "name": "origin", "url": "git@github.com:mmo-con/headquarters.git" } ],
@@ -158,8 +160,8 @@ own `schema` field; there is no `generated_at` and no `summary`.
 - `branches` lists the other local branches that need attention, as in the
   detail panel: pinned branches first, then the others by latest commit.
   `state` is `missing`, `noupstream`, `gone`, `diverged`, `ahead`, or
-  `behind`; `upstream` and `commit_time` are `null` for a missing pinned
-  branch. `branches` is `null` when the branch state is unknown or
+  `behind`; `commit` is its latest commit, with the fields of `head.commit`.
+  `upstream` and `commit` are `null` for a missing pinned branch. `branches` is `null` when the branch state is unknown or
   `[branches].enabled = false`, and `[]` when no branch needs attention. Count them so that `null` stays distinguishable from zero, for
   example with
   `jq '.repositories[] | .branches | if . == null then "?" else length end'`;

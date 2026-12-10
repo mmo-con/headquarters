@@ -877,7 +877,7 @@ func TestStatusReportsBranchReasons(t *testing.T) {
 	for name, want := range map[string]map[string]any{
 		"main": {"state": "behind", "pinned": true, "upstream.name": "origin/main", "upstream.gone": false,
 			"upstream.ahead": 0.0, "upstream.behind": 1.0},
-		"release": {"state": "missing", "pinned": true, "upstream": nil, "commit_time": nil},
+		"release": {"state": "missing", "pinned": true, "upstream": nil, "commit": nil},
 		"gone": {"state": "gone", "pinned": false, "upstream.name": "origin/g", "upstream.gone": true,
 			"upstream.ahead": nil, "upstream.behind": nil},
 		"local": {"state": "noupstream", "pinned": false, "upstream.name": nil, "upstream.gone": false,
@@ -892,11 +892,18 @@ func TestStatusReportsBranchReasons(t *testing.T) {
 		}
 		wantFields(t, name, b, want)
 		wantAbsent(t, name, b, "ahead", "behind")
-		if _, missing := want["commit_time"]; !missing {
-			if ts, _ := b["commit_time"].(string); ts == "" {
-				t.Errorf("%s.commit_time = %#v, want a time", name, b["commit_time"])
+		wantAbsent(t, name, b, "commit_time")
+		if _, missing := want["commit"]; !missing {
+			// The latest commit has the fields of head.commit.
+			for _, f := range []string{"commit.hash", "commit.short_hash", "commit.author", "commit.subject"} {
+				if v, _ := field(b, f).(string); v == "" {
+					t.Errorf("%s.%s = %#v, want a value", name, f, field(b, f))
+				}
+			}
+			if ts, _ := field(b, "commit.time").(string); ts == "" {
+				t.Errorf("%s.commit.time = %#v, want a time", name, field(b, "commit.time"))
 			} else if _, err := time.Parse(time.RFC3339, ts); err != nil {
-				t.Errorf("%s.commit_time: %v", name, err)
+				t.Errorf("%s.commit.time: %v", name, err)
 			}
 		}
 	}

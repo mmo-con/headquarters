@@ -120,14 +120,15 @@ func upstreamReport(name string, gone bool, ahead, behind int) *UpstreamReport {
 }
 
 // BranchReport is a local branch other than the checked-out one that needs
-// attention. State is a domain.BranchReason. Upstream and CommitTime are
-// null for a missing pinned branch.
+// attention. State is a domain.BranchReason. Upstream and Commit are null
+// for a missing pinned branch.
 type BranchReport struct {
-	Name       string          `json:"name"`
-	State      string          `json:"state"`
-	Pinned     bool            `json:"pinned"`
-	Upstream   *UpstreamReport `json:"upstream"`
-	CommitTime *time.Time      `json:"commit_time"`
+	Name     string          `json:"name"`
+	State    string          `json:"state"`
+	Pinned   bool            `json:"pinned"`
+	Upstream *UpstreamReport `json:"upstream"`
+	// Commit is the latest commit of the branch, like that of HEAD.
+	Commit *CommitReport `json:"commit"`
 }
 
 func branchReport(b domain.BranchState) BranchReport {
@@ -137,9 +138,8 @@ func branchReport(b domain.BranchState) BranchReport {
 		return br
 	}
 	br.Upstream = upstreamReport(b.Upstream, b.Gone, b.Ahead, b.Behind)
-	if !b.CommitTime.IsZero() {
-		br.CommitTime = ptr(reportTime(b.CommitTime))
-	}
+	br.Commit = commitReport(domain.CommitSummary{ID: b.CommitID, ShortID: b.ShortID, Author: b.Author,
+		Subject: b.Subject, Time: b.CommitTime})
 	return br
 }
 
@@ -161,6 +161,10 @@ type CommitReport struct {
 	Author    string    `json:"author"`
 	Subject   string    `json:"subject"`
 	Time      time.Time `json:"time"`
+}
+
+func commitReport(c domain.CommitSummary) *CommitReport {
+	return &CommitReport{Hash: c.ID, ShortHash: c.ShortID, Author: clean(c.Author), Subject: clean(c.Subject), Time: reportTime(c.Time)}
 }
 
 type FetchReport struct {
@@ -231,7 +235,7 @@ func repositoryReport(s *Status, r *domain.Repository) RepositoryReport {
 		}
 		if r.LastCommit.Valid && r.LastCommit.Value != nil {
 			c := r.LastCommit.Value
-			hr.Commit = &CommitReport{Hash: c.ID, ShortHash: c.ShortID, Author: clean(c.Author), Subject: clean(c.Subject), Time: reportTime(c.Time)}
+			hr.Commit = commitReport(*c)
 		}
 		if r.Upstream.Valid {
 			u := r.Upstream.Value
