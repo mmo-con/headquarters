@@ -1,6 +1,6 @@
 # ADR 0016: Non-interactive status command
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0056](0056-fields-and-null-values-of-the-status-report.md)
 
 ## Context
 
@@ -51,8 +51,11 @@ line. Adding fields keeps the schema number; renaming, removing, or changing
 the meaning of a field increments it. Unknown state is `null` and marks the
 entry `known: false`, following
 [ADR 0006](0006-domain-state-and-errors.md); it is never reported as clean or
-up to date. Text from repositories passes through `domain.Printable`, remote
-URLs through `domain.RedactURL`. Only the report goes to standard output;
+up to date. Every field is always present, and every `null` is explained
+([ADR 0056](0056-fields-and-null-values-of-the-status-report.md)). Text from
+repositories passes through `domain.Printable`; remote URLs in fields lose
+their user information so that they stay usable (ADR 0056), and URLs within
+text are redacted with `domain.RedactURL`. Only the report goes to standard output;
 warnings and errors go to standard error.
 
 **Exit status.**

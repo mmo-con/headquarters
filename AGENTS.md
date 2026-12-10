@@ -39,7 +39,11 @@ Check every change against these; each comes from an accepted ADR.
 - Text from repositories, such as commit subjects, names, stderr, and
   directory names, passes through `domain.Printable` before display, and
   remote URLs through `domain.RedactURL`
-  ([ADR 0006](docs/adr/0006-domain-state-and-errors.md)).
+  ([ADR 0006](docs/adr/0006-domain-state-and-errors.md)); a URL that must
+  stay usable, on the clipboard or in a field of the status report, through
+  `domain.StripURLUserInfo`
+  ([ADR 0010](docs/adr/0010-copying-to-the-clipboard.md),
+  [ADR 0056](docs/adr/0056-fields-and-null-values-of-the-status-report.md)).
 - Only `internal/git` builds Git commands, and `internal/tui` does not import
   it; `internal/domain` depends on no other internal package
   ([ADR 0006](docs/adr/0006-domain-state-and-errors.md)).
