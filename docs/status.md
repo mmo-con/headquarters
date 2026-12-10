@@ -26,7 +26,11 @@ headquarters status --fetch --fail-on behind                  # fetch the matchi
 ## Options
 
 - `--filter` accepts the text filter of the dashboard
-  ([filter syntax](keybindings.md#filter-syntax)) except `is:marked`.
+  ([filter syntax](keybindings.md#filter-syntax)) except `is:marked`. A
+  `family:` token that no repository belongs to is an invalid filter, so
+  that a mistyped or renamed family does not pass as an empty report. A
+  family name that contains a space cannot be written as a token and is
+  therefore rejected as well.
 - `--fetch` works like `F` in the dashboard: it fetches the repositories that
   match the filter, with the configured fetch parallelism and timeout, then
   inspects them again and applies the filter to the new state; `is:error`
@@ -469,7 +473,8 @@ journalctl --user -u headquarters-fetch-work --since today | grep '"failed"'  # 
 - systemd runs with a minimal `PATH`. `%h/.local/bin` is where the
   installer and `make install` put `headquarters`; give the full path if
   it is elsewhere.
-- `family:` cannot match a family name that contains a space.
+- `family:` cannot match a family name that contains a space; the command
+  exits with status 2 for it.
 - An open dashboard shows the fetched state after `r` (visible
   repositories) or `R`. An `F`, `u`, or `U` in the dashboard that runs at
   the same time on the same repository can fail on a locked ref; `x` in

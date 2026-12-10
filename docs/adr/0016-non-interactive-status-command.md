@@ -74,6 +74,12 @@ fetch. A state that is not determined, such as the worktree of a repository
 whose index cannot be read, therefore fails an `unknown` check instead of
 passing a `dirty` check unnoticed.
 
+A `family:` token of `--filter` that no entry of the inventory belongs to is
+an invalid filter, reported before any Git process runs. It would select
+nothing, and a check must not mistake an empty selection for success; this
+covers a typing error, a family renamed in the configuration, and the first
+word of a family name with a space, which a token cannot contain.
+
 **No coordination across processes.** Store locks and the batch limits apply
 within one process. A dashboard and a `status --fetch` running at the same
 time can fetch the same store; Git's own ref locks protect the repository, and

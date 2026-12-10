@@ -84,6 +84,11 @@ not listed.
 
 ### Fixed
 
+- `headquarters status --filter` with a `family:` token that no repository
+  belongs to, such as a mistyped family or the first word of a family name
+  with a space, exits with status 2 and names the families; it reported no
+  repositories and exited with status 0, so that a `--fail-on` check
+  passed without checking anything.
 - A repository whose fetch time cannot be read, for example because
   `FETCH_HEAD` is not accessible, fails its inspection with the reason;
   `headquarters status` reported it with `known: true` and `last_fetch:

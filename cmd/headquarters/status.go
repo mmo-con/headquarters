@@ -79,13 +79,18 @@ func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) stri
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	st := a.CollectStatus(ctx, app.StatusOptions{Filter: app.Filter{Text: *filter}, Fetch: *fetch})
+	st, err := a.CollectStatus(ctx, app.StatusOptions{Filter: app.Filter{Text: *filter}, Fetch: *fetch})
 	for _, w := range st.Warnings {
 		fmt.Fprintln(stderr, "headquarters: warning:", domain.Printable(w))
 	}
+	// An interruption comes first: an inventory cut short can lack the
+	// family that the filter names.
 	if ctx.Err() != nil {
 		fmt.Fprintln(stderr, "headquarters: interrupted")
 		return 1
+	}
+	if err != nil {
+		return usageError("invalid filter: %s", domain.Printable(err.Error()))
 	}
 
 	report := app.NewReport(&st, time.Now())

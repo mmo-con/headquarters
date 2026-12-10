@@ -696,6 +696,34 @@ func TestStatusFilter(t *testing.T) {
 	}
 }
 
+// TestStatusRejectsAFamilyWithoutRepositories checks that a family token
+// that no repository matches, such as the first word of a family name with
+// a space, fails the command instead of reporting nothing with success.
+func TestStatusRejectsAFamilyWithoutRepositories(t *testing.T) {
+	tu.IsolateGit(t)
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "tool"))
+	config := writeConfig(t, "[[repositories]]\npath = \""+repo+"\"\nfamily = \"My Work\"\n")
+	code, out, errOut := runCLI(t, nil, "status", "--config", config, "--fetch", "--filter", "family:My Work")
+	if code != 2 || out != "" || !strings.Contains(errOut, "invalid filter") || !strings.Contains(errOut, `"My Work"`) {
+		t.Errorf("code=%d out=%q stderr=%q", code, out, errOut)
+	}
+}
+
+// TestStatusShowsWarningsWithAnUnknownFamily checks that the warnings, which
+// can explain why a family has no repositories, precede the filter error.
+func TestStatusShowsWarningsWithAnUnknownFamily(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	repo := tu.InitRepo(t, filepath.Join(base, "notes"))
+	config := writeConfig(t, "[[repositories]]\npath = \""+repo+"\"\nfamily = \"Personal\"\n\n"+
+		"[[discovery]]\nroot = \""+filepath.Join(base, "missing")+"\"\nfamily = \"Work\"\n")
+	code, out, errOut := runCLI(t, nil, "status", "--config", config, "--filter", "family:work")
+	warning, filterErr := strings.Index(errOut, "discovery root"), strings.Index(errOut, "invalid filter")
+	if code != 2 || out != "" || warning < 0 || filterErr < warning {
+		t.Errorf("code=%d out=%q stderr=%q", code, out, errOut)
+	}
+}
+
 func TestStatusNDJSON(t *testing.T) {
 	config, _, _ := statusRepos(t)
 	code, out, errOut := runCLI(t, nil, "status", "--config", config, "--format", "ndjson")

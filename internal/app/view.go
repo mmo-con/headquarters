@@ -110,7 +110,7 @@ func (c CompiledFilter) Matches(r *domain.Repository, marked, lastFailed bool) b
 		case stateToken:
 			ok = matchState(t.text, r, marked, lastFailed, c.now)
 		case familyToken:
-			ok = t.text != "" && strings.EqualFold(string(r.Family), t.text)
+			ok = t.text != "" && inFamily(r, t.text)
 		case branchToken:
 			ok = t.text != "" && matchBranch(r.Head, t.text)
 		case pathToken:
@@ -349,6 +349,40 @@ func upstreamRank(r *domain.Repository) int {
 		return 4
 	}
 	return 5
+}
+
+// checkFamilies reports the first "family:" token of text that no
+// repository of repos belongs to. Such a token, a typing error or the first
+// word of a family name with a space, would select nothing, which a status
+// check must not mistake for success.
+// It takes the tokens from Compile and compares like Matches, so that it
+// accepts exactly the tokens that can select a repository.
+func checkFamilies(text string, repos []domain.Repository) error {
+	for _, t := range (Filter{Text: text}).Compile().tokens {
+		if t.kind != familyToken || t.text == "" {
+			continue
+		}
+		if slices.ContainsFunc(repos, func(r domain.Repository) bool { return inFamily(&r, t.text) }) {
+			continue
+		}
+		err := fmt.Errorf("%s%s: no repository in family %q", familyPrefix, t.text, t.text)
+		if len(repos) == 0 {
+			return err
+		}
+		var families []string
+		for _, r := range repos {
+			families = append(families, fmt.Sprintf("%q", r.Family))
+		}
+		slices.Sort(families)
+		return fmt.Errorf("%w; use one of %s", err, strings.Join(slices.Compact(families), ", "))
+	}
+	return nil
+}
+
+// inFamily reports whether r belongs to the family named by the lowercase
+// value of a "family:" token.
+func inFamily(r *domain.Repository, name string) bool {
+	return strings.EqualFold(string(r.Family), name)
 }
 
 // ValidateFilter reports the first token of text that cannot match: an
