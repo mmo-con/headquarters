@@ -84,8 +84,9 @@ field is renamed, removed, or changes its meaning:
                     "time": "2026-11-22T20:41:00Z" },
         "upstream": { "name": "origin/main", "gone": false, "ahead": 0, "behind": 3 }
       },
-      "worktree": { "operation": "none", "staged": 0, "modified": 2, "deleted": 0,
-                    "renamed": 0, "conflicts": 0, "untracked": 1 },
+      "worktree": { "operation": "none", "staged": 0, "modified": 2,
+                    "submodule_commits": 0, "deleted": 0, "renamed": 0,
+                    "conflicts": 0, "untracked": 1 },
       "stashes": 1,
       "branches": [
         { "name": "release", "state": "behind", "pinned": true,
@@ -144,7 +145,10 @@ own `schema` field; there is no `generated_at` and no `summary`.
   the upstream exists.
 - `worktree` counts the changed entries of the worktree; its `operation` is
   `none` or the operation in progress: `merging`, `rebasing`,
-  `cherry_picking`, `reverting`, or `bisecting`. `stashes` is the number of stash entries,
+  `cherry_picking`, `reverting`, or `bisecting`. `submodule_commits` counts
+  the `modified` entries that are submodules whose only change is that they
+  are at another commit than HEAD records, which `git submodule update`
+  resolves. `stashes` is the number of stash entries,
   which all worktrees of a repository share.
 - Times are RFC 3339 timestamps in UTC with whole seconds.
 - Values are stable identifiers, not display text. Values taken from the

@@ -575,11 +575,11 @@ func TestStatusGroupsWorktreeState(t *testing.T) {
 	r := entry(t, statusJSON(t, 0, "--config", config), "dirty")
 	wantFields(t, "dirty", r, map[string]any{
 		"worktree.operation": "none", "worktree.staged": 0.0, "worktree.modified": 1.0,
-		"worktree.deleted": 0.0, "worktree.renamed": 0.0, "worktree.conflicts": 0.0,
+		"worktree.submodule_commits": 0.0, "worktree.deleted": 0.0, "worktree.renamed": 0.0, "worktree.conflicts": 0.0,
 		"worktree.untracked": 0.0, "stashes": 0.0,
 	})
 	wantAbsent(t, "dirty", r, "counts", "operation")
-	if w, _ := r["worktree"].(map[string]any); len(w) != 7 {
+	if w, _ := r["worktree"].(map[string]any); len(w) != 8 {
 		t.Errorf("worktree = %v, want only the operation and the counts", w)
 	}
 }

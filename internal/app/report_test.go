@@ -163,6 +163,15 @@ func TestReportBranchCommit(t *testing.T) {
 	}
 }
 
+func TestReportSubmoduleCommits(t *testing.T) {
+	r := domain.Repository{Name: "r"}
+	r.Worktree = domain.KnownValue(domain.WorktreeState{Modified: 3, SubmoduleCommits: 2})
+	rr := repositoryReport(reportStatus(r), &r)
+	if rr.Worktree == nil || rr.Worktree.SubmoduleCommits != 2 || rr.Worktree.Modified != 3 {
+		t.Errorf("worktree = %+v, want 2 submodule commits among 3 modified entries", rr.Worktree)
+	}
+}
+
 var updateGolden = flag.Bool("update", false, "rewrite the golden files in testdata")
 
 // goldenStatus returns a fixed status that fills every field of the report
