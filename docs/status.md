@@ -158,7 +158,8 @@ own `schema` field; there is no `generated_at` and no `summary`.
   could not be determined; an unknown repository is never reported as clean
   or up to date. `worktree.untracked` is `null` when untracked files are not
   checked, `worktree` and `stashes` when they cannot be read, `last_fetch`
-  when the repository was never fetched or the time is unknown, `head` when
+  when the repository was never fetched, or when the time cannot be read,
+  which fails the inspection and sets `known` to `false`; `head` when
   HEAD cannot be read, and `head.upstream` when the upstream state is
   unknown. A count is `0` only when it is known to be zero.
 - `branches` lists the other local branches that need attention, as in the

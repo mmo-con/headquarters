@@ -1538,3 +1538,26 @@ func TestFastForwardBranchRejectsInvalidArguments(t *testing.T) {
 		t.Fatal("main must not move")
 	}
 }
+
+// TestInspectReportsUnreadableFetchTime checks that a fetch time that
+// cannot be read, unlike a missing FETCH_HEAD, fails the inspection instead
+// of looking like a repository that was never fetched (ADR 0056).
+func TestInspectReportsUnreadableFetchTime(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	loc := validate(t, c, repo)
+	if in := inspect(t, c, loc); !in.FetchHead.Valid || in.FetchHead.Value != nil {
+		t.Fatalf("never fetched: fetch head = %+v, want known and nil", in.FetchHead)
+	}
+	// A path below a regular file cannot be checked: stat fails with ENOTDIR.
+	loc.Markers.FetchHead = filepath.Join(repo, "README", "FETCH_HEAD")
+	in, err := c.Inspect(context.Background(), loc, git.InspectOptions{})
+	if err == nil || !strings.Contains(err.Error(), "fetch time") {
+		t.Fatalf("err = %v, want a failed read of the fetch time", err)
+	}
+	if in.FetchHead.Valid || !in.Head.Valid || !in.Worktree.Valid {
+		t.Fatalf("fetch head = %+v, head valid %v, worktree valid %v; want only the fetch time unknown",
+			in.FetchHead, in.Head.Valid, in.Worktree.Valid)
+	}
+}
