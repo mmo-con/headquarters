@@ -136,6 +136,15 @@ containment check of [ADR 0039](0039-branch-cleanup.md) does:
   for; in a partial clone the branch is kept with `checked out; switching
   in a partial clone needs Git 2.44`.
 
+The check is conservative in a sparse checkout: it also looks for the
+blobs of files outside the sparse patterns, which the switch does not
+write. In a blobless sparse clone, as `git clone --filter=blob:none
+--sparse` or `scalar clone` creates, the branch is therefore kept when the
+default branch changed such a file, although the switch would need no
+missing object. Leaving these files out of the check needs the sparse
+patterns, also for files that the default branch adds, and is left to a
+later change.
+
 The recheck of the job reads the same, so the switch runs only if the
 clone has every object it needs. It still runs with `GIT_NO_LAZY_FETCH=1`,
 so that a missing object fails it instead of contacting the server.

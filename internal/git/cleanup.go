@@ -305,8 +305,10 @@ func finishCandidate(st BranchCleanup, loc domain.Location) *CleanupBranch {
 
 // switchMissesObjects reports whether switching the worktree in dir from
 // commit from to commit to needs objects that the partial clone lacks: the
-// trees of both commits, and the blobs that the switch writes. Git 2.44 or
-// newer must run it; older Git would fetch the objects it looks for.
+// trees of both commits, and the blobs that the switch writes. In a sparse
+// checkout, it also counts the blobs of files outside the sparse patterns,
+// which the switch does not write (ADR 0055). Git 2.44 or newer must run
+// it; older Git would fetch the objects it looks for.
 func (c *Client) switchMissesObjects(ctx context.Context, dir, from, to string) (bool, error) {
 	if !isObjectID(from) || !isObjectID(to) {
 		return false, fmt.Errorf("invalid commits %q and %q", from, to)
