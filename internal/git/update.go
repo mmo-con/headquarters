@@ -121,11 +121,15 @@ func (c *Client) FastForwardBranch(ctx context.Context, loc domain.Location, nam
 // SwitchBranch switches the worktree of loc to the local branch name. It
 // never creates a branch from a remote-tracking branch, leaves submodules at
 // their commits whatever submodule.recurse says, and fails instead of
-// overwriting untracked or ignored files.
+// overwriting untracked or ignored files. With Git 2.44 or newer, it fails
+// instead of fetching an object that a partial clone lacks, but possibly
+// after changing files; the caller must have checked with
+// ReadBranchCleanup that the switch needs no such object.
 func (c *Client) SwitchBranch(ctx context.Context, loc domain.Location, name string) error {
 	if name == "" || strings.HasPrefix(name, "-") {
 		return fmt.Errorf("invalid branch name %q", name)
 	}
-	_, err := c.run.change(ctx, loc.WorktreeRoot, "switch", "--no-guess", "--no-recurse-submodules", "--no-overwrite-ignore", name)
+	_, err := c.run.runWith(ctx, loc.WorktreeRoot, false, runOptions{finish: true, env: noLazyFetchEnv},
+		"switch", "--no-guess", "--no-recurse-submodules", "--no-overwrite-ignore", name)
 	return err
 }
