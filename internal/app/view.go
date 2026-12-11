@@ -101,7 +101,7 @@ func (f Filter) Compile() CompiledFilter {
 // Matches reports whether r passes the filter (see Filter.Matches);
 // lastFailed reports whether the latest fetch or update of r failed.
 func (c CompiledFilter) Matches(r *domain.Repository, marked, lastFailed bool) bool {
-	if c.family != "" && r.Family != c.family {
+	if !c.mayMatch(r) {
 		return false
 	}
 	for _, t := range c.tokens {
@@ -109,10 +109,34 @@ func (c CompiledFilter) Matches(r *domain.Repository, marked, lastFailed bool) b
 		switch t.kind {
 		case stateToken:
 			ok = matchState(t.text, r, marked, lastFailed, c.now)
-		case familyToken:
-			ok = t.text != "" && inFamily(r, t.text)
 		case branchToken:
 			ok = t.text != "" && matchBranch(r.Head, t.text)
+		default:
+			continue // decided by mayMatch
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// mayMatch reports whether r passes the tokens that the inventory decides:
+// the family of the filter and the "family:", "path:", and name tokens. It
+// passes the "is:" and "branch:" tokens, which need the inspected state, so
+// an entry that it rejects fails Matches in every state; the status command
+// therefore does not inspect it.
+func (c CompiledFilter) mayMatch(r *domain.Repository) bool {
+	if c.family != "" && r.Family != c.family {
+		return false
+	}
+	for _, t := range c.tokens {
+		var ok bool
+		switch t.kind {
+		case stateToken, branchToken:
+			continue // decided by Matches
+		case familyToken:
+			ok = t.text != "" && inFamily(r, t.text)
 		case pathToken:
 			ok = t.text != "" && matchPath(r.Path, t.text)
 		default:
