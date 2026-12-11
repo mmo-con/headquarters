@@ -185,12 +185,9 @@ func TestPlanCleanupFinishesCheckedOutBranch(t *testing.T) {
 		{name: "local main checked out elsewhere", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.Branches[0].Worktree = "/w/other"
 		}, keep: "main is checked out in /w/other", kind: KeepCheckedOut},
-		{name: "switch needs objects missing from a partial clone", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
-			st.PartialClone, st.SwitchMissingObjects = true, true
-		}, keep: "checked out; switching needs objects missing from this partial clone", kind: KeepCheckedOut},
-		{name: "switch in a partial clone with older Git", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
-			st.PartialClone, st.SwitchUnchecked = true, true
-		}, keep: "checked out; switching in a partial clone needs Git 2.44", kind: KeepCheckedOut},
+		{name: "partial clone", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
+			st.PartialClone = true
+		}, keep: "checked out in a partial clone; switch in the Git client", kind: KeepCheckedOut},
 		{name: "rebase in the store", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.InProgress = domain.Rebasing
 		}, keep: "rebase in progress", kind: KeepRebase},

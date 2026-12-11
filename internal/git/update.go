@@ -123,8 +123,8 @@ func (c *Client) FastForwardBranch(ctx context.Context, loc domain.Location, nam
 // their commits whatever submodule.recurse says, and fails instead of
 // overwriting untracked or ignored files. With Git 2.44 or newer, it fails
 // instead of fetching an object that a partial clone lacks, but possibly
-// after changing files; the caller must have checked with
-// ReadBranchCleanup that the switch needs no such object.
+// after changing files; the branch cleanup therefore does not switch in a
+// partial clone (ADR 0055).
 func (c *Client) SwitchBranch(ctx context.Context, loc domain.Location, name string) error {
 	if name == "" || strings.HasPrefix(name, "-") {
 		return fmt.Errorf("invalid branch name %q", name)
