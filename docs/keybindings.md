@@ -304,7 +304,9 @@ exists, has no commits of its own, and is not checked out elsewhere;
 otherwise the branch is kept with `checked out` and the condition.
 Untracked files stay; a switch that would overwrite an ignored or
 untracked file fails, and the branch stays checked out. Submodules stay at
-their commits.
+their commits. In a partial clone, the branch is finished only if the
+clone has every object that the switch needs, which Git 2.44 or newer
+checks without contacting the server; otherwise it is kept.
 
 Branches that are merged or whose upstream is gone, but are kept, and every
 other branch that the detail panel reports under "Other branches" are
@@ -312,7 +314,7 @@ listed with the reason:
 
 | Reason | Row | Meaning |
 |---|---|---|
-| `checked out`, `checked out in …`, `checked out with changes to tracked files …`, `checked out; there is no local branch …`, `checked out; … has commits that … lacks`, `checked out; … is checked out in …` | `checked out` | checked out in another worktree, or checked out here and it cannot be finished for the reason given |
+| `checked out`, `checked out in …`, `checked out with changes to tracked files …`, `checked out; there is no local branch …`, `checked out; … has commits that … lacks`, `checked out; … is checked out in …`, `checked out; switching needs objects missing from this partial clone …`, `checked out; switching in a partial clone needs Git 2.44` | `checked out` | checked out in another worktree, or checked out here and it cannot be finished for the reason given |
 | `pinned` | `pinned` | a pinned branch of `[branches]` or of any entry of the repository store |
 | `upstream gone, changes not in …` | `changes left` | merging it into any commit of the default branch since the branch would change something, for example because it was never merged or applied with different whitespace; check it in the Git client |
 | `upstream gone, changes not in the first 200 commits of … since the branch` | `search limit` | no commit within the first 200 commits of the default branch since the branch had all its changes; it may have been merged later; check it in the Git client |

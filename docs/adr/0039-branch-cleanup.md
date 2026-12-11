@@ -339,8 +339,10 @@ selection starts no process.
   such branches starts one more to read whether it is a partial clone. The
   reftable backend needs one per only-created candidate. A preview in the
   same session starts none of the containment processes for a branch whose
-  commit and default commit are unchanged. Deleting a branch by content
-  costs one merge.
+  commit and default commit are unchanged. A checked-out branch that could
+  be finished adds up to three
+  ([ADR 0055](0055-finishing-a-merged-checked-out-branch.md#partial-clones)).
+  Deleting a branch by content costs one merge.
 - The containment check runs merge drivers named in the configuration and
   in `.gitattributes`, and the deletion starts the
   `reference-transaction` hook; both happen only after `d` or `D`
