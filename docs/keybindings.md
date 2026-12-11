@@ -306,7 +306,8 @@ Untracked files stay; a switch that would overwrite an ignored or
 untracked file fails, and the branch stays checked out. Submodules stay at
 their commits. In a partial clone, the branch is finished only if the
 clone has every object that the switch needs, which Git 2.44 or newer
-checks without contacting the server; otherwise it is kept.
+checks without contacting the server; otherwise it is kept. In a sparse
+checkout, the check also counts files outside the sparse patterns.
 
 Branches that are merged or whose upstream is gone, but are kept, and every
 other branch that the detail panel reports under "Other branches" are
