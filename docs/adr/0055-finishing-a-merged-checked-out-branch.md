@@ -46,8 +46,7 @@ the rules of ADR 0039, and all of these hold:
 - the local branch named like the default branch, such as `main` for
   `origin/main`, exists, is merged into the default branch, that is, has
   no commits of its own, and is not checked out in any worktree;
-- in a partial clone, the switch needs no object that the clone lacks
-  (see [Partial clones](#partial-clones)).
+- the store is not a partial clone (see [Partial clones](#partial-clones)).
 
 Finishing is part of `d` and `D`; it has no key or option of its own. The
 preview is the confirmation and names every worktree that will be
@@ -114,40 +113,30 @@ checked out.
 
 ### Partial clones
 
-In a partial clone, `git switch` fetches the blobs it lacks from the
-promisor remote, which would let `d` and `D` start the transport and
-credential helpers of the repository, although only `f`, `F`, `u`, and
-`U` contact a server ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)).
-With `GIT_NO_LAZY_FETCH=1` the switch fails instead, but only after it has
-removed files that the default branch does not have, while HEAD stays on
-the branch. The objects are therefore checked before the switch, as the
-containment check of [ADR 0039](0039-branch-cleanup.md) does:
+A branch checked out in a partial clone is not finished; it is kept with
+`checked out in a partial clone; switch in the Git client`. `git switch`
+fetches the blobs it lacks from the promisor remote, which would let `d`
+and `D` start the transport and credential helpers of the repository,
+although only `f`, `F`, `u`, and `U` contact a server
+([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)). With
+`GIT_NO_LAZY_FETCH=1`, which Git 2.44 honors, the switch fails instead,
+but only after it has removed files that the default branch does not
+have, while HEAD stays on the branch.
 
-- If the branch checked out in the worktree that reads the store could be
-  finished, the read reads whether the store is a partial clone, unless
-  the containment check has read it.
-- In a partial clone, Git 2.44 or newer lists the files that the switch
-  writes, with `git diff-tree -r -z --no-renames <branch> <default>`,
-  and looks for their blobs with `git cat-file --batch-check`, both with
-  `GIT_NO_LAZY_FETCH=1`. If a blob or a tree is missing, the branch is
-  kept with `checked out; switching needs objects missing from this
-  partial clone; switch in the Git client`.
-- Older Git ignores the variable and would fetch the objects it looks
-  for; in a partial clone the branch is kept with `checked out; switching
-  in a partial clone needs Git 2.44`.
+Checking beforehand whether the clone has every object that the switch
+needs was rejected: a fetch into a blobless clone leaves out the blobs of
+the commits that others added to the default branch, so the branch would
+be kept anyway in the usual case, at the cost of two more processes, a
+version-dependent check, and, in a sparse checkout, objects that the
+switch does not need.
 
-The check is conservative in a sparse checkout: it also looks for the
-blobs of files outside the sparse patterns, which the switch does not
-write. In a blobless sparse clone, as `git clone --filter=blob:none
---sparse` or `scalar clone` creates, the branch is therefore kept when the
-default branch changed such a file, although the switch would need no
-missing object. Leaving these files out of the check needs the sparse
-patterns, also for files that the default branch adds, and is left to a
-later change.
-
-The recheck of the job reads the same, so the switch runs only if the
-clone has every object it needs. It still runs with `GIT_NO_LAZY_FETCH=1`,
-so that a missing object fails it instead of contacting the server.
+If the branch checked out in the worktree that reads the store could be
+finished, the read therefore reads whether the store is a partial clone,
+as the containment check of [ADR 0039](0039-branch-cleanup.md) does,
+unless that check has read it already; the recheck of the job reads it
+again. The switch still runs with `GIT_NO_LAZY_FETCH=1` as a backstop, so
+that Git 2.44 or newer fails instead of contacting a server should the
+read have missed a promisor remote.
 
 ### Preview
 
@@ -179,12 +168,11 @@ worktree to the default branch.`
 - Opening the preview starts one additional process per store if the
   branch checked out in the reading worktree could be finished, to read
   whether the store is a partial clone, unless the containment check read
-  it; in a partial clone with Git 2.44 or newer, two more look for the
-  objects of the switch. Finishing a branch costs the processes of an
-  inspection and of the recheck of a deletion, including these, two for
-  the fast-forward if the default branch is behind, one for the switch,
-  and one or two for the deletion.
-- In a partial clone, a branch is finished only if the clone has every
-  object that the switch needs; `d` and `D` never contact the server.
+  it. Finishing a branch costs the processes of an inspection and of the
+  recheck of a deletion, including this one, two for the fast-forward if
+  the default branch is behind, one for the switch, and one or two for the
+  deletion.
+- In a partial clone, a checked-out branch stays with the Git client, as
+  it did before; `d` and `D` never contact the server.
 - A linked worktree whose branch is finished stays a worktree; removing
   it stays with the Git client.

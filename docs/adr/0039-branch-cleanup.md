@@ -340,7 +340,7 @@ selection starts no process.
   reftable backend needs one per only-created candidate. A preview in the
   same session starts none of the containment processes for a branch whose
   commit and default commit are unchanged. A checked-out branch that could
-  be finished adds up to three
+  be finished adds one
   ([ADR 0055](0055-finishing-a-merged-checked-out-branch.md#partial-clones)).
   Deleting a branch by content costs one merge.
 - The containment check runs merge drivers named in the configuration and
