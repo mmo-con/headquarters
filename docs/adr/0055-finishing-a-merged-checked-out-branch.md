@@ -45,7 +45,9 @@ the rules of ADR 0039, and all of these hold:
   worktree, and no rebase or bisect in any worktree of the store;
 - the local branch named like the default branch, such as `main` for
   `origin/main`, exists, is merged into the default branch, that is, has
-  no commits of its own, and is not checked out in any worktree.
+  no commits of its own, and is not checked out in any worktree;
+- in a partial clone, the switch needs no object that the clone lacks
+  (see [Partial clones](#partial-clones)).
 
 Finishing is part of `d` and `D`; it has no key or option of its own. The
 preview is the confirmation and names every worktree that will be
@@ -66,8 +68,12 @@ worktree, and linked worktrees are left to the Git client
 One mutating job per branch runs under the store lock, like a deletion. It
 inspects the worktree again, reads the branches again with the recheck of
 ADR 0039, and plans the branch again from this state. It skips the branch
-if it moved since the preview, is no longer checked out in this worktree,
-or can no longer be finished. Then:
+if it moved since the preview or can no longer be finished. A branch that
+is no longer checked out in this worktree is deleted as an ordinary
+branch if the cleanup still deletes it, without a switch. A branch that
+the preview deletes without a switch but that is checked out in this
+worktree by now is skipped, because the job did not inspect the worktree
+again. Otherwise:
 
 1. If the local default branch is behind the default branch, it is
    fast-forwarded to the commit of the default branch, with the
@@ -106,6 +112,34 @@ instead of replacing it; Git itself refuses to overwrite untracked files.
 A failed switch fails the row with Git's message and leaves the branch
 checked out.
 
+### Partial clones
+
+In a partial clone, `git switch` fetches the blobs it lacks from the
+promisor remote, which would let `d` and `D` start the transport and
+credential helpers of the repository, although only `f`, `F`, `u`, and
+`U` contact a server ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)).
+With `GIT_NO_LAZY_FETCH=1` the switch fails instead, but only after it has
+removed files that the default branch does not have, while HEAD stays on
+the branch. The objects are therefore checked before the switch, as the
+containment check of [ADR 0039](0039-branch-cleanup.md) does:
+
+- If the branch checked out in the worktree that reads the store could be
+  finished, the read reads whether the store is a partial clone, unless
+  the containment check has read it.
+- In a partial clone, Git 2.44 or newer lists the files that the switch
+  writes, with `git diff-tree -r -z --no-renames <branch> <default>`,
+  and looks for their blobs with `git cat-file --batch-check`, both with
+  `GIT_NO_LAZY_FETCH=1`. If a blob or a tree is missing, the branch is
+  kept with `checked out; switching needs objects missing from this
+  partial clone; switch in the Git client`.
+- Older Git ignores the variable and would fetch the objects it looks
+  for; in a partial clone the branch is kept with `checked out; switching
+  in a partial clone needs Git 2.44`.
+
+The recheck of the job reads the same, so the switch runs only if the
+clone has every object it needs. It still runs with `GIT_NO_LAZY_FETCH=1`,
+so that a missing object fails it instead of contacting the server.
+
 ### Preview
 
 A finished branch is listed under `Delete` like any deleted branch. Its
@@ -133,9 +167,15 @@ worktree to the default branch.`
   files it changes, the fast-forward the `reference-transaction` hook;
   like the other hooks and filters of the cleanup, they run only after `d`
   or `D` ([ADR 0021](0021-untrusted-repository-configuration.md)).
-- Opening the preview starts no additional process. Finishing a branch
-  costs the processes of an inspection and of the recheck of a deletion,
-  two for the fast-forward if the default branch is behind, one for the
-  switch, and one or two for the deletion.
+- Opening the preview starts one additional process per store if the
+  branch checked out in the reading worktree could be finished, to read
+  whether the store is a partial clone, unless the containment check read
+  it; in a partial clone with Git 2.44 or newer, two more look for the
+  objects of the switch. Finishing a branch costs the processes of an
+  inspection and of the recheck of a deletion, including these, two for
+  the fast-forward if the default branch is behind, one for the switch,
+  and one or two for the deletion.
+- In a partial clone, a branch is finished only if the clone has every
+  object that the switch needs; `d` and `D` never contact the server.
 - A linked worktree whose branch is finished stays a worktree; removing
   it stays with the Git client.
