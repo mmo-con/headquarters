@@ -269,12 +269,10 @@ func planFinish(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 		keep("checked out; " + local + " has commits that " + def + " lacks")
 	case st.Branches[i].Worktree != "":
 		keep("checked out; " + local + " is checked out in " + st.Branches[i].Worktree)
-	case st.SwitchUnchecked:
-		// Older Git would fetch the objects that the switch lacks from the
-		// promisor remote, which only f, F, u, and U may contact (ADR 0012).
-		keep("checked out; switching in a partial clone needs Git 2.44")
-	case st.SwitchMissingObjects:
-		keep("checked out; switching needs objects missing from this partial clone; switch in the Git client")
+	case st.PartialClone:
+		// The switch would fetch the objects it lacks from the promisor
+		// remote, which only f, F, u, and U may contact (ADR 0012).
+		keep("checked out in a partial clone; switch in the Git client")
 	default:
 		c.Switch = CleanupSwitch{Branch: local, From: st.Branches[i].CommitID, To: st.DefaultID}
 		// After the switch, HEAD is at the default branch, so git branch -d
