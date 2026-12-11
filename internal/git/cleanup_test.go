@@ -547,6 +547,143 @@ func partialCloneFixture(t *testing.T) (clone, marker string) {
 	return clone, marker
 }
 
+// TestReadBranchCleanupChecksTheSwitchInAPartialClone checks that the read
+// finds out without fetching whether finishing the checked-out branch done
+// would need objects that the partial clone lacks (ADR 0055): with Git 2.44
+// by looking for them, with older Git not at all.
+func TestReadBranchCleanupChecksTheSwitchInAPartialClone(t *testing.T) {
+	read := func(t *testing.T, c *git.Client, changeMain bool) (git.BranchCleanup, string) {
+		clone, marker := finishFixture(t, true, changeMain)
+		st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", nil)
+		assertNotRun(t, marker, "the read")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st, clone
+	}
+	t.Run("Git 2.44", func(t *testing.T) {
+		c, v, err := git.Open(context.Background(), "git")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !v.AtLeast(git.Version{Major: 2, Minor: 44}) {
+			t.Skipf("git %s ignores GIT_NO_LAZY_FETCH", v.Raw)
+		}
+		st, _ := read(t, c, true)
+		if !st.PartialClone || !st.SwitchMissingObjects || st.SwitchUnchecked {
+			t.Fatalf("partial clone %v, missing %v, unchecked %v; want missing objects",
+				st.PartialClone, st.SwitchMissingObjects, st.SwitchUnchecked)
+		}
+		st, _ = read(t, c, false)
+		if !st.PartialClone || st.SwitchMissingObjects || st.SwitchUnchecked {
+			t.Fatalf("partial clone %v, missing %v, unchecked %v; want no missing objects",
+				st.PartialClone, st.SwitchMissingObjects, st.SwitchUnchecked)
+		}
+	})
+	t.Run("older Git", func(t *testing.T) {
+		c := git.New("git")
+		git.DisableNoLazyFetch(c)
+		st, _ := read(t, c, false)
+		if !st.PartialClone || !st.SwitchUnchecked || st.SwitchMissingObjects {
+			t.Fatalf("partial clone %v, missing %v, unchecked %v; want unchecked",
+				st.PartialClone, st.SwitchMissingObjects, st.SwitchUnchecked)
+		}
+	})
+}
+
+// TestReadBranchCleanupCostOfAFinishableBranch checks that a branch that the
+// cleanup could finish costs one process, which reads whether the store is
+// a partial clone, outside a partial clone.
+func TestReadBranchCleanupCostOfAFinishableBranch(t *testing.T) {
+	clone, _ := finishFixture(t, false, true)
+	c, processes := countingGit(t)
+	loc := validate(t, c, clone)
+	count := func() int {
+		processes()
+		st, err := c.ReadBranchCleanup(context.Background(), loc, "origin", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.PartialClone || st.SwitchMissingObjects || st.SwitchUnchecked {
+			t.Fatalf("partial clone %v, missing %v, unchecked %v outside a partial clone",
+				st.PartialClone, st.SwitchMissingObjects, st.SwitchUnchecked)
+		}
+		return processes()
+	}
+	finishable := count()
+	tu.Git(t, clone, "switch", "-q", "main")
+	if n := count(); finishable != n+1 {
+		t.Fatalf("reading with done checked out started %d processes, with main %d; want one more", finishable, n)
+	}
+}
+
+// TestSwitchBranchFetchesNothingInAPartialClone checks that a switch that
+// needs objects the partial clone lacks fails instead of fetching them.
+func TestSwitchBranchFetchesNothingInAPartialClone(t *testing.T) {
+	c, v, err := git.Open(context.Background(), "git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !v.AtLeast(git.Version{Major: 2, Minor: 44}) {
+		t.Skipf("git %s ignores GIT_NO_LAZY_FETCH", v.Raw)
+	}
+	clone, marker := finishFixture(t, true, true)
+	tu.Git(t, clone, "update-ref", "refs/heads/main", "refs/remotes/origin/main")
+	if err := c.SwitchBranch(context.Background(), validate(t, c, clone), "main"); err == nil {
+		t.Fatal("a switch that needs missing objects must fail")
+	}
+	assertNotRun(t, marker, "the switch")
+	if head := tu.Git(t, clone, "symbolic-ref", "HEAD"); head != "refs/heads/done" {
+		t.Fatalf("HEAD = %s", head)
+	}
+}
+
+// finishFixture returns a clone, blobless if partial, that has done checked
+// out after done was merged into origin/main with a merge commit and its
+// upstream deleted; local main is behind and not checked out. With
+// changeMain, origin/main also changes files after the merge, so that
+// switching to it needs their new blobs. In a partial clone, a fetch from
+// the promisor remote would create marker.
+func finishFixture(t *testing.T, partial, changeMain bool) (clone, marker string) {
+	t.Helper()
+	tu.IsolateGit(t)
+	dir := tu.Canonical(t, t.TempDir())
+	up := filepath.Join(dir, "up.git")
+	tu.Git(t, "", "init", "-q", "--bare", up)
+	tu.Git(t, up, "config", "uploadpack.allowFilter", "true")
+	work := filepath.Join(dir, "work")
+	tu.Git(t, "", "clone", "-q", up, work)
+	tu.Commit(t, work, "a", "a\n", "init")
+	tu.Commit(t, work, "gone", "gone\n", "add gone")
+	tu.Git(t, work, "push", "-q", "origin", "main")
+	tu.Git(t, work, "switch", "-q", "-c", "done")
+	tu.Commit(t, work, "f", "f\n", "done")
+	tu.Git(t, work, "push", "-q", "origin", "done")
+
+	clone = filepath.Join(dir, "clone")
+	args := []string{"clone", "-q"}
+	if partial {
+		args = append(args, "--filter=blob:none")
+	}
+	tu.Git(t, "", append(args, "file://"+up, clone)...)
+	tu.Git(t, clone, "switch", "-q", "done")
+
+	tu.Git(t, work, "switch", "-q", "main")
+	tu.Git(t, work, "merge", "-q", "--no-ff", "-m", "merge done", "done")
+	if changeMain {
+		tu.Git(t, work, "rm", "-q", "gone")
+		tu.Git(t, work, "commit", "-q", "-m", "remove gone")
+		tu.Commit(t, work, "a", "a2\n", "change a")
+		tu.Commit(t, work, "new", "new\n", "add new")
+	}
+	tu.Git(t, work, "push", "-q", "origin", "main", ":done")
+	tu.Git(t, clone, "fetch", "-q", "--prune")
+	ssh, marker := markerProgram(t)
+	tu.Git(t, clone, "remote", "set-url", "origin", "ssh://example.invalid/up.git")
+	tu.Git(t, clone, "config", "core.sshCommand", ssh)
+	return clone, marker
+}
+
 func TestReadBranchCleanupStopsAtTheLimit(t *testing.T) {
 	containmentModes(t, func(t *testing.T, c *git.Client) {
 		clone := serverMergedFixture(t)

@@ -32,8 +32,19 @@ type BranchCleanup struct {
 	// PartialClone reports a store with a promisor remote, from which Git
 	// would fetch missing objects on demand. It is read only when it
 	// matters: with Git older than 2.44 before the containment check, which
-	// then does not run, and otherwise after a check failed.
+	// then does not run, otherwise after a check failed, and if the cleanup
+	// could finish the branch checked out in the worktree that was read.
 	PartialClone bool
+	// SwitchUnchecked and SwitchMissingObjects concern the switch of the
+	// worktree that was read from its branch to the commit of the default
+	// branch, with which the cleanup finishes that branch (ADR 0055); they
+	// are read only if the cleanup could finish it. SwitchUnchecked reports
+	// a partial clone with Git older than 2.44, which ignores
+	// GIT_NO_LAZY_FETCH, so that the switch could fetch objects from the
+	// promisor remote. SwitchMissingObjects reports that the switch needs
+	// objects that the partial clone lacks.
+	SwitchUnchecked      bool
+	SwitchMissingObjects bool
 	// SearchLimit is the number of commits of the default branch that the
 	// containment check searches for each branch.
 	SearchLimit int
@@ -189,6 +200,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			return BranchCleanup{}, err
 		}
 	}
+	partialRead := false
 	if st.Default != "" && c.mergeTree {
 		st.ContainmentChecked, st.SearchLimit = true, c.containmentLimit
 		var scratch *scratchObjects
@@ -223,6 +235,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 					if st.PartialClone, err = c.partialClone(ctx, dir); err != nil {
 						return BranchCleanup{}, err
 					}
+					partialRead = true
 					if st.PartialClone {
 						st.ContainmentChecked, st.SearchLimit = false, 0
 						break
@@ -237,6 +250,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 				// A merge that needs an object the partial clone lacks
 				// fails instead of fetching it.
 				if !st.PartialClone {
+					partialRead = true
 					if st.PartialClone, _ = c.partialClone(ctx, dir); !st.PartialClone {
 						return BranchCleanup{}, err
 					}
@@ -252,7 +266,83 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			}
 		}
 	}
+	if b := finishCandidate(st, loc); b != nil {
+		if !partialRead {
+			if st.PartialClone, err = c.partialClone(ctx, dir); err != nil {
+				return BranchCleanup{}, err
+			}
+		}
+		switch {
+		case !st.PartialClone:
+		case !c.noLazyFetch:
+			st.SwitchUnchecked = true
+		default:
+			if st.SwitchMissingObjects, err = c.switchMissesObjects(ctx, dir, b.CommitID, st.DefaultID); err != nil {
+				return BranchCleanup{}, err
+			}
+		}
+	}
 	return st, nil
+}
+
+// finishCandidate returns the branch checked out in the worktree of loc if
+// the cleanup could finish it, that is, switch the worktree to the local
+// default branch and delete it (ADR 0055): it is not that branch, and it is
+// merged into the default branch or its upstream is gone. Otherwise it
+// returns nil.
+func finishCandidate(st BranchCleanup, loc domain.Location) *CleanupBranch {
+	if st.Default == "" {
+		return nil
+	}
+	local := strings.TrimPrefix(st.Default, "refs/remotes/"+st.Remote+"/")
+	for i, b := range st.Branches {
+		if b.Worktree == loc.WorktreeRoot && b.Name != local && (b.MergedDefault || (b.Upstream != "" && b.Gone)) {
+			return &st.Branches[i]
+		}
+	}
+	return nil
+}
+
+// switchMissesObjects reports whether switching the worktree in dir from
+// commit from to commit to needs objects that the partial clone lacks: the
+// trees of both commits, and the blobs that the switch writes. Git 2.44 or
+// newer must run it; older Git would fetch the objects it looks for.
+func (c *Client) switchMissesObjects(ctx context.Context, dir, from, to string) (bool, error) {
+	if !isObjectID(from) || !isObjectID(to) {
+		return false, fmt.Errorf("invalid commits %q and %q", from, to)
+	}
+	res, err := c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv}, "diff-tree", "-r", "-z", "--no-renames", from, to)
+	switch {
+	case err != nil && ctx.Err() == nil:
+		// In a partial clone, the diff fails on a tree that the clone lacks;
+		// other failures keep the branch as well, which is safe.
+		return true, nil
+	case err != nil:
+		return false, fmt.Errorf("comparing the commits failed: %w", err)
+	}
+	// Each entry is ":<old mode> <new mode> <old id> <new id> <status>"
+	// followed by its path, each terminated by NUL.
+	var ids []string
+	fields := strings.Split(string(res.stdout), "\x00")
+	for i := 0; i+1 < len(fields); i += 2 {
+		f := strings.Fields(strings.TrimPrefix(fields[i], ":"))
+		if !strings.HasPrefix(fields[i], ":") || len(f) != 5 {
+			return false, fmt.Errorf("unexpected git diff-tree output %q", fields[i])
+		}
+		// A deleted file needs no blob, a submodule stays at its commit.
+		if mode := f[1]; mode != "000000" && mode != "160000" {
+			ids = append(ids, f[3])
+		}
+	}
+	if len(ids) == 0 {
+		return false, nil
+	}
+	res, err = c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv, input: []byte(strings.Join(ids, "\n") + "\n")},
+		"cat-file", "--batch-check=%(objectname)")
+	if err != nil {
+		return false, fmt.Errorf("looking for the objects failed: %w", err)
+	}
+	return strings.Contains(string(res.stdout), " missing\n"), nil
 }
 
 // containmentKey identifies a containment check. Its result depends only on
