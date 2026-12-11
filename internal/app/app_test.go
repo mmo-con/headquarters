@@ -3,7 +3,9 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -544,6 +546,68 @@ func TestCheckFamiliesAgreesWithMatches(t *testing.T) {
 	}
 }
 
+// TestMayMatchNeverRejectsAMatch checks the pre-filter of the status
+// command, which drops entries before they are inspected: it rejects an
+// entry only if Matches rejects it in every state, and it rejects by the
+// name, family, and path tokens alone.
+func TestMayMatchNeverRejectsAMatch(t *testing.T) {
+	inspections := []domain.Inspection{
+		{},
+		{Head: domain.KnownValue(domain.HeadState{Branch: "main", CommitID: "a"}),
+			Worktree: domain.KnownValue(domain.WorktreeState{}), Stashes: domain.KnownValue(0)},
+		{Head: domain.KnownValue(domain.HeadState{Branch: "feature/x", CommitID: "b"}),
+			Worktree: domain.KnownValue(domain.WorktreeState{Modified: 1}), Stashes: domain.KnownValue(2),
+			Upstream: domain.KnownValue(domain.UpstreamState{Configured: true, Ahead: 1, Behind: 1})},
+	}
+	var repos []*domain.Repository
+	for _, e := range []struct{ name, family, path string }{
+		{"api", "Work", "/w/work/api"},
+		{"notes", "Personal", "/w/personal/notes"},
+	} {
+		for _, in := range inspections {
+			repos = append(repos, &domain.Repository{Name: e.name, Family: domain.FamilyID(e.family),
+				Path: e.path, Availability: domain.Available, Inspection: in})
+		}
+		repos = append(repos, &domain.Repository{Name: e.name, Family: domain.FamilyID(e.family), Path: e.path})
+	}
+	for _, text := range []string{
+		"", "api", "family:work", "path:/personal/", "is:dirty", "is:unavailable", "branch:main",
+		"is:dirty branch:feature", "family:work is:clean api", "family:personal is:stashed", "zzz",
+	} {
+		c := (Filter{Text: text}).Compile()
+		for _, r := range repos {
+			for _, marked := range []bool{false, true} {
+				for _, failed := range []bool{false, true} {
+					if c.Matches(r, marked, failed) && !c.mayMatch(r) {
+						t.Errorf("%q: mayMatch rejects %s (%s), which matches", text, r.Name, r.Path)
+					}
+				}
+			}
+		}
+	}
+
+	for text, want := range map[string]string{
+		"":                         "api notes",
+		"is:dirty branch:x":        "api notes",
+		"family:work":              "api",
+		"API":                      "api",
+		"path:/personal/":          "notes",
+		"family:personal is:clean": "notes",
+		"family:work notes":        "",
+	} {
+		c := (Filter{Text: text}).Compile()
+		var got []string
+		for _, r := range repos {
+			if c.mayMatch(r) && !slices.Contains(got, r.Name) {
+				got = append(got, r.Name)
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%q: mayMatch accepts %q, want %q", text, got, want)
+		}
+	}
+}
+
 func TestFilterBranch(t *testing.T) {
 	repo := func(name string, head domain.Known[domain.HeadState], modified int) *domain.Repository {
 		return &domain.Repository{Name: name, Path: "/w/" + name, Availability: domain.Available,
@@ -853,6 +917,111 @@ func TestStatusDriverCancelsBatchesStartedAfterCancellation(t *testing.T) {
 	d.wait(func() bool { return status.Final() })
 	if status != domain.StatusCancelled {
 		t.Fatalf("status = %s, want cancelled", status)
+	}
+}
+
+// inspectionLog returns a Git executable that records the arguments of each
+// process and then runs the real Git, and a function that returns, sorted,
+// the directories in which a git status ran since its last call; only the
+// inspection runs git status.
+func inspectionLog(t *testing.T) (exe string, inspected func() []string) {
+	t.Helper()
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	exe = filepath.Join(dir, "git")
+	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> '%s'\nexec '%s' \"$@\"\n", log, real)
+	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return exe, func() []string {
+		data, _ := os.ReadFile(log)
+		os.Remove(log)
+		var dirs []string
+		for _, line := range strings.Split(string(data), "\n") {
+			args := strings.Fields(line)
+			if i := slices.Index(args, "-C"); i >= 0 && i+1 < len(args) && slices.Contains(args, "status") {
+				dirs = append(dirs, args[i+1])
+			}
+		}
+		slices.Sort(dirs)
+		return slices.Compact(dirs)
+	}
+}
+
+func TestCollectStatusInspectsOnlyCandidates(t *testing.T) {
+	tu.IsolateGit(t)
+	exe, inspected := inspectionLog(t)
+	base := tu.Canonical(t, t.TempDir())
+	api := tu.InitRepo(t, filepath.Join(base, "work", "api"))
+	web := tu.InitRepo(t, filepath.Join(base, "work", "web"))
+	notes := tu.InitRepo(t, filepath.Join(base, "personal", "notes"))
+	cfg := config.Default()
+	cfg.Repositories = []config.Repository{
+		{Path: api, Family: "Work", Enabled: true},
+		{Path: web, Family: "Work", Enabled: true},
+		{Path: notes, Family: "Personal", Enabled: true},
+	}
+	a := New("", cfg, git.New(exe))
+	t.Cleanup(a.Close)
+	all := []string{notes, api, web}
+	slices.Sort(all)
+	for filter, want := range map[string][]string{
+		"family:work":          {api, web},
+		"api":                  {api},
+		"path:/personal/":      {notes},
+		"family:work is:clean": {api, web},
+		"is:clean":             all,
+		"":                     all,
+	} {
+		inspected()
+		if _, err := a.CollectStatus(context.Background(), StatusOptions{Filter: Filter{Text: filter}}); err != nil {
+			t.Fatalf("%q: %v", filter, err)
+		}
+		if got := inspected(); !slices.Equal(got, want) {
+			t.Errorf("%q inspected %q, want %q", filter, got, want)
+		}
+	}
+}
+
+// TestCollectStatusInspectsStoreMembersOfCandidates checks that a linked
+// worktree outside the filter is still inspected, because the last fetch
+// time of an entry is the newest FETCH_HEAD of its store.
+func TestCollectStatusInspectsStoreMembersOfCandidates(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	main := tu.InitRepo(t, filepath.Join(base, "main"))
+	linked := filepath.Join(base, "linked")
+	tu.Git(t, main, "worktree", "add", "-q", linked)
+	fetched := func(dir string, at time.Time) {
+		path := filepath.Join(tu.Git(t, dir, "rev-parse", "--absolute-git-dir"), "FETCH_HEAD")
+		tu.WriteFile(t, path, "")
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recent := time.Now().Add(-time.Hour).Truncate(time.Second)
+	fetched(main, recent.Add(-48*time.Hour))
+	fetched(linked, recent)
+	cfg := config.Default()
+	cfg.Repositories = []config.Repository{
+		{Path: main, Family: "Main", Enabled: true},
+		{Path: linked, Family: "Other", Enabled: true},
+	}
+	a := New("", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	st, err := a.CollectStatus(context.Background(), StatusOptions{Filter: Filter{Text: "family:main"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Repositories) != 1 || st.Repositories[0].Path != main {
+		t.Fatalf("reported %+v, want only %s", st.Repositories, main)
+	}
+	if lf := st.Repositories[0].LastFetch; !lf.Valid || lf.Value == nil || !lf.Value.Equal(recent) {
+		t.Errorf("last fetch = %+v, want the FETCH_HEAD of the linked worktree, %v", lf, recent)
 	}
 }
 

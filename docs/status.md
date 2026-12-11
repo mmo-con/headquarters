@@ -30,7 +30,10 @@ headquarters status --fetch --fail-on behind                  # fetch the matchi
   `family:` token that no repository belongs to is an invalid filter, so
   that a mistyped or renamed family does not pass as an empty report. A
   family name that contains a space cannot be written as a token and is
-  therefore rejected as well.
+  therefore rejected as well. Only the repositories that pass the name,
+  `family:`, and `path:` tokens are inspected, with the other worktrees of
+  their stores; a check of one family therefore does not pay for the whole
+  collection.
 - `--fetch` works like `F` in the dashboard: it fetches the repositories that
   match the filter, with the configured fetch parallelism and timeout, then
   inspects them again and applies the filter to the new state; `is:error`

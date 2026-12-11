@@ -1,6 +1,7 @@
 # ADR 0016: Non-interactive status command
 
-Status: Accepted, amended by [ADR 0056](0056-fields-and-null-values-of-the-status-report.md)
+Status: Accepted, amended by [ADR 0056](0056-fields-and-null-values-of-the-status-report.md) and
+[ADR 0058](0058-status-inspects-only-filter-candidates.md)
 
 ## Context
 
@@ -20,8 +21,11 @@ without starting the user interface, prints it, and exits. It is a single
 run, not a server: it accepts no commands while running and keeps no state
 afterward ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)).
 
-**Read-only.** The command inspects every repository of the inventory with
-the inspection jobs of [ADR 0003](0003-git-cli-and-process-isolation.md). It
+**Read-only.** The command inspects the repositories of the inventory with
+the inspection jobs of [ADR 0003](0003-git-cli-and-process-isolation.md);
+since [ADR 0058](0058-status-inspects-only-filter-candidates.md), only
+those that can match `--filter` by name, family, and path, and the other
+entries of their stores. It
 never updates, never changes a repository, and never fetches unless `--fetch`
 is given. `--fetch` runs the fetch batch of
 [ADR 0038](0038-batch-fetch-and-safe-update.md) with its parallelism,
@@ -89,8 +93,10 @@ the losing fetch is reported as failed.
 
 - Scripts and status bars get the same state, filter results, and health as
   the dashboard, and an exit status suitable for `--fail-on` checks.
-- Running the command inspects every repository once, which costs the same
-  local Git processes as starting the dashboard.
+- Running the command without a filter inspects every repository once,
+  which costs the same local Git processes as starting the dashboard; a
+  filter by name, family, or path costs less
+  ([ADR 0058](0058-status-inspects-only-filter-candidates.md)).
 - Other frontends, such as an MCP server or a local web backend, can reuse
   the collection and the report model. Accepting commands, streaming
   progress, or serving several clients requires a new ADR that defines the

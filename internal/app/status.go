@@ -82,8 +82,9 @@ func (s *Status) Is(r *domain.Repository, state string) bool {
 	return withLastResult(Filter{Text: "is:" + state, Now: s.now}, r, s.ops.LastResult).Matches(r, false)
 }
 
-// CollectStatus loads the inventory, inspects every available entry, and
-// with opts.Fetch fetches the matching ones and inspects their stores again.
+// CollectStatus loads the inventory, inspects the available entries that
+// can match the filter (see statusCandidates), and with opts.Fetch fetches
+// the matching ones and inspects their stores again.
 // It consumes the events of the scheduler until its batches are finished, so
 // it must not run while another frontend of a consumes them. Cancelling ctx
 // cancels the running jobs; their entries keep the state determined so far.
@@ -96,6 +97,7 @@ func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) (St
 	if err := checkFamilies(opts.Filter.Text, repos); err != nil {
 		return Status{Warnings: inv.Warnings}, err
 	}
+	repos = statusCandidates(repos, opts.Filter)
 	index := make(map[domain.RepositoryID]int, len(repos))
 	for i, r := range repos {
 		index[r.ID] = i
@@ -157,6 +159,30 @@ func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) (St
 		st.Repositories = append(st.Repositories, *p)
 	}
 	return st, nil
+}
+
+// statusCandidates returns the filter candidates of ADR 0058: the entries
+// of repos that can match f by their inventory data alone (see
+// CompiledFilter.mayMatch), and every entry that shares a store with one of
+// them: the last fetch time of an entry is the newest FETCH_HEAD of its
+// store (RefreshStoreFetchTimes), and a fetch inspects every entry of the
+// fetched stores again.
+func statusCandidates(repos []domain.Repository, f Filter) []domain.Repository {
+	c := f.Compile()
+	may := make([]bool, len(repos))
+	stores := map[domain.StoreID]bool{}
+	for i := range repos {
+		if may[i] = c.mayMatch(&repos[i]); may[i] && repos[i].StoreID != "" {
+			stores[repos[i].StoreID] = true
+		}
+	}
+	var out []domain.Repository
+	for i, r := range repos {
+		if may[i] || (r.StoreID != "" && stores[r.StoreID]) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // selectRepos returns the repositories that pass f; last returns the latest

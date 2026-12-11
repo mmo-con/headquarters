@@ -57,6 +57,10 @@ not listed.
 
 ### Changed
 
+- `headquarters status --filter` inspects only the repositories that can
+  match the name, `family:`, and `path:` tokens, and the other worktrees of
+  their stores, so a check of one family starts far fewer Git processes.
+  The report is unchanged.
 - `remote.url` in the report of `headquarters status` leaves out the user
   information of HTTP(S) URLs instead of replacing it with `***@`, so that
   the URL can be passed to Git or a browser.
