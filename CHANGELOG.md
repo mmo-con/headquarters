@@ -59,8 +59,7 @@ not listed.
   fast-forwards the local default branch, switches the worktree to it, and
   then deletes the branch. The preview lists such a branch with
   `after switch`; a worktree with changes to tracked files or an operation
-  in progress keeps its branch, and in a partial clone the switch never
-  fetches objects from the server.
+  in progress keeps its branch, and so does a partial clone.
 
 ### Changed
 
