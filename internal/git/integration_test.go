@@ -1674,3 +1674,175 @@ func TestSwitchBranchDoesNotCreateBranches(t *testing.T) {
 		t.Fatalf("HEAD = %s", head)
 	}
 }
+
+// diffText reads the diff of the entry for path in the status of repo.
+func diffText(t *testing.T, c *git.Client, repo, path string) domain.FileDiff {
+	t.Helper()
+	loc := validate(t, c, repo)
+	in, err := c.Inspect(context.Background(), loc, git.InspectOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ch := range in.Changes.Value.Entries {
+		if ch.Path == path {
+			d, err := c.FileDiff(context.Background(), loc, ch, in.Head.Value.Unborn)
+			if err != nil {
+				t.Fatalf("diff of %q: %v", path, err)
+			}
+			return d
+		}
+	}
+	t.Fatalf("no change for %q in %+v", path, in.Changes.Value.Entries)
+	return domain.FileDiff{}
+}
+
+// TestFileDiff checks the diff of every kind of changed entry against HEAD,
+// also for paths with spaces, a leading dash, and pathspec magic.
+func TestFileDiff(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	names := []string{"a.txt", "with space.txt", "-dash.txt", ":(top)x", "old.txt"}
+	for _, name := range names {
+		tu.WriteFile(t, filepath.Join(repo, name), "line one\n")
+	}
+	tu.WriteFile(t, filepath.Join(repo, "bin.dat"), "\x00\x01\x02")
+	tu.Git(t, repo, append([]string{"--literal-pathspecs", "add", "--", "bin.dat"}, names...)...)
+	tu.Git(t, repo, "commit", "-q", "-m", "add files")
+	for _, name := range []string{"a.txt", "with space.txt", "-dash.txt", ":(top)x"} {
+		tu.WriteFile(t, filepath.Join(repo, name), "line one\nline two\n")
+	}
+	tu.WriteFile(t, filepath.Join(repo, "bin.dat"), "\x00\x01\x03")
+	tu.Git(t, repo, "mv", "old.txt", "new.txt")
+	tu.WriteFile(t, filepath.Join(repo, "untracked.txt"), "fresh\n")
+	tu.WriteFile(t, filepath.Join(repo, "dir", "inner.txt"), "inner\n")
+	index, err := os.Stat(filepath.Join(repo, ".git", "index"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"a.txt", "with space.txt", "-dash.txt", ":(top)x"} {
+		if d := diffText(t, c, repo, name); !slices.Contains(d.Lines, "+line two") || d.Unread != "" {
+			t.Errorf("%q: diff %q, unread %q", name, d.Lines, d.Unread)
+		}
+	}
+	if d := diffText(t, c, repo, "new.txt"); !slices.Contains(d.Lines, "rename from old.txt") || !slices.Contains(d.Lines, "rename to new.txt") {
+		t.Errorf("a rename must be shown as one: %q", d.Lines)
+	}
+	if d := diffText(t, c, repo, "untracked.txt"); !slices.Contains(d.Lines, "+fresh") {
+		t.Errorf("an untracked file must be shown as added: %q", d.Lines)
+	}
+	if d := diffText(t, c, repo, "dir/"); d.Unread == "" || len(d.Lines) != 0 {
+		t.Errorf("an untracked directory has no diff: %q, unread %q", d.Lines, d.Unread)
+	}
+	if d := diffText(t, c, repo, "bin.dat"); !d.Binary {
+		t.Errorf("a binary file must be named as such: %+v", d)
+	}
+	if after, err := os.Stat(filepath.Join(repo, ".git", "index")); err != nil || !after.ModTime().Equal(index.ModTime()) {
+		t.Errorf("reading diffs must not write the index: %v", err)
+	}
+
+	unborn := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "unborn"))
+	tu.WriteFile(t, filepath.Join(unborn, "first.txt"), "first\n")
+	tu.Git(t, unborn, "add", "first.txt")
+	if d := diffText(t, c, unborn, "first.txt"); !slices.Contains(d.Lines, "+first") {
+		t.Errorf("a file of an unborn HEAD must be shown as added: %q", d.Lines)
+	}
+}
+
+// TestFileDiffIsLimited checks that a long diff is cut at
+// domain.MaxDiffLines and says so.
+func TestFileDiffIsLimited(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "long.txt", "start\n", "add long")
+	tu.WriteFile(t, filepath.Join(repo, "long.txt"), strings.Repeat("added line\n", domain.MaxDiffLines+100))
+	if d := diffText(t, c, repo, "long.txt"); len(d.Lines) != domain.MaxDiffLines || !d.Truncated {
+		t.Errorf("lines %d, truncated %v; want %d and truncated", len(d.Lines), d.Truncated, domain.MaxDiffLines)
+	}
+	// Few, long lines reach the size limit first; the line cut off at the
+	// limit is dropped.
+	line := strings.Repeat("x", 4095)
+	tu.WriteFile(t, filepath.Join(repo, "wide.txt"), strings.Repeat(line+"\n", 300))
+	d := diffText(t, c, repo, "wide.txt")
+	size := 0
+	for _, l := range d.Lines {
+		size += len(l) + 1
+	}
+	if !d.Truncated || size > domain.MaxDiffBytes || d.Lines[len(d.Lines)-1] != "+"+line {
+		t.Errorf("truncated %v, %d bytes, last line of %d bytes; want at most %d bytes of whole lines",
+			d.Truncated, size, len(d.Lines[len(d.Lines)-1]), domain.MaxDiffBytes)
+	}
+}
+
+// TestFileDiffIgnoresRepositoryPrograms checks that the diff runs no
+// external diff, textconv driver, or pager of the repository
+// configuration.
+func TestFileDiffIgnoresRepositoryPrograms(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "a.txt", "a\n", "add a")
+	program, marker := markerProgram(t)
+	for _, kv := range [][2]string{{"diff.external", program}, {"core.pager", program}, {"pager.diff", program},
+		{"diff.conv.textconv", program}, {"diff.conv.command", program}} {
+		tu.Git(t, repo, "config", kv[0], kv[1])
+	}
+	tu.WriteFile(t, filepath.Join(repo, ".git", "info", "attributes"), "*.txt diff=conv\n")
+	tu.WriteFile(t, filepath.Join(repo, "a.txt"), "a\nb\n")
+	tu.WriteFile(t, filepath.Join(repo, "u.txt"), "u\n")
+	if d := diffText(t, c, repo, "a.txt"); !slices.Contains(d.Lines, "+b") {
+		t.Errorf("diff = %q, want the stored content", d.Lines)
+	}
+	diffText(t, c, repo, "u.txt")
+	assertNotRun(t, marker, "reading the diff of a file")
+}
+
+// TestFileDiffFetchesNothingInAPartialClone checks that the diff never
+// fetches objects from the promisor remote: with Git 2.44 it reads what the
+// clone has, and older Git does not read the diff of a partial clone.
+func TestFileDiffFetchesNothingInAPartialClone(t *testing.T) {
+	fixture := func(t *testing.T) (repo, marker string) {
+		dir := tu.Canonical(t, t.TempDir())
+		up := filepath.Join(dir, "up.git")
+		tu.Git(t, "", "init", "-q", "--bare", up)
+		tu.Git(t, up, "config", "uploadpack.allowFilter", "true")
+		work := filepath.Join(dir, "work")
+		tu.Git(t, "", "clone", "-q", up, work)
+		tu.Commit(t, work, "a.txt", "a\n", "init")
+		tu.Git(t, work, "push", "-q", "origin", "main")
+		repo = filepath.Join(dir, "clone")
+		tu.Git(t, "", "clone", "-q", "--filter=blob:none", "file://"+up, repo)
+		ssh, marker := markerProgram(t)
+		tu.Git(t, repo, "remote", "set-url", "origin", "ssh://example.invalid/up.git")
+		tu.Git(t, repo, "config", "core.sshCommand", ssh)
+		tu.WriteFile(t, filepath.Join(repo, "a.txt"), "a\nb\n")
+		return repo, marker
+	}
+	t.Run("Git 2.44", func(t *testing.T) {
+		tu.IsolateGit(t)
+		c, v, err := git.Open(context.Background(), "git")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !v.AtLeast(git.Version{Major: 2, Minor: 44}) {
+			t.Skipf("git %s ignores GIT_NO_LAZY_FETCH", v.Raw)
+		}
+		repo, marker := fixture(t)
+		d := diffText(t, c, repo, "a.txt")
+		assertNotRun(t, marker, "reading the diff of a file")
+		if !slices.Contains(d.Lines, "+b") {
+			t.Errorf("diff = %q, unread %q", d.Lines, d.Unread)
+		}
+	})
+	t.Run("older Git", func(t *testing.T) {
+		tu.IsolateGit(t)
+		repo, marker := fixture(t)
+		d := diffText(t, git.New("git"), repo, "a.txt") // assumes Git 2.34
+		assertNotRun(t, marker, "reading the diff of a file")
+		if d.Unread == "" || len(d.Lines) != 0 {
+			t.Errorf("diff = %q, unread %q; want it unread", d.Lines, d.Unread)
+		}
+	})
+}
