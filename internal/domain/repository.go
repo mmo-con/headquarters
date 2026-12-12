@@ -254,6 +254,35 @@ type Inspection struct {
 	// Branches lists all local branches. It stays invalid if the inspection
 	// did not read other branches.
 	Branches Known[[]BranchState]
+	// Changes lists the changed entries of the worktree. It is valid exactly
+	// when Worktree is, and comes from the same git status run.
+	Changes Known[ChangeList]
+}
+
+// MaxListedChanges is the number of changed entries that a ChangeList
+// lists; the counts of WorktreeState stay exact beyond it.
+const MaxListedChanges = 50
+
+// ChangeList is the changed entries of a worktree, conflicts first, the
+// others in the order of git status, at most MaxListedChanges of them.
+type ChangeList struct {
+	Entries []Change
+	// More counts the entries that are not listed.
+	More int
+}
+
+// Change is a changed entry of a worktree as git status reports it. Path
+// and OrigPath are kept as Git reports them, so that they can be passed
+// back to Git; they must pass through Printable before display.
+type Change struct {
+	// Index and Worktree are the two status letters of git status --short,
+	// with '.' for unchanged; an untracked entry has '?' in both.
+	Index, Worktree byte
+	Path            string
+	// OrigPath is the path before a rename or copy.
+	OrigPath  string
+	Submodule bool
+	Conflict  bool
 }
 
 // Repository is one dashboard entry.

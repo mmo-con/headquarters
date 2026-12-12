@@ -3,6 +3,7 @@ package git
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -20,6 +21,33 @@ type Status struct {
 	// submodules are the records of submodules by path, so that the
 	// inspection can apply what it reads about each submodule.
 	submodules map[string]submoduleRecord
+	// changes are all changed entries in the order of git status.
+	changes []domain.Change
+}
+
+// changeList returns the changed entries for the inspection: conflicts
+// first, so that the limit never hides one, the others in the order of
+// git status.
+func (st *Status) changeList() domain.ChangeList {
+	var cl domain.ChangeList
+	for _, conflict := range []bool{true, false} {
+		for _, c := range st.changes {
+			if c.Conflict != conflict {
+				continue
+			}
+			if len(cl.Entries) == domain.MaxListedChanges {
+				cl.More++
+				continue
+			}
+			cl.Entries = append(cl.Entries, c)
+		}
+	}
+	return cl
+}
+
+// changeIndex returns the index of the entry for path in st.changes, or -1.
+func (st *Status) changeIndex(path string) int {
+	return slices.IndexFunc(st.changes, func(c domain.Change) bool { return c.Path == path })
 }
 
 // submoduleRecord is the change of a submodule that git status reported.
@@ -42,6 +70,13 @@ func (st *Status) forgetSubmodule(path string) {
 		st.Worktree.SubmoduleCommits--
 	}
 	delete(st.submodules, path)
+	if i := st.changeIndex(path); i >= 0 {
+		if st.changes[i].Index == '.' {
+			st.changes = slices.Delete(st.changes, i, i+1)
+		} else {
+			st.changes[i].Worktree = '.'
+		}
+	}
 }
 
 // changedSubmodule counts the submodule at path as modified, for a
@@ -55,6 +90,18 @@ func (st *Status) changedSubmodule(path string) {
 	case rec.commitOnly:
 		st.Worktree.SubmoduleCommits--
 	}
+	if i := st.changeIndex(path); i >= 0 {
+		st.changes[i].Worktree = 'M'
+		return
+	}
+	// git status did not report the submodule, because only its worktree
+	// changed; it takes the place that git status without
+	// --ignore-submodules=dirty gives it, among the tracked entries by path.
+	i := slices.IndexFunc(st.changes, func(c domain.Change) bool { return c.Index == '?' || c.Path > path })
+	if i < 0 {
+		i = len(st.changes)
+	}
+	st.changes = slices.Insert(st.changes, i, domain.Change{Index: '.', Worktree: 'M', Path: path, Submodule: true})
 }
 
 // ParseStatus parses NUL-delimited porcelain v2 output. Unknown header lines
@@ -84,17 +131,19 @@ func ParseStatus(out []byte, untrackedChecked bool) (Status, error) {
 			if err != nil {
 				return Status{}, err
 			}
+			path, err := rest(rec, 8)
+			if err != nil {
+				return Status{}, err
+			}
 			countChange(&st.Worktree, xy)
 			// A submodule whose only change is its checked-out commit.
 			commitOnly := xy == ".M" && sub == "SC.."
 			if commitOnly {
 				st.Worktree.SubmoduleCommits++
 			}
-			if strings.HasPrefix(sub, "S") {
-				path, err := rest(rec, 8)
-				if err != nil {
-					return Status{}, err
-				}
+			submodule := strings.HasPrefix(sub, "S")
+			st.addChange(xy, path, "", submodule, false)
+			if submodule {
 				if st.submodules == nil {
 					st.submodules = map[string]submoduleRecord{}
 				}
@@ -105,13 +154,41 @@ func ParseStatus(out []byte, untrackedChecked bool) (Status, error) {
 			if err != nil {
 				return Status{}, err
 			}
+			sub, err := field(rec, 2)
+			if err != nil {
+				return Status{}, err
+			}
+			path, err := rest(rec, 9)
+			if err != nil {
+				return Status{}, err
+			}
+			// The original path follows as a separate record.
+			i++
+			orig := ""
+			if i < len(records) {
+				orig = string(records[i])
+			}
 			countChange(&st.Worktree, xy)
 			st.Worktree.Renamed++
-			i++ // the original path follows as a separate record
+			st.addChange(xy, path, orig, strings.HasPrefix(sub, "S"), false)
 		case 'u':
+			xy, err := field(rec, 1)
+			if err != nil {
+				return Status{}, err
+			}
+			sub, err := field(rec, 2)
+			if err != nil {
+				return Status{}, err
+			}
+			path, err := rest(rec, 10)
+			if err != nil {
+				return Status{}, err
+			}
 			st.Worktree.Conflicts++
+			st.addChange(xy, path, "", strings.HasPrefix(sub, "S"), true)
 		case '?':
 			st.Worktree.Untracked++
+			st.addChange("??", rec[min(2, len(rec)):], "", false, false)
 		case '!':
 		default:
 			return Status{}, fmt.Errorf("unsupported git status record type %q", rec[:1])
@@ -121,6 +198,16 @@ func ParseStatus(out []byte, untrackedChecked bool) (Status, error) {
 		st.Upstream.Gone = true
 	}
 	return st, nil
+}
+
+// addChange keeps a changed entry; an entry whose status letters are
+// malformed is counted but not listed.
+func (st *Status) addChange(xy, path, origPath string, submodule, conflict bool) {
+	if len(xy) != 2 {
+		return
+	}
+	st.changes = append(st.changes, domain.Change{Index: xy[0], Worktree: xy[1], Path: path,
+		OrigPath: origPath, Submodule: submodule, Conflict: conflict})
 }
 
 func parseHeader(rec string, st *Status, hasAB *bool) error {
