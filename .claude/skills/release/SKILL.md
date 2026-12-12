@@ -73,8 +73,9 @@ reasons with each proposal.
      `### Upgrading from X.Y` (the previous minor, or `X.x` for a major)
 3. **Media.** Propose to keep the screenshot and the demo GIF unless the
    interface changed visibly or a feature that the README shows changed
-   since the previous tag. Every recording adds about 4 MiB to the history
-   for good. Name the commits that would justify a new recording.
+   since they were taken (`git log -1 -- docs/images`). Every recording adds
+   up to 600 kB to the history for good. Name the commits that would justify
+   a new recording.
 4. **Major release only.** List the `Deprecated` entries since the previous
    major release and ask whether they were removed. Deprecations are made in
    feature pull requests before the release, never in the release itself.
@@ -86,16 +87,22 @@ reasons with each proposal.
    (ask for the path if it is not set),
 
    ```sh
-   VERSION=vX.Y.Z scripts/demo/record.sh
-   VERSION=vX.Y.Z TAPE=screenshot.tape scripts/demo/record.sh
+   scripts/demo/record.sh
+   TAPE=screenshot.tape scripts/demo/record.sh
    ```
 
-   Look at the screenshot and at frames of the GIF, for example one every
-   six seconds with `ffmpeg -i docs/images/headquarters-demo.gif -vf fps=1/6`
-   into a temporary directory: no local paths, current symbols and footer
-   hints, the progress bar of the fetch, the failed row, the update, the
-   branch cleanup, and the help. Commit `docs: update the screenshot and
-   the demo`.
+   `scripts/demo/compress.sh` fails if a file is larger than its limit. Then
+   shorten the tape or make its terminal smaller; do not raise the limit
+   without the maintainer's consent.
+
+   Look at the screenshot and at one frame per second of the GIF, for
+   example `ffmpeg -i docs/images/headquarters-demo.gif -vf fps=1 DIR/%02d.png`
+   with a temporary directory: no local paths and no email addresses other
+   than `example` ones, readable text, the colors of the states, current
+   symbols and footer hints, the update with its progress bar and skipped
+   rows, the commit box, and the branch cleanup. If the content of the demo
+   changed, adjust its description in `README.md`. Commit `docs: update the
+   screenshot and the demo`.
 3. Edit `CHANGELOG.md`: apply the agreed corrections, turn `## [Unreleased]`
    into `## [X.Y.Z] – YYYY-MM-DD` (an en dash, today's date), add an empty
    `## [Unreleased]` above it, point the `[Unreleased]` link reference at

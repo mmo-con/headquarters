@@ -88,12 +88,12 @@ GitHub.
 
 `demo/record.sh` records `docs/images/headquarters-demo.gif` from
 `demo/demo.tape` and `docs/images/headquarters-screenshot.png` from
-`demo/screenshot.tape` with [vhs](https://github.com/charmbracelet/vhs) and
-the font MesloLGS Nerd Font Mono:
+`demo/screenshot.tape`. It needs [vhs](https://github.com/charmbracelet/vhs)
+2, ffmpeg, ImageMagick 7, and the font MesloLGS Nerd Font Mono:
 
 ```sh
-HQ_DEMO_FIXTURES=~/path/to/fixtures VERSION=v2.2.0 scripts/demo/record.sh
-HQ_DEMO_FIXTURES=~/path/to/fixtures VERSION=v2.2.0 TAPE=screenshot.tape scripts/demo/record.sh
+HQ_DEMO_FIXTURES=~/path/to/fixtures scripts/demo/record.sh
+HQ_DEMO_FIXTURES=~/path/to/fixtures TAPE=screenshot.tape scripts/demo/record.sh
 ```
 
 The fixtures, Git repositories with their remotes and a configuration, are
@@ -103,4 +103,8 @@ unchanged.
 
 Every recording adds its images to the history of the repository for good.
 Retake them only for a visible change of the interface or a feature that
-the README shows.
+the README shows. `demo/compress.sh` therefore compresses them and fails if
+the GIF is larger than 500 kB or the screenshot larger than 100 kB. What
+counts for the GIF is the number of scenes and the size of the terminal, not
+the duration; the comments in `demo.tape` and `compress.sh` explain how to
+stay within the limit.

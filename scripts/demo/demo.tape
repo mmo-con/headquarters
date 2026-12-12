@@ -2,118 +2,56 @@
 # env.sh and the anonymized repositories. config.toml next to this tape
 # opens the tree with Commerce, Customer Experience, Logistics, Payments, and
 # Security expanded, in the default theme with nerd icons.
+#
+# The size of the GIF depends on the number of scenes, not on its length: a
+# dialog that opens or closes changes the whole picture and costs 20 to 60
+# kB, waiting costs nothing. The terminal is just wide enough for the detail
+# panel beside the table, and the demo ends in a dialog. compress.sh, which
+# makes the GIF from the frames, has the size limit.
 
-Output demo.gif
+Output frames/
 
 Require headquarters
 
 Set Shell "bash"
 Set FontFamily "MesloLGS Nerd Font Mono"
-Set FontSize 15
-Set Width 1640
-Set Height 900
-Set Padding 16
+Set FontSize 11
+Set Width 1064
+Set Height 464
+Set Padding 0
 Set Theme "Catppuccin Mocha"
-Set WindowBar Colorful
-Set TypingSpeed 90ms
 Set CursorBlink false
 
 Hide
-Type "source ./env.sh && clear"
+Type "source ./env.sh && clear && headquarters"
 Enter
-Sleep 500ms
-Show
-
-Type "headquarters"
-Sleep 500ms
-Enter
-Sleep 2.5s
-
-# Walk down the tree; the detail panel follows the cursor.
-Down@450ms 5
-Sleep 1.5s
-Type "]"
-Sleep 600ms
-Down
-Sleep 2s
-
-# Tab focuses the commits of the detail panel; the commit box replaces the
-# table. Tab moves on to the next section.
-Tab
-Sleep 2.5s
-Down@700ms 2
-Sleep 1.5s
-Tab
-Sleep 2s
-Escape
-Sleep 1s
-
-# Text filter with suggestions; Tab completes the token.
-Type "/"
-Sleep 400ms
-Type@150ms "branch:fea"
-Sleep 1.5s
-Tab
-Sleep 1.5s
-Enter
-Sleep 2s
-Escape
-Sleep 1s
-
-# Mark the Commerce family and license-scanner, whose index is broken. The
-# fetch shows the progress bar and ends with a failed row in red; the
-# update confirmation groups the rows, and its bar ends with completed and
-# skipped rows.
-Type "g"
-Sleep 600ms
-Type " "
-Sleep 800ms
-Type "]"
-Sleep 300ms
-Type "]"
-Sleep 300ms
-Type "]"
-Sleep 500ms
-Right
-Sleep 800ms
-Down@300ms 4
-Sleep 500ms
-Type " "
-Sleep 1.5s
-Type "f"
-Sleep 700ms
 Sleep 3s
-Up
-Sleep 2.5s
-Escape
-Sleep 800ms
+Show
+Sleep 1.4s
+
+# Update the Commerce family under the cursor: the confirmation lists the
+# incoming commits, the fetch shows the progress bar, and the result groups
+# the updated and the skipped repositories.
 Type "u"
-Sleep 3.5s
+Sleep 2.2s
 Enter
-Sleep 4s
-Down@600ms 2
+Sleep 3.6s
+Escape
+Sleep 600ms
+
+# The detail panel of loyalty-service; Tab focuses its commits, and the
+# commit box replaces the table. The box shows the email addresses of the
+# commit: those of loyalty-service are examples, those of other repositories
+# in the fixtures may be real.
+Down@100ms 6
+Sleep 800ms
+Tab
 Sleep 2s
 Escape
-Sleep 1s
-Type "A"
-Sleep 1s
+Sleep 400ms
 
 # Branch cleanup: merged branches go, the others are kept with a reason.
-Type "g"
-Sleep 500ms
-Down@300ms 6
-Sleep 800ms
 Type "d"
-Sleep 3.5s
+Sleep 2.6s
 Enter
-Sleep 3s
-Escape
-Sleep 1s
-
-# Help.
-Type "?"
-Sleep 3.5s
-Escape
-Sleep 800ms
-Type "q"
-Sleep 1.2s
+Sleep 2.6s

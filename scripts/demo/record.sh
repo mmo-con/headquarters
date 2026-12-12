@@ -1,5 +1,6 @@
 #!/bin/sh
-# Records the demo GIF of the README with vhs (https://github.com/charmbracelet/vhs).
+# Records the demo GIF and the screenshot of the README with vhs 2
+# (https://github.com/charmbracelet/vhs), ffmpeg, and ImageMagick 7.
 #
 # Usage: [TAPE=screenshot.tape] record.sh [FIXTURES [OUTDIR]]
 #
@@ -30,9 +31,10 @@
 #
 # VERSION is the version that the help view shows, by default the latest tag.
 #
-# TAPE is a tape next to this script, by default demo.tape. Its demo.gif is
-# saved as OUTDIR/headquarters-demo.gif, its screenshot.png as
-# OUTDIR/headquarters-screenshot.png. OUTDIR defaults to docs/images.
+# TAPE is a tape next to this script, by default demo.tape. compress.sh
+# saves its frames as OUTDIR/headquarters-demo.gif or its screenshot.png as
+# OUTDIR/headquarters-screenshot.png, and fails if the file is larger than
+# the limit set there. OUTDIR defaults to docs/images.
 set -eu
 
 src=$(cd "${1:-${HQ_DEMO_FIXTURES:?usage: record.sh FIXTURES [OUTDIR], or set HQ_DEMO_FIXTURES}}" && pwd)
@@ -147,9 +149,9 @@ EOF
 
 cp "$here/$tape" "$work/"
 (cd "$work" && PATH=$work/bin:$PATH vhs "$tape")
-for f in demo.gif screenshot.png; do
-	if [ -f "$work/$f" ]; then
-		mv "$work/$f" "$out/headquarters-$f"
-		echo "$out/headquarters-$f"
-	fi
-done
+if [ -d "$work/frames" ]; then
+	"$here/compress.sh" gif "$work/frames" "$out/headquarters-demo.gif"
+fi
+if [ -f "$work/screenshot.png" ]; then
+	"$here/compress.sh" png "$work/screenshot.png" "$out/headquarters-screenshot.png"
+fi
