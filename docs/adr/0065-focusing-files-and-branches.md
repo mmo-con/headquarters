@@ -23,7 +23,15 @@ changed files, commits, and other branches, in the order of the panel
 ([ADR 0064](0064-fixed-structure-of-the-detail-panel.md)). The keys stay
 those of ADR 0043. The focus is tied to the key of an item, the path of a
 file, the ID of a commit, or the name of a branch, so it stays on the item
-when the lists are read again.
+when the lists are read again. When the repository leaves the table, such
+as a dirty one after `is:dirty` once its changes are committed, the focus
+moves on to the repository then selected, in the same list, rather than
+back to the table: a triage goes from one repository to the next, and
+dropping out of the panel after each one would break it. `J` and `K` keep
+the list too; while the commit lists of the next repository are read, the
+focus rests on its first item and moves to the list once they are read.
+`r` inspects the repository of the panel again, as after a change in an
+editor that was started detached.
 
 The box of a focused file shows its full path, wrapped, the original path
 of a rename, the state of the index and of the worktree in words, a

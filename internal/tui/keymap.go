@@ -61,6 +61,7 @@ var Bindings = []BindingGroup{
 		{"Enter", "commit: viewer; else Git client"},
 		{"y", "copy menu; a key copies at once"},
 		{"o", "launcher menu; a key starts at once"},
+		{"r", "inspect the repository again"},
 		{"Esc / c", "back to the table"},
 	}},
 	{Title: "Batch", Right: true, Bindings: []Binding{

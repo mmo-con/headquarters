@@ -28,6 +28,11 @@ type detailFocus struct {
 	key     string
 	section detailKind
 	item    panelItem
+	// want is the list that J or K kept the focus in, while the commit
+	// lists of the repository are still being read; once they are, the
+	// focus moves to its first item. wanted reports that it applies.
+	want   detailKind
+	wanted bool
 }
 
 // commitID returns the ID of the focused commit, or "" if the focus is on
@@ -135,7 +140,45 @@ func (m *Model) focusable() (*domain.Repository, []panelItem) {
 }
 
 func (m *Model) setFocus(r *domain.Repository, it panelItem) {
+	if m.focus == nil || m.focus.key != it.key() || m.focus.repo != r.ID {
+		m.zoomTop = 0
+	}
 	m.focus = &detailFocus{repo: r.ID, key: it.key(), section: it.section, item: it}
+}
+
+// focusRow focuses the repository of row i, in the list section, or on its
+// first item until its commit lists are read; it reports false if the
+// repository has no items to focus.
+func (m *Model) focusRow(i int, section detailKind) bool {
+	if i < 0 || i >= len(m.rows) || m.rows[i].count > 0 {
+		return false
+	}
+	r := m.repo(m.rows[i].id)
+	if r == nil {
+		return false
+	}
+	items := m.panelItems(r)
+	if len(items) == 0 {
+		return false
+	}
+	m.moveRepoCursor(i)
+	j := slices.IndexFunc(items, func(it panelItem) bool { return it.section == section })
+	m.setFocus(r, items[max(j, 0)])
+	if j < 0 {
+		m.focus.want, m.focus.wanted = section, true
+	}
+	return true
+}
+
+// focusableRow returns the first row from start on in direction step (-1
+// or 1) whose repository has items to focus, or -1.
+func (m *Model) focusableRow(start, step int) int {
+	for i := start; i >= 0 && i < len(m.rows); i += step {
+		if r := m.repo(m.rows[i].id); m.rows[i].count == 0 && r != nil && len(m.panelItems(r)) > 0 {
+			return i
+		}
+	}
+	return -1
 }
 
 // leaveFocus returns the focus to the table, also from an overlay opened in
@@ -171,7 +214,7 @@ func (m *Model) syncFocus() {
 	}
 	r := m.current()
 	if r == nil || r.ID != f.repo {
-		m.leaveFocus()
+		m.moveOn(f)
 		return
 	}
 	if m.historyPending != nil || m.incomingPending != nil || m.outgoingPending != nil {
@@ -183,12 +226,35 @@ func (m *Model) syncFocus() {
 		return
 	}
 	i := slices.IndexFunc(listed, func(it panelItem) bool { return it.key() == f.key })
+	if f.wanted && (i < 0 || listed[i].section != f.want) {
+		if j := slices.IndexFunc(listed, func(it panelItem) bool { return it.section == f.want }); j >= 0 {
+			i = j
+		}
+	}
 	if i < 0 {
 		i = max(slices.IndexFunc(listed, func(it panelItem) bool { return it.section == f.section }), 0)
 		// The zoomed box showed the item that is gone.
 		m.zoom, m.zoomTop = false, 0
 	}
 	m.setFocus(r, listed[i])
+}
+
+// moveOn focuses the repository now selected, or the next one with items,
+// after the repository of the focus f left the list, such as a dirty one
+// after is:dirty once its changes are committed; the triage goes on in the
+// same list. Without such a repository, the focus returns to the table.
+func (m *Model) moveOn(f *detailFocus) {
+	i := m.focusableRow(m.cursor, 1)
+	if i < 0 {
+		i = m.focusableRow(m.cursor-1, -1)
+	}
+	if !m.focusRow(i, f.section) {
+		m.leaveFocus()
+		return
+	}
+	if old := m.repo(f.repo); old != nil {
+		m.setMessage(old.Name + " left the list; on to " + m.current().Name)
+	}
 }
 
 // requestCommit reads the details of the focused commit unless they are
@@ -309,8 +375,7 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 		m.leaveFocus()
 		return nil
 	}
-	if m.zoom {
-		m.keyZoom(key)
+	if m.zoom && m.keyZoom(key) {
 		return nil
 	}
 	listed := m.panelItems(r)
@@ -368,6 +433,9 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 		m.stepRepository(1)
 	case "K":
 		m.stepRepository(-1)
+	case "r":
+		m.refresh([]domain.RepositoryID{r.ID})
+		m.setMessage("refreshing " + r.Name)
 	case "esc", "c", "q":
 		m.leaveFocus()
 	case "enter":
@@ -392,18 +460,10 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 // table, the status line says so.
 func (m *Model) stepRepository(step int) {
 	section := m.focus.section
-	for i := m.cursor + step; i >= 0 && i < len(m.rows); i += step {
-		r := m.repo(m.rows[i].id)
-		if m.rows[i].count > 0 || r == nil {
-			continue
-		}
-		items := m.panelItems(r)
-		if len(items) == 0 {
-			continue
-		}
-		m.moveRepoCursor(i)
-		j := max(slices.IndexFunc(items, func(it panelItem) bool { return it.section == section }), 0)
-		m.setFocus(r, items[j])
+	if m.focus.wanted {
+		section = m.focus.want
+	}
+	if m.focusRow(m.focusableRow(m.cursor+step, step), section) {
 		return
 	}
 	if step > 0 {
@@ -469,8 +529,9 @@ func emailSeg(email string, style lipgloss.Style) []seg {
 	return []seg{{" <" + email + ">", style}}
 }
 
-// keyZoom scrolls the zoomed box; i, Esc, and q return to the panel.
-func (m *Model) keyZoom(key string) {
+// keyZoom scrolls the zoomed box; i, Esc, and q return to the panel. It
+// reports whether it handled key; other keys act as in the panel.
+func (m *Model) keyZoom(key string) bool {
 	page := max(m.zoomRows()-1, 1)
 	switch key {
 	case "j", "down":
@@ -487,10 +548,13 @@ func (m *Model) keyZoom(key string) {
 		m.zoomTop = math.MaxInt / 2
 	case "i", "esc", "q":
 		m.zoom, m.zoomTop = false, 0
-		return
+		return true
+	default:
+		return false
 	}
 	lines, _ := m.itemLines(m.width-2, m.zoomRows())
 	m.zoomTop = min(max(m.zoomTop, 0), max(len(lines)-m.zoomRows(), 0))
+	return true
 }
 
 // zoomRows is the number of lines inside the zoomed box.
@@ -531,7 +595,8 @@ func (m *Model) itemBox(w, h int) []string {
 	title := "Commit " + f.item.commit.ShortID
 	switch {
 	case f.item.change != nil:
-		title = "File"
+		// The path stays visible while the zoomed box scrolls.
+		title = "File " + shortenPath(domain.Printable(f.item.change.Path), max(w-ansi.StringWidth(info)-12, 10))
 	case f.item.branch != nil:
 		title = "Branch " + domain.Printable(f.item.branch.Name)
 	}
@@ -915,7 +980,11 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) (lines []stri
 	}
 
 	parts := commitBoxParts{head: head, msg: msg, changes: t.section("Changes", t.heading, iw), stat: stat, files: files, spare: spare}
-	lines, changes := parts.fit(rows, func(n int) string { return line(seg{fmt.Sprintf("… and %d more", n), t.dim}) },
+	more := "… and %d more"
+	if !m.zoom {
+		more += " · i shows all"
+	}
+	lines, changes := parts.fit(rows, func(n int) string { return line(seg{fmt.Sprintf(more, n), t.dim}) },
 		line(seg{"…", t.dim}))
 	return lines, []int{slices.Index(lines, message), changes}
 }
