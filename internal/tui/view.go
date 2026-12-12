@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -99,16 +100,23 @@ func (m *Model) layout(t repoTable, h int) (w, lh, dw int) {
 	return m.width, h - m.stackedDetailsHeight(h, m.focus != nil), 0
 }
 
+// enterName names the program that Enter starts on the focused item.
+func (m *Model) enterName() string {
+	if m.focus.commitID() == "" {
+		return m.app.GitClient.Name()
+	}
+	return m.app.CommitViewer.Name()
+}
+
 // boxCut reports whether the box of the focused item, not zoomed, has more
-// lines than its place.
+// lines than its place; a commit box shortens itself to fit.
 func (m *Model) boxCut() bool {
 	if m.focus == nil || m.zoom {
 		return false
 	}
 	w, h, _ := m.layout(m.measureTable(), m.mainHeight())
-	rows := h - 1 - panelGap(h)
-	lines, _ := m.itemLines(w-2, rows)
-	return len(lines) > rows
+	lines, _ := m.itemLines(w-2, math.MaxInt/2)
+	return len(lines) > h-1-panelGap(h)
 }
 
 // stackedDetailsHeight is the height of the detail panel below the table
@@ -343,14 +351,11 @@ func (m *Model) footerLine() string {
 		pairs = append(pairs, "Esc", "close")
 	case modeDetail:
 		if m.zoom {
-			pairs = []string{"j/k", "scroll", "PgDn/PgUp", "page", "i/Esc/q", "back"}
+			pairs = []string{"j/k", "scroll", "PgDn/PgUp", "page", "J/K", "repository", "Enter", m.enterName(), "i/Esc/q", "back"}
+			dropOrder = []string{"PgDn/PgUp", "J/K"}
 			break
 		}
-		enter := m.app.CommitViewer.Name()
-		if m.focus.commitID() == "" {
-			enter = m.app.GitClient.Name()
-		}
-		pairs = []string{"j/k", "move", "[/]", "section", "J/K", "repository", "Enter", enter}
+		pairs = []string{"j/k", "move", "[/]", "section", "J/K", "repository", "Enter", m.enterName()}
 		if m.boxCut() {
 			pairs = append(pairs, "i", "full view")
 		}

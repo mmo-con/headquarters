@@ -4741,6 +4741,148 @@ func TestStepToTheNextRepositoryKeepsTheFocus(t *testing.T) {
 	}
 }
 
+// TestStepToTheNextRepositoryWaitsForItsLists checks that J keeps the
+// focus in the same list when the commit lists of the next repository are
+// still being read: it rests on the first item until they are read.
+func TestStepToTheNextRepositoryWaitsForItsLists(t *testing.T) {
+	m := stepModel(t)
+	m.repo("/r/dotfiles").Availability = domain.NotARepository
+	o1, o2 := testCommit('6', "api work"), testCommit('7', "frontend work")
+	row := func(id domain.RepositoryID) int {
+		return slices.IndexFunc(m.rows, func(r repoRow) bool { return r.id == id })
+	}
+	// frontend has an outgoing commit whose list is not read yet.
+	m.moveRepoCursor(row("/r/frontend"))
+	commitLists(m, nil, []domain.CommitSummary{o2}, []domain.CommitSummary{o2})
+	delete(m.history, "/r/frontend")
+	for k := range m.outgoing {
+		if k.repo == "/r/frontend" {
+			delete(m.outgoing, k)
+		}
+	}
+	m.moveRepoCursor(row("/r/api"))
+	commitLists(m, nil, []domain.CommitSummary{o1}, []domain.CommitSummary{o1})
+	keys(m, "c", "]")
+	if focusedKey(m) != "commit:"+o1.ID {
+		t.Fatalf("] must focus the outgoing commit of api: %q", focusedKey(m))
+	}
+	keys(m, "J")
+	if m.current().ID != "/r/frontend" || focusedKey(m) != "change:f.go" {
+		t.Fatalf("while its lists are read, J must rest on the first item of frontend: %q %q", m.current().ID, focusedKey(m))
+	}
+	m.historyPending, m.incomingPending, m.outgoingPending = nil, nil, nil
+	commitLists(m, nil, []domain.CommitSummary{o2}, []domain.CommitSummary{o2})
+	m.Update(tickMsg{})
+	if focusedKey(m) != "commit:"+o2.ID {
+		t.Errorf("once the lists are read, the focus must move to the outgoing commit of frontend: %q", focusedKey(m))
+	}
+}
+
+// TestFocusMovesOnWhenItsRepositoryLeavesTheList checks that the focus
+// moves to the repository then selected, in the same list, when its
+// repository no longer matches the filter, and returns to the table when no
+// repository is left.
+func TestFocusMovesOnWhenItsRepositoryLeavesTheList(t *testing.T) {
+	m := stepModel(t)
+	keys(m, "/", "is:dirty", "enter", "g", "c")
+	if m.current().ID != "/r/api" || focusedKey(m) != "change:a.go" {
+		t.Fatalf("setup: %q %q", m.current().ID, focusedKey(m))
+	}
+	clean := func(id domain.RepositoryID) {
+		r := m.repo(id)
+		r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
+		r.Changes = domain.KnownValue(domain.ChangeList{})
+		m.recompute()
+		m.Update(tickMsg{})
+	}
+	clean("/r/api")
+	if m.mode != modeDetail || m.current().ID != "/r/frontend" || focusedKey(m) != "change:f.go" {
+		t.Fatalf("the focus must move on to frontend: mode %v, %q %q", m.mode, m.current().ID, focusedKey(m))
+	}
+	if m.message != "api left the list; on to frontend" {
+		t.Errorf("message %q", m.message)
+	}
+	clean("/r/frontend")
+	if m.mode != modeNormal || m.focus != nil {
+		t.Errorf("without a repository left, the focus must return to the table: mode %v", m.mode)
+	}
+}
+
+// TestKeysOfThePanelActInTheZoom checks that the zoomed box is no dead end:
+// the keys that do not scroll act as in the panel, and J keeps the zoom.
+func TestKeysOfThePanelActInTheZoom(t *testing.T) {
+	m := stepModel(t)
+	m.repo("/r/dotfiles").Availability = domain.NotARepository
+	m.app.GitClient = launcher.NewGitClient(config.GitClient{Command: "true", Enabled: true}, "")
+	keys(m, "c", "i", "?")
+	if m.mode != modeHelp {
+		t.Fatalf("? must open the help from the zoom: mode %v", m.mode)
+	}
+	keys(m, "esc", "y")
+	if m.mode != modeCopy || !m.zoom {
+		t.Fatalf("y must open the copy menu from the zoom: mode %v, zoom %v", m.mode, m.zoom)
+	}
+	keys(m, "esc", "o")
+	if !strings.HasPrefix(m.message, "no launchers for files") {
+		t.Errorf("o must act in the zoom: message %q", m.message)
+	}
+	m.zoomTop = 3
+	keys(m, "J")
+	if !m.zoom || m.zoomTop != 0 || m.current().ID != "/r/frontend" {
+		t.Errorf("J must keep the zoom at the top of the next repository: zoom %v, top %d, %q", m.zoom, m.zoomTop, m.current().ID)
+	}
+	if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil {
+		t.Errorf("Enter must open the Git client from the zoom: message %q", m.message)
+	}
+	if f := hintText(m.footerLine()); !strings.Contains(f, "J/K repository") || !strings.Contains(f, "Enter true") {
+		t.Errorf("the footer of the zoom must name the keys that act there: %q", f)
+	}
+}
+
+// TestRefreshInThePanel checks that r inspects the repository of the
+// focused panel again and keeps the focus on its item.
+func TestRefreshInThePanel(t *testing.T) {
+	m, r := itemsModel(t)
+	keys(m, "c", "j")
+	before := m.inspections.Pending()
+	keys(m, "r")
+	if m.inspections.Pending() <= before || m.message != "refreshing "+r.Name {
+		t.Errorf("r must inspect %s again: pending %d, message %q", r.Name, m.inspections.Pending(), m.message)
+	}
+	if m.mode != modeDetail || focusedKey(m) != "untracked:notes.md" {
+		t.Errorf("r must keep the focus: mode %v, %q", m.mode, focusedKey(m))
+	}
+}
+
+// TestFileBoxTitleNamesThePath checks that the title of the box of a file
+// names its path, so that it stays visible while the zoomed box scrolls.
+func TestFileBoxTitleNamesThePath(t *testing.T) {
+	m, _ := itemsModel(t)
+	keys(m, "c")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "File src/app.go") {
+		t.Errorf("the title must name the path:\n%s", v)
+	}
+}
+
+// TestCutCommitBoxPointsAtTheZoom checks that a commit box that leaves
+// files out points at the zoom, in the box and in the footer.
+func TestCutCommitBoxPointsAtTheZoom(t *testing.T) {
+	m, r := focusModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 24})
+	keys(m, "c")
+	d := domain.CommitDetails{ID: out1.ID, Author: "Ann", Message: "outgoing work"}
+	for i := range 60 {
+		d.Files = append(d.Files, domain.FileChange{Path: fmt.Sprintf("f%02d.go", i), Status: "M", Added: 1})
+	}
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: d}
+	if v := ansi.Strip(m.View()); !regexp.MustCompile(`… and \d+ more · i shows all`).MatchString(v) {
+		t.Errorf("a cut commit box must point at the zoom:\n%s", v)
+	}
+	if f := hintText(m.footerLine()); !strings.Contains(f, "i full view") {
+		t.Errorf("the footer of a cut commit box must offer i: %q", f)
+	}
+}
+
 // TestStepToTheNextRepositorySkipsRowsAndStopsAtTheEnds checks that J and
 // K skip family rows and unavailable repositories and stop at the first
 // and the last repository.
