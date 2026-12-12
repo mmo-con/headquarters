@@ -79,6 +79,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Launchers that wait for Enter | [ADR 0062](adr/0062-launchers-that-wait-for-enter.md) |
 | Launchers for the hosts of repositories | [ADR 0063](adr/0063-launchers-for-the-hosts-of-repositories.md) |
 | Fixed structure of the detail panel | [ADR 0064](adr/0064-fixed-structure-of-the-detail-panel.md) |
+| Focusing files and branches | [ADR 0065](adr/0065-focusing-files-and-branches.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

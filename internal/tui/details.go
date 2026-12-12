@@ -124,15 +124,84 @@ type details struct {
 	giveWay []int
 }
 
-// sectionRecent marks the recent commits in panelCommit, including the
+// sectionRecent marks the recent commits in panelItem, including the
 // latest one, which has the kind detailText.
 const sectionRecent = detailOlderCommit
 
-// panelCommit is a commit line of the detail panel and its section:
-// detailIncoming, detailOutgoing, or sectionRecent.
-type panelCommit struct {
+// panelItem is a selectable line of the detail panel and its section: a
+// changed entry (detailChange), another branch (detailBranch), or a commit
+// (detailOutgoing, detailIncoming, or sectionRecent).
+type panelItem struct {
 	section detailKind
 	commit  domain.CommitSummary
+	change  *domain.Change
+	branch  *domain.BranchState
+}
+
+// key identifies the item across readings of the lists: the path of a
+// change, the name of a branch, or the ID of a commit. git status lists a
+// path twice only as a tracked and an untracked entry, after
+// git rm --cached, so untracked entries have keys of their own.
+func (p panelItem) key() string {
+	switch {
+	case p.change != nil:
+		return changeKey(*p.change)
+	case p.branch != nil:
+		return "branch:" + p.branch.Name
+	}
+	return "commit:" + p.commit.ID
+}
+
+func (p panelItem) isCommit() bool { return p.change == nil && p.branch == nil }
+
+// changeKey is the key of the item of the changed entry c.
+func changeKey(c domain.Change) string {
+	if c.Index == '?' {
+		return "untracked:" + c.Path
+	}
+	return "change:" + c.Path
+}
+
+// panelItems returns the selectable lines of the detail panel of r in the
+// order of the panel: changes, outgoing commits, other branches, incoming
+// commits, and recent commits.
+func (m *Model) panelItems(r *domain.Repository) []panelItem {
+	var out []panelItem
+	if !r.IsAvailable() || !loaded(r) {
+		return nil
+	}
+	if r.Worktree.Valid && r.Changes.Valid {
+		for i := range r.Changes.Value.Entries {
+			out = append(out, panelItem{section: detailChange, change: &r.Changes.Value.Entries[i]})
+		}
+	}
+	cs := m.commitSections(r)
+	for _, c := range cs.outgoing.commits {
+		out = append(out, panelItem{section: detailOutgoing, commit: c})
+	}
+	if r.BranchPolicy.Enabled && r.Branches.Valid {
+		bs := r.Branches.Value
+		for i := range shownOf(min(len(bs), maxBranchLines), len(bs), 0) {
+			out = append(out, panelItem{section: detailBranch, branch: &bs[i]})
+		}
+	}
+	for _, c := range cs.incoming.commits {
+		out = append(out, panelItem{section: detailIncoming, commit: c})
+	}
+	for _, c := range cs.recent.commits {
+		out = append(out, panelItem{section: sectionRecent, commit: c})
+	}
+	return out
+}
+
+// selectLine highlights l if it is the line of the focused item with key,
+// and remembers it, so that the focused panel scrolls to it.
+func (m *Model) selectLine(d *details, l, key string) string {
+	if m.focus != nil && m.focus.key == key {
+		l = m.theme.selected.Render(fitANSI(ansi.Strip(l), d.width))
+		d.selected = l
+	}
+	return l
 }
 
 // allTitled returns the lines of all and whether each is a section title.
@@ -461,7 +530,7 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 	default:
 		section("changes")
 		for _, c := range r.Changes.Value.Entries {
-			d.add(m.changeLine(c, d.width), detailChange)
+			d.add(m.selectLine(d, m.changeLine(c, d.width), changeKey(c)), detailChange)
 		}
 		d.omitted[detailChange] = r.Changes.Value.More
 	}
@@ -494,8 +563,8 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 			empty = append(empty, emptyList{"branches", "–"})
 		default:
 			section("branches")
-			for _, l := range bs {
-				d.add(l, detailBranch)
+			for i, l := range bs {
+				d.add(m.selectLine(d, l, "branch:"+r.Branches.Value[i].Name), detailBranch)
 			}
 		}
 	}
@@ -651,12 +720,7 @@ func shortenPath(p string, w int) string {
 
 // addCommit adds the line of a commit, highlighted if it has the focus.
 func (m *Model) addCommit(d *details, now time.Time, c domain.CommitSummary, kind detailKind) {
-	l := m.commitLine(now, c, d.width)
-	if m.focus != nil && m.focus.commit == c.ID {
-		l = m.theme.selected.Render(fitANSI(ansi.Strip(l), d.width))
-		d.selected = l
-	}
-	d.add(l, kind)
+	d.add(m.selectLine(d, m.commitLine(now, c, d.width), "commit:"+c.ID), kind)
 }
 
 // commitList is a list of incoming or outgoing commits of the detail panel.
@@ -765,21 +829,6 @@ func rangeState(r *domain.Repository) string {
 		return "upstream gone"
 	}
 	return "–"
-}
-
-// listed returns the commit lines in the order of the panel.
-func (cs commitSections) listed() []panelCommit {
-	var out []panelCommit
-	for _, c := range cs.outgoing.commits {
-		out = append(out, panelCommit{section: detailOutgoing, commit: c})
-	}
-	for _, c := range cs.incoming.commits {
-		out = append(out, panelCommit{section: detailIncoming, commit: c})
-	}
-	for _, c := range cs.recent.commits {
-		out = append(out, panelCommit{section: sectionRecent, commit: c})
-	}
-	return out
 }
 
 // worktreeSegs shows the state of the worktree as a badge, followed by its

@@ -16,14 +16,35 @@ import (
 	"github.com/mmo-con/headquarters/internal/jobs"
 )
 
-// detailFocus is the commit selected in the focused detail panel. The
-// focus is tied to the commit ID, so it stays on the commit when the lists
-// are read again; section and summary are those of its last listing.
+// detailFocus is the item selected in the focused detail panel: a change,
+// a commit, or another branch. The focus is tied to the key of the item,
+// so it stays on it when the lists are read again; section and item are
+// those of its last listing.
 type detailFocus struct {
 	repo    domain.RepositoryID
-	commit  string
+	key     string
 	section detailKind
-	summary domain.CommitSummary
+	item    panelItem
+}
+
+// commitID returns the ID of the focused commit, or "" if the focus is on
+// another item or there is none.
+func (f *detailFocus) commitID() string {
+	if f == nil || !f.item.isCommit() {
+		return ""
+	}
+	return f.item.commit.ID
+}
+
+// title names the focused item in the title of a menu.
+func (f *detailFocus) title() string {
+	switch {
+	case f.item.change != nil:
+		return domain.Printable(f.item.change.Path)
+	case f.item.branch != nil:
+		return domain.Printable(f.item.branch.Name)
+	}
+	return f.item.commit.ShortID
 }
 
 // commitKey identifies the details of a commit; the commit ID fixes them,
@@ -48,14 +69,8 @@ type commitRequest struct {
 // message needs the room.
 const commitBoxFiles = 5
 
-// panelCommits returns the commit lines of the detail panel of r in order.
-func (m *Model) panelCommits(r *domain.Repository) []panelCommit {
-	return m.commitSections(r).listed()
-}
-
-// focusCommits moves the focus into the detail panel, onto the first
-// listed commit.
-func (m *Model) focusCommits() {
+// focusItems moves the focus into the detail panel, onto the first item.
+func (m *Model) focusItems() {
 	if r, listed := m.focusable(); len(listed) > 0 {
 		m.setFocus(r, listed[0])
 		m.mode = modeDetail
@@ -67,28 +82,28 @@ func (m *Model) focusCommits() {
 func (m *Model) focusLastSection() {
 	if r, listed := m.focusable(); len(listed) > 0 {
 		last := listed[len(listed)-1].section
-		m.setFocus(r, listed[slices.IndexFunc(listed, func(pc panelCommit) bool { return pc.section == last })])
+		m.setFocus(r, listed[slices.IndexFunc(listed, func(it panelItem) bool { return it.section == last })])
 		m.mode = modeDetail
 	}
 }
 
-// focusable returns the repository under the cursor and the commits of its
-// detail panel; without commits it says why the focus stays in the table.
-func (m *Model) focusable() (*domain.Repository, []panelCommit) {
+// focusable returns the repository under the cursor and the items of its
+// detail panel; without items it says why the focus stays in the table.
+func (m *Model) focusable() (*domain.Repository, []panelItem) {
 	r := m.current()
 	if r == nil || m.currentRow().count > 0 {
-		m.setMessage("select a repository to inspect its commits")
+		m.setMessage("select a repository to inspect its details")
 		return nil, nil
 	}
-	listed := m.panelCommits(r)
+	listed := m.panelItems(r)
 	if len(listed) == 0 {
-		m.setMessage("no commits to inspect")
+		m.setMessage("nothing to inspect")
 	}
 	return r, listed
 }
 
-func (m *Model) setFocus(r *domain.Repository, pc panelCommit) {
-	m.focus = &detailFocus{repo: r.ID, commit: pc.commit.ID, section: pc.section, summary: pc.commit}
+func (m *Model) setFocus(r *domain.Repository, it panelItem) {
+	m.focus = &detailFocus{repo: r.ID, key: it.key(), section: it.section, item: it}
 }
 
 // leaveFocus returns the focus to the table, also from an overlay opened in
@@ -111,10 +126,10 @@ func (m *Model) focusReturn() mode {
 	return modeNormal
 }
 
-// syncFocus keeps the focus on its commit after the lists changed. A
-// commit that is gone moves the focus to the top of its section, or to the
-// first commit if the section is gone too; without commits, the focus
-// returns to the table. While a list is being read, its commits are not
+// syncFocus keeps the focus on its item after the lists changed. An item
+// that is gone moves the focus to the top of its section, or to the first
+// item if the section is gone too; without items, the focus returns to the
+// table. While a list is being read, its commits are not
 // gone yet, so the focus waits.
 func (m *Model) syncFocus() {
 	f := m.focus
@@ -129,14 +144,14 @@ func (m *Model) syncFocus() {
 	if m.historyPending != nil || m.incomingPending != nil || m.outgoingPending != nil {
 		return
 	}
-	listed := m.panelCommits(r)
+	listed := m.panelItems(r)
 	if len(listed) == 0 {
 		m.leaveFocus()
 		return
 	}
-	i := slices.IndexFunc(listed, func(pc panelCommit) bool { return pc.commit.ID == f.commit })
+	i := slices.IndexFunc(listed, func(it panelItem) bool { return it.key() == f.key })
 	if i < 0 {
-		i = max(slices.IndexFunc(listed, func(pc panelCommit) bool { return pc.section == f.section }), 0)
+		i = max(slices.IndexFunc(listed, func(it panelItem) bool { return it.section == f.section }), 0)
 	}
 	m.setFocus(r, listed[i])
 }
@@ -147,10 +162,10 @@ func (m *Model) syncFocus() {
 // a time.
 func (m *Model) requestCommit() {
 	f, r := m.focus, m.current()
-	if f == nil || r == nil || !r.IsAvailable() {
+	if f.commitID() == "" || r == nil || !r.IsAvailable() {
 		return
 	}
-	key := commitKey{store: r.StoreID, commit: f.commit}
+	key := commitKey{store: r.StoreID, commit: f.commitID()}
 	if _, ok := m.commits[key]; ok {
 		return
 	}
@@ -160,7 +175,7 @@ func (m *Model) requestCommit() {
 		}
 		m.forget(p.batch)
 	}
-	job := app.CommitJob(m.app.Git, *r, f.commit, m.app.Config.Git.InspectionTimeout)
+	job := app.CommitJob(m.app.Git, *r, f.commitID(), m.app.Config.Git.InspectionTimeout)
 	m.commitPending = &commitRequest{batch: m.submit([]jobs.Job{job}, m.applyCommit), key: key}
 }
 
@@ -204,8 +219,8 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 		m.leaveFocus()
 		return nil
 	}
-	listed := m.panelCommits(r)
-	i := slices.IndexFunc(listed, func(pc panelCommit) bool { return pc.commit.ID == m.focus.commit })
+	listed := m.panelItems(r)
+	i := slices.IndexFunc(listed, func(it panelItem) bool { return it.key() == m.focus.key })
 	move := func(j int) {
 		if len(listed) > 0 {
 			m.setFocus(r, listed[min(max(j, 0), len(listed)-1)])
@@ -213,7 +228,7 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 	}
 	// sectionStart returns the first line of the section of line j.
 	sectionStart := func(j int) int {
-		return slices.IndexFunc(listed, func(pc panelCommit) bool { return pc.section == listed[j].section })
+		return slices.IndexFunc(listed, func(it panelItem) bool { return it.section == listed[j].section })
 	}
 	switch key {
 	case "j", "down":
@@ -254,6 +269,9 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 	case "esc", "c", "q":
 		m.leaveFocus()
 	case "enter":
+		if m.focus.commitID() == "" {
+			return m.openGitClient(r)
+		}
 		return m.openCommitViewer(r)
 	case "y":
 		m.mode, m.overlayIdx = modeCopy, 0
@@ -271,7 +289,7 @@ func (m *Model) openCommitViewer(r *domain.Repository) tea.Cmd {
 		m.setError(r.Name + " is " + r.Availability.String())
 		return nil
 	}
-	cmd, err := m.app.CommitViewerCommand(*r, m.focus.commit)
+	cmd, err := m.app.CommitViewerCommand(*r, m.focus.commitID())
 	if err != nil {
 		m.setError(err.Error())
 		return nil
@@ -284,14 +302,14 @@ func (m *Model) openCommitViewer(r *domain.Repository) tea.Cmd {
 // read. The message is not offered, because the clipboard refuses line
 // breaks (ADR 0010).
 func (m *Model) commitCopyItems() []copyItem {
-	c := m.focus.summary
+	c := m.focus.item.commit
 	items := []copyItem{
-		{key: "c", title: "Commit ID", label: "commit ID", value: m.focus.commit},
+		{key: "c", title: "Commit ID", label: "commit ID", value: c.ID},
 		{key: "s", title: "Short ID", label: "short commit ID", value: c.ShortID},
 		{key: "t", title: "Subject", label: "subject", value: c.Subject},
 	}
 	if r := m.current(); r != nil {
-		if e, ok := m.commits[commitKey{store: r.StoreID, commit: m.focus.commit}]; ok && e.err == nil {
+		if e, ok := m.commits[commitKey{store: r.StoreID, commit: c.ID}]; ok && e.err == nil {
 			d := e.details
 			// The form of git log --format=reference. Git dates it in the
 			// author's time zone, which %at does not keep; the local date is
@@ -321,29 +339,136 @@ func emailSeg(email string, style lipgloss.Style) []seg {
 	return []seg{{" <" + email + ">", style}}
 }
 
-// commitBox shows the focused commit in place of the table. Its title
-// names the short ID, the list of the commit, and its position there.
-func (m *Model) commitBox(w, h int) []string {
+// itemBox shows the focused item in place of the table. Its title names
+// the item, its list, and its position there.
+func (m *Model) itemBox(w, h int) []string {
 	f := m.focus
 	r := m.current()
 	if f == nil || r == nil {
-		return m.panel("Commit", "", nil, w, h, false, nil)
+		return m.panel("Details", "", nil, w, h, false, nil)
+	}
+	info := m.theme.dim.Render(domain.Printable(m.focusPosition(r)))
+	switch {
+	case f.item.change != nil:
+		return m.panel("File", info, m.changeBoxLines(r, *f.item.change, w-2), w, h, false, nil)
+	case f.item.branch != nil:
+		return m.panel("Branch "+domain.Printable(f.item.branch.Name), info, m.branchBoxLines(*f.item.branch, w-2), w, h, false, nil)
 	}
 	lines, titles := m.commitBoxLines(r, w-2, h-1-panelGap(h))
-	return m.panel("Commit "+f.summary.ShortID, m.theme.dim.Render(domain.Printable(m.focusPosition(r))), lines, w, h, false, m.bands(titles...))
+	return m.panel("Commit "+f.item.commit.ShortID, info, lines, w, h, false, m.bands(titles...))
+}
+
+// changeStates names the status letters of a side of a change.
+var changeStates = map[byte]string{'M': "modified", 'T': "type changed", 'A': "added", 'D': "deleted", 'R': "renamed",
+	'C': "copied"}
+
+// conflictStates names the status letters of a conflict, as git status
+// does.
+var conflictStates = map[string]string{"DD": "both deleted", "AU": "added by us", "UD": "deleted by them",
+	"UA": "added by them", "DU": "deleted by us", "AA": "both added", "UU": "both modified"}
+
+// changeBoxLines shows a focused change: its full path, the original path
+// of a rename, and the state of the index and the worktree in words.
+func (m *Model) changeBoxLines(r *domain.Repository, c domain.Change, iw int) []string {
+	t := m.theme
+	var out []string
+	labeled := func(label, value string, style lipgloss.Style) {
+		for i, l := range strings.Split(ansi.Hardwrap(domain.Printable(value), max(iw-detailLabelWidth, 10), true), "\n") {
+			if i > 0 {
+				label = ""
+			}
+			out = append(out, line(m.label(label), seg{l, style}))
+		}
+	}
+	labeled("path", c.Path, t.bold)
+	if c.OrigPath != "" {
+		labeled("from", c.OrigPath, t.dim)
+	}
+	xy := string([]byte{c.Index, c.Worktree})
+	switch {
+	case c.Conflict:
+		state := conflictStates[xy]
+		if state == "" {
+			state = xy
+		}
+		labeled("conflict", state, t.err)
+	case c.Index == '?':
+		labeled("worktree", "untracked", t.dim)
+	default:
+		if s, ok := changeStates[c.Index]; ok {
+			labeled("staged", s, t.ahead)
+		}
+		if s, ok := changeStates[c.Worktree]; ok {
+			labeled("worktree", s, t.dirty)
+		}
+		if c.Index != '.' && c.Worktree != '.' {
+			out = append(out, "", line(seg{"partially staged: the index and the worktree differ", t.dim}))
+		}
+	}
+	if c.Submodule {
+		labeled("kind", "submodule", t.dim)
+	}
+	if r.Location.WorktreeRoot != "" {
+		out = append(out, "", line(m.label("in"), seg{shortenHome(r.Location.WorktreeRoot), t.dim}))
+	}
+	return out
+}
+
+// branchBoxLines shows a focused other branch: its upstream, its latest
+// commit, and why it is listed.
+func (m *Model) branchBoxLines(b domain.BranchState, iw int) []string {
+	t := m.theme
+	now := m.now()
+	name := []seg{m.label("branch"), {m.icons.branch + b.Name, t.branch}}
+	if b.Pinned {
+		name = append(name, seg{"  pinned", t.dim})
+	}
+	out := []string{line(name...)}
+	if b.Upstream != "" {
+		out = append(out, line(m.label("upstream"), seg{b.Upstream, t.dim}))
+	} else {
+		out = append(out, line(m.label("upstream"), seg{"none", t.dim}))
+	}
+	out = append(out, line(m.label("state"), seg{branchReasonText(b), t.warn}))
+	if !b.Missing {
+		out = append(out, "", m.commitLine(now, domain.CommitSummary{ID: b.CommitID, ShortID: b.ShortID, Author: b.Author,
+			Time: b.CommitTime, Subject: b.Subject}, iw))
+	}
+	return out
+}
+
+// branchReasonText states why another branch is listed.
+func branchReasonText(b domain.BranchState) string {
+	commits := func(n int) string { return fmt.Sprintf("%d %s", n, plural(n, "commit", "commits")) }
+	switch b.Reason() {
+	case domain.BranchMissing:
+		return "the pinned branch does not exist"
+	case domain.BranchNoUpstream:
+		return "no upstream: its commits are only local"
+	case domain.BranchGone:
+		return "its upstream was deleted on the server"
+	case domain.BranchDiverged:
+		return fmt.Sprintf("%s ahead of and %s behind its upstream", commits(b.Ahead), commits(b.Behind))
+	case domain.BranchAhead:
+		return commits(b.Ahead) + " ahead of its upstream, not pushed"
+	case domain.BranchBehind:
+		return commits(b.Behind) + " behind its upstream"
+	}
+	return "up to date"
 }
 
 // focusPosition names the list of the focused commit and its position in
 // it, such as "incoming · 2 of 5".
 func (m *Model) focusPosition(r *domain.Repository) string {
-	name := map[detailKind]string{detailIncoming: "incoming", detailOutgoing: "outgoing", sectionRecent: "recent"}[m.focus.section]
+	name := map[detailKind]string{detailChange: "changes", detailOutgoing: "outgoing", detailBranch: "branches",
+		detailIncoming: "incoming", sectionRecent: "recent"}[m.focus.section]
 	n, at := 0, 0
-	for _, pc := range m.panelCommits(r) {
-		if pc.section != m.focus.section {
+	for _, it := range m.panelItems(r) {
+		if it.section != m.focus.section {
 			continue
 		}
 		n++
-		if pc.commit.ID == m.focus.commit {
+		if it.key() == m.focus.key {
 			at = n
 		}
 	}
@@ -362,14 +487,14 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) (lines []stri
 	t, f := m.theme, m.focus
 	now := m.now()
 	message := t.section("Message", t.heading, iw)
-	e, ok := m.commits[commitKey{store: r.StoreID, commit: f.commit}]
+	e, ok := m.commits[commitKey{store: r.StoreID, commit: f.commitID()}]
 	if !ok || e.err != nil {
 		status := "loading…"
 		if ok {
 			status = "unavailable: " + firstLine(e.err.Error())
 		}
-		return []string{line(m.label("commit"), seg{f.commit, t.warn}), line(m.label("author"), seg{f.summary.Author, t.bold}), "", message,
-			line(seg{f.summary.Subject, t.bold}), "", line(seg{status, t.dim})}, []int{3}
+		return []string{line(m.label("commit"), seg{f.commitID(), t.warn}), line(m.label("author"), seg{f.item.commit.Author, t.bold}), "", message,
+			line(seg{f.item.commit.Subject, t.bold}), "", line(seg{status, t.dim})}, []int{3}
 	}
 	d := e.details
 	when := func(label string, at time.Time) string {

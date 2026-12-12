@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -97,13 +98,22 @@ func checkCopyItems(items []copyItem) []copyItem {
 	return items
 }
 
-// menuCopyItems returns the items of the copy menu: of the focused commit,
+// menuCopyItems returns the items of the copy menu: of the focused item,
 // or else of the selected repository.
 func (m *Model) menuCopyItems(r *domain.Repository) []copyItem {
-	if m.focus != nil {
-		return m.commitCopyItems()
+	switch {
+	case m.focus == nil:
+		return copyItems(r)
+	case m.focus.item.change != nil:
+		p := m.focus.item.change.Path
+		return checkCopyItems([]copyItem{
+			{key: "p", title: "Path", label: "path", value: p},
+			{key: "a", title: "Absolute path", label: "absolute path", value: filepath.Join(r.Location.WorktreeRoot, p)},
+		})
+	case m.focus.item.branch != nil:
+		return checkCopyItems([]copyItem{{key: "b", title: "Branch", label: "branch name", value: m.focus.item.branch.Name}})
 	}
-	return copyItems(r)
+	return m.commitCopyItems()
 }
 
 // openCopy opens the copy menu on a repository row.
@@ -162,7 +172,7 @@ func (m *Model) viewCopy(iw, rows int) (string, []string) {
 		return title, nil
 	}
 	if m.focus != nil {
-		title += " ─ " + m.focus.summary.ShortID
+		title += " ─ " + m.focus.title()
 	} else {
 		title += " ─ " + r.Name
 	}
