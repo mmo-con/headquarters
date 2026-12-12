@@ -60,17 +60,11 @@ func (m *Model) mainArea(h int) []string {
 		}
 		return m.reposBox(t, w, h, active)
 	}
+	lw, lh, dw := m.layout(t, h)
 	if !m.detailsShown() {
-		// The table keeps its width and spread, as in the stacked layout,
-		// so that hiding the panel does not rearrange it.
-		return left(m.width, h)
+		return left(lw, lh)
 	}
 	if m.width >= wideLayout {
-		dw := min(m.width*40/100, maxDetailWidth)
-		if need := m.tableNeed(t, m.width-dw); need < m.width-dw {
-			dw = m.width - need
-		}
-		rw := m.width - dw
 		// One column of the terminal background separates the panels; a
 		// rule does without surfaces, which would set them apart.
 		sep := " "
@@ -81,10 +75,40 @@ func (m *Model) mainArea(h int) []string {
 		for i := range right {
 			right[i] = sep + right[i]
 		}
-		return joinColumns(left(rw, h), right)
+		return joinColumns(left(lw, lh), right)
 	}
-	dh := m.stackedDetailsHeight(h, m.focus != nil)
-	return append(left(m.width, h-dh), m.detailsBox(m.width, dh)...)
+	return append(left(lw, lh), m.detailsBox(m.width, h-lh)...)
+}
+
+// layout returns the width and height of the table, or of the box of the
+// focused item in its place, in a main area of height h, and the width of
+// the detail panel beside it in the wide layout.
+func (m *Model) layout(t repoTable, h int) (w, lh, dw int) {
+	switch {
+	case !m.detailsShown():
+		// The table keeps its width and spread, as in the stacked layout,
+		// so that hiding the panel does not rearrange it.
+		return m.width, h, 0
+	case m.width >= wideLayout:
+		dw = min(m.width*40/100, maxDetailWidth)
+		if need := m.tableNeed(t, m.width-dw); need < m.width-dw {
+			dw = m.width - need
+		}
+		return m.width - dw, h, dw
+	}
+	return m.width, h - m.stackedDetailsHeight(h, m.focus != nil), 0
+}
+
+// boxCut reports whether the box of the focused item, not zoomed, has more
+// lines than its place.
+func (m *Model) boxCut() bool {
+	if m.focus == nil || m.zoom {
+		return false
+	}
+	w, h, _ := m.layout(m.measureTable(), m.mainHeight())
+	rows := h - 1 - panelGap(h)
+	lines, _ := m.itemLines(w-2, rows)
+	return len(lines) > rows
 }
 
 // stackedDetailsHeight is the height of the detail panel below the table
@@ -326,7 +350,11 @@ func (m *Model) footerLine() string {
 		if m.focus.commitID() == "" {
 			enter = m.app.GitClient.Name()
 		}
-		pairs = []string{"j/k", "move", "[/]", "section", "J/K", "repository", "Enter", enter, "y", "copy"}
+		pairs = []string{"j/k", "move", "[/]", "section", "J/K", "repository", "Enter", enter}
+		if m.boxCut() {
+			pairs = append(pairs, "z", "zoom")
+		}
+		pairs = append(pairs, "y", "copy")
 		if len(m.menuLaunchers()) > 0 {
 			pairs = append(pairs, "o", "launch")
 		}
