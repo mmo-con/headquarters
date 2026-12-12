@@ -1,6 +1,6 @@
 # ADR 0051: Launchers and keys in menus
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0063](0063-launchers-for-the-hosts-of-repositories.md)
 
 ## Context
 
@@ -126,7 +126,9 @@ no launcher has a key has no such column.
 A launcher's key is a configuration error if it is not a single letter `a`
 to `z` or digit `0` to `9`; if it is `j`, `k`, `o`, or `q`, which the menu
 itself uses; or if another launcher has it. Keys are unique across all
-launchers, because the menu on a commit lists both kinds. `{web_url}`,
+launchers, because the menu on a commit lists both kinds; since
+[ADR 0063](0063-launchers-for-the-hosts-of-repositories.md), launchers
+for different hosts may share one. `{web_url}`,
 `{commit}`, and `{commit_url}` within a longer argument are errors, as
 `{path}` and `{workspace}` are. Each message names the launcher; like
 other configuration errors, they prevent startup and a reload with `R`,

@@ -18,6 +18,12 @@ not listed.
 
 ### Added
 
+- `hosts` offers a launcher only for repositories whose primary remote is
+  on one of the listed hosts, such as `gh` launchers for `github.com` and
+  `glab` launchers for `gitlab.com`; launchers for different hosts may
+  share a key
+  ([#194](https://github.com/mmo-con/headquarters/issues/194)).
+
 - `wait = true` lets a launcher in the terminal show the result of its
   program, such as `exited with status 1`, and wait for Enter before the
   dashboard returns, instead of a shell that ends with

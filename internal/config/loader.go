@@ -441,26 +441,55 @@ func (b *builder) launcher(i int, l fileLauncher) {
 	if l.Wait && l.Detach {
 		b.errorf("launchers[%d] %q: wait needs the terminal and cannot be combined with detach", i, l.Name)
 	}
+	var hosts []string
+	for _, h := range l.Hosts {
+		if strings.TrimSpace(h) == "" {
+			b.errorf("launchers[%d] %q: hosts must not contain an empty name", i, l.Name)
+			continue
+		}
+		hosts = append(hosts, strings.ToLower(h))
+	}
 	key := ""
 	if l.Key != nil {
 		key = *l.Key
 	}
-	b.cfg.Launchers = append(b.cfg.Launchers, Launcher{Name: l.Name, Command: cmd, Key: key, Detach: l.Detach, Wait: l.Wait})
+	b.cfg.Launchers = append(b.cfg.Launchers, Launcher{Name: l.Name, Command: cmd, Key: key, Detach: l.Detach, Wait: l.Wait,
+		Hosts: hosts})
 }
 
 // launcherPlaceholders are replaced in the arguments of a launcher only when
 // they form a complete argument.
 var launcherPlaceholders = []string{"{path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}"}
 
+// keyConflict returns the first of the launchers at indexes that one menu
+// can offer together with l, and the host they share if both have hosts.
+func keyConflict(ls []fileLauncher, indexes []int, l fileLauncher) (int, string, bool) {
+	for _, j := range indexes {
+		if len(ls[j].Hosts) == 0 || len(l.Hosts) == 0 {
+			return j, "", true
+		}
+		// Hosts are compared as the menu matches them, in lower case.
+		for _, h := range l.Hosts {
+			h = strings.ToLower(h)
+			if slices.ContainsFunc(ls[j].Hosts, func(o string) bool { return strings.ToLower(o) == h }) {
+				return j, h, true
+			}
+		}
+	}
+	return 0, "", false
+}
+
 // menuKeys are the keys that the launcher menu itself uses (ADR 0051).
 // Reserving another one rejects configurations that use it.
 const menuKeys = "jkoq"
 
 // launcherKeys checks that each key can start its launcher in the menu: one
-// letter or digit, not a key of the menu, and unique, because the menu of a
-// commit lists the launchers of repositories and commits together.
+// letter or digit, not a key of the menu, and unique among the launchers
+// that one menu can offer, because the menu of a commit lists the launchers
+// of repositories and commits together. Launchers for different hosts can
+// share a key, since a repository is on one host.
 func (b *builder) launcherKeys(ls []fileLauncher) {
-	first := map[string]int{}
+	users := map[string][]int{}
 	for i, l := range ls {
 		if l.Key == nil {
 			continue
@@ -472,11 +501,15 @@ func (b *builder) launcherKeys(ls []fileLauncher) {
 		case strings.Contains(menuKeys, k):
 			b.errorf("launchers[%d] %q: key %q is reserved for the menu", i, l.Name, k)
 		default:
-			if j, ok := first[k]; ok {
-				b.errorf("launchers[%d] %q: key %q is already used by launchers[%d] %q", i, l.Name, k, j, ls[j].Name)
+			if j, host, ok := keyConflict(ls, users[k], l); ok {
+				if host != "" {
+					b.errorf("launchers[%d] %q: key %q is already used by launchers[%d] %q for host %q", i, l.Name, k, j, ls[j].Name, host)
+				} else {
+					b.errorf("launchers[%d] %q: key %q is already used by launchers[%d] %q", i, l.Name, k, j, ls[j].Name)
+				}
 				continue
 			}
-			first[k] = i
+			users[k] = append(users[k], i)
 		}
 	}
 }

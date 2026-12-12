@@ -160,6 +160,61 @@ func TestLauncherWait(t *testing.T) {
 	}
 }
 
+// TestLauncherHosts checks that hosts are read in lower case and that
+// launchers for different hosts may share a key.
+func TestLauncherHosts(t *testing.T) {
+	cfg, err := Parse([]byte(`version = 1
+[[launchers]]
+name = "Pull request"
+key = "p"
+command = ["gh"]
+hosts = ["GitHub.com", "github-work"]
+
+[[launchers]]
+name = "Merge request"
+key = "p"
+command = ["glab"]
+hosts = ["gitlab.com"]
+`), "/x", env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Launchers[0].Hosts; !reflect.DeepEqual(got, []string{"github.com", "github-work"}) {
+		t.Errorf("hosts = %q", got)
+	}
+}
+
+// TestRejectsInvalidLauncherHosts checks that an empty host and a key that
+// two launchers could offer for the same repository are configuration
+// errors.
+func TestRejectsInvalidLauncherHosts(t *testing.T) {
+	launcher := func(name, hosts string) string {
+		l := "[[launchers]]\nname = \"" + name + "\"\nkey = \"p\"\ncommand = [\"x\"]\n"
+		if hosts != "" {
+			l += "hosts = " + hosts + "\n"
+		}
+		return l
+	}
+	tests := []struct{ name, data, want string }{
+		{"empty host", launcher("PR", `[""]`), `launchers[0] "PR": hosts must not contain an empty name`},
+		{"overlapping hosts", launcher("PR", `["github.com"]`) + launcher("Other", `["GitHub.com", "gitlab.com"]`),
+			`launchers[1] "Other": key "p" is already used by launchers[0] "PR" for host "github.com"`},
+		{"one without hosts", launcher("PR", `["github.com"]`) + launcher("Shell", ""),
+			`launchers[1] "Shell": key "p" is already used by launchers[0] "PR"`},
+		// Hosts are compared as they are matched, in lower case.
+		{"same host in lower case", launcher("PR", `["İ.com"]`) + launcher("Other", `["i.com"]`),
+			`launchers[1] "Other": key "p" is already used by launchers[0] "PR" for host "i.com"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse([]byte("version = 1\n"+tt.data), "/x", env(nil))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v; want it to contain %q", err, tt.want)
+			}
+		})
+	}
+}
+
 // TestRejectsInvalidLauncherKeys checks that a launcher key that the menu
 // cannot use is a configuration error that names the launcher.
 func TestRejectsInvalidLauncherKeys(t *testing.T) {

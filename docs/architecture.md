@@ -77,6 +77,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Reading in headquarters, acting in the Git client | [ADR 0060](adr/0060-reading-in-headquarters-acting-in-the-git-client.md) |
 | Changed files in the detail panel | [ADR 0061](adr/0061-changed-files-in-the-detail-panel.md) |
 | Launchers that wait for Enter | [ADR 0062](adr/0062-launchers-that-wait-for-enter.md) |
+| Launchers for the hosts of repositories | [ADR 0063](adr/0063-launchers-for-the-hosts-of-repositories.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
