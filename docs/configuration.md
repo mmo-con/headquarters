@@ -200,7 +200,6 @@ Ages are a number of days such as `"30d"`, a Go duration such as `"36h"`, or
 | `command` | string | `lazygit` | executable name or path |
 | `args` | array of strings | `[]` | additional arguments; no placeholders |
 | `files_args` | array of strings | preset | arguments before `args` on a focused changed file |
-| `commit_args` | array of strings | preset | arguments before `args` on a focused commit; `{commit}` is replaced by the full commit ID |
 | `branch_args` | array of strings | preset | arguments before `args` on a focused branch |
 | `enabled` | boolean | `true` | `false` disables `Enter` |
 
@@ -214,22 +213,21 @@ lazygit, gitui, or tig:
 command = "tig"
 ```
 
-`Enter` on an item of the focused detail panel (`c`) adds the arguments of
-its context, so that the client starts at the matching panel. lazygit and
+`Enter` on a file or a branch of the focused detail panel (`c`) adds the
+arguments of its context, so that the client starts at the matching panel;
+on a commit, `Enter` starts the commit viewer. lazygit and
 tig, recognized by the base name of `command`, have presets; other
 clients, and wrapper scripts with another name, have none:
 
 | Context | lazygit | tig |
 |---|---|---|
 | `files_args` | `["status"]` | `["status"]` |
-| `commit_args` | `["log"]` | `["show", "{commit}"]` |
 | `branch_args` | `["branch"]` | `["refs"]` |
 
 They come before `args`, since tig reads a subcommand such as `status`
 only as its first argument. A configured key replaces the preset of its
-context, and an empty array turns it off. `{commit}` is replaced only when it is a complete argument,
-and only in `commit_args`; elsewhere it is an error. lazygit selects only
-the panel, not the file or the commit.
+context, and an empty array turns it off. lazygit selects only the panel,
+not the file or the branch.
 
 `[git_client]` configures the program for single-repository work; `[git]`
 configures the Git executable that headquarters itself runs.
@@ -243,7 +241,7 @@ that asks to rename it to `[git_client]`.
 |---|---|---|---|
 | `command` | array of strings | none | executable and arguments; `{commit}` is replaced by the full commit ID |
 
-`v` on a commit of the focused detail panel (`c`) starts the commit
+`Enter` on a commit of the focused detail panel (`c`) starts the commit
 viewer in the worktree root, like the Git client. `{commit}` is replaced
 only when it is a complete argument; no shell is involved:
 

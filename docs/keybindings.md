@@ -153,7 +153,7 @@ textconv driver of the repository configuration, and are kept for the
 session. A merge is counted against its first parent. In a partial clone,
 the box never fetches missing objects from the promisor remote: if the
 line counts need objects the clone lacks, or always with Git older than
-2.44, it shows the message and the reason instead of the changes; `v`
+2.44, it shows the message and the reason instead of the changes; `Enter`
 shows them in the commit viewer, which may fetch them.
 
 The focused panel scrolls instead of dropping lines, so every listed item
@@ -170,8 +170,7 @@ when no item is left.
 | `Shift+Tab` / `Tab` | previous / next section; before the first and after the last, back to the table, so that `Tab` and `Shift+Tab` move in a ring through the table and the sections |
 | `z` | zoom the box of the item to the whole main area; `j` / `k`, `PgDn` / `PgUp`, and `g` / `G` then scroll it, and `z` or `Esc` returns |
 | `J` / `K` | select the next / previous repository of the table, as filtered and sorted, and keep the focus in the same list, or on the first list with items; family rows and repositories without items are skipped, and the status line says when the first or the last repository is reached. After `/is:dirty`, this steps through the dirty repositories |
-| `Enter` | open the Git client at the panel of the item: lazygit with `status`, `log`, or `branch`, tig with `status`, `show <commit>`, or `refs`; other clients as `Enter` in the table does, unless `[git_client]` sets the arguments; the footer shows the name |
-| `v` | on a commit, show it in the commit viewer (`[commit_viewer]`, `git show` by default) in the terminal; the footer shows the name |
+| `Enter` | on a commit, show it in the commit viewer (`[commit_viewer]`, `git show` by default) in the terminal; on a file or a branch, open the Git client at its panel: lazygit with `status` or `branch`, tig with `status` or `refs`, other clients as `Enter` in the table does, unless `[git_client]` sets the arguments; the footer shows the name |
 | `y` | on a file, copy its path relative to the worktree (`p`) or absolute (`a`); on a branch, its name (`b`); on a commit, copy the full commit ID, the short ID, the subject, or, once the details are read, a reference as `git log --format=reference` writes it, such as `e6b0da3 (docs: add a recipe, 2026-12-08)`, or the author as `Name <email>`, the name, or the email; the message is not offered, because line breaks are never copied. In the menu, `c`, `s`, `t`, `r`, `a`, `n`, or `e` copies at once |
 | `o` | open the launcher menu with the launchers for the repository and, on a commit, then those for commits, such as one that opens the commit page with `{commit_url}`, or on a file those for files, with `{file}`; on a branch, `{branch}` and `{upstream}` are those of the branch; closing it returns to the item |
 | `Esc` / `c` | back to the table; `q` also works |

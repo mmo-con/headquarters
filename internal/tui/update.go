@@ -988,11 +988,9 @@ func (m *Model) gitClientCommand(r *domain.Repository) *exec.Cmd {
 			context = config.ContextFiles
 		case f.item.branch != nil:
 			context = config.ContextBranch
-		case f.item.isCommit():
-			context = config.ContextCommit
 		}
 	}
-	return m.app.GitClient.Command(r.Location.WorktreeRoot, context, m.focus.commitID())
+	return m.app.GitClient.Command(r.Location.WorktreeRoot, context)
 }
 
 func (m *Model) interactiveFetch(r domain.Repository) tea.Cmd {
