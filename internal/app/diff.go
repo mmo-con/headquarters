@@ -11,7 +11,7 @@ import (
 
 // DiffPayload is attached to the event of a diff job.
 type DiffPayload struct {
-	Diff domain.FileDiff
+	Diff domain.Diff
 }
 
 // DiffJob creates a read-only job that reads the diff of the changed entry

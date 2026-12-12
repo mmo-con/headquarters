@@ -1676,7 +1676,7 @@ func TestSwitchBranchDoesNotCreateBranches(t *testing.T) {
 }
 
 // diffText reads the diff of the entry for path in the status of repo.
-func diffText(t *testing.T, c *git.Client, repo, path string) domain.FileDiff {
+func diffText(t *testing.T, c *git.Client, repo, path string) domain.Diff {
 	t.Helper()
 	loc := validate(t, c, repo)
 	in, err := c.Inspect(context.Background(), loc, git.InspectOptions{})
@@ -1693,7 +1693,7 @@ func diffText(t *testing.T, c *git.Client, repo, path string) domain.FileDiff {
 		}
 	}
 	t.Fatalf("no change for %q in %+v", path, in.Changes.Value.Entries)
-	return domain.FileDiff{}
+	return domain.Diff{}
 }
 
 // TestFileDiff checks the diff of every kind of changed entry against HEAD,

@@ -25,7 +25,7 @@ type diffKey struct {
 }
 
 type diffEntry struct {
-	diff domain.FileDiff
+	diff domain.Diff
 	err  error
 	// seq numbers the read, see storeDiff.
 	seq uint64

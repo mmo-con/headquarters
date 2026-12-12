@@ -271,17 +271,18 @@ type ChangeList struct {
 	More int
 }
 
-// The diff of a changed file is cut at MaxDiffLines lines or MaxDiffBytes
+// A diff is cut at MaxDiffLines lines or MaxDiffBytes
 // bytes, whichever comes first.
 const (
 	MaxDiffLines = 2000
 	MaxDiffBytes = 1 << 20
 )
 
-// FileDiff is the diff of a changed file against HEAD, read for the box of
-// a focused change. Lines are as Git writes them, without color; they must
-// pass through Printable before display.
-type FileDiff struct {
+// Diff is a diff as Git writes it, read for the box of a focused item: of
+// a changed file against HEAD, or of a commit against its first parent.
+// Lines are without color; they must pass through Printable before
+// display.
+type Diff struct {
 	Lines []string
 	// Truncated reports a diff cut at MaxDiffLines or MaxDiffBytes.
 	Truncated bool
