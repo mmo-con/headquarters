@@ -2763,11 +2763,18 @@ func TestSmallDetailPanelKeepsEveryLineUnderItsTitle(t *testing.T) {
 	}
 }
 
+// stackedDetailRows is the number of lines inside the detail panel below
+// the table or the box of the focused item.
+func stackedDetailRows(m *Model) int {
+	dh := m.stackedDetailsHeight(m.panelsHeight(), m.focus != nil)
+	return dh - 1 - panelGap(dh)
+}
+
 func TestStackedDetailPanelTakesTheRoomTheTableLeaves(t *testing.T) {
 	m := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 110, Height: 40})
 	// Three repositories in two families need at most five rows.
-	if rows, details := m.tableRows(), m.detailRows(); rows != 5 || details != 38-8-2 {
+	if rows, details := m.tableRows(), stackedDetailRows(m); rows != 5 || details != 38-8-2 {
 		t.Errorf("table rows = %d, detail rows = %d; the table needs 8 lines", rows, details)
 	}
 	keys(m, "/", "api", "enter")
@@ -2776,7 +2783,7 @@ func TestStackedDetailPanelTakesTheRoomTheTableLeaves(t *testing.T) {
 	}
 	m.focus = &detailFocus{}
 	// The line that names the repository takes one of the 38 lines.
-	if rows, details := m.tableRows(), m.detailRows(); rows != 5 || details != 37/2-2 {
+	if rows, details := m.tableRows(), stackedDetailRows(m); rows != 5 || details != 37/2-2 {
 		t.Errorf("with the focus, the panels share the height below the line of the repository: table rows = %d, detail rows = %d", rows, details)
 	}
 	m.focus = nil
@@ -2786,7 +2793,7 @@ func TestStackedDetailPanelTakesTheRoomTheTableLeaves(t *testing.T) {
 		many = append(many, repo(fmt.Sprintf("r%02d", i), "Work", false))
 	}
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: many}})
-	if details := m.detailRows(); details != 9-2 {
+	if details := stackedDetailRows(m); details != 9-2 {
 		t.Errorf("with many repositories, the detail panel keeps 9 lines: detail rows = %d", details)
 	}
 	m.Update(inventoryMsg{result: inventory.Result{}})
@@ -8166,5 +8173,63 @@ func TestContextLineShowsNoControlCharactersOfNames(t *testing.T) {
 	}
 	if v := m.View(); strings.Contains(v, "\x07") || strings.Contains(v, "\x1b]") {
 		t.Errorf("the line must not pass control characters on:\n%q", v)
+	}
+}
+
+// TestBoxScrollsAtOnceAfterItBecameShorter checks that a scroll position
+// beyond the end of the box, as after its diff became shorter, does not
+// swallow the first key that scrolls up.
+func TestBoxScrollsAtOnceAfterItBecameShorter(t *testing.T) {
+	m := longDiffModel(t)
+	for range 20 {
+		keys(m, "pgdown")
+	}
+	end := m.boxTop
+	m.boxTop = 10 * end
+	keys(m, "pgup")
+	if m.boxTop >= end {
+		t.Errorf("PgUp must scroll up from the end of the box at once: top %d, end %d", m.boxTop, end)
+	}
+	m.zoom, m.boxTop = true, 1<<20
+	keys(m, "k")
+	if _, rows := m.boxSize(); m.boxTop != len(m.boxLines(m.width-2))-rows-1 {
+		t.Errorf("k must scroll the zoomed box up by one line from its end: top %d", m.boxTop)
+	}
+}
+
+// TestZoomKeepsTheScrollPosition checks that zooming and leaving the zoom
+// keep the place that was being read.
+func TestZoomKeepsTheScrollPosition(t *testing.T) {
+	m := longDiffModel(t)
+	keys(m, "pgdown")
+	top := m.boxTop
+	keys(m, "i")
+	if !m.zoom || m.boxTop != top {
+		t.Errorf("i must keep the scroll position: zoom %v, top %d, want %d", m.zoom, m.boxTop, top)
+	}
+	keys(m, "j", "i")
+	if m.zoom || m.boxTop != top+1 {
+		t.Errorf("leaving the zoom must keep the scroll position: zoom %v, top %d, want %d", m.zoom, m.boxTop, top+1)
+	}
+}
+
+// TestFocusFitsAShortTerminal checks that the focused panel never renders
+// more lines than the terminal has, also where the line of the repository
+// leaves the box no room.
+func TestFocusFitsAShortTerminal(t *testing.T) {
+	for _, width := range []int{110, 140, 160} {
+		for height := 3; height <= 12; height++ {
+			m, _ := itemsModel(t)
+			m.Update(tea.WindowSizeMsg{Width: width, Height: height})
+			keys(m, "c")
+			want := max(height, 6) // the main area has at least four lines
+			if n := len(strings.Split(m.View(), "\n")); n != want {
+				t.Errorf("%d×%d: the focused view has %d lines, want %d", width, height, n, want)
+			}
+			keys(m, "i")
+			if n := len(strings.Split(m.View(), "\n")); n != want {
+				t.Errorf("%d×%d: the zoomed view has %d lines, want %d", width, height, n, want)
+			}
+		}
 	}
 }
