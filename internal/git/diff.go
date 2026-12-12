@@ -1,0 +1,81 @@
+package git
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/mmo-con/headquarters/internal/domain"
+)
+
+// FileDiff reads the diff of the changed entry ch against HEAD for the box
+// of a focused change (ADR 0066). It runs no external diff, textconv
+// driver, or pager of the repository configuration; clean filters run,
+// because the user chose the repository by entering its panel. An
+// untracked file, and every file of an unborn HEAD, is compared with the
+// null device. In a partial clone it never fetches objects from the
+// promisor remote: with GIT_NO_LAZY_FETCH (Git 2.44) a missing object fails
+// the read, and older Git does not read the diff of a partial clone.
+func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Change, unborn bool) (domain.FileDiff, error) {
+	if strings.HasSuffix(ch.Path, "/") {
+		return domain.FileDiff{Unread: "untracked directory; the Git client lists its files"}, nil
+	}
+	dir := loc.WorktreeRoot
+	if !c.noLazyFetch {
+		partial, err := c.partialClone(ctx, dir)
+		if err != nil {
+			return domain.FileDiff{}, fmt.Errorf("reading the diff failed: %w", err)
+		}
+		if partial {
+			return domain.FileDiff{Unread: "diff not read in a partial clone; needs Git 2.44"}, nil
+		}
+	}
+	// A file name such as :(top)x would otherwise be read as pathspec magic.
+	args := []string{"--literal-pathspecs", "diff", "--no-color", "--no-ext-diff", "--no-textconv"}
+	noIndex := ch.Index == '?' || unborn
+	switch {
+	case noIndex:
+		args = append(args, "--no-index", "--", os.DevNull, ch.Path)
+	case ch.OrigPath != "":
+		// With the new path alone, Git shows the whole file as added.
+		args = append(args, "-M", "HEAD", "--", ch.OrigPath, ch.Path)
+	default:
+		args = append(args, "HEAD", "--", ch.Path)
+	}
+	res, err := c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv, maxStdout: domain.MaxDiffBytes}, args...)
+	// With --no-index, exit status 1 means that the files differ.
+	if err != nil && !(noIndex && res.exitCode == 1) {
+		if ctx.Err() == nil && c.noLazyFetch {
+			if partial, _ := c.partialClone(ctx, dir); partial {
+				return domain.FileDiff{Unread: "diff unavailable: objects missing from the partial clone"}, nil
+			}
+		}
+		return domain.FileDiff{}, fmt.Errorf("reading the diff failed: %w", err)
+	}
+	return parseDiff(res.stdout, res.truncated), nil
+}
+
+// parseDiff splits a diff into lines, cut at domain.MaxDiffLines; cut
+// reports that the output was cut at domain.MaxDiffBytes, which also drops
+// its incomplete last line.
+func parseDiff(out []byte, cut bool) domain.FileDiff {
+	text := string(out)
+	if cut {
+		text = text[:strings.LastIndexByte(text, '\n')+1]
+	}
+	var d domain.FileDiff
+	if text != "" {
+		d.Lines = strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	}
+	for _, l := range d.Lines {
+		if strings.HasPrefix(l, "Binary files ") && strings.HasSuffix(l, " differ") {
+			d.Binary = true
+		}
+	}
+	if len(d.Lines) > domain.MaxDiffLines {
+		d.Lines, cut = d.Lines[:domain.MaxDiffLines], true
+	}
+	d.Truncated = cut
+	return d
+}

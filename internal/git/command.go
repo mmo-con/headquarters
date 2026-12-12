@@ -52,9 +52,11 @@ type runner struct {
 }
 
 type result struct {
-	stdout   []byte
-	stderr   string
-	exitCode int
+	stdout []byte
+	// truncated reports output beyond runOptions.maxStdout.
+	truncated bool
+	stderr    string
+	exitCode  int
 }
 
 // run starts git with args in dir. Standard input is the null device, output is
@@ -77,6 +79,9 @@ type runOptions struct {
 	// finish lets a started process run to completion: cancellation of ctx
 	// stops it only before it starts, and localChangeLimit bounds it.
 	finish bool
+	// maxStdout keeps only the first maxStdout bytes of the output if it is
+	// positive; result.truncated reports that more were written.
+	maxStdout int
 }
 
 // localChangeLimit stops a local change that runs this long. It is an
@@ -115,9 +120,9 @@ func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOpt
 	if o.input != nil {
 		cmd.Stdin = bytes.NewReader(o.input)
 	}
-	var stdout bytes.Buffer
+	stdout := &headBuffer{limit: o.maxStdout}
 	stderr := &tailBuffer{limit: maxStderr}
-	cmd.Stdout = &stdout
+	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	cmd.WaitDelay = pipeDelay
 	isolate(cmd)
@@ -158,7 +163,7 @@ func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOpt
 		err = nil
 	}
 
-	res := result{stdout: stdout.Bytes(), stderr: stderr.String(), exitCode: 0}
+	res := result{stdout: stdout.buf.Bytes(), truncated: stdout.overflow, stderr: stderr.String(), exitCode: 0}
 	if err == nil {
 		// Git finished, so what it did is done, even if ctx was cancelled
 		// meanwhile.
@@ -179,6 +184,28 @@ func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOpt
 	}
 	res.exitCode = -1
 	return res, &CommandError{Args: args, ExitCode: -1, Stderr: res.stderr, Err: err}
+}
+
+// headBuffer keeps the first limit bytes written to it, or all of them if
+// limit is not positive, and discards the rest.
+type headBuffer struct {
+	buf      bytes.Buffer
+	limit    int
+	overflow bool
+}
+
+// Write accepts all of p, as io.Writer requires, also the part it
+// discards.
+func (h *headBuffer) Write(p []byte) (int, error) {
+	n := len(p)
+	if h.limit > 0 {
+		if room := h.limit - h.buf.Len(); n > room {
+			h.overflow = true
+			p = p[:max(room, 0)]
+		}
+	}
+	h.buf.Write(p)
+	return n, nil
 }
 
 // tailBuffer keeps the last limit bytes written to it.
