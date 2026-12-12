@@ -17,8 +17,9 @@ import (
 // worktree root, {workspace} by the configured workspace directory,
 // {web_url} by the web address of the primary remote, with
 // CommitPlaceholder, {commit_url} by the web page of the commit, {branch} by
-// the checked-out branch, {remote} by the name of the primary remote, and
-// {upstream} by the short name of the upstream.
+// the checked-out or the focused branch, {remote} by the name of the
+// primary remote, {upstream} by the short name of the upstream of that
+// branch, and {file} by the absolute path of the focused changed file.
 const (
 	PathPlaceholder      = "{path}"
 	WorkspacePlaceholder = "{workspace}"
@@ -27,6 +28,7 @@ const (
 	BranchPlaceholder    = "{branch}"
 	RemotePlaceholder    = "{remote}"
 	UpstreamPlaceholder  = "{upstream}"
+	FilePlaceholder      = "{file}"
 )
 
 // Values are the values of the placeholders; "" means that the context
@@ -40,6 +42,7 @@ type Values struct {
 	Branch    string
 	Remote    string
 	Upstream  string
+	File      string
 }
 
 // Custom is a configured launcher.
@@ -86,6 +89,10 @@ func (c Custom) ForHost(host string) bool {
 func (c Custom) ForCommits() bool {
 	return c.Uses(CommitPlaceholder) || c.Uses(CommitURLPlaceholder)
 }
+
+// ForFiles reports whether the launcher needs a changed file, so that it is
+// offered only on a focused file.
+func (c Custom) ForFiles() bool { return c.Uses(FilePlaceholder) }
 
 // WaitCommand runs a launcher in the terminal and, after it exits, shows
 // its result and waits for Enter, so that its output stays readable. Like
@@ -201,6 +208,8 @@ func ExpandArgs(args []string, v Values) []string {
 			out[i] = v.Remote
 		case UpstreamPlaceholder:
 			out[i] = v.Upstream
+		case FilePlaceholder:
+			out[i] = v.File
 		default:
 			out[i] = a
 		}
