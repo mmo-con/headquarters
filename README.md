@@ -18,9 +18,8 @@
 > headquarters manages the repository collection. Your Git client manages
 > the individual repository.
 
-![Demo of headquarters: the flat list with the detail panel, switching to the
-family tree, quick and text filters, sorting by health, fetching marked
-repositories, a safe update of a family, and the branch cleanup of merged
+![Demo of headquarters: the family tree with the detail panel, a safe update
+of a family, the commits of a repository, and the branch cleanup of merged
 branches](docs/images/headquarters-demo.gif)
 
 ## Quick start
