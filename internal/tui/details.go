@@ -99,6 +99,9 @@ const (
 	// detailIncoming is an incoming commit; after the outgoing commits, these
 	// lines are dropped down to the newest, oldest first.
 	detailIncoming
+	// detailChange is a changed entry of the worktree; after the incoming
+	// commits, these lines are dropped down to the first.
+	detailChange
 )
 
 // details collects the lines of the detail panel, grouped into sections.
@@ -140,7 +143,7 @@ func (d *details) allTitled() ([]string, []bool) {
 		count[k]++
 	}
 	return d.render(keep{older: count[detailOlderCommit], outgoing: count[detailOutgoing], incoming: count[detailIncoming],
-		branches: min(count[detailBranch], maxBranchLines)}, count[detailBranch])
+		changes: count[detailChange], branches: min(count[detailBranch], maxBranchLines)}, count[detailBranch])
 }
 
 func (d *details) add(l string, k detailKind) {
@@ -164,7 +167,7 @@ func (d *details) section(title string, style lipgloss.Style) int {
 
 // keep is the number of lines of each shortened list that render keeps.
 type keep struct {
-	older, outgoing, incoming, branches int
+	older, outgoing, incoming, changes, branches int
 }
 
 // listed returns the number of kept lines of a commit list kind.
@@ -178,8 +181,8 @@ func (k keep) listed(kind detailKind) int {
 // fit returns at most n lines. At most maxBranchLines other branches are
 // listed. If the panel is too small, older commits are dropped first,
 // oldest first, then outgoing commits down to the newest, then incoming
-// commits down to the newest, then blank lines, then the other branches
-// list is shortened. If that is not enough, whole sections give way: those
+// commits down to the newest, then changes down to the first, then blank
+// lines, then the other branches list is shortened. If that is not enough, whole sections give way: those
 // of giveWay first, in their order, then the others from the bottom up to
 // the second, and the rest is fitted again; a section that gave way comes
 // back if a later one left enough room, without shortening the others. A
@@ -278,7 +281,7 @@ func (d *details) fitSections(n int) ([]string, []bool, bool) {
 	}
 	total := count[detailBranch]
 	k := keep{older: count[detailOlderCommit], outgoing: count[detailOutgoing], incoming: count[detailIncoming],
-		branches: min(total, maxBranchLines)}
+		changes: count[detailChange], branches: min(total, maxBranchLines)}
 	try := func(drop ...detailKind) ([]string, []bool, bool) {
 		out, titles := d.render(k, total, drop...)
 		return out, titles, len(out) <= n
@@ -289,7 +292,7 @@ func (d *details) fitSections(n int) ([]string, []bool, bool) {
 		}
 	}
 	k.older = 0
-	for _, list := range []*int{&k.outgoing, &k.incoming} {
+	for _, list := range []*int{&k.outgoing, &k.incoming, &k.changes} {
 		for newest := min(*list, 1); *list > newest; {
 			*list--
 			if out, titles, ok := try(); ok {
@@ -334,6 +337,13 @@ func (d *details) render(k keep, total int, drop ...detailKind) (out []string, t
 			}
 			if hidden := listTotal[kind] - min(limit, listTotal[kind]) + d.omitted[kind]; seen[kind] == listTotal[kind] && hidden > 0 {
 				add(d.listMore(hidden), kind)
+			}
+		case detailChange:
+			if seen[kind] <= k.changes {
+				add(l, kind)
+			}
+			if hidden := listTotal[kind] - min(k.changes, listTotal[kind]) + d.omitted[kind]; seen[kind] == listTotal[kind] && hidden > 0 {
+				add(d.more(hidden), kind)
 			}
 		case detailBranch:
 			if seen[kind] <= k.branches {
@@ -442,6 +452,14 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		}
 	}
 
+	if inspected && r.Worktree.Valid && r.Changes.Valid && len(r.Changes.Value.Entries) > 0 {
+		d.section("changes", t.heading)
+		for _, c := range r.Changes.Value.Entries {
+			d.add(m.changeLine(c, width), detailChange)
+		}
+		d.omitted[detailChange] = r.Changes.Value.More
+	}
+
 	if inspected {
 		cs := m.commitSections(r)
 		if in := cs.incoming; in.shown {
@@ -495,6 +513,84 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	d.giveWay = append(d.giveWay, repository)
 
 	return d
+}
+
+// changeLine renders a changed entry as git status --short does: the
+// states of the index and the worktree, then the path with its directory
+// dimmed; a rename shows the original path before an arrow.
+func (m *Model) changeLine(c domain.Change, width int) string {
+	t := m.theme
+	letter := func(b byte, style lipgloss.Style) seg {
+		if b == '.' {
+			return seg{" ", t.plain}
+		}
+		return seg{string(b), style}
+	}
+	x, y := letter(c.Index, t.ahead), letter(c.Worktree, t.dirty)
+	switch {
+	case c.Conflict:
+		x.style, y.style = t.err, t.err
+	case c.Index == '?':
+		x.style, y.style = t.dim, t.dim
+	}
+	ss := []seg{x, y, {"  ", t.plain}}
+	suffix := ""
+	if c.Submodule {
+		suffix = " (submodule)"
+	}
+	room := width - 4 - runewidth.StringWidth(suffix)
+	path := domain.Printable(c.Path)
+	if c.OrigPath != "" {
+		const arrow = " → "
+		// The new path keeps its room before the original path.
+		path = shortenPath(path, max(room-runewidth.StringWidth(arrow)-1, 1))
+		if orig := shortenPath(domain.Printable(c.OrigPath), room-runewidth.StringWidth(arrow)-runewidth.StringWidth(path)); orig != "" {
+			ss = append(append(ss, m.pathSegs(orig)...), seg{arrow, t.dim})
+		}
+	} else {
+		path = shortenPath(path, room)
+	}
+	ss = append(ss, m.pathSegs(path)...)
+	if suffix != "" {
+		ss = append(ss, seg{suffix, t.dim})
+	}
+	return line(ss...)
+}
+
+// pathSegs shows a path with its directory dimmed.
+func (m *Model) pathSegs(p string) []seg {
+	if i := strings.LastIndexByte(strings.TrimSuffix(p, "/"), '/'); i >= 0 {
+		return []seg{{p[:i+1], m.theme.dim}, {p[i+1:], m.theme.plain}}
+	}
+	return []seg{{p, m.theme.plain}}
+}
+
+// shortenPath fits the path p into w cells: it drops the leading
+// directories, replaced by "…/", before it cuts off the end of the name.
+// An untracked directory keeps its trailing slash.
+func shortenPath(p string, w int) string {
+	if w <= 0 {
+		return ""
+	}
+	if runewidth.StringWidth(p) <= w {
+		return p
+	}
+	name := strings.TrimSuffix(p, "/")
+	slash := p[len(name):]
+	var dirs []string
+	if i := strings.LastIndexByte(name, '/'); i >= 0 {
+		dirs, name = strings.Split(name[:i], "/"), name[i+1:]
+	}
+	name += slash
+	for i := 1; i <= len(dirs); i++ {
+		if s := "…/" + strings.Join(append(slices.Clone(dirs[i:]), name), "/"); runewidth.StringWidth(s) <= w {
+			return s
+		}
+	}
+	if sw := runewidth.StringWidth(slash); w > sw {
+		return runewidth.Truncate(strings.TrimSuffix(name, slash), w-sw, "…") + slash
+	}
+	return runewidth.Truncate(name, w, "…")
 }
 
 // addCommit adds the line of a commit, highlighted if it has the focus.

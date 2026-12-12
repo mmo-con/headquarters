@@ -7,8 +7,9 @@ Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md),
 [ADR 0048](0048-spreading-the-table-on-wide-terminals.md),
 [ADR 0049](0049-consistency-of-the-user-interface.md),
 [ADR 0050](0050-structure-of-the-detail-panel.md),
-[ADR 0052](0052-narrow-author-column-of-commit-lines.md), and
-[ADR 0057](0057-configured-detail-panel.md)
+[ADR 0052](0052-narrow-author-column-of-commit-lines.md),
+[ADR 0057](0057-configured-detail-panel.md), and
+[ADR 0061](0061-changed-files-in-the-detail-panel.md)
 
 ## Context
 
@@ -145,7 +146,9 @@ lists after them:
 3. **Repository**: the path and workspace with the home directory
    shortened to `~`, the remotes with their names in the label column, and
    the linked worktrees, labeled `linked` and shortened to `~`.
-4. **Incoming commits**.
+4. **Incoming commits**; since
+   [ADR 0061](0061-changed-files-in-the-detail-panel.md), the **changes**
+   of the worktree come before them.
 5. **Outgoing commits**.
 6. **Recent commits**, or the last commit.
 7. **Other branches**.
@@ -155,7 +158,9 @@ Which commits the three commit sections list is defined by
 
 When the panel is small, lines are dropped in this order: older recent
 commits, then outgoing commits down to the newest, then incoming commits
-down to the newest, then blank lines, then other branches, whose list is
+down to the newest, then changes down to the first
+([ADR 0061](0061-changed-files-in-the-detail-panel.md)), then blank
+lines, then other branches, whose list is
 shortened before section titles are dropped. Section titles are no longer
 dropped; whole sections give way instead
 ([ADR 0049](0049-consistency-of-the-user-interface.md)), the other
