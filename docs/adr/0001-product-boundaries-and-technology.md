@@ -69,6 +69,11 @@ across repositories, `headquarters status` selects them with a filter and
 another tool runs the command on the reported paths
 ([ADR 0016](0016-non-interactive-status-command.md)).
 
+Which actions within a repository were considered and left to the Git
+client, why forge state is not shown, and the boundary that a future write
+action must satisfy are recorded in
+[ADR 0060](0060-reading-in-headquarters-acting-in-the-git-client.md).
+
 The supported platforms and minimum Git version are defined by
 [ADR 0008](0008-compatibility-performance-and-testing.md). Git integration
 and process ownership are defined by
