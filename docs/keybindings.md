@@ -156,13 +156,18 @@ committer and the commit time where they differ, refs, the full message
 wrapped,
 `+added −removed · n files`, and the changed files with their status
 (`A` added, `M` modified, `D` deleted, `R` renamed, `C` copied), line
-counts, and a bar of their changes. The details are read once per
+counts, and a bar of their changes. Below the files follows the diff of
+the commit, a section per file titled with its path, a rename as
+`old → new`, drawn like the diff of a changed file and cut at the same
+limits; a binary file is named only. It is read with a second Git process
+when the focus rests on the commit and kept until the next inspection of
+the repository. The details are read once per
 commit with one Git process, which starts no pager, external diff, or
 textconv driver of the repository configuration, and are kept for the
 session. A merge is counted against its first parent. In a partial clone,
 the box never fetches missing objects from the promisor remote: if the
 line counts need objects the clone lacks, or always with Git older than
-2.44, it shows the message and the reason instead of the changes; `Enter`
+2.44, it shows the message and the reason instead of the changes and the diff; `Enter`
 shows them in the commit viewer, which may fetch them.
 
 The focused panel scrolls instead of dropping lines, so every listed item

@@ -4,8 +4,9 @@ Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md),
 [ADR 0050](0050-structure-of-the-detail-panel.md),
 [ADR 0051](0051-launchers-and-keys-in-menus.md),
 [ADR 0065](0065-focusing-files-and-branches.md),
-[ADR 0066](0066-diff-of-a-changed-file.md), and
-[ADR 0069](0069-layout-of-the-focused-detail-panel.md)
+[ADR 0066](0066-diff-of-a-changed-file.md),
+[ADR 0069](0069-layout-of-the-focused-detail-panel.md), and
+[ADR 0070](0070-diff-of-a-commit.md)
 
 ## Context
 
@@ -39,7 +40,9 @@ headquarters may inspect, read-only, the commits that the detail panel
 lists: message, author, time, refs, statistic, and the names of changed
 files. File contents and diffs are always shown by an external program;
 since [ADR 0066](0066-diff-of-a-changed-file.md), the box of a changed
-file shows its diff.
+file shows its diff, and since [ADR 0070](0070-diff-of-a-commit.md), the
+box of a commit shows the diff of the commit below the list of its files,
+read with a second process.
 This amends ADR 0001.
 
 ### Focus
