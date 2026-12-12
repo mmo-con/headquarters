@@ -74,6 +74,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Configured detail panel | [ADR 0057](adr/0057-configured-detail-panel.md) |
 | Status inspects only the candidates of the filter | [ADR 0058](adr/0058-status-inspects-only-filter-candidates.md) |
 | Long lists in confirmations | [ADR 0059](adr/0059-long-lists-in-confirmations.md) |
+| Reading in headquarters, acting in the Git client | [ADR 0060](adr/0060-reading-in-headquarters-acting-in-the-git-client.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
