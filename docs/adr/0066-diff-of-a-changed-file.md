@@ -74,12 +74,18 @@ syntax highlighting, and word highlighting stay with the Git client; the
 last two would need a parser of every language or a second pass over
 paired lines, and the first does not fit the panel.
 
-**Zoom.** `z` gives the box of the focused item, a file or a commit, the
-whole main area; `j` / `k`, `PgDn` / `PgUp`, and `g` / `G` scroll it, and
-`z` or `Esc` returns to the panel. The box itself does not scroll, since
-`j` / `k` move the focus there; a box too long for its place ends with the
-number of the lines it leaves out and `z shows all`, and the footer then
-offers `z`, so that the cut is never silent.
+**Zoom.** `i` hides the detail panel in the focus as it does in the
+table: the box of the focused item, a file or a commit, takes the whole
+main area. One key for one effect, the panel closes and the rest takes its
+room, rather than a key of its own that would leave `i` without effect in
+the focus. Since the items that `j` / `k` move between are hidden then,
+`j` / `k`, `PgDn` / `PgUp`, and `g` / `G` scroll the box, and `i`, `Esc`,
+or `q` returns to the panel. The panel is hidden for the zoom only, not
+for the table after it: a hidden panel at the start of the focus would
+hide the items to move between. The box itself does not scroll beside the
+panel, since `j` / `k` move the focus there; a box too long for its place
+ends with the number of the lines it leaves out and `i shows all`, and the
+footer then offers `i`, so that the cut is never silent.
 
 ## Consequences
 

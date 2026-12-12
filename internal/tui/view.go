@@ -343,7 +343,7 @@ func (m *Model) footerLine() string {
 		pairs = append(pairs, "Esc", "close")
 	case modeDetail:
 		if m.zoom {
-			pairs = []string{"j/k", "scroll", "PgDn/PgUp", "page", "z/Esc", "back"}
+			pairs = []string{"j/k", "scroll", "PgDn/PgUp", "page", "i/Esc/q", "back"}
 			break
 		}
 		enter := m.app.CommitViewer.Name()
@@ -352,7 +352,7 @@ func (m *Model) footerLine() string {
 		}
 		pairs = []string{"j/k", "move", "[/]", "section", "J/K", "repository", "Enter", enter}
 		if m.boxCut() {
-			pairs = append(pairs, "z", "zoom")
+			pairs = append(pairs, "i", "full view")
 		}
 		pairs = append(pairs, "y", "copy")
 		if len(m.menuLaunchers()) > 0 {
