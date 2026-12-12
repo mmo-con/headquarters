@@ -4775,6 +4775,67 @@ func TestLaunchersForTheHostOfTheRepository(t *testing.T) {
 	}
 }
 
+// TestLauncherBranchPlaceholders checks the values of {branch}, {remote},
+// and {upstream}, and that a launcher whose placeholder has no value names
+// the reason and does not run.
+func TestLauncherBranchPlaceholders(t *testing.T) {
+	exe, out := recorder(t)
+	rec := config.Launcher{Name: "Rec", Key: "r", Command: []string{exe, "{branch}", "{remote}", "{upstream}"}, Detach: true}
+	m, r := launcherModel(t, rec)
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "feature/x"})
+	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/feature/x"})
+	keys(m, "o", "r")
+	if got := waitForFile(t, out); m.messageErr || got != "feature/x origin origin/feature/x" {
+		t.Fatalf("arguments %q, message %q", got, m.message)
+	}
+
+	branchOnly := config.Launcher{Name: "Branch", Key: "b", Command: []string{"true", "{branch}"}, Detach: true}
+	m, r = launcherModel(t, branchOnly)
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main", Unborn: true})
+	keys(m, "o", "b")
+	if m.messageErr || m.message != "started Branch" {
+		t.Errorf("an unborn HEAD must give the branch it will create: message %q", m.message)
+	}
+
+	for _, c := range []struct {
+		name   string
+		change func(r *domain.Repository)
+		want   string
+	}{
+		{"detached", func(r *domain.Repository) { r.Head = domain.KnownValue(domain.HeadState{Detached: true}) },
+			"Rec: detached HEAD"},
+		{"no remote", func(r *domain.Repository) {
+			r.Remotes, r.PrimaryRemote = domain.KnownValue([]domain.Remote{}), nil
+		}, "Rec: no remote configured"},
+		{"no upstream", func(r *domain.Repository) { r.Upstream = domain.KnownValue(domain.UpstreamState{}) },
+			"Rec: no upstream"},
+		{"gone", func(r *domain.Repository) {
+			r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/x", Gone: true})
+		}, "Rec: upstream gone"},
+		{"control character", func(r *domain.Repository) {
+			r.PrimaryRemote = &domain.Remote{Name: "or\x1bigin", URL: "git@host:o/api.git"}
+		},
+			"Rec: the remote name contains control characters"},
+		// A leading dash would make the value an option of the program.
+		{"branch option", func(r *domain.Repository) { r.Head = domain.KnownValue(domain.HeadState{Branch: "--output=x"}) },
+			"Rec: the branch starts with '-'"},
+		{"remote option", func(r *domain.Repository) { r.PrimaryRemote = &domain.Remote{Name: "-x", URL: "git@host:o/api.git"} },
+			"Rec: the remote name starts with '-'"},
+		{"upstream option", func(r *domain.Repository) {
+			r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "-x"})
+		}, "Rec: the upstream starts with '-'"},
+	} {
+		m, r := launcherModel(t, rec)
+		r.Head = domain.KnownValue(domain.HeadState{Branch: "feature/x"})
+		r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/feature/x"})
+		c.change(r)
+		keys(m, "o", "r")
+		if m.mode != modeLaunchers || !m.messageErr || m.message != c.want {
+			t.Errorf("%s: mode %v, message %q, want %q", c.name, m.mode, m.message, c.want)
+		}
+	}
+}
+
 // TestUnavailableLauncherChosenByKey checks that a key of an entry that
 // cannot run moves the cursor to it, keeps the menu open, and reports the
 // reason, as Enter does.

@@ -459,7 +459,8 @@ func (b *builder) launcher(i int, l fileLauncher) {
 
 // launcherPlaceholders are replaced in the arguments of a launcher only when
 // they form a complete argument.
-var launcherPlaceholders = []string{"{path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}"}
+var launcherPlaceholders = []string{"{path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}", "{branch}", "{remote}",
+	"{upstream}"}
 
 // keyConflict returns the first of the launchers at indexes that one menu
 // can offer together with l, and the host they share if both have hosts.

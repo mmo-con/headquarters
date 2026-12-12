@@ -18,6 +18,13 @@ not listed.
 
 ### Added
 
+- Launchers get the placeholders `{branch}`, the checked-out branch,
+  `{remote}`, the name of the primary remote, and `{upstream}`, the short
+  name of the upstream, for example for
+  `gh pr create --web --head {branch}`. A launcher whose placeholder has
+  no value, such as `{branch}` on a detached HEAD, or a value that starts
+  with `-`, names the reason in the menu ([#195](https://github.com/mmo-con/headquarters/issues/195)).
+
 - `hosts` offers a launcher only for repositories whose primary remote is
   on one of the listed hosts, such as `gh` launchers for `github.com` and
   `glab` launchers for `gitlab.com`; launchers for different hosts may

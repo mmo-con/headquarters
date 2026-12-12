@@ -1091,14 +1091,14 @@ func (m *Model) viewLaunchers(iw, rows int) (string, []string) {
 	} else {
 		title += " ─ " + r.Name
 	}
-	_, webReason := m.launcherValues(r)
+	_, missing := m.launcherValues(r)
 	ls := m.menuLaunchers()
 	// Without any key, the menu needs no column for them.
 	keyed := slices.ContainsFunc(ls, func(l launcher.Custom) bool { return l.Key != "" })
 	var body []string
 	for i, l := range ls {
 		text, style := l.Name, m.theme.plain
-		if reason := launcherReason(l, webReason); reason != "" {
+		if reason := launcherReason(l, missing); reason != "" {
 			text, style = text+"  "+reason, m.theme.dim
 		}
 		body = append(body, m.menuLine("  ", l.Key, keyed, text, i == m.overlayIdx, iw, style))

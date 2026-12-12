@@ -15,13 +15,18 @@ import (
 
 // Placeholders are replaced when they form a complete argument: {path} by the
 // worktree root, {workspace} by the configured workspace directory,
-// {web_url} by the web address of the primary remote, and, with
-// CommitPlaceholder, {commit_url} by the web page of the commit.
+// {web_url} by the web address of the primary remote, with
+// CommitPlaceholder, {commit_url} by the web page of the commit, {branch} by
+// the checked-out branch, {remote} by the name of the primary remote, and
+// {upstream} by the short name of the upstream.
 const (
 	PathPlaceholder      = "{path}"
 	WorkspacePlaceholder = "{workspace}"
 	WebURLPlaceholder    = "{web_url}"
 	CommitURLPlaceholder = "{commit_url}"
+	BranchPlaceholder    = "{branch}"
+	RemotePlaceholder    = "{remote}"
+	UpstreamPlaceholder  = "{upstream}"
 )
 
 // Values are the values of the placeholders; "" means that the context
@@ -32,6 +37,9 @@ type Values struct {
 	WebURL    string
 	Commit    string
 	CommitURL string
+	Branch    string
+	Remote    string
+	Upstream  string
 }
 
 // Custom is a configured launcher.
@@ -187,6 +195,12 @@ func ExpandArgs(args []string, v Values) []string {
 			out[i] = v.Commit
 		case CommitURLPlaceholder:
 			out[i] = v.CommitURL
+		case BranchPlaceholder:
+			out[i] = v.Branch
+		case RemotePlaceholder:
+			out[i] = v.Remote
+		case UpstreamPlaceholder:
+			out[i] = v.Upstream
 		default:
 			out[i] = a
 		}
