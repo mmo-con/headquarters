@@ -40,6 +40,10 @@ type theme struct {
 	faint lipgloss.Style
 	// glow is the light that runs over the running rows of a progress bar.
 	glow lipgloss.Style
+	// added and removed are the lines of a diff; tinted reports whether they
+	// have a background of their own.
+	added, removed lipgloss.Style
+	tinted         bool
 
 	dimColor, selectedFg, selectedBg lipgloss.Color
 	// surface and band are the backgrounds of panels and bands; empty means
@@ -63,7 +67,11 @@ func newTheme(t config.Theme) theme {
 	if c(t.Band) == "" {
 		heading = t.Foreground
 	}
+	added, removed, tinted := diffStyles(t)
 	return theme{
+		added:          added,
+		removed:        removed,
+		tinted:         tinted,
 		activeBorder:   fg(t.ActiveBorder),
 		inactiveBorder: fg(t.InactiveBorder),
 		title:          fg(t.Title).Bold(true),
@@ -96,6 +104,28 @@ func newTheme(t config.Theme) theme {
 		noColor:        lipgloss.ColorProfile() == termenv.Ascii,
 	}
 }
+
+// diffStyles returns the styles of added and removed lines of a diff: the
+// clean and error colors on a tint of them over the surface, as delta draws
+// them, if all three are #rrggbb colors, else the colors alone.
+func diffStyles(t config.Theme) (added, removed lipgloss.Style, tinted bool) {
+	fg := func(v string) lipgloss.Style {
+		return lipgloss.NewStyle().Foreground(lipgloss.Color(config.ResolveColor(v)))
+	}
+	added, removed = fg(t.Clean), fg(t.Error)
+	surface := config.ResolveColor(t.Surface)
+	a, ok1 := mix(config.ResolveColor(t.Clean), surface, diffTint)
+	r, ok2 := mix(config.ResolveColor(t.Error), surface, diffTint)
+	if !ok1 || !ok2 {
+		return added, removed, false
+	}
+	return added.Background(lipgloss.Color(a)), removed.Background(lipgloss.Color(r)), true
+}
+
+// diffTint is the share of the line color in the background of a changed
+// line: enough to tell the lines apart, little enough to keep the text
+// readable.
+const diffTint = 0.15
 
 // onSelected adapts a segment style to the selected row. Secondary and
 // unstyled text, and text in the terminal's default foreground, takes the
