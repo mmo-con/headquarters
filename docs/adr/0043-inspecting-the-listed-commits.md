@@ -81,7 +81,9 @@ left.
 While the panel has the focus, a commit box takes the place of the table:
 beside the panel in the wide layout, above it in the stacked one. Placing
 it over the panel would hide the lines being navigated, and the table is
-not needed while the focus is in the panel. The box shows the full commit
+not needed while the focus is in the panel; since
+[ADR 0069](0069-layout-of-the-focused-detail-panel.md), from 150 columns
+the table stays as a rail and the box stands right of the panel. The box shows the full commit
 ID, the author, the absolute commit time with its age, the refs at the
 commit, the merge parents, the full message wrapped, `+added −removed · n
 files`, and the changed files with their line counts, `bin` for a binary

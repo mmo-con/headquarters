@@ -14,9 +14,42 @@ almost always ended with `… 36 more lines · i shows all`, so reading it
 took the zoom, a second step, in which `j` / `k` changed their meaning. The
 commit box shortened its files and its message to fit instead.
 
+The box took the place of the table, which ADR 0043 called "not needed
+while the focus is in the panel". With `J` / `K`
+([ADR 0065](0065-focusing-files-and-branches.md)) that no longer held: a
+triage steps through the repositories from within the panel, and without
+the table it did so blind, with no row, no position, and no neighbors.
+The places also changed their roles: the way into the panel led to the
+right, and the content appeared at the left, where the table had been.
+
 ## Decision
 
-This record amends ADR 0043 and ADR 0066.
+This record amends ADR 0036, ADR 0043, and ADR 0066.
+
+### Rail of the repositories
+
+From 150 columns, the focused panel keeps the repositories: the main area
+shows them, the panel, and the box of the item from left to right, the
+order of the way into the depth. The table shrinks to a rail of 28
+columns with the cursor, the mark, the health symbol, and the name of
+each row, which is what tells the rows apart; the other columns describe
+the state that the panel shows for the selected repository. The rail
+keeps the rows, the family rows of the tree, and the viewport of the
+table, so that `J` / `K` move its cursor visibly and leaving the focus
+finds the table as it was. Its title names the position among the
+repository rows, such as `3 of 17`, which are the rows that `J` / `K`
+step through; the sort order, the marks, and the text filter have no room
+there and return with the table.
+
+The panel between the rail and the box takes 30 % of the width and at most
+60 columns, and the box the rest, since a diff needs the width most: 76
+columns of 150 and 111 of 200. The threshold and the widths are fixed, as
+the threshold of the wide layout is.
+
+Below 150 columns, three panels do not fit, and the box takes the place of
+the table as before. A rail in place of the panel was not chosen: the
+items that `j` / `k` move between would be hidden. A box below the panel
+would get at most 70 columns and half the height.
 
 ### Scrolling the box
 
@@ -43,6 +76,10 @@ would move between are hidden.
 
 - A diff is read where it appears, without the zoom and without leaving
   the list of files.
+- A triage with `J` / `K` sees where it is in the collection and what
+  comes next.
+- Entering the focus moves the panel from the right edge to the middle,
+  and the box is a few columns narrower than in place of the table.
 - In a small box, the files of a commit start below the visible part if
   the message is long; the last line says that there is more.
 - `PgDn` / `PgUp` in the focused panel changed their meaning, which is a

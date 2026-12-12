@@ -277,6 +277,16 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	m.tableOps = t.ops
 	defer func() { m.tableOps = nil }()
 	cols := columns(iw, t.natural, m.icons, m.hideFamily(), t.spread)
+	// The rail beside the focused panel keeps the health symbol and the
+	// name, which takes the rest of the width; the panel shows the state of
+	// the selected repository.
+	rail := m.railShown()
+	if rail {
+		for j := colName + 1; j < len(cols); j++ {
+			cols[j] = column{hidden: true}
+		}
+		cols[colName].width = max(iw-tableWidth(cols[:colName])-cols[colName].gap, 1)
+	}
 	tw := min(tableWidth(cols), iw)
 	var lines []string
 	// bands are the family rows, whose band reaches over the padding of the
@@ -309,7 +319,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 				base = lipgloss.NewStyle().Background(m.theme.band)
 			}
 			ss := append([]seg{{cursor, m.theme.accent}}, t.family[i]...)
-			if summary := t.summary[i]; len(summary) > 0 {
+			if summary := t.summary[i]; len(summary) > 0 && !rail {
 				// The summary starts in the State column, like the state of
 				// the repositories, unless the family name reaches into it.
 				gap := max(stateStart(cols)-runewidth.StringWidth(domain.Printable(plain(ss))), familySummaryGap)
@@ -339,7 +349,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		}
 		// The reason of an unavailable entry runs from the State column over
 		// the count columns, which such a row leaves empty.
-		span := !r.IsAvailable()
+		span := !r.IsAvailable() && !rail
 		row := append([][]seg{{{cursor, m.theme.accent}, {" ", m.theme.plain}, mark}}, cells...)
 		if i == m.cursor {
 			for _, cell := range row {
@@ -371,6 +381,22 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		lines = append(lines, b.String())
 	}
 
+	if rail {
+		// The title has room for the position only; J and K step through
+		// the repository rows, so it counts those, also in the tree.
+		at, n := 0, 0
+		for i, row := range m.rows {
+			if row.count > 0 {
+				continue
+			}
+			n++
+			if i <= m.cursor {
+				at = n
+			}
+		}
+		head := m.theme.dim.Render(fmt.Sprintf("%d of %d", at, n))
+		return m.panel("Repositories", head, lines, w, h, active, func(i int) bool { return bands[i] })
+	}
 	// The title line names the view, the sort order, the family, the
 	// position, the marks, and the text filter. Like the list, sorting by
 	// name is evident and not named.
