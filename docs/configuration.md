@@ -227,7 +227,10 @@ clients, and wrapper scripts with another name, have none:
 They come before `args`, since tig reads a subcommand such as `status`
 only as its first argument. A configured key replaces the preset of its
 context, and an empty array turns it off. lazygit selects only the panel,
-not the file or the branch.
+not the file or the branch. If `args` selects a panel already, such as
+`args = ["status"]` for lazygit, set `files_args = []` and
+`branch_args = []`: lazygit takes one panel only and shows its help when
+given two.
 
 `[git_client]` configures the program for single-repository work; `[git]`
 configures the Git executable that headquarters itself runs.
@@ -429,6 +432,9 @@ in the open menu, never in the main view.
 A launcher with `hosts` is offered only for a repository whose primary
 remote has its web address on one of these hosts, the host of `{web_url}`;
 case does not matter. A repository without such a remote does not offer it.
+List host names alone, such as `github.com`: a name with a scheme, a user,
+a port, a path, or spaces, such as `https://github.com` or
+`github.com:443`, would never match and is an error.
 SSH host aliases are not resolved, so list an alias such as `github-work`
 itself. Launchers whose host lists have no host in common may share a key,
 so that one key starts the pull request launcher of GitHub or the merge
