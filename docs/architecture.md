@@ -76,6 +76,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Long lists in confirmations | [ADR 0059](adr/0059-long-lists-in-confirmations.md) |
 | Reading in headquarters, acting in the Git client | [ADR 0060](adr/0060-reading-in-headquarters-acting-in-the-git-client.md) |
 | Changed files in the detail panel | [ADR 0061](adr/0061-changed-files-in-the-detail-panel.md) |
+| Launchers that wait for Enter | [ADR 0062](adr/0062-launchers-that-wait-for-enter.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
