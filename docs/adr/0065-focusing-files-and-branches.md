@@ -1,6 +1,7 @@
 # ADR 0065: Focusing files and branches
 
 Status: Accepted, amended by [ADR 0067](0067-git-client-at-the-focused-item.md)
+and [ADR 0068](0068-launchers-for-focused-files-and-branches.md)
 
 ## Context
 
@@ -40,6 +41,9 @@ Git client at the panel that belongs to the item; since
 Git client at that panel on every item, and `v` the commit viewer. `y` copies the path of a
 file, relative to the worktree or absolute, or the name of a branch. `o`
 offers the launchers of the repository; commit launchers only on a commit.
+Since [ADR 0068](0068-launchers-for-focused-files-and-branches.md), file
+launchers on a file, and `{branch}` and `{upstream}` are those of a
+focused branch.
 
 The hint in the footer of the table reads `c inspect`, and the help names
 the keys "Items of the detail panel".

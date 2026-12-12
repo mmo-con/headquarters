@@ -56,6 +56,12 @@ not listed.
   headquarters, and cut at 2000 lines or 1 MiB; `z` zooms the box of a
   file or a commit to the whole main area
   ([#199](https://github.com/mmo-con/headquarters/issues/199)).
+- `{file}` in a launcher is the absolute path of the focused changed file,
+  such as `["code", "--goto", "{file}"]`; such a launcher is offered only
+  on a focused file and names the reason on a deleted one. On a focused
+  branch, `{branch}` and `{upstream}` are those of that branch, for
+  example for `gh pr view --web {branch}`
+  ([#201](https://github.com/mmo-con/headquarters/issues/201)).
 
 ### Changed
 

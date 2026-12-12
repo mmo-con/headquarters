@@ -4488,13 +4488,18 @@ func focusModel(t *testing.T) (*Model, *domain.Repository) {
 func itemsModel(t *testing.T) (*Model, *domain.Repository) {
 	t.Helper()
 	m, r := focusModel(t)
+	addItems(r)
+	return m, r
+}
+
+// addItems gives r two changes and another branch.
+func addItems(r *domain.Repository) {
 	r.Worktree = domain.KnownValue(domain.WorktreeState{Staged: 1, Modified: 1, Untracked: 1, UntrackedChecked: true})
 	r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{
 		{Index: 'M', Worktree: 'M', Path: "src/app.go"}, {Index: '?', Worktree: '?', Path: "notes.md"}}})
 	r.BranchPolicy.Enabled = true
 	r.Branches = domain.KnownValue([]domain.BranchState{{Name: "wip", Upstream: "origin/wip", Ahead: 2,
 		CommitID: strings.Repeat("9", 40), ShortID: "9999999", Author: "Ann", Subject: "wip work", CommitTime: time.Now().Add(-time.Hour)}})
-	return m, r
 }
 
 func focusedKey(m *Model) string {
@@ -5400,6 +5405,142 @@ func TestLauncherBranchPlaceholders(t *testing.T) {
 		r.Head = domain.KnownValue(domain.HeadState{Branch: "feature/x"})
 		r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/feature/x"})
 		c.change(r)
+		keys(m, "o", "r")
+		if m.mode != modeLaunchers || !m.messageErr || m.message != c.want {
+			t.Errorf("%s: mode %v, message %q, want %q", c.name, m.mode, m.message, c.want)
+		}
+	}
+}
+
+// launcherNames returns the names of the entries of the launcher menu.
+func launcherNames(m *Model) []string {
+	var names []string
+	for _, l := range m.menuLaunchers() {
+		names = append(names, l.Name)
+	}
+	return names
+}
+
+// TestFileLaunchersOnlyOnFiles checks that a launcher with {file} is offered
+// only in the menu of a focused file, after the repository launchers.
+func TestFileLaunchersOnlyOnFiles(t *testing.T) {
+	edit := config.Launcher{Name: "Edit", Key: "e", Command: []string{"true", "{file}"}, Detach: true}
+	m, r := launcherModel(t, edit, shellLauncher)
+	addItems(r)
+	if got := launcherNames(m); !slices.Equal(got, []string{"Shell"}) {
+		t.Errorf("table: menu %q, want only the repository launcher", got)
+	}
+	keys(m, "c")
+	for _, step := range []struct {
+		key  string
+		want []string
+	}{
+		{"", []string{"Shell", "Edit"}}, {"j", []string{"Shell", "Edit"}}, {"j", []string{"Shell"}}, {"j", []string{"Shell"}},
+	} {
+		if step.key != "" {
+			keys(m, step.key)
+		}
+		if got := launcherNames(m); !slices.Equal(got, step.want) {
+			t.Errorf("on %q: menu %q, want %q", focusedKey(m), got, step.want)
+		}
+	}
+
+	m, r = launcherModel(t)
+	addItems(r)
+	keys(m, "c", "o")
+	if want := "no launchers for files; add [[launchers]] to the configuration"; m.mode != modeDetail || m.message != want {
+		t.Errorf("on a file without launchers: mode %v, message %q", m.mode, m.message)
+	}
+}
+
+// TestFileLauncherGetsTheAbsolutePath checks the value of {file}, and that
+// a launcher on a deleted file or on a path with control characters names
+// the reason and does not run.
+func TestFileLauncherGetsTheAbsolutePath(t *testing.T) {
+	exe, out := recorder(t)
+	rec := config.Launcher{Name: "Rec", Key: "r", Command: []string{exe, "{file}"}, Detach: true}
+	for _, c := range []struct {
+		name   string
+		change domain.Change
+		want   string // the argument, or the message if the launcher must not run
+	}{
+		{"modified", domain.Change{Index: 'M', Worktree: 'M', Path: "src/app.go"}, "src/app.go"},
+		{"untracked", domain.Change{Index: '?', Worktree: '?', Path: "-notes.md"}, "-notes.md"},
+		{"renamed", domain.Change{Index: 'R', Worktree: '.', Path: "new.go", OrigPath: "old.go"}, "new.go"},
+		{"deleted by them", domain.Change{Index: 'U', Worktree: 'D', Path: "x.go", Conflict: true}, "x.go"},
+		{"deleted by us", domain.Change{Index: 'D', Worktree: 'U', Path: "x.go", Conflict: true}, "x.go"},
+		{"both deleted", domain.Change{Index: 'D', Worktree: 'D', Path: "x.go", Conflict: true}, "Rec: the file is deleted"},
+		{"deleted", domain.Change{Index: '.', Worktree: 'D', Path: "x.go"}, "Rec: the file is deleted"},
+		{"added and deleted", domain.Change{Index: 'A', Worktree: 'D', Path: "x.go"}, "Rec: the file is deleted"},
+		// The index lacks the path, so its letters say nothing about the
+		// worktree: git rm --cached keeps the file, maybe ignored or beyond
+		// the listed entries.
+		{"staged deletion", domain.Change{Index: 'D', Worktree: '.', Path: "x.go"}, "x.go"},
+		{"control character", domain.Change{Index: '?', Worktree: '?', Path: "a\x1bb"}, "Rec: the file path contains control characters"},
+	} {
+		m, r := launcherModel(t, rec)
+		r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{c.change}})
+		os.Remove(out)
+		keys(m, "c", "o", "r")
+		if strings.HasPrefix(c.want, "Rec: ") {
+			if m.mode != modeLaunchers || !m.messageErr || m.message != c.want {
+				t.Errorf("%s: mode %v, message %q, want %q", c.name, m.mode, m.message, c.want)
+			}
+			continue
+		}
+		if got, want := waitForFile(t, out), filepath.Join(r.Location.WorktreeRoot, c.want); m.messageErr || got != want {
+			t.Errorf("%s: argument %q, want %q; message %q", c.name, got, want, m.message)
+		}
+	}
+}
+
+// TestBranchLaunchersOnAFocusedBranch checks that {branch} and {upstream}
+// are those of a focused branch, and those of the checked-out branch
+// elsewhere.
+func TestBranchLaunchersOnAFocusedBranch(t *testing.T) {
+	exe, out := recorder(t)
+	rec := config.Launcher{Name: "Rec", Key: "r", Command: []string{exe, "{branch}", "{upstream}"}, Detach: true}
+	setup := func(change func(b *domain.BranchState)) (*Model, *domain.Repository) {
+		m, r := launcherModel(t, rec)
+		addItems(r)
+		r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+		r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main"})
+		change(&r.Branches.Value[0])
+		return m, r
+	}
+	toBranch := func(m *Model) {
+		if m.mode != modeDetail {
+			keys(m, "c")
+		}
+		for i := 0; i < 5 && !strings.HasPrefix(focusedKey(m), "branch:"); i++ {
+			keys(m, "j")
+		}
+	}
+	m, _ := setup(func(*domain.BranchState) {})
+	for _, step := range []struct {
+		move func(m *Model)
+		want string
+	}{
+		{func(m *Model) { keys(m, "c") }, "main origin/main"}, {toBranch, "wip origin/wip"}, {func(m *Model) { keys(m, "esc") }, "main origin/main"},
+	} {
+		step.move(m)
+		os.Remove(out)
+		keys(m, "o", "r")
+		if got := waitForFile(t, out); m.messageErr || got != step.want {
+			t.Errorf("on %q: arguments %q, want %q; message %q", focusedKey(m), got, step.want, m.message)
+		}
+	}
+	for _, c := range []struct {
+		name   string
+		change func(b *domain.BranchState)
+		want   string
+	}{
+		{"no upstream", func(b *domain.BranchState) { b.Upstream, b.UpstreamRef = "", "" }, "Rec: no upstream"},
+		{"gone", func(b *domain.BranchState) { b.Gone = true }, "Rec: upstream gone"},
+		{"branch option", func(b *domain.BranchState) { b.Name = "-x" }, "Rec: the branch starts with '-'"},
+	} {
+		m, _ := setup(c.change)
+		toBranch(m)
 		keys(m, "o", "r")
 		if m.mode != modeLaunchers || !m.messageErr || m.message != c.want {
 			t.Errorf("%s: mode %v, message %q, want %q", c.name, m.mode, m.message, c.want)
