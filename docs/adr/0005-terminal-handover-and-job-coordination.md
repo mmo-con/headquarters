@@ -1,7 +1,8 @@
 # ADR 0005: Terminal handover and job coordination
 
-Status: Accepted, amended by [ADR 0032](0032-finishing-started-local-changes.md)
-and [ADR 0051](0051-launchers-and-keys-in-menus.md)
+Status: Accepted, amended by [ADR 0032](0032-finishing-started-local-changes.md),
+[ADR 0051](0051-launchers-and-keys-in-menus.md), and
+[ADR 0062](0062-launchers-that-wait-for-enter.md)
 
 ## Context
 
@@ -13,7 +14,9 @@ Linked worktrees share a store and can contend over Git data.
 
 Run the Git client, interactive fetch retry, and launchers, unless they
 are detached ([ADR 0051](0051-launchers-and-keys-in-menus.md)), as
-synchronous foreground children through Bubble Tea's `tea.ExecProcess`.
+synchronous foreground children through Bubble Tea's `tea.ExecProcess`;
+a launcher with `wait` waits for Enter after its program exits
+([ADR 0062](0062-launchers-that-wait-for-enter.md)).
 The working directory is the worktree root; stdin, stdout, and stderr are the terminal.
 Use the user's environment without the redirecting `GIT_*` variables listed
 in [ADR 0003](0003-git-cli-and-process-isolation.md). Interactive children
