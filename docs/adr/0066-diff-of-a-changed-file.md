@@ -22,15 +22,17 @@ This record amends ADR 0001, ADR 0021, and ADR 0043.
 is read with one Git process, in the detail pool and without a lock; a
 request for another file cancels the running one, and the result is kept
 until the next inspection of the store. Commands, after
-`git --literal-pathspecs`, so that a file name such as `:(top)x` is not
-read as pathspec magic. The cache is kept per repository, not per store,
+`git -c diff.suppressBlankEmpty=false --literal-pathspecs`, so that a
+blank context line keeps its space, which the line numbers count, and a
+file name such as `:(top)x` is not read as pathspec magic. The cache is kept per repository, not per store,
 since linked worktrees have changes of their own:
 
 | Entry | Command |
 |---|---|
 | tracked, including conflicts | `diff --no-color --no-ext-diff --no-textconv HEAD -- <path>` |
 | rename or copy | the same with `-M` and both paths |
-| untracked, or a file of an unborn HEAD | the same with `--no-index -- /dev/null <path>`; exit status 1 with output means "differs", without output an error |
+| untracked, or a file of an unborn HEAD | the same with `--no-index -- /dev/null <path>`; exit status 1 with output means "differs", without output an error; a file named `-` is passed as `./-`, which `--no-index` would read as standard input |
+| untracked symbolic link to a directory | no diff, which `--no-index` cannot read; the box names the target |
 | a file of an unborn HEAD gone from the worktree | the same with `--cached -- <path>`, the staged content |
 | untracked directory | no diff; the box says so |
 
@@ -54,7 +56,9 @@ changed throughout. The inspection itself still runs no filter
 **Rendering.** The diff is read without color and colored by the first
 character of each line. The header lines of the file, such as
 `diff --git`, `index`, and `---` / `+++`, are left out, since the box
-names the file, its state, and a rename; a change of the file mode stays
+names the file, its state, and a rename, also those of a second file
+diff, which Git writes for a heavily changed rename or a change of the
+type; a change of the file mode stays
 as `mode 100644 → 100755`, and a diff without anything else, such as a
 rename alone, says that the content did not change. A hunk header is a
 rule with its context, such as `── func foo ──`. Beside each line stands
@@ -63,13 +67,19 @@ line, which the new file lacks, has none, since a second column of old
 numbers would cost the narrow panel about five more cells. Added and
 removed lines are green and red, on a tint of their color over the
 surface across the width of the box, as delta draws them, if the theme
-gives both as `#rrggbb` colors and the terminal shows colors; the tint
-then tells them apart, and the markers `+` and `-` are left out.
+gives both as `#rrggbb` colors and the terminal tells the tints apart from
+each other and from the surface, which in 256 colors some themes do not;
+the tint then tells the lines apart, and the markers `+` and `-` are left
+out.
 Otherwise, as in the ANSI presets and without colors, the text alone is
 colored and the markers stay, since they are the only sign. Every line passes through `domain.Printable`, so no escape
 sequence of a file reaches the terminal, which the colored output of Git
 or of a pager such as delta would allow. Tabs are expanded to stops of
-four columns, and long lines are cut at the edge. Side-by-side views,
+four columns, and long lines are cut at the edge. The carriage return of
+a line with Windows line ends is not shown, unless a removed and an added
+line differ in it alone, which `␍` then marks. The rendered lines are kept
+until the diff, the width, or the theme changes, since a long diff would
+cost every frame tens of milliseconds. Side-by-side views,
 syntax highlighting, and word highlighting stay with the Git client; the
 last two would need a parser of every language or a second pass over
 paired lines, and the first does not fit the panel.

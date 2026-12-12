@@ -4923,9 +4923,9 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 		t.Errorf("the box must show that the diff is loading:\n%s", v)
 	}
 	const evil = "\x1b]0;pwned\x07\x1b[2J"
-	m.diffs[p.key] = diffEntry{diff: domain.FileDiff{Lines: []string{"diff --git a/src/app.go b/src/app.go",
+	setDiff(m, p.key, diffEntry{diff: domain.FileDiff{Lines: []string{"diff --git a/src/app.go b/src/app.go",
 		"index 1111111..2222222 100644", "--- a/src/app.go", "+++ b/src/app.go",
-		"@@ -1 +1,2 @@", " line one", "+line two" + evil, "-gone\ttab"}, Truncated: true}}
+		"@@ -1 +1,2 @@", " line one", "+line two" + evil, "-gone\ttab"}, Truncated: true}})
 	v := m.View()
 	for _, bad := range []string{"\x07", "\x1b]", "\x1b[2J", "\t"} {
 		if strings.Contains(v, bad) {
@@ -4963,7 +4963,7 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 		{diffEntry{diff: domain.FileDiff{Lines: []string{"diff --git a/x b/y", "similarity index 100%", "rename from x",
 			"rename to y"}}}, "no changes to the content"},
 	} {
-		m.diffs[q.key] = c.entry
+		setDiff(m, q.key, c.entry)
 		if v := ansi.Strip(m.View()); !strings.Contains(v, c.want) {
 			t.Errorf("the box lacks %q:\n%s", c.want, v)
 		}
@@ -4971,6 +4971,93 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 	keys(m, "]")
 	if m.diffPending != nil && m.diffPending.key != q.key {
 		t.Errorf("a commit must not read a diff: %+v", m.diffPending)
+	}
+}
+
+// setDiff stores the diff of a changed file as a finished read does.
+func setDiff(m *Model, k diffKey, e diffEntry) { m.storeDiff(k, e) }
+
+// TestDiffShowsNoHeadersOfASecondFile checks that the header of a second
+// file diff, which Git writes for a heavily changed rename or a change of
+// the type, is left out like the first.
+func TestDiffShowsNoHeadersOfASecondFile(t *testing.T) {
+	m, r := itemsModel(t)
+	c := r.Changes.Value.Entries[0]
+	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.FileDiff{Lines: []string{"diff --git a/new b/new", "new file mode 100644",
+		"--- /dev/null", "+++ b/new", "@@ -0,0 +1 @@", "+x", "diff --git a/old b/old", "deleted file mode 100644",
+		"--- a/old", "+++ /dev/null", "@@ -1 +0,0 @@", "-y"}}})
+	v := ansi.Strip(strings.Join(m.diffLines(r, c, 40), "\n"))
+	for _, header := range []string{"diff --git", "file mode", "--- ", "+++ "} {
+		if strings.Contains(v, header) {
+			t.Errorf("the diff shows the header %q:\n%s", header, v)
+		}
+	}
+	if !strings.Contains(v, "+x") || !strings.Contains(v, "-y") {
+		t.Errorf("the diff lacks its lines:\n%s", v)
+	}
+}
+
+// TestDiffOfCRLFLines checks that a carriage return at the end of a line is
+// not shown as a replacement character, and that a change of the line end
+// alone is marked, since the lines look the same otherwise.
+func TestDiffOfCRLFLines(t *testing.T) {
+	m, r := itemsModel(t)
+	c := r.Changes.Value.Entries[0]
+	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -1,2 +1,3 @@", " a\r", "-b\r", "+b", "+c\r"}}})
+	var got []string
+	for _, l := range m.diffLines(r, c, 30)[1:] {
+		got = append(got, strings.TrimRight(ansi.Strip(l), " "))
+	}
+	if want := []string{"1  a", "  -b␍", "2 +b", "3 +c"}; !slices.Equal(got, want) {
+		t.Errorf("lines %q, want %q", got, want)
+	}
+}
+
+// TestDiffCountsBlankContextLines checks that a blank context line without
+// its leading space still counts as a line of the new file.
+func TestDiffCountsBlankContextLines(t *testing.T) {
+	m, r := itemsModel(t)
+	c := r.Changes.Value.Entries[0]
+	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -1,3 +1,3 @@", " x", "", "-y", "+z"}}})
+	if got := strings.TrimRight(ansi.Strip(m.diffLines(r, c, 30)[4]), " "); got != "3 +z" {
+		t.Errorf("the added line is %q, want it numbered 3", got)
+	}
+}
+
+// TestDiffTintNeedsDistinctColors checks that the markers stay where the
+// terminal shows the tints of added and removed lines alike, as some themes
+// do in 256 colors, and give way where it tells them apart.
+func TestDiffTintNeedsDistinctColors(t *testing.T) {
+	old := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+	m, r := itemsModel(t)
+	c := r.Changes.Value.Entries[0]
+	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -1 +1 @@", "-old", "+new"}}})
+	for preset, want := range map[string]string{"one-dark": "  -old", "headquarters-dark": "  old"} {
+		m.theme = newTheme(config.ThemePresets[preset])
+		if got := strings.TrimRight(ansi.Strip(m.diffLines(r, c, 30)[1]), " "); got != want {
+			t.Errorf("%s in 256 colors: %q, want %q", preset, got, want)
+		}
+	}
+}
+
+// TestRenderedDiffFollowsItsContentAndWidth checks that the lines of a diff
+// are rendered again for a new read of it and for another width.
+func TestRenderedDiffFollowsItsContentAndWidth(t *testing.T) {
+	m, r := itemsModel(t)
+	c := r.Changes.Value.Entries[0]
+	k := diffKeyOf(r, c)
+	setDiff(m, k, diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -1 +1 @@ f", "+first"}}})
+	if got := ansi.Strip(strings.Join(m.diffLines(r, c, 30), "\n")); !strings.Contains(got, "first") {
+		t.Fatalf("lines %q", got)
+	}
+	setDiff(m, k, diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -1 +1 @@ f", "+second"}}})
+	if got := ansi.Strip(strings.Join(m.diffLines(r, c, 30), "\n")); !strings.Contains(got, "second") {
+		t.Errorf("a new read must be rendered: %q", got)
+	}
+	if got := ansi.StringWidth(m.diffLines(r, c, 40)[0]); got != 40 {
+		t.Errorf("the rule must follow the width: %d cells, want 40", got)
 	}
 }
 
@@ -4984,7 +5071,7 @@ func TestDiffHunkHeaderIsARule(t *testing.T) {
 		{"@@ -12,3 +42,5 @@ func foo() {", "── func foo() { " + strings.Repeat("─", 24)},
 		{"@@ -1 +1 @@", strings.Repeat("─", 40)},
 	} {
-		m.diffs[diffKeyOf(r, c)] = diffEntry{diff: domain.FileDiff{Lines: []string{tt.header, " x"}}}
+		setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.FileDiff{Lines: []string{tt.header, " x"}}})
 		if got := ansi.Strip(m.diffLines(r, c, 40)[0]); got != tt.want {
 			t.Errorf("hunk header %q: %q, want %q", tt.header, got, tt.want)
 		}
@@ -4999,7 +5086,7 @@ func TestDiffLinesAreTinted(t *testing.T) {
 	withColors(t)
 	m, r := itemsModel(t)
 	c := r.Changes.Value.Entries[0]
-	m.diffs[diffKeyOf(r, c)] = diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -9,2 +9,2 @@", "+new", "-old", " same"}}}
+	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -9,2 +9,2 @@", "+new", "-old", " same"}}})
 	const bg = "\x1b[48;"
 	for _, preset := range []string{"", "ansi"} {
 		if preset != "" {
@@ -5030,7 +5117,7 @@ func TestDiffLinesAreTinted(t *testing.T) {
 }
 
 // TestCutBoxPointsAtTheZoom checks that a box too long for its place ends
-// with the number of the lines it leaves out and that the footer offers z
+// with the number of the lines it leaves out and that the footer offers i
 // then, and neither does so for a box that fits or when zoomed.
 func TestCutBoxPointsAtTheZoom(t *testing.T) {
 	m, _ := itemsModel(t)
@@ -5040,7 +5127,7 @@ func TestCutBoxPointsAtTheZoom(t *testing.T) {
 	for i := range 100 {
 		lines = append(lines, fmt.Sprintf("+line %02d", i))
 	}
-	m.diffs[m.diffPending.key] = diffEntry{diff: domain.FileDiff{Lines: lines}}
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.FileDiff{Lines: lines}})
 	v := ansi.Strip(m.View())
 	g := regexp.MustCompile(`\+line (\d\d)[^\n]*\n[^\n]*… (\d+) more lines · i shows all`).FindStringSubmatch(v)
 	if g == nil {
@@ -5057,7 +5144,7 @@ func TestCutBoxPointsAtTheZoom(t *testing.T) {
 		t.Errorf("the zoomed box must not point at the zoom:\n%s", v)
 	}
 	keys(m, "i")
-	m.diffs[m.diffPending.key] = diffEntry{diff: domain.FileDiff{Lines: lines[:2]}}
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.FileDiff{Lines: lines[:2]}})
 	if v, f := ansi.Strip(m.View()), hintText(m.footerLine()); strings.Contains(v, "more lines") || strings.Contains(f, "i full view") {
 		t.Errorf("a box that fits must not point at the zoom: footer %q\n%s", f, v)
 	}
@@ -5072,8 +5159,9 @@ func atoi(t *testing.T, s string) int {
 	return n
 }
 
-// TestZoomedBoxScrolls checks that z gives the box of the focused item the
-// whole main area, that the keys then scroll it, and that z returns.
+// TestZoomedBoxScrolls checks that i gives the box of the focused item the
+// whole main area, that the keys then scroll it, and that i, Esc, and q
+// return.
 func TestZoomedBoxScrolls(t *testing.T) {
 	m, _ := itemsModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 24})
@@ -5082,7 +5170,7 @@ func TestZoomedBoxScrolls(t *testing.T) {
 	for i := range 100 {
 		lines = append(lines, fmt.Sprintf("+line %02d", i))
 	}
-	m.diffs[m.diffPending.key] = diffEntry{diff: domain.FileDiff{Lines: lines}}
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.FileDiff{Lines: lines}})
 	keys(m, "z")
 	if m.zoom {
 		t.Fatal("z must not zoom; i hides the detail panel as in the table")
@@ -5123,7 +5211,7 @@ func TestDiffsOfLinkedWorktreesAreApart(t *testing.T) {
 	front.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{{Index: '.', Worktree: 'M', Path: "a.go"}}})
 	m.repo("/r/dotfiles").Availability = domain.NotARepository
 	keys(m, "c")
-	m.diffs[m.diffPending.key] = diffEntry{diff: domain.FileDiff{Lines: []string{"+api change"}}}
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.FileDiff{Lines: []string{"+api change"}}})
 	keys(m, "J")
 	if v := ansi.Strip(m.View()); m.current().ID != "/r/frontend" || strings.Contains(v, "+api change") || !strings.Contains(v, "loading") {
 		t.Errorf("the other worktree must read its own diff:\n%s", v)

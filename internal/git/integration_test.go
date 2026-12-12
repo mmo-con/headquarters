@@ -1871,3 +1871,40 @@ func TestFileDiffReportsFailures(t *testing.T) {
 		t.Errorf("a staged file of an unborn HEAD deleted from the worktree: %q, unread %q", d.Lines, d.Unread)
 	}
 }
+
+// TestFileDiffOfUntrackedSpecialFiles checks an untracked symbolic link to a
+// directory, which git diff --no-index cannot read, and an untracked file
+// named -, which it would read as standard input.
+func TestFileDiffOfUntrackedSpecialFiles(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.WriteFile(t, filepath.Join(repo, "realdir", "f"), "f\n")
+	if err := os.Symlink("realdir", filepath.Join(repo, "linkdir")); err != nil {
+		t.Fatal(err)
+	}
+	tu.WriteFile(t, filepath.Join(repo, "-"), "dash\n")
+	if d := diffText(t, c, repo, "linkdir"); d.Unread != "symbolic link to realdir" || len(d.Lines) != 0 {
+		t.Errorf("a symbolic link to a directory: diff %q, unread %q", d.Lines, d.Unread)
+	}
+	if d := diffText(t, c, repo, "-"); !slices.Contains(d.Lines, "+dash") {
+		t.Errorf("a file named - must show its content: %q", d.Lines)
+	}
+}
+
+// TestFileDiffKeepsBlankContextLines checks that a blank context line keeps
+// its leading space, which diff.suppressBlankEmpty of the repository would
+// drop, so that the lines are counted right.
+func TestFileDiffKeepsBlankContextLines(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.WriteFile(t, filepath.Join(repo, "a.txt"), "x\n\ny\n")
+	tu.Git(t, repo, "add", "a.txt")
+	tu.Git(t, repo, "commit", "-q", "-m", "add")
+	tu.Git(t, repo, "config", "diff.suppressBlankEmpty", "true")
+	tu.WriteFile(t, filepath.Join(repo, "a.txt"), "x\n\nz\n")
+	if d := diffText(t, c, repo, "a.txt"); !slices.Contains(d.Lines, " ") || slices.Contains(d.Lines, "") {
+		t.Errorf("the blank context line must be %q: %q", " ", d.Lines)
+	}
+}

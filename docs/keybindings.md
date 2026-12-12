@@ -132,9 +132,10 @@ read with one Git process when the focus rests on the file, without color
 and colored by headquarters, cut at 2000 lines or 1 MiB, and with binary
 files named only. The header lines of the diff are left out, a hunk
 header is a rule with its context, such as `── func foo ──`, and each line
-has its number in the new file. Where the theme has `#rrggbb` colors,
-added and removed lines are tinted across the box instead of marked with
-`+` and `-`. It also shows its full path, the original path of a
+has its number in the new file. Where the theme has `#rrggbb` colors
+that the terminal tells apart, added and removed lines are tinted across
+the box instead of marked with `+` and `-`. A changed line end alone, such
+as from CRLF to LF, is marked with `␍`. It also shows its full path, the original path of a
 rename, the state of the index (`staged`) and of the worktree in words, a
 conflict as `git status` names it, such as `both modified`, whether it is
 a submodule, and that a file changed in both the index and the worktree is
