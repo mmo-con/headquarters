@@ -204,6 +204,25 @@ func (b *builder) gitClient(c *fileGitClient, removed any) {
 		cfg.Command = p
 	}
 	cfg.Args = c.Args
+	for _, ctx := range []struct {
+		name, key string
+		args      *[]string
+	}{
+		{ContextFiles, "files_args", c.FilesArgs},
+		{ContextCommit, "commit_args", c.CommitArgs},
+		{ContextBranch, "branch_args", c.BranchArgs},
+	} {
+		if ctx.args == nil {
+			continue
+		}
+		if ctx.name != ContextCommit && slices.Contains(*ctx.args, "{commit}") {
+			b.errorf("[git_client].%s: {commit} is replaced only in commit_args", ctx.key)
+		}
+		if cfg.ContextArgs == nil {
+			cfg.ContextArgs = map[string][]string{}
+		}
+		cfg.ContextArgs[ctx.name] = append([]string{}, *ctx.args...)
+	}
 	if c.Enabled != nil {
 		cfg.Enabled = *c.Enabled
 	}
