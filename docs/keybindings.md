@@ -129,7 +129,10 @@ area then shows the repositories, the panel, and the box from left to
 right: the table shrinks to a rail with the mark, the health symbol, and
 the name of each row, whose title names the position among the
 repositories, such as `3 of 17`. On a narrower terminal, the box takes the
-place of the table.
+place of the table, and a line above it names the repository, its
+position, and the repositories that `K` and `J` lead to, such as
+`auth-service  3 of 17   K audit-log   J billing`; the zoomed box has this
+line at every width.
 
 The box of a changed file shows its diff against HEAD below its details,
 read with one Git process when the focus rests on the file, without color

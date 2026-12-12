@@ -21,6 +21,8 @@ triage steps through the repositories from within the panel, and without
 the table it did so blind, with no row, no position, and no neighbors.
 The places also changed their roles: the way into the panel led to the
 right, and the content appeared at the left, where the table had been.
+The zoomed box did not even name its repository: its title names the
+file, and files of the same name exist in many repositories.
 
 ## Decision
 
@@ -51,6 +53,17 @@ the table as before. A rail in place of the panel was not chosen: the
 items that `j` / `k` move between would be hidden. A box below the panel
 would get at most 70 columns and half the height.
 
+### Line of the repository
+
+Where the repositories are not shown while the panel has the focus, below
+150 columns and in the zoom at every width, a line above the panels names
+the repository, its position among the repository rows, and the
+repositories that `K` and `J` lead to, such as
+`auth-service  3 of 17   K audit-log   J billing`; at the first and the
+last repository with items, it leaves that key out. It is the rail in one
+line and costs one line of the height. It is not shown beside the rail or
+above the table, which name all of it.
+
 ### Scrolling the box
 
 The box of the focused item shows all its lines and scrolls, beside the
@@ -77,7 +90,7 @@ would move between are hidden.
 - A diff is read where it appears, without the zoom and without leaving
   the list of files.
 - A triage with `J` / `K` sees where it is in the collection and what
-  comes next.
+  comes next, at every width and in the zoom.
 - Entering the focus moves the panel from the right edge to the middle,
   and the box is a few columns narrower than in place of the table.
 - In a small box, the files of a commit start below the visible part if

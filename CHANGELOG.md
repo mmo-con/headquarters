@@ -74,7 +74,9 @@ not listed.
   view: the table shrinks to a rail with the health symbol and the name of
   each row, followed by the panel and the box of the item, so that `J` /
   `K` show where they are in the collection. On a narrower terminal, the
-  box takes the place of the table as before.
+  box takes the place of the table as before, and a line above it names
+  the repository, its position, and the repositories that `K` and `J`
+  lead to; the zoomed box has this line at every width.
 - The box of a focused file, commit, or branch scrolls beside the detail
   panel: `PgDn` / `PgUp` by a page, `Ctrl+D` / `Ctrl+U` by half a page. A
   box with more lines ends with their number and `PgDn scrolls`. `PgDn` /

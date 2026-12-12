@@ -384,16 +384,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 	if rail {
 		// The title has room for the position only; J and K step through
 		// the repository rows, so it counts those, also in the tree.
-		at, n := 0, 0
-		for i, row := range m.rows {
-			if row.count > 0 {
-				continue
-			}
-			n++
-			if i <= m.cursor {
-				at = n
-			}
-		}
+		at, n := m.repoPosition()
 		head := m.theme.dim.Render(fmt.Sprintf("%d of %d", at, n))
 		return m.panel("Repositories", head, lines, w, h, active, func(i int) bool { return bands[i] })
 	}

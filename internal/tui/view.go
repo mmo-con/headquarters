@@ -54,11 +54,76 @@ func panelGap(h int) int {
 	return 0
 }
 
-// mainArea returns the repository and detail panels for h lines. Beside the
+// mainArea returns the panels for h lines, below the line that names the
+// repository of the focused panel where the repositories are not shown.
+func (m *Model) mainArea(h int) []string {
+	if m.contextShown() {
+		return append([]string{m.contextLine()}, m.panels(h-1)...)
+	}
+	return m.panels(h)
+}
+
+// contextShown reports whether a line above the panels names the
+// repository of the focused panel: where neither the table nor the rail
+// shows it, which is below railLayout columns and in the zoom.
+func (m *Model) contextShown() bool { return m.focus != nil && !m.railShown() }
+
+// panelsHeight is the height of the panels in the main area.
+func (m *Model) panelsHeight() int {
+	h := m.mainHeight()
+	if m.contextShown() {
+		h--
+	}
+	return h
+}
+
+// contextLine names the repository of the focused panel, its position
+// among the repository rows, and the repositories that K and J lead to,
+// which the rail shows on a wider terminal.
+func (m *Model) contextLine() string {
+	t := m.theme
+	r := m.current()
+	if r == nil {
+		return t.paint(strings.Repeat(" ", m.width))
+	}
+	at, n := m.repoPosition()
+	text := line(seg{domain.Printable(r.Name), t.bold}, seg{fmt.Sprintf("  %d of %d", at, n), t.dim})
+	var pairs []string
+	for _, step := range []struct {
+		key string
+		by  int
+	}{{"K", -1}, {"J", 1}} {
+		if i := m.focusableRow(m.cursor+step.by, step.by); i >= 0 {
+			pairs = append(pairs, step.key, domain.Printable(m.repo(m.rows[i].id).Name))
+		}
+	}
+	if len(pairs) > 0 {
+		text += "   " + m.hints(pairs...)
+	}
+	return t.paint(" " + fitANSI(text, m.width-2) + " ")
+}
+
+// repoPosition is the position of the cursor among the repository rows,
+// which are the rows that J and K step through, also in the tree, and
+// their number.
+func (m *Model) repoPosition() (at, n int) {
+	for i, row := range m.rows {
+		if row.count > 0 {
+			continue
+		}
+		n++
+		if i <= m.cursor {
+			at = n
+		}
+	}
+	return at, n
+}
+
+// panels returns the repository and detail panels for h lines. Beside the
 // table, the detail panel takes 40 % of the width and at most
 // maxDetailWidth columns; if the table needs less than the rest, the panel
 // moves left to the table and takes the remaining width.
-func (m *Model) mainArea(h int) []string {
+func (m *Model) panels(h int) []string {
 	active := m.mode == modeNormal || m.mode == modeFilter
 	if m.zoom && m.focus != nil {
 		return m.itemBox(m.width, h)

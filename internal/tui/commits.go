@@ -284,7 +284,7 @@ func (m *Model) dropCommits() {
 
 // detailRows is the number of lines inside the detail panel.
 func (m *Model) detailRows() int {
-	h := m.mainHeight()
+	h := m.panelsHeight()
 	if m.width >= wideLayout {
 		return h - 1 - panelGap(h)
 	}
@@ -505,7 +505,7 @@ func (m *Model) clampBox() {
 // lines inside it: the whole main area if zoomed, else the place of the
 // table.
 func (m *Model) boxSize() (w, rows int) {
-	w, h := m.width, m.mainHeight()
+	w, h := m.width, m.panelsHeight()
 	if !m.zoom {
 		w, h, _ = m.layout(m.measureTable(), h)
 	}
