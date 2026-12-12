@@ -52,7 +52,7 @@ branches are as well.
 `j`/`k` move across sections, `g`/`G` and `PgUp`/`PgDn` as in the table,
 `[`/`]` and `Shift+Tab`/`Tab` jump to the previous or next section; since
 [ADR 0069](0069-layout-of-the-focused-detail-panel.md), `PgUp`/`PgDn`
-scroll the box instead. `[
+scroll the box instead. `[`
 and `]` stop at the first and the last section; `Shift+Tab` and `Tab`
 return to the table there, so that they move in a ring through the table
 and the sections, as `Tab` moves between the parts of a dialog. `Esc`,

@@ -83,7 +83,8 @@ that a diff of the commit would need.
 
 The zoom of ADR 0066 stays, for the width and height of the whole main
 area; there `j` / `k` and `g` / `G` scroll as well, since the items they
-would move between are hidden.
+would move between are hidden. Zooming and leaving the zoom keep the
+place being read.
 
 ## Consequences
 

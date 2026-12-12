@@ -199,7 +199,9 @@ func (m *Model) layout(t repoTable, h int) (w, lh, dw int) {
 		}
 		return m.width - dw, h, dw
 	}
-	return m.width, h - m.stackedDetailsHeight(h, m.focus != nil), 0
+	// On a very short terminal, the panel takes the whole height and
+	// leaves the table or the box none.
+	return m.width, h - min(m.stackedDetailsHeight(h, m.focus != nil), h), 0
 }
 
 // enterName names the program that Enter starts on the focused item.

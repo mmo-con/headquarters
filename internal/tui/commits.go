@@ -282,16 +282,6 @@ func (m *Model) dropCommits() {
 	m.diffs = map[diffKey]diffEntry{}
 }
 
-// detailRows is the number of lines inside the detail panel.
-func (m *Model) detailRows() int {
-	h := m.panelsHeight()
-	if m.width >= wideLayout {
-		return h - 1 - panelGap(h)
-	}
-	dh := m.stackedDetailsHeight(h, m.focus != nil)
-	return dh - 1 - panelGap(dh)
-}
-
 func (m *Model) keyDetail(key string) tea.Cmd {
 	r := m.current()
 	if m.focus == nil || r == nil {
@@ -351,8 +341,9 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 	case "i":
 		// As in the table, i hides the detail panel; the box takes its room,
 		// and j and k scroll it too, since the items they would move
-		// between are hidden.
-		m.zoom, m.boxTop = true, 0
+		// between are hidden. The box stays at the place being read.
+		m.zoom = true
+		m.clampBox()
 	case "J":
 		m.stepRepository(1)
 	case "K":
@@ -456,6 +447,9 @@ func emailSeg(email string, style lipgloss.Style) []seg {
 // keyZoom scrolls the zoomed box; i, Esc, and q return to the panel. It
 // reports whether it handled key; other keys act as in the panel.
 func (m *Model) keyZoom(key string) bool {
+	// A box that became shorter since it was scrolled, such as after a
+	// refresh, shows its end; the keys scroll from there.
+	m.clampBox()
 	switch key {
 	case "j", "down":
 		m.boxTop++
@@ -471,8 +465,7 @@ func (m *Model) keyZoom(key string) bool {
 	case "G", "end":
 		m.boxTop = math.MaxInt / 2
 	case "i", "esc", "q":
-		m.zoom, m.boxTop = false, 0
-		return true
+		m.zoom = false
 	default:
 		return false
 	}
@@ -491,6 +484,9 @@ func (m *Model) scrollBox(key string) {
 	if key == "pgup" || key == "ctrl+u" {
 		step = -step
 	}
+	// A box that became shorter since it was scrolled, or whose place
+	// became taller, shows its end; the keys scroll from there.
+	m.clampBox()
 	m.boxTop += step
 	m.clampBox()
 }
