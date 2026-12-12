@@ -360,7 +360,9 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 		case key == "shift+tab":
 			m.leaveFocus()
 		}
-	case "z":
+	case "i":
+		// As in the table, i hides the detail panel; the box takes its room
+		// and scrolls, since the items it would move between are hidden.
 		m.zoom, m.zoomTop = true, 0
 	case "J":
 		m.stepRepository(1)
@@ -467,7 +469,7 @@ func emailSeg(email string, style lipgloss.Style) []seg {
 	return []seg{{" <" + email + ">", style}}
 }
 
-// keyZoom scrolls the zoomed box; z and Esc return to the panel.
+// keyZoom scrolls the zoomed box; i, Esc, and q return to the panel.
 func (m *Model) keyZoom(key string) {
 	page := max(m.zoomRows()-1, 1)
 	switch key {
@@ -483,7 +485,7 @@ func (m *Model) keyZoom(key string) {
 		m.zoomTop = 0
 	case "G", "end":
 		m.zoomTop = math.MaxInt / 2
-	case "z", "esc":
+	case "i", "esc", "q":
 		m.zoom, m.zoomTop = false, 0
 		return
 	}
@@ -522,7 +524,7 @@ func (m *Model) itemBox(w, h int) []string {
 	} else if len(lines) > rows && rows > 0 {
 		// The last line says what is left out and how to see it.
 		keep := rows - 1
-		hint := fmt.Sprintf("… %d more lines · z shows all", len(lines)-keep)
+		hint := fmt.Sprintf("… %d more lines · i shows all", len(lines)-keep)
 		lines = append(lines[:keep:keep], line(seg{hint, m.theme.dim}))
 		titles = slices.DeleteFunc(titles, func(i int) bool { return i >= keep })
 	}

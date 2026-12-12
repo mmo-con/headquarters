@@ -4900,23 +4900,23 @@ func TestCutBoxPointsAtTheZoom(t *testing.T) {
 	}
 	m.diffs[m.diffPending.key] = diffEntry{diff: domain.FileDiff{Lines: lines}}
 	v := ansi.Strip(m.View())
-	g := regexp.MustCompile(`\+line (\d\d)[^\n]*\n[^\n]*… (\d+) more lines · z shows all`).FindStringSubmatch(v)
+	g := regexp.MustCompile(`\+line (\d\d)[^\n]*\n[^\n]*… (\d+) more lines · i shows all`).FindStringSubmatch(v)
 	if g == nil {
 		t.Fatalf("a cut box must end with the number of the lines left out:\n%s", v)
 	}
 	if last, n := atoi(t, g[1]), atoi(t, g[2]); last+n != 99 {
 		t.Errorf("the last shown line is %d and %d more are left out; want 99 in all", last, n)
 	}
-	if f := hintText(m.footerLine()); !strings.Contains(f, "z zoom") {
-		t.Errorf("the footer of a cut box must offer z: %q", f)
+	if f := hintText(m.footerLine()); !strings.Contains(f, "i full view") {
+		t.Errorf("the footer of a cut box must offer i: %q", f)
 	}
-	keys(m, "z")
+	keys(m, "i")
 	if v := ansi.Strip(m.View()); strings.Contains(v, "more lines") {
 		t.Errorf("the zoomed box must not point at the zoom:\n%s", v)
 	}
-	keys(m, "z")
+	keys(m, "i")
 	m.diffs[m.diffPending.key] = diffEntry{diff: domain.FileDiff{Lines: lines[:2]}}
-	if v, f := ansi.Strip(m.View()), hintText(m.footerLine()); strings.Contains(v, "more lines") || strings.Contains(f, "z zoom") {
+	if v, f := ansi.Strip(m.View()), hintText(m.footerLine()); strings.Contains(v, "more lines") || strings.Contains(f, "i full view") {
 		t.Errorf("a box that fits must not point at the zoom: footer %q\n%s", f, v)
 	}
 }
@@ -4942,9 +4942,16 @@ func TestZoomedBoxScrolls(t *testing.T) {
 	}
 	m.diffs[m.diffPending.key] = diffEntry{diff: domain.FileDiff{Lines: lines}}
 	keys(m, "z")
+	if m.zoom {
+		t.Fatal("z must not zoom; i hides the detail panel as in the table")
+	}
+	keys(m, "i")
 	v := ansi.Strip(m.View())
 	if strings.Contains(v, "── Changes") || !strings.Contains(v, "src/app.go") || strings.Contains(v, "+line 99") {
-		t.Fatalf("z must give the box the whole main area:\n%s", v)
+		t.Fatalf("i must give the box the whole main area:\n%s", v)
+	}
+	if f := hintText(m.footerLine()); !strings.Contains(f, "i/Esc/q back") {
+		t.Errorf("the footer of the zoomed box must name the ways back: %q", f)
 	}
 	keys(m, "G")
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "+line 99") || strings.Contains(v, "+line 00") {
@@ -4954,9 +4961,14 @@ func TestZoomedBoxScrolls(t *testing.T) {
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "src/app.go") {
 		t.Errorf("g must scroll the zoomed box to its start:\n%s", v)
 	}
-	keys(m, "z")
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "── Changes") || m.mode != modeDetail {
-		t.Errorf("z must return to the panel: mode %v\n%s", m.mode, v)
+	for i, back := range []string{"i", "esc", "q"} {
+		if i > 0 {
+			keys(m, "i")
+		}
+		keys(m, back)
+		if v := ansi.Strip(m.View()); m.zoom || !strings.Contains(v, "── Changes") || m.mode != modeDetail {
+			t.Errorf("%s must return to the panel: mode %v\n%s", back, m.mode, v)
+		}
 	}
 }
 
@@ -4980,7 +4992,7 @@ func TestDiffsOfLinkedWorktreesAreApart(t *testing.T) {
 // item is gone after an inspection and the focus moves to another one.
 func TestZoomEndsWhenItsItemIsGone(t *testing.T) {
 	m, r := itemsModel(t)
-	keys(m, "c", "z")
+	keys(m, "c", "i")
 	r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{{Index: '?', Worktree: '?', Path: "notes.md"}}})
 	m.Update(tickMsg{})
 	if m.zoom || focusedKey(m) != "untracked:notes.md" {
