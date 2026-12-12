@@ -61,8 +61,10 @@ shortcuts.
   `Outgoing –` or `Outgoing no upstream`. `c` focuses these items: a file
   shows its diff against HEAD, its full path, and its state in words, a branch why it is listed,
   and a commit the full message, author, commit time, `+added −removed`,
-  and changed files; the box appears in place of the table, and `Enter`
-  opens a commit in `git show` or a configured commit viewer. `J` and `K` step to the next or previous
+  and changed files; the box appears in place of the table, `Enter`
+  opens the Git client at the panel of the item, such as `lazygit log` on
+  a commit, and `v` opens a commit in `git show` or a configured commit
+  viewer. `J` and `K` step to the next or previous
   repository and keep the focus in the same list, so that after `is:dirty`
   the changes of one repository after the other can be read. `i` hides
   the detail panel and gives its

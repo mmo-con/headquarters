@@ -3,8 +3,9 @@
 Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md),
 [ADR 0050](0050-structure-of-the-detail-panel.md),
 [ADR 0051](0051-launchers-and-keys-in-menus.md),
-[ADR 0065](0065-focusing-files-and-branches.md), and
-[ADR 0066](0066-diff-of-a-changed-file.md)
+[ADR 0065](0065-focusing-files-and-branches.md),
+[ADR 0066](0066-diff-of-a-changed-file.md), and
+[ADR 0067](0067-git-client-at-the-focused-item.md)
 
 ## Context
 
@@ -130,7 +131,9 @@ the commit object, with the reason `needs Git 2.44`.
 
 - `Enter` starts the commit viewer in the worktree root as a foreground
   child ([ADR 0005](0005-terminal-handover-and-job-coordination.md)), like
-  the Git client, and the store is inspected again afterward.
+  the Git client, and the store is inspected again afterward. Since
+  [ADR 0067](0067-git-client-at-the-focused-item.md), `v` starts the
+  commit viewer and `Enter` the Git client.
 - `y` offers the full commit ID, the short ID, and the subject for copying
   ([ADR 0010](0010-copying-to-the-clipboard.md)), and since
   [ADR 0050](0050-structure-of-the-detail-panel.md) a reference in the form of `git log --format=reference`
@@ -181,7 +184,9 @@ repository, as for the interactive fetch
   clone that lacks the objects, one more to read the commit object.
 - The Git client cannot be opened at a commit in general: lazygit and
   gitui take no such argument. Users of tig configure `tig show {commit}`
-  as the commit viewer.
+  as the commit viewer. Since [ADR 0067](0067-git-client-at-the-focused-item.md),
+  `Enter` starts tig with `show <commit>` and lazygit in its commits
+  panel.
 - Commits beyond the list limits of ADR 0037 stay unreachable; loading more
   of them is a separate decision.
 - Tests prove that neither the box nor the default viewer runs a pager,
