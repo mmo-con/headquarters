@@ -13,8 +13,9 @@ import (
 // of a focused change (ADR 0066). It runs no external diff, textconv
 // driver, or pager of the repository configuration; clean filters run,
 // because the user chose the repository by entering its panel. An
-// untracked file, and every file of an unborn HEAD, is compared with the
-// null device. In a partial clone it never fetches objects from the
+// untracked file, and a file of an unborn HEAD, is compared with the null
+// device; a file of an unborn HEAD that is gone from the worktree shows its
+// staged content. In a partial clone it never fetches objects from the
 // promisor remote: with GIT_NO_LAZY_FETCH (Git 2.44) a missing object fails
 // the read, and older Git does not read the diff of a partial clone.
 func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Change, unborn bool) (domain.FileDiff, error) {
@@ -33,8 +34,11 @@ func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Ch
 	}
 	// A file name such as :(top)x would otherwise be read as pathspec magic.
 	args := []string{"--literal-pathspecs", "diff", "--no-color", "--no-ext-diff", "--no-textconv"}
-	noIndex := ch.Index == '?' || unborn
+	noIndex := ch.Index == '?' || unborn && ch.Worktree != 'D'
 	switch {
+	case unborn && !noIndex:
+		// Without HEAD, --cached compares the index with the empty tree.
+		args = append(args, "--cached", "--", ch.Path)
 	case noIndex:
 		args = append(args, "--no-index", "--", os.DevNull, ch.Path)
 	case ch.OrigPath != "":
@@ -44,8 +48,9 @@ func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Ch
 		args = append(args, "HEAD", "--", ch.Path)
 	}
 	res, err := c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv, maxStdout: domain.MaxDiffBytes}, args...)
-	// With --no-index, exit status 1 means that the files differ.
-	if err != nil && !(noIndex && res.exitCode == 1) {
+	// With --no-index, exit status 1 means that the files differ, or an
+	// error, after which nothing was written.
+	if err != nil && !(noIndex && res.exitCode == 1 && len(res.stdout) > 0) {
 		if ctx.Err() == nil && c.noLazyFetch {
 			if partial, _ := c.partialClone(ctx, dir); partial {
 				return domain.FileDiff{Unread: "diff unavailable: objects missing from the partial clone"}, nil

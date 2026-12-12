@@ -1742,7 +1742,8 @@ func TestFileDiff(t *testing.T) {
 		t.Errorf("reading diffs must not write the index: %v", err)
 	}
 
-	unborn := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "unborn"))
+	unborn := filepath.Join(tu.Canonical(t, t.TempDir()), "unborn")
+	tu.Git(t, "", "init", "-q", unborn)
 	tu.WriteFile(t, filepath.Join(unborn, "first.txt"), "first\n")
 	tu.Git(t, unborn, "add", "first.txt")
 	if d := diffText(t, c, unborn, "first.txt"); !slices.Contains(d.Lines, "+first") {
@@ -1845,4 +1846,28 @@ func TestFileDiffFetchesNothingInAPartialClone(t *testing.T) {
 			t.Errorf("diff = %q, unread %q; want it unread", d.Lines, d.Unread)
 		}
 	})
+}
+
+// TestFileDiffReportsFailures checks that a diff that fails is an error,
+// not an empty diff, also with --no-index, whose exit status 1 also means
+// "differs", and that a file of an unborn HEAD deleted from the worktree
+// shows its staged content.
+func TestFileDiffReportsFailures(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	loc := validate(t, c, repo)
+	if d, err := c.FileDiff(context.Background(), loc, domain.Change{Index: '?', Worktree: '?', Path: "gone.txt"}, false); err == nil {
+		t.Errorf("the diff of a file that is gone must fail: %+v", d)
+	}
+	unborn := filepath.Join(tu.Canonical(t, t.TempDir()), "unborn")
+	tu.Git(t, "", "init", "-q", unborn)
+	tu.WriteFile(t, filepath.Join(unborn, "staged.txt"), "staged\n")
+	tu.Git(t, unborn, "add", "staged.txt")
+	if err := os.Remove(filepath.Join(unborn, "staged.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if d := diffText(t, c, unborn, "staged.txt"); !slices.Contains(d.Lines, "+staged") {
+		t.Errorf("a staged file of an unborn HEAD deleted from the worktree: %q, unread %q", d.Lines, d.Unread)
+	}
 }
