@@ -1,7 +1,8 @@
 # ADR 0050: Structure of the detail panel
 
-Status: Accepted, amended by [ADR 0052](0052-narrow-author-column-of-commit-lines.md)
-and [ADR 0061](0061-changed-files-in-the-detail-panel.md)
+Status: Accepted, amended by [ADR 0052](0052-narrow-author-column-of-commit-lines.md),
+[ADR 0061](0061-changed-files-in-the-detail-panel.md), and
+[ADR 0064](0064-fixed-structure-of-the-detail-panel.md)
 
 ## Context
 
@@ -20,6 +21,10 @@ the configuration, and `--check` prints it.
 ## Decision
 
 ### Sections
+
+Since [ADR 0064](0064-fixed-structure-of-the-detail-panel.md), the order
+of the lists, empty lists, and the sections that give way are stated
+there; this passage is replaced by it.
 
 The sections of a fixed height come first, the lists whose length varies
 after them:
