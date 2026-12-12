@@ -376,6 +376,7 @@ no built-in entries.
 | `command` | array of strings | executable and arguments |
 | `key` | string | optional; a letter `a` to `z` or a digit `0` to `9` that starts the launcher in the open menu |
 | `detach` | boolean | `true` starts the program without the terminal; default `false` |
+| `wait` | boolean | `true` shows the result after the program exits and waits for Enter; default `false`; not together with `detach` |
 
 No shell is involved. Placeholders must be complete arguments:
 
@@ -408,6 +409,12 @@ without the terminal: headquarters does not wait for it and does not
 refresh the repository, and only a failed start is reported. A program
 that needs the terminal must not be detached.
 
+With `wait = true`, headquarters writes the result after the program
+exits, such as `finished` or `exited with status 1`, and returns to the
+dashboard on Enter, so that the output of a program that only prints
+stays readable. It waits also after a program was cancelled, for example
+with `Esc` in `fzf`.
+
 ```toml
 [[discovery]]
 root = "~/src/hsm1"
@@ -425,8 +432,8 @@ detach = true
 
 These launchers connect headquarters to other tools; each needs the tools
 it names. headquarters returns as soon as a command ends, so a command that
-only prints and exits needs a pause before it ends, as in some examples
-below. Placeholders must be complete arguments, so a shell script receives
+only prints and exits needs `wait = true`, as in some examples below.
+Placeholders must be complete arguments, so a shell script receives
 `{path}` as `$1`: `["sh", "-c", "script", "sh", "{path}"]`.
 
 #### Browser
@@ -473,10 +480,8 @@ Git client; the second one needs [`fzf`](https://github.com/junegunn/fzf):
 # Commit what is staged, or all changes to tracked files if nothing is.
 [[launchers]]
 name = "Commit"
-command = ["sh", "-c", '''
-if git diff --cached --quiet; then git commit -a -v; else git commit -v; fi
-printf 'Press Enter to return'; read -r _
-''']
+command = ["sh", "-c", "if git diff --cached --quiet; then git commit -a -v; else git commit -v; fi"]
+wait = true
 
 # Choose a local branch, the latest commit first, and switch to it.
 [[launchers]]
@@ -486,8 +491,8 @@ branch=$(git for-each-ref --sort=-committerdate --format='%(refname:lstrip=2)' r
   fzf --prompt='switch to> ')
 [ -n "$branch" ] || exit 0
 git switch "$branch"
-printf 'Press Enter to return'; read -r _
 ''']
+wait = true
 ```
 
 - `git commit -v` opens your editor with the diff below the message, so you
@@ -522,13 +527,15 @@ command = ["gh", "pr", "create", "--web"]
 # returning to headquarters.
 [[launchers]]
 name = "Pull requests and CI"
-command = ["sh", "-c", "export GH_PAGER=cat; gh pr status; gh run list --limit 5; printf 'Press Enter to return'; read -r _"]
+command = ["sh", "-c", "export GH_PAGER=cat; gh pr status; gh run list --limit 5"]
+wait = true
 
 # Follow the checks of the current branch's pull request until they finish,
 # then wait for Enter, so the result stays visible.
 [[launchers]]
 name = "Watch checks"
-command = ["sh", "-c", "gh pr checks --watch; printf 'Press Enter to return'; read -r _"]
+command = ["gh", "pr", "checks", "--watch"]
+wait = true
 
 # Interactive dashboard of pull requests and issues (gh-dash extension).
 [[launchers]]
@@ -538,7 +545,7 @@ command = ["gh", "dash"]
 
 The GitLab equivalents of the first and third example are
 `["glab", "mr", "view", "--web"]` and
-`["sh", "-c", "glab mr list; glab ci status; printf 'Press Enter to return'; read -r _"]`.
+`["sh", "-c", "glab mr list; glab ci status"]` with `wait = true`.
 
 #### Cloning from GitHub
 
@@ -553,19 +560,18 @@ selected repository. `Esc` in `fzf` cancels without cloning.
 [[launchers]]
 name = "Clone from GitHub"
 command = ["sh", "-c", '''
-pause() { printf 'Press Enter to return'; read -r _; }
 owner=$(gh repo view --json owner --jq .owner.login 2>/dev/null) ||
-  owner=$(gh api user --jq .login) || { pause; exit 1; }
+  owner=$(gh api user --jq .login) || exit 1
 printf 'Owner [%s]: ' "$owner"; read -r input
 owner=${input:-$owner}
 list=$(gh repo list "$owner" --limit 1000 --json nameWithOwner,description \
-  --jq '.[] | [.nameWithOwner, .description // ""] | @tsv') || { pause; exit 1; }
+  --jq '.[] | [.nameWithOwner, .description // ""] | @tsv') || exit 1
 repo=$(printf '%s\n' "$list" | fzf --delimiter='\t' --prompt="$owner> " | cut -f1)
 [ -n "$repo" ] || exit 0
 dest=$(dirname "$1")/${repo#*/}
 gh repo clone "$repo" "$dest" && printf 'Cloned to %s; press R to show it.\n' "$dest"
-pause
 ''', "sh", "{path}"]
+wait = true
 ```
 
 Afterward, `R` rebuilds the inventory; the clone appears if it lies below a

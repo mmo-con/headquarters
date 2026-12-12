@@ -438,11 +438,14 @@ func (b *builder) launcher(i int, l fileLauncher) {
 			}
 		}
 	}
+	if l.Wait && l.Detach {
+		b.errorf("launchers[%d] %q: wait needs the terminal and cannot be combined with detach", i, l.Name)
+	}
 	key := ""
 	if l.Key != nil {
 		key = *l.Key
 	}
-	b.cfg.Launchers = append(b.cfg.Launchers, Launcher{Name: l.Name, Command: cmd, Key: key, Detach: l.Detach})
+	b.cfg.Launchers = append(b.cfg.Launchers, Launcher{Name: l.Name, Command: cmd, Key: key, Detach: l.Detach, Wait: l.Wait})
 }
 
 // launcherPlaceholders are replaced in the arguments of a launcher only when

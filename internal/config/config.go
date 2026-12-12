@@ -155,6 +155,9 @@ type Launcher struct {
 	Key string
 	// Detach starts the program without the terminal.
 	Detach bool
+	// Wait shows the result of the program and waits for Enter before the
+	// dashboard returns.
+	Wait bool
 }
 
 // Duration decodes Go duration strings such as "10s".
@@ -303,4 +306,5 @@ type fileLauncher struct {
 	Command []string `toml:"command"`
 	Key     *string  `toml:"key"`
 	Detach  bool     `toml:"detach"`
+	Wait    bool     `toml:"wait"`
 }
