@@ -76,7 +76,10 @@ paired lines, and the first does not fit the panel.
 
 **Zoom.** `z` gives the box of the focused item, a file or a commit, the
 whole main area; `j` / `k`, `PgDn` / `PgUp`, and `g` / `G` scroll it, and
-`z` or `Esc` returns to the panel.
+`z` or `Esc` returns to the panel. The box itself does not scroll, since
+`j` / `k` move the focus there; a box too long for its place ends with the
+number of the lines it leaves out and `z shows all`, and the footer then
+offers `z`, so that the cut is never silent.
 
 ## Consequences
 

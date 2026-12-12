@@ -55,7 +55,8 @@ not listed.
   with one Git process when the focus rests on the file, colored and
   tinted by headquarters, with the line numbers of the new file, and cut
   at 2000 lines or 1 MiB; `z` zooms the box of a
-  file or a commit to the whole main area
+  file or a commit to the whole main area, which a cut box and the footer
+  point at
   ([#199](https://github.com/mmo-con/headquarters/issues/199)).
 - `{file}` in a launcher is the absolute path of the focused changed file,
   such as `["code", "--goto", "{file}"]`; such a launcher is offered only
