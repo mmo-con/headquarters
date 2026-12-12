@@ -3,8 +3,9 @@
 Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md),
 [ADR 0050](0050-structure-of-the-detail-panel.md),
 [ADR 0051](0051-launchers-and-keys-in-menus.md),
-[ADR 0065](0065-focusing-files-and-branches.md), and
-[ADR 0066](0066-diff-of-a-changed-file.md)
+[ADR 0065](0065-focusing-files-and-branches.md),
+[ADR 0066](0066-diff-of-a-changed-file.md), and
+[ADR 0069](0069-layout-of-the-focused-detail-panel.md)
 
 ## Context
 
@@ -49,7 +50,9 @@ first commit of the last section. Only commit lines are selectable; since
 [ADR 0065](0065-focusing-files-and-branches.md), changed files and other
 branches are as well.
 `j`/`k` move across sections, `g`/`G` and `PgUp`/`PgDn` as in the table,
-`[`/`]` and `Shift+Tab`/`Tab` jump to the previous or next section. `[`
+`[`/`]` and `Shift+Tab`/`Tab` jump to the previous or next section; since
+[ADR 0069](0069-layout-of-the-focused-detail-panel.md), `PgUp`/`PgDn`
+scroll the box instead. `[
 and `]` stop at the first and the last section; `Shift+Tab` and `Tab`
 return to the table there, so that they move in a ring through the table
 and the sections, as `Tab` moves between the parts of a dialog. `Esc`,
@@ -90,6 +93,8 @@ the email and the author time, and the committer and the commit time only
 where they differ. When the box is too small, the files are shortened to five with
 `… and n more`, then the message is cut off down to its subject, then the
 files are shortened further, so the box never cuts off its last lines.
+Since [ADR 0069](0069-layout-of-the-focused-detail-panel.md), the box
+shows all its lines and scrolls instead.
 
 The details are read with one process in the detail pool, without lock or
 fetch:

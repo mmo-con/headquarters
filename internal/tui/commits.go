@@ -79,10 +79,6 @@ type commitRequest struct {
 	key   commitKey
 }
 
-// commitBoxFiles is the number of files the commit box keeps when the
-// message needs the room.
-const commitBoxFiles = 5
-
 // focusItems moves the focus into the detail panel, onto the first item.
 func (m *Model) focusItems() {
 	if r, listed := m.focusable(); len(listed) > 0 {
@@ -118,7 +114,7 @@ func (m *Model) focusable() (*domain.Repository, []panelItem) {
 
 func (m *Model) setFocus(r *domain.Repository, it panelItem) {
 	if m.focus == nil || m.focus.key != it.key() || m.focus.repo != r.ID {
-		m.zoomTop = 0
+		m.boxTop = 0
 	}
 	m.focus = &detailFocus{repo: r.ID, key: it.key(), section: it.section, item: it}
 }
@@ -162,7 +158,7 @@ func (m *Model) focusableRow(start, step int) int {
 // the focused panel or from the quit dialog opened there.
 func (m *Model) leaveFocus() {
 	m.focus = nil
-	m.zoom, m.zoomTop = false, 0
+	m.zoom, m.boxTop = false, 0
 	if m.mode == modeDetail || m.mode == modeCopy || m.mode == modeLaunchers || m.mode == modeHelp {
 		m.mode = modeNormal
 	}
@@ -211,7 +207,7 @@ func (m *Model) syncFocus() {
 	if i < 0 {
 		i = max(slices.IndexFunc(listed, func(it panelItem) bool { return it.section == f.section }), 0)
 		// The zoomed box showed the item that is gone.
-		m.zoom, m.zoomTop = false, 0
+		m.zoom, m.boxTop = false, 0
 	}
 	m.setFocus(r, listed[i])
 }
@@ -325,10 +321,10 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 		move(0)
 	case "G", "end":
 		move(len(listed) - 1)
-	case "pgdown":
-		move(i + max(m.detailRows()-1, 1))
-	case "pgup":
-		move(i - max(m.detailRows()-1, 1))
+	case "pgdown", "pgup", "ctrl+d", "ctrl+u":
+		// The box scrolls beside the panel, whose items j and k move
+		// between.
+		m.scrollBox(key)
 	case "]", "tab":
 		// ] stops in the last section; Tab goes on to the table, which
 		// closes the ring of Tab and Shift+Tab.
@@ -353,9 +349,10 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 			m.leaveFocus()
 		}
 	case "i":
-		// As in the table, i hides the detail panel; the box takes its room
-		// and scrolls, since the items it would move between are hidden.
-		m.zoom, m.zoomTop = true, 0
+		// As in the table, i hides the detail panel; the box takes its room,
+		// and j and k scroll it too, since the items they would move
+		// between are hidden.
+		m.zoom, m.boxTop = true, 0
 	case "J":
 		m.stepRepository(1)
 	case "K":
@@ -459,35 +456,67 @@ func emailSeg(email string, style lipgloss.Style) []seg {
 // keyZoom scrolls the zoomed box; i, Esc, and q return to the panel. It
 // reports whether it handled key; other keys act as in the panel.
 func (m *Model) keyZoom(key string) bool {
-	page := max(m.zoomRows()-1, 1)
 	switch key {
 	case "j", "down":
-		m.zoomTop++
+		m.boxTop++
 	case "k", "up":
-		m.zoomTop--
-	case "pgdown", " ":
-		m.zoomTop += page
-	case "pgup":
-		m.zoomTop -= page
+		m.boxTop--
+	case " ":
+		return m.keyZoom("pgdown")
+	case "pgdown", "pgup", "ctrl+d", "ctrl+u":
+		m.scrollBox(key)
+		return true
 	case "g", "home":
-		m.zoomTop = 0
+		m.boxTop = 0
 	case "G", "end":
-		m.zoomTop = math.MaxInt / 2
+		m.boxTop = math.MaxInt / 2
 	case "i", "esc", "q":
-		m.zoom, m.zoomTop = false, 0
+		m.zoom, m.boxTop = false, 0
 		return true
 	default:
 		return false
 	}
-	lines, _ := m.itemLines(m.width-2, m.zoomRows())
-	m.zoomTop = min(max(m.zoomTop, 0), max(len(lines)-m.zoomRows(), 0))
+	m.clampBox()
 	return true
 }
 
-// zoomRows is the number of lines inside the zoomed box.
-func (m *Model) zoomRows() int {
-	h := m.mainHeight()
-	return max(h-1-panelGap(h), 1)
+// scrollBox scrolls the box of the focused item by a page with PgDn and
+// PgUp and by half a page with Ctrl+D and Ctrl+U.
+func (m *Model) scrollBox(key string) {
+	_, rows := m.boxSize()
+	step := max(rows-1, 1)
+	if key == "ctrl+d" || key == "ctrl+u" {
+		step = max(rows/2, 1)
+	}
+	if key == "pgup" || key == "ctrl+u" {
+		step = -step
+	}
+	m.boxTop += step
+	m.clampBox()
+}
+
+// clampBox keeps the scroll position within the lines of the box.
+func (m *Model) clampBox() {
+	w, rows := m.boxSize()
+	m.boxTop = min(max(m.boxTop, 0), max(len(m.boxLines(w-2))-rows, 0))
+}
+
+// boxSize is the width of the box of the focused item and the number of
+// lines inside it: the whole main area if zoomed, else the place of the
+// table.
+func (m *Model) boxSize() (w, rows int) {
+	w, h := m.width, m.mainHeight()
+	if !m.zoom {
+		w, h, _ = m.layout(m.measureTable(), h)
+	}
+	return w, max(h-1-panelGap(h), 1)
+}
+
+// boxLines returns the lines of the box of the focused item for a content
+// width of iw cells.
+func (m *Model) boxLines(iw int) []string {
+	lines, _ := m.itemLines(iw)
+	return lines
 }
 
 // itemBox shows the focused item in place of the table, or zoomed in the
@@ -501,21 +530,23 @@ func (m *Model) itemBox(w, h int) []string {
 	}
 	info := m.theme.dim.Render(domain.Printable(m.focusPosition(r)))
 	rows := h - 1 - panelGap(h)
-	lines, titles := m.itemLines(w-2, rows)
-	if m.zoom {
-		top := min(m.zoomTop, max(len(lines)-rows, 0))
-		lines = lines[top:]
-		var shifted []int
-		for _, i := range titles {
-			if i >= top {
-				shifted = append(shifted, i-top)
-			}
+	lines, titles := m.itemLines(w - 2)
+	// The position is kept within the lines by the keys that scroll; a
+	// box that became shorter since, such as after a refresh, is limited
+	// here.
+	top := min(m.boxTop, max(len(lines)-rows, 0))
+	lines = lines[top:]
+	var shifted []int
+	for _, i := range titles {
+		if i >= top {
+			shifted = append(shifted, i-top)
 		}
-		titles = shifted
-	} else if len(lines) > rows && rows > 0 {
+	}
+	titles = shifted
+	if !m.zoom && len(lines) > rows && rows > 0 {
 		// The last line says what is left out and how to see it.
 		keep := rows - 1
-		hint := fmt.Sprintf("… %d more lines · i shows all", len(lines)-keep)
+		hint := fmt.Sprintf("… %d more lines · PgDn scrolls", len(lines)-keep)
 		lines = append(lines[:keep:keep], line(seg{hint, m.theme.dim}))
 		titles = slices.DeleteFunc(titles, func(i int) bool { return i >= keep })
 	}
@@ -530,10 +561,9 @@ func (m *Model) itemBox(w, h int) []string {
 	return m.panel(title, info, lines, w, h, false, m.bands(titles...))
 }
 
-// itemLines returns the lines of the box of the focused item for a content
-// width of iw cells, and the indexes of its section titles; a commit box
-// fits rows lines unless the box is zoomed, which shows all its lines.
-func (m *Model) itemLines(iw, rows int) ([]string, []int) {
+// itemLines returns all lines of the box of the focused item for a content
+// width of iw cells, and the indexes of its section titles.
+func (m *Model) itemLines(iw int) ([]string, []int) {
 	f, r := m.focus, m.current()
 	switch {
 	case f == nil || r == nil:
@@ -543,10 +573,7 @@ func (m *Model) itemLines(iw, rows int) ([]string, []int) {
 	case f.item.branch != nil:
 		return m.branchBoxLines(*f.item.branch, iw), nil
 	}
-	if m.zoom {
-		rows = math.MaxInt / 2
-	}
-	return m.commitBoxLines(r, iw, rows)
+	return m.commitBoxLines(r, iw)
 }
 
 // changeStates names the status letters of a side of a change.
@@ -669,12 +696,10 @@ func (m *Model) focusPosition(r *domain.Repository) string {
 	return fmt.Sprintf("%s · %d of %d", name, at, n)
 }
 
-// commitBoxLines lists the focused commit for a content width of iw cells
-// in at most rows lines: its header, the full message wrapped, and the
-// statistic with the changed files. If the box is too small, the files are
-// shortened to commitBoxFiles, then the message is cut off. titles are the
-// indices of the section titles.
-func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) (lines []string, titles []int) {
+// commitBoxLines lists the focused commit for a content width of iw cells:
+// its header, the full message wrapped, and the statistic with the changed
+// files. titles are the indices of the section titles.
+func (m *Model) commitBoxLines(r *domain.Repository, iw int) (lines []string, titles []int) {
 	t, f := m.theme, m.focus
 	now := m.now()
 	message := t.section("Message", t.heading, iw)
@@ -697,15 +722,11 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) (lines []stri
 		when("authored", d.AuthorTime),
 	}
 	// The committer and the commit time are shown only where they differ,
-	// as after a rebase, a cherry-pick, or a merge on a forge; a small box
-	// leaves them out first.
-	var spare []int
+	// as after a rebase, a cherry-pick, or a merge on a forge.
 	if (d.Committer != "" || d.CommitterEmail != "") && (d.Committer != d.Author || d.CommitterEmail != d.AuthorEmail) {
-		spare = append(spare, len(head))
 		head = append(head, line(append([]seg{m.label("committer"), {d.Committer, t.plain}}, emailSeg(d.CommitterEmail, t.dim)...)...))
 	}
 	if !d.CommitTime.Equal(d.AuthorTime) {
-		spare = append(spare, len(head))
 		head = append(head, when("committed", d.CommitTime))
 	}
 	if d.Refs != "" {
@@ -750,14 +771,8 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw, rows int) (lines []stri
 		stat, files = line(seg{d.Unread, t.dim}), nil
 	}
 
-	parts := commitBoxParts{head: head, msg: msg, changes: t.section("Changes", t.heading, iw), stat: stat, files: files, spare: spare}
-	more := "… and %d more"
-	if !m.zoom {
-		more += " · i shows all"
-	}
-	lines, changes := parts.fit(rows, func(n int) string { return line(seg{fmt.Sprintf(more, n), t.dim}) },
-		line(seg{"…", t.dim}))
-	return lines, []int{slices.Index(lines, message), changes}
+	lines = slices.Concat(head, msg, []string{"", t.section("Changes", t.heading, iw), stat}, files)
+	return lines, []int{len(head) - 1, len(head) + len(msg) + 1}
 }
 
 // changeBar draws added and deleted lines as a bar of w cells, scaled to
@@ -778,59 +793,6 @@ func (m *Model) changeBar(added, deleted, most, w int) string {
 	return m.theme.success.Render(strings.Repeat(m.icons.barFull, plus)) +
 		m.theme.err.Render(strings.Repeat(m.icons.barFull, filled-plus)) +
 		m.barTrack(w-filled)
-}
-
-// commitBoxParts are the lines of the commit box: the header, the wrapped
-// message, the statistic after a blank line and the title of the changes,
-// and the changed files.
-type commitBoxParts struct {
-	head, msg     []string
-	changes, stat string
-	files         []string
-	// spare are the indices of header lines that give way, the latest
-	// first, before the subject would.
-	spare []int
-}
-
-// fit returns the lines of the box for at most rows lines. If they do not
-// fit, the files are shortened to commitBoxFiles, ending with more(n) for n
-// files not shown, then the message is cut off down to its subject, ending
-// with cut, then the files are shortened further. The spare header lines
-// give way before the subject would; only a header that is still taller
-// than the box is left to the box to cut. changes is the index of the title
-// of the changes.
-func (p commitBoxParts) fit(rows int, more func(n int) string, cut string) (lines []string, changes int) {
-	head, msg, files := p.head, p.msg, p.files
-	// The subject, the blank line, the title of the changes, and the
-	// statistic follow the header.
-	for j := len(p.spare) - 1; j >= 0 && len(head)+4 > rows && len(msg) > 0; j-- {
-		head = slices.Delete(slices.Clone(head), p.spare[j], p.spare[j]+1)
-	}
-	room := rows - len(head) - 3 // the blank line, the title of the changes, and the statistic
-	if len(msg)+len(files) > room {
-		fileRoom := max(room-len(msg), min(len(files), commitBoxFiles))
-		fileRoom = max(min(fileRoom, room-min(len(msg), 1)), 0)
-		if fileRoom < len(files) {
-			if fileRoom == 0 {
-				// The statistic still counts the files.
-				files = nil
-			} else {
-				n := len(files) - (fileRoom - 1)
-				files = append(slices.Clone(files[:fileRoom-1]), more(n))
-			}
-		}
-		if keep := room - len(files); keep < len(msg) {
-			switch {
-			case keep <= 0:
-				msg = nil
-			case keep == 1:
-				msg = msg[:1]
-			default:
-				msg = append(slices.Clone(msg[:keep-1]), cut)
-			}
-		}
-	}
-	return slices.Concat(head, msg, []string{"", p.changes, p.stat}, files), len(head) + len(msg) + 1
 }
 
 // fileLines lists changed files with their line counts aligned, a bar
