@@ -40,16 +40,19 @@ type Custom struct {
 	Key    string
 	Detach bool
 	Wait   bool
-	Path   string
-	Args   []string
-	Err    error
+	// Hosts are the hosts in lower case for which the launcher is offered;
+	// empty means every repository.
+	Hosts []string
+	Path  string
+	Args  []string
+	Err   error
 }
 
 // NewCustom resolves the configured launchers once at startup.
 func NewCustom(cfgs []config.Launcher) []Custom {
 	out := make([]Custom, 0, len(cfgs))
 	for _, c := range cfgs {
-		l := Custom{Name: c.Name, Key: c.Key, Detach: c.Detach, Wait: c.Wait, Args: c.Command[1:]}
+		l := Custom{Name: c.Name, Key: c.Key, Detach: c.Detach, Wait: c.Wait, Hosts: c.Hosts, Args: c.Command[1:]}
 		l.Path, l.Err = Resolve(c.Command[0])
 		out = append(out, l)
 	}
@@ -63,6 +66,12 @@ func (c Custom) Command(v Values) *exec.Cmd {
 
 // Uses reports whether an argument of the launcher is the placeholder ph.
 func (c Custom) Uses(ph string) bool { return slices.Contains(c.Args, ph) }
+
+// ForHost reports whether the launcher is offered for a repository whose
+// primary remote is on host, "" if it has none.
+func (c Custom) ForHost(host string) bool {
+	return len(c.Hosts) == 0 || host != "" && slices.Contains(c.Hosts, host)
+}
 
 // ForCommits reports whether the launcher needs a commit, so that it is
 // offered only on a focused commit.

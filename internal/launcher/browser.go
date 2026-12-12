@@ -5,6 +5,20 @@ import (
 	"strings"
 )
 
+// Host returns the host of the web address of a remote, in lower case, or
+// "" if the remote has none. SSH host aliases are not resolved.
+func Host(remote string) string {
+	web, ok := BrowserURL(remote)
+	if !ok {
+		return ""
+	}
+	u, err := url.Parse(web)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(u.Hostname())
+}
+
 // BrowserURL converts a remote URL to an HTTPS URL. HTTPS remotes are used as
 // they are, without credentials and without a ".git" suffix. SSH remotes use
 // the same host and repository path, without the SSH user or port.

@@ -695,10 +695,25 @@ func (m *Model) startUpdate() {
 
 // menuLaunchers returns the entries of the launcher menu: the repository
 // launchers, and on a focused commit the commit launchers after them, each
-// in the order of the configuration.
-func (m *Model) menuLaunchers() []launcher.Custom {
+// in the order of the configuration, without the launchers for other hosts.
+func (m *Model) menuLaunchers() []launcher.Custom { return m.launchersFor(m.launcherHost(), false) }
+
+// launcherHost is the host of the primary remote of the selection, or "".
+func (m *Model) launcherHost() string {
+	if r := m.current(); r != nil && r.PrimaryRemote != nil {
+		return launcher.Host(r.PrimaryRemote.URL)
+	}
+	return ""
+}
+
+// launchersFor returns the entries of the menu for a repository on host,
+// or for any host.
+func (m *Model) launchersFor(host string, anyHost bool) []launcher.Custom {
 	var repo, commit []launcher.Custom
 	for _, l := range m.app.Launchers {
+		if !anyHost && !l.ForHost(host) {
+			continue
+		}
 		if l.ForCommits() {
 			commit = append(commit, l)
 		} else {
@@ -745,6 +760,18 @@ func (m *Model) openLaunchers() {
 		return
 	}
 	if len(m.menuLaunchers()) == 0 {
+		// Launchers that are only for other hosts need no configuration.
+		if len(m.launchersFor("", true)) > 0 {
+			switch host := m.launcherHost(); {
+			case !m.current().Remotes.Valid:
+				m.setMessage("no launchers until the remotes of " + m.current().Name + " are known")
+			case host == "":
+				m.setMessage("no launchers for a repository without a web address")
+			default:
+				m.setMessage("no launchers for host " + host)
+			}
+			return
+		}
 		kind := "repositories"
 		if m.focus != nil {
 			kind = "commits"

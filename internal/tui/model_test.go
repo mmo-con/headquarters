@@ -4730,6 +4730,51 @@ func TestLauncherKeyStartsIt(t *testing.T) {
 	}
 }
 
+// TestLaunchersForTheHostOfTheRepository checks that the menu offers a
+// launcher with hosts only for a repository on one of them, also on an SSH
+// alias, that a shared key starts the one offered, and that a repository
+// without a remote gets only launchers without hosts.
+func TestLaunchersForTheHostOfTheRepository(t *testing.T) {
+	pr := config.Launcher{Name: "Pull request", Key: "p", Command: []string{"true"}, Detach: true,
+		Hosts: []string{"github.com", "github-work"}}
+	mr := config.Launcher{Name: "Merge request", Key: "p", Command: []string{"true"}, Detach: true,
+		Hosts: []string{"gitlab.com"}}
+	for _, c := range []struct{ url, want, other string }{
+		{"git@github.com:o/api.git", "Pull request", "Merge request"},
+		{"https://GitLab.com/g/api.git", "Merge request", "Pull request"},
+		{"git@github-work:o/api.git", "Pull request", "Merge request"},
+	} {
+		m, r := launcherModel(t, shellLauncher, pr, mr)
+		r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: c.url}})
+		r.PrimaryRemote = &r.Remotes.Value[0]
+		keys(m, "o")
+		if v := ansi.Strip(m.View()); !strings.Contains(v, c.want) || strings.Contains(v, c.other) {
+			t.Errorf("%s: the menu must offer %q, not %q:\n%s", c.url, c.want, c.other, v)
+		}
+		keys(m, "p")
+		if m.messageErr || m.message != "started "+c.want {
+			t.Errorf("%s: p must start %q: message %q", c.url, c.want, m.message)
+		}
+	}
+	m, r := launcherModel(t, shellLauncher, pr, mr)
+	r.Remotes = domain.KnownValue([]domain.Remote{})
+	r.PrimaryRemote = nil
+	keys(m, "o")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "Shell") || strings.Contains(v, "request") {
+		t.Errorf("without a remote, only launchers without hosts must be offered:\n%s", v)
+	}
+
+	// When launchers exist only for other hosts, the message names the host
+	// instead of asking for launchers.
+	m, r = launcherModel(t, pr, mr)
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@bitbucket.org:o/api.git"}})
+	r.PrimaryRemote = &r.Remotes.Value[0]
+	keys(m, "o")
+	if m.mode == modeLaunchers || m.message != "no launchers for host bitbucket.org" {
+		t.Errorf("mode %v, message %q", m.mode, m.message)
+	}
+}
+
 // TestUnavailableLauncherChosenByKey checks that a key of an entry that
 // cannot run moves the cursor to it, keeps the menu open, and reports the
 // reason, as Enter does.
