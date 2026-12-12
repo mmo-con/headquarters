@@ -206,6 +206,15 @@ type Model struct {
 	// focused commit is ever requested, one at a time.
 	commits       map[commitKey]commitEntry
 	commitPending *commitRequest
+	// diffs caches the diffs of changed files by store, item, and the
+	// generation of the inspection that listed them; only the focused
+	// change is ever requested, one at a time.
+	diffs       map[diffKey]diffEntry
+	diffPending *diffRequest
+	// zoom gives the box of the focused item the whole main area, scrolled
+	// down by zoomTop lines.
+	zoom    bool
+	zoomTop int
 
 	fatal error
 	now   func() time.Time
@@ -240,6 +249,7 @@ func New(a *app.Application, version string) *Model {
 		incoming:         map[incomingKey]incomingEntry{},
 		outgoing:         map[outgoingKey]incomingEntry{},
 		commits:          map[commitKey]commitEntry{},
+		diffs:            map[diffKey]diffEntry{},
 		routes:           map[uint64]route{},
 		loadingInventory: true,
 		started:          time.Now(),

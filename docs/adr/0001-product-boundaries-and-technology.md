@@ -4,8 +4,9 @@ Status: Accepted, amended by [ADR 0024](0024-configurable-git-client.md),
 [ADR 0038](0038-batch-fetch-and-safe-update.md),
 [ADR 0039](0039-branch-cleanup.md),
 [ADR 0043](0043-inspecting-the-listed-commits.md),
-[ADR 0051](0051-launchers-and-keys-in-menus.md), and
-[ADR 0055](0055-finishing-a-merged-checked-out-branch.md)
+[ADR 0051](0051-launchers-and-keys-in-menus.md),
+[ADR 0055](0055-finishing-a-merged-checked-out-branch.md), and
+[ADR 0066](0066-diff-of-a-changed-file.md)
 
 ## Context
 
@@ -22,7 +23,8 @@ embed or fork a Git client, or run arbitrary commands across repositories.
 Cloning and detailed single-repository work remain with other tools.
 [ADR 0043](0043-inspecting-the-listed-commits.md) allows inspecting,
 read-only, the commits that the detail panel lists; diffs are always shown
-by an external program.
+by an external program, except the diff of a changed file of the detail
+panel ([ADR 0066](0066-diff-of-a-changed-file.md)).
 [ADR 0039](0039-branch-cleanup.md) allows deleting local branches whose
 work is in the default branch, after a preview;
 [ADR 0055](0055-finishing-a-merged-checked-out-branch.md) switches the
