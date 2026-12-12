@@ -4790,7 +4790,8 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 		}
 	}
 	plain := ansi.Strip(v)
-	for _, want := range []string{"── line 1 ─", "+line two", "-gone   tab", "cut at 2000 lines or 1 MiB"} {
+	// Without colors, the markers stay beside the line numbers of the new file.
+	for _, want := range []string{"1  line one", "2 +line two", "  -gone   tab", "cut at 2000 lines or 1 MiB"} {
 		if !strings.Contains(plain, want) {
 			t.Errorf("the box lacks %q:\n%s", want, plain)
 		}
@@ -4831,32 +4832,46 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 }
 
 // TestDiffHunkHeaderIsARule checks that a hunk header is a rule over the
-// width of the box that names the first line in the new file and the
-// context of the hunk.
+// width of the box with the context of the hunk; the line numbers stand
+// beside the lines.
 func TestDiffHunkHeaderIsARule(t *testing.T) {
 	m, r := itemsModel(t)
 	c := r.Changes.Value.Entries[0]
-	m.diffs[diffKeyOf(r, c)] = diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -12,3 +42,5 @@ func foo() {", " x"}}}
-	got := ansi.Strip(m.diffLines(r, c, 40)[0])
-	if want := "── line 42 · func foo() { " + strings.Repeat("─", 14); got != want {
-		t.Errorf("hunk header %q, want %q", got, want)
+	for _, tt := range []struct{ header, want string }{
+		{"@@ -12,3 +42,5 @@ func foo() {", "── func foo() { " + strings.Repeat("─", 24)},
+		{"@@ -1 +1 @@", strings.Repeat("─", 40)},
+	} {
+		m.diffs[diffKeyOf(r, c)] = diffEntry{diff: domain.FileDiff{Lines: []string{tt.header, " x"}}}
+		if got := ansi.Strip(m.diffLines(r, c, 40)[0]); got != tt.want {
+			t.Errorf("hunk header %q: %q, want %q", tt.header, got, tt.want)
+		}
 	}
 }
 
 // TestDiffLinesAreTinted checks that added and removed lines have a tinted
 // background over the width of the box where the theme has #rrggbb colors,
-// and only colored text otherwise.
+// and only colored text otherwise, and that the markers + and - give way to
+// the tint, while the line numbers of the new file stand beside the lines.
 func TestDiffLinesAreTinted(t *testing.T) {
 	withColors(t)
 	m, r := itemsModel(t)
 	c := r.Changes.Value.Entries[0]
-	m.diffs[diffKeyOf(r, c)] = diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -1 +1 @@", "+new", "-old", " same"}}}
+	m.diffs[diffKeyOf(r, c)] = diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -9,2 +9,2 @@", "+new", "-old", " same"}}}
 	const bg = "\x1b[48;"
 	for _, preset := range []string{"", "ansi"} {
 		if preset != "" {
 			m.theme = newTheme(config.ThemePresets[preset])
 		}
 		lines := m.diffLines(r, c, 30)
+		want := []string{" 9 new", "   old", "10 same"}
+		if preset != "" {
+			want = []string{" 9 +new", "   -old", "10  same"}
+		}
+		for i, w := range want {
+			if got := strings.TrimRight(ansi.Strip(lines[i+1]), " "); got != w {
+				t.Errorf("preset %q, line %d: %q, want %q", preset, i+1, got, w)
+			}
+		}
 		for i, l := range lines[1:3] {
 			if tinted := strings.Contains(l, bg) || strings.Contains(l, ";48;"); tinted != (preset == "") {
 				t.Errorf("preset %q, line %d %q: tinted %v", preset, i+1, l, tinted)
