@@ -31,7 +31,10 @@ type Application struct {
 	// CommitViewer is the configured [commit_viewer]; without one,
 	// CommitViewerCommand runs git show.
 	CommitViewer *launcher.CommitViewer
-	Launchers    []launcher.Custom
+	// DiffFilter is the configured [diff_filter]; without one, the
+	// interactive view draws diffs itself.
+	DiffFilter *launcher.DiffFilter
+	Launchers  []launcher.Custom
 
 	generation atomic.Uint64
 }
@@ -47,6 +50,7 @@ func New(configPath string, cfg *config.Config, client *git.Client) *Application
 		Scheduler:    s,
 		GitClient:    launcher.NewGitClient(cfg.GitClient, cfg.File),
 		CommitViewer: launcher.NewCommitViewer(cfg.CommitViewer),
+		DiffFilter:   launcher.NewDiffFilter(cfg.DiffFilter),
 		Launchers:    launcher.NewCustom(cfg.Launchers),
 	}
 }
@@ -118,6 +122,7 @@ func (a *Application) Activate(l *Loaded) {
 	a.Scheduler.SetLimits(limits(l.Config))
 	a.GitClient = launcher.NewGitClient(l.Config.GitClient, l.Config.File)
 	a.CommitViewer = launcher.NewCommitViewer(l.Config.CommitViewer)
+	a.DiffFilter = launcher.NewDiffFilter(l.Config.DiffFilter)
 	a.Launchers = launcher.NewCustom(l.Config.Launchers)
 }
 

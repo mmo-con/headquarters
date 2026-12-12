@@ -280,6 +280,8 @@ func (m *Model) dropCommits() {
 		m.diffPending = nil
 	}
 	m.diffs = map[diffKey]diffEntry{}
+	m.endFilterRequest()
+	m.filterOut, m.filterView = filterOutput{}, renderedDiff{}
 }
 
 func (m *Model) keyDetail(key string) tea.Cmd {

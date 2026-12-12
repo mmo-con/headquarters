@@ -173,6 +173,9 @@ func check(a *app.Application, out io.Writer) int {
 	if !a.GitClient.Available() {
 		fmt.Fprintln(out, "warning:", a.GitClient.Err)
 	}
+	if a.DiffFilter.Err != nil {
+		fmt.Fprintln(out, "warning:", a.DiffFilter.Err)
+	}
 	for _, l := range a.Launchers {
 		if l.Err != nil {
 			fmt.Fprintf(out, "warning: launcher %s: %v\n", l.Name, l.Err)

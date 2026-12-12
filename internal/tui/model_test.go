@@ -8812,3 +8812,189 @@ func TestFilterLineExpandsTabsAndEndsAtTheEdge(t *testing.T) {
 		}
 	}
 }
+
+// diffFilterModel returns the model of itemsModel with colors and a diff
+// filter configured, the focus on the changed file src/app.go, and its
+// diff read: one hunk that adds "plain b".
+func diffFilterModel(t *testing.T) (*Model, *domain.Repository) {
+	t.Helper()
+	withColors(t)
+	m, r := itemsModel(t)
+	m.app.DiffFilter = launcher.NewDiffFilter(config.DiffFilter{Command: []string{"sh"}})
+	if m.app.DiffFilter.Err != nil {
+		t.Fatal(m.app.DiffFilter.Err)
+	}
+	keys(m, "c")
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1,2 @@", " a", "+plain b"}}})
+	m.diffPending = nil
+	m.Update(tickMsg{})
+	return m, r
+}
+
+// filtered stores lines as the output of the pending filter request.
+func filtered(t *testing.T, m *Model, lines ...string) {
+	t.Helper()
+	p := m.filterPending
+	if p == nil {
+		t.Fatal("no filter request is pending")
+	}
+	m.forget(p.batch)
+	m.filterPending = nil
+	m.storeFiltered(filterOutput{key: p.key, lines: lines})
+}
+
+// TestDiffFilterIsRequestedForTheBox checks that a configured filter is
+// requested once the diff of a file or a commit is read, for the content
+// width of the box, and that it is told whether the diff is that of one
+// file.
+func TestDiffFilterIsRequestedForTheBox(t *testing.T) {
+	m, r := diffFilterModel(t)
+	p := m.filterPending
+	w, _ := m.boxSize()
+	if p == nil || p.key.width != w-2 || !p.file || p.key.diff.item != "change:src/app.go" {
+		t.Fatalf("the filter must be requested for the file and the width %d of the box: %+v", w-2, p)
+	}
+	keys(m, "]")
+	if m.filterPending != nil {
+		t.Fatalf("a commit whose diff is not read yet must not request the filter: %+v", m.filterPending)
+	}
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann", Message: "outgoing work",
+		Parents: 1, Files: []domain.FileChange{{Path: "a.txt", Status: "M", Added: 1}}}}
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: twoFileDiff}})
+	m.diffPending = nil
+	m.Update(tickMsg{})
+	if p := m.filterPending; p == nil || p.file || p.key.diff.item != "commit:"+out1.ID {
+		t.Errorf("the filter must be requested for the diff of the commit, not as one file: %+v", p)
+	}
+}
+
+// TestBoxShowsTheOutputOfTheDiffFilter checks that the box waits for the
+// filter and then shows its lines in place of the diff that headquarters
+// draws, without the sequences that are no colors.
+func TestBoxShowsTheOutputOfTheDiffFilter(t *testing.T) {
+	m, _ := diffFilterModel(t)
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "loading diff…") || strings.Contains(v, "plain b") {
+		t.Errorf("the box must wait for the filter:\n%s", v)
+	}
+	filtered(t, m, "\x1b[32mFILTERED one\x1b[0m", "\x1b]0;pwned\x07FILTERED two")
+	v := m.View()
+	if p := ansi.Strip(v); !strings.Contains(p, "FILTERED one") || !strings.Contains(p, "FILTERED two") || strings.Contains(p, "plain b") ||
+		strings.Contains(p, "loading diff") {
+		t.Errorf("the box must show the lines of the filter alone:\n%s", p)
+	}
+	if strings.Contains(v, "\x07") || strings.Contains(v, "\x1b]") {
+		t.Errorf("the box passes a sequence of the filter on that is no color")
+	}
+	m.Update(tickMsg{})
+	if m.filterPending != nil {
+		t.Errorf("output that is there must not be requested again: %+v", m.filterPending)
+	}
+}
+
+// TestDiffFilterFollowsTheWidth checks that another width of the box, as
+// in the zoom, requests the filter again and shows the output of the old
+// width until then.
+func TestDiffFilterFollowsTheWidth(t *testing.T) {
+	m, _ := diffFilterModel(t)
+	narrow := m.filterPending.key.width
+	filtered(t, m, "FILTERED narrow")
+	keys(m, "i")
+	p := m.filterPending
+	if p == nil || p.key.width <= narrow {
+		t.Fatalf("the zoom must request the filter for its width: %+v, was %d", p, narrow)
+	}
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "FILTERED narrow") || strings.Contains(v, "loading diff") {
+		t.Errorf("the output of the old width must stay until the new one is there:\n%s", v)
+	}
+	filtered(t, m, "FILTERED wide")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "FILTERED wide") || strings.Contains(v, "FILTERED narrow") {
+		t.Errorf("the box must show the output of the new width:\n%s", v)
+	}
+}
+
+// TestAnotherItemEndsTheFilterRequest checks that the request of an item
+// ends when the focus moves on.
+func TestAnotherItemEndsTheFilterRequest(t *testing.T) {
+	m, _ := diffFilterModel(t)
+	first := m.filterPending.key
+	keys(m, "j")
+	if p := m.filterPending; p != nil && p.key == first {
+		t.Errorf("the request of the file must end with its focus: %+v", p)
+	}
+}
+
+// TestFailedDiffFilterFallsBack checks that headquarters draws the diff
+// itself, below a line with the reason, when the filter fails or its
+// program cannot start.
+func TestFailedDiffFilterFallsBack(t *testing.T) {
+	m, _ := diffFilterModel(t)
+	p := m.filterPending
+	m.forget(p.batch)
+	m.filterPending = nil
+	m.storeFiltered(filterOutput{key: p.key, err: errors.New("delta: bad option\nmore")})
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "diff filter failed: delta: bad option") || strings.Contains(v, "more\n") || !strings.Contains(v, "plain b") {
+		t.Errorf("a failed filter must name the reason above the plain diff:\n%s", v)
+	}
+	m.Update(tickMsg{})
+	if m.filterPending != nil {
+		t.Errorf("a failed filter must not be requested again for the same diff: %+v", m.filterPending)
+	}
+
+	m, _ = diffFilterModel(t)
+	m.forget(m.filterPending.batch)
+	m.filterPending = nil
+	m.app.DiffFilter = launcher.NewDiffFilter(config.DiffFilter{Command: []string{filepath.Join(t.TempDir(), "nope")}})
+	m.Update(tickMsg{})
+	if v := ansi.Strip(m.View()); m.filterPending != nil || !strings.Contains(v, "cannot start the diff filter") || !strings.Contains(v, "plain b") {
+		t.Errorf("a filter that cannot start must name the reason above the plain diff: request %+v\n%s", m.filterPending, v)
+	}
+}
+
+// TestDiffFilterIsNotRunWithoutColorsOrLines checks that the filter is not
+// started without colors, where nothing of its output but text would
+// pass, and for a diff without lines to draw.
+func TestDiffFilterIsNotRunWithoutColorsOrLines(t *testing.T) {
+	m, _ := itemsModel(t)
+	m.app.DiffFilter = launcher.NewDiffFilter(config.DiffFilter{Command: []string{"sh"}})
+	keys(m, "c")
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1,2 @@", " a", "+plain b"}}})
+	m.diffPending = nil
+	m.Update(tickMsg{})
+	if v := ansi.Strip(m.View()); m.filterPending != nil || !strings.Contains(v, "plain b") {
+		t.Errorf("without colors, headquarters must draw the diff: request %+v\n%s", m.filterPending, v)
+	}
+	for name, d := range map[string]domain.Diff{"binary": {Binary: true, Lines: []string{"Binary files a/x and b/x differ"}}, "empty": {},
+		"unread": {Unread: "untracked directory; the Git client lists its files"}} {
+		m, r := diffFilterModel(t)
+		m.forget(m.filterPending.batch)
+		m.filterPending = nil
+		setDiff(m, diffKeyOf(r, r.Changes.Value.Entries[0]), diffEntry{diff: d})
+		m.Update(tickMsg{})
+		if m.filterPending != nil {
+			t.Errorf("%s: the filter must not run for a diff without lines to draw: %+v", name, m.filterPending)
+		}
+		if v := ansi.Strip(m.View()); strings.Contains(v, "loading diff") {
+			t.Errorf("%s: the box must not wait for a filter:\n%s", name, v)
+		}
+	}
+}
+
+// TestCutsAreNamedBelowTheOutputOfTheDiffFilter checks that a diff that
+// was cut, and output of the filter that was cut, are named below it.
+func TestCutsAreNamedBelowTheOutputOfTheDiffFilter(t *testing.T) {
+	m, r := diffFilterModel(t)
+	m.forget(m.filterPending.batch)
+	m.filterPending = nil
+	setDiff(m, diffKeyOf(r, r.Changes.Value.Entries[0]), diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1 @@", "+plain b"}, Truncated: true}})
+	m.Update(tickMsg{})
+	p := m.filterPending
+	m.forget(p.batch)
+	m.filterPending = nil
+	m.storeFiltered(filterOutput{key: p.key, lines: []string{"FILTERED"}, cut: true})
+	v := ansi.Strip(m.View())
+	for _, want := range []string{"FILTERED", "diff cut at 2000 lines or 1 MiB", "output of the diff filter cut at 8 MiB"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the box lacks %q:\n%s", want, v)
+		}
+	}
+}
