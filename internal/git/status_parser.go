@@ -91,7 +91,10 @@ func (st *Status) changedSubmodule(path string) {
 		st.Worktree.SubmoduleCommits--
 	}
 	if i := st.changeIndex(path); i >= 0 {
-		st.changes[i].Worktree = 'M'
+		// An unmerged entry has no worktree letter of its own.
+		if !st.changes[i].Conflict {
+			st.changes[i].Worktree = 'M'
+		}
 		return
 	}
 	// git status did not report the submodule, because only its worktree
