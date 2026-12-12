@@ -1908,3 +1908,183 @@ func TestFileDiffKeepsBlankContextLines(t *testing.T) {
 		t.Errorf("the blank context line must be %q: %q", " ", d.Lines)
 	}
 }
+
+// commitDiff reads the diff of the commit rev of repo.
+func commitDiff(t *testing.T, c *git.Client, repo, rev string) domain.Diff {
+	t.Helper()
+	d, err := c.CommitDiff(context.Background(), validate(t, c, repo), tu.Git(t, repo, "rev-parse", rev))
+	if err != nil {
+		t.Fatalf("diff of %s: %v", rev, err)
+	}
+	return d
+}
+
+// TestCommitDiff checks that the diff of a commit holds the diffs of all
+// its files, without color and with the bytes of a file name as they are.
+func TestCommitDiff(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "a.txt", "a\n", "add a")
+	tu.Git(t, repo, "config", "color.ui", "always")
+	tu.Git(t, repo, "config", "core.quotePath", "true")
+	tu.WriteFile(t, filepath.Join(repo, "a.txt"), "a\nb\n")
+	tu.WriteFile(t, filepath.Join(repo, "größe.txt"), "g\n")
+	tu.Git(t, repo, "add", "-A")
+	tu.Git(t, repo, "commit", "-q", "-m", "change two files")
+
+	d := commitDiff(t, c, repo, "HEAD")
+	text := strings.Join(d.Lines, "\n")
+	for _, want := range []string{"diff --git a/a.txt b/a.txt", "+b", "+g", "+++ b/gr"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the diff lacks %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "\x1b") || strings.Contains(text, `\303`) {
+		t.Errorf("the diff must be without color and without quoted bytes:\n%q", text)
+	}
+	if !strings.HasPrefix(d.Lines[0], "diff --git ") || d.Truncated || d.Binary || d.Unread != "" {
+		t.Errorf("the diff must start with its first file and be complete: %+v", d)
+	}
+}
+
+// TestCommitDiffOfMergeAndRootCommits reads a merge against its first
+// parent and a root commit against the empty tree, as the details count
+// them; a commit without changes has an empty diff.
+func TestCommitDiffOfMergeAndRootCommits(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Git(t, repo, "checkout", "-q", "-b", "side")
+	tu.Commit(t, repo, "side.txt", "s1\ns2\n", "side work")
+	tu.Git(t, repo, "checkout", "-q", "main")
+	tu.Commit(t, repo, "main.txt", "m\n", "main work")
+	tu.Git(t, repo, "merge", "-q", "--no-edit", "side")
+	tu.Git(t, repo, "commit", "-q", "--allow-empty", "-m", "nothing")
+
+	merge := strings.Join(commitDiff(t, c, repo, "HEAD~1").Lines, "\n")
+	if !strings.Contains(merge, "+++ b/side.txt") || !strings.Contains(merge, "+s2") || strings.Contains(merge, "main.txt") {
+		t.Errorf("a merge must be read against its first parent:\n%s", merge)
+	}
+	root := strings.Join(commitDiff(t, c, repo, "HEAD~2^").Lines, "\n")
+	if !strings.Contains(root, "+++ b/README") {
+		t.Errorf("a root commit must be read against the empty tree:\n%s", root)
+	}
+	if d := commitDiff(t, c, repo, "HEAD"); len(d.Lines) != 0 || d.Unread != "" {
+		t.Errorf("a commit without changes must have an empty diff: %+v", d)
+	}
+}
+
+// TestCommitDiffIgnoresRepositoryPrograms checks that the diff of a commit
+// runs no external diff, textconv driver, or pager of the repository
+// configuration.
+func TestCommitDiffIgnoresRepositoryPrograms(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "a.txt", "a\nb\n", "change a")
+	program, marker := markerProgram(t)
+	for _, kv := range [][2]string{{"diff.external", program}, {"core.pager", program}, {"pager.diff-tree", program},
+		{"diff.conv.textconv", program}, {"diff.conv.command", program}, {"gpg.program", program}, {"log.showSignature", "true"}} {
+		tu.Git(t, repo, "config", kv[0], kv[1])
+	}
+	tu.WriteFile(t, filepath.Join(repo, ".git", "info", "attributes"), "*.txt diff=conv\n")
+	if d := commitDiff(t, c, repo, "HEAD"); !slices.Contains(d.Lines, "+b") {
+		t.Errorf("diff = %q, want the stored content", d.Lines)
+	}
+	assertNotRun(t, marker, "reading the diff of a commit")
+}
+
+// TestCommitDiffIsLimited checks that a long diff of a commit is cut at
+// domain.MaxDiffLines and says so.
+func TestCommitDiffIsLimited(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "long.txt", strings.Repeat("added line\n", domain.MaxDiffLines+100), "add long")
+	if d := commitDiff(t, c, repo, "HEAD"); len(d.Lines) != domain.MaxDiffLines || !d.Truncated {
+		t.Errorf("lines %d, truncated %v; want %d and truncated", len(d.Lines), d.Truncated, domain.MaxDiffLines)
+	}
+}
+
+// TestCommitDiffFetchesNothingInAPartialClone checks that the diff of a
+// commit never fetches the blobs it needs from the promisor remote and
+// names the reason instead.
+func TestCommitDiffFetchesNothingInAPartialClone(t *testing.T) {
+	fixture := func(t *testing.T) (clone, marker string) {
+		dir := tu.Canonical(t, t.TempDir())
+		up := filepath.Join(dir, "up.git")
+		tu.Git(t, "", "init", "-q", "--bare", up)
+		tu.Git(t, up, "config", "uploadpack.allowFilter", "true")
+		work := filepath.Join(dir, "work")
+		tu.Git(t, "", "clone", "-q", up, work)
+		tu.Commit(t, work, "a.txt", "a\n", "init")
+		tu.Commit(t, work, "a.txt", "a\nb\n", "change a")
+		tu.Git(t, work, "push", "-q", "origin", "main")
+		clone = filepath.Join(dir, "clone")
+		tu.Git(t, "", "clone", "-q", "--filter=blob:none", "--no-checkout", "file://"+up, clone)
+		ssh, marker := markerProgram(t)
+		tu.Git(t, clone, "remote", "set-url", "origin", "ssh://example.invalid/up.git")
+		tu.Git(t, clone, "config", "core.sshCommand", ssh)
+		return clone, marker
+	}
+	check := func(t *testing.T, c *git.Client) {
+		clone, marker := fixture(t)
+		d := commitDiff(t, c, clone, "origin/main")
+		assertNotRun(t, marker, "reading the diff of a commit")
+		if d.Unread == "" || len(d.Lines) != 0 {
+			t.Errorf("diff = %q, unread %q; want it unread with the reason", d.Lines, d.Unread)
+		}
+	}
+	t.Run("Git 2.44", func(t *testing.T) {
+		tu.IsolateGit(t)
+		c, v, err := git.Open(context.Background(), "git")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !v.AtLeast(git.Version{Major: 2, Minor: 44}) {
+			t.Skipf("git %s ignores GIT_NO_LAZY_FETCH", v.Raw)
+		}
+		check(t, c)
+	})
+	t.Run("older Git", func(t *testing.T) {
+		tu.IsolateGit(t)
+		check(t, git.New("git")) // assumes Git 2.34
+	})
+}
+
+// TestCommitDiffRejectsWhatIsNoObjectID checks that only a full object ID
+// is passed to Git, never a name or an option.
+func TestCommitDiffRejectsWhatIsNoObjectID(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	loc := validate(t, c, repo)
+	for _, rev := range []string{"HEAD", "--output=x", ""} {
+		if _, err := c.CommitDiff(context.Background(), loc, rev); err == nil {
+			t.Errorf("%q must be rejected", rev)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(repo, "x")); err == nil {
+		t.Error("an option must not reach Git")
+	}
+}
+
+// TestCommitDiffProcesses guards the cost of the diff of a focused commit:
+// one Git process, and one more for the check of a partial clone if the
+// Git version is older than 2.44 or unknown, as for the details.
+func TestCommitDiffProcesses(t *testing.T) {
+	tu.IsolateGit(t)
+	c, processes := countingGit(t)
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "a.txt", "a\n", "add a")
+	loc := validate(t, c, repo)
+	id := tu.Git(t, repo, "rev-parse", "HEAD")
+	processes()
+	if _, err := c.CommitDiff(context.Background(), loc, id); err != nil {
+		t.Fatal(err)
+	}
+	if n := processes(); n != 2 {
+		t.Errorf("the diff of a commit started %d processes, want 2 with an unknown Git version", n)
+	}
+}
