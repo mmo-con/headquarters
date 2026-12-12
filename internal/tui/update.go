@@ -920,7 +920,7 @@ func (m *Model) openGitClient(r *domain.Repository) tea.Cmd {
 		m.setError(m.app.GitClient.Err.Error())
 		return nil
 	}
-	return m.handover(*r, m.app.GitClient.Name(), m.app.GitClient.Command(r.Location.WorktreeRoot), false, false)
+	return m.handover(*r, m.app.GitClient.Name(), m.app.GitClient.Command(r.Location.WorktreeRoot, "", ""), false, false)
 }
 
 func (m *Model) interactiveFetch(r domain.Repository) tea.Cmd {

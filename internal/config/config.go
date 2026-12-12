@@ -79,8 +79,20 @@ type Branches struct {
 type GitClient struct {
 	Command string
 	Args    []string
-	Enabled bool
+	// ContextArgs holds the configured arguments per context, such as
+	// ContextFiles; a context without an entry uses the preset of the
+	// client.
+	ContextArgs map[string][]string
+	Enabled     bool
 }
+
+// Contexts of the Git client: the kind of the focused item of the detail
+// panel that Enter opens it for.
+const (
+	ContextFiles  = "files"
+	ContextCommit = "commit"
+	ContextBranch = "branch"
+)
 
 // UI configures the appearance of the user interface.
 type UI struct {
@@ -295,9 +307,12 @@ type fileGit struct {
 }
 
 type fileGitClient struct {
-	Command string   `toml:"command"`
-	Args    []string `toml:"args"`
-	Enabled *bool    `toml:"enabled"`
+	Command    string    `toml:"command"`
+	Args       []string  `toml:"args"`
+	FilesArgs  *[]string `toml:"files_args"`
+	CommitArgs *[]string `toml:"commit_args"`
+	BranchArgs *[]string `toml:"branch_args"`
+	Enabled    *bool     `toml:"enabled"`
 }
 
 type fileCommitViewer struct {
