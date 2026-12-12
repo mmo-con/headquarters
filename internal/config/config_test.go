@@ -799,3 +799,43 @@ func TestDefaultThemeFollowsBackground(t *testing.T) {
 		t.Errorf("the ansi preset keeps the previous colors: %+v", th)
 	}
 }
+
+// TestDiffFilter checks that [diff_filter] names the program that draws
+// diffs, resolved like the commit viewer, and the arguments for the diff of
+// one file; without it, headquarters draws diffs itself.
+func TestDiffFilter(t *testing.T) {
+	cfg, err := Parse([]byte("version = 1\n"), "/x", env(nil))
+	if err != nil || len(cfg.DiffFilter.Command) != 0 || len(cfg.DiffFilter.FileArgs) != 0 {
+		t.Fatalf("without [diff_filter], no filter is set: %+v %v", cfg.DiffFilter, err)
+	}
+	cfg, err = Parse([]byte("version = 1\n[diff_filter]\ncommand = [\"~/bin/delta\", \"--paging=never\", \"--width={width}\", \"--{background}\"]\n"+
+		"file_args = [\"--file-style=omit\"]\n"), "/x", env(map[string]string{"HOME": "/h"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"/h/bin/delta", "--paging=never", "--width={width}", "--{background}"}; !slices.Equal(cfg.DiffFilter.Command, want) {
+		t.Errorf("command = %q, want %q", cfg.DiffFilter.Command, want)
+	}
+	if want := []string{"--file-style=omit"}; !slices.Equal(cfg.DiffFilter.FileArgs, want) {
+		t.Errorf("file_args = %q, want %q", cfg.DiffFilter.FileArgs, want)
+	}
+}
+
+// TestDiffFilterErrors checks that a filter without a program, arguments
+// for files without a filter, and a placeholder that headquarters does not
+// know, such as a misspelled one, are configuration errors.
+func TestDiffFilterErrors(t *testing.T) {
+	for name, c := range map[string]struct{ text, want string }{
+		"empty command":       {"[diff_filter]\ncommand = []\n", "[diff_filter].command must be a non-empty argument array"},
+		"empty program":       {"[diff_filter]\ncommand = [\"\"]\n", "[diff_filter].command must be a non-empty argument array"},
+		"file_args alone":     {"[diff_filter]\nfile_args = [\"-x\"]\n", "[diff_filter].command must be a non-empty argument array"},
+		"unknown placeholder": {"[diff_filter]\ncommand = [\"delta\", \"--width={widht}\"]\n", "[diff_filter]: unknown placeholder {widht}"},
+		"unknown in file_args": {"[diff_filter]\ncommand = [\"delta\"]\nfile_args = [\"{commit}\"]\n",
+			"[diff_filter]: unknown placeholder {commit}"},
+	} {
+		_, err := Parse([]byte("version = 1\n"+c.text), "/x", env(nil))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: error %v, want %q", name, err, c.want)
+		}
+	}
+}
