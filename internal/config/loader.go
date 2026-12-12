@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -101,6 +102,7 @@ func build(f *file, baseDir string, getenv func(string) string) (*Config, error)
 	b.branches(f.Branches)
 	b.gitClient(f.GitClient, f.Lazygit)
 	b.commitViewer(f.CommitViewer)
+	b.diffFilter(f.DiffFilter)
 	for i, r := range f.Repositories {
 		b.repository(i, r)
 	}
@@ -245,6 +247,40 @@ func (b *builder) commitViewer(v *fileCommitViewer) {
 		}
 	}
 	b.cfg.CommitViewer = append([]string{exe}, v.Command[1:]...)
+}
+
+// DiffFilterPlaceholders are the placeholders in the arguments of
+// [diff_filter]: the width of the box in cells, and dark or light for the
+// background of the terminal. Their values are set by headquarters, not
+// read from a repository, so they may be part of an argument.
+var DiffFilterPlaceholders = []string{"{width}", "{background}"}
+
+// placeholderPattern matches what looks like a placeholder.
+var placeholderPattern = regexp.MustCompile(`\{[a-z_]+\}`)
+
+// diffFilter reads [diff_filter]; without it, DiffFilter stays empty and
+// headquarters draws diffs itself.
+func (b *builder) diffFilter(v *fileDiffFilter) {
+	if v == nil {
+		return
+	}
+	if len(v.Command) == 0 || v.Command[0] == "" {
+		b.errorf("[diff_filter].command must be a non-empty argument array")
+		return
+	}
+	exe, err := expandCommand(v.Command[0], b.baseDir, b.getenv)
+	if err != nil {
+		b.errorf("[diff_filter].command: %v", err)
+	}
+	// A misspelled placeholder would reach the filter as text.
+	for _, a := range slices.Concat(v.Command[1:], v.FileArgs) {
+		for _, p := range placeholderPattern.FindAllString(a, -1) {
+			if !slices.Contains(DiffFilterPlaceholders, p) {
+				b.errorf("[diff_filter]: unknown placeholder %s; the placeholders are %s", p, strings.Join(DiffFilterPlaceholders, " and "))
+			}
+		}
+	}
+	b.cfg.DiffFilter = DiffFilter{Command: append([]string{exe}, v.Command[1:]...), FileArgs: slices.Clone(v.FileArgs)}
 }
 
 func (b *builder) repository(i int, r fileRepository) {
