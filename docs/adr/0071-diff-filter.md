@@ -39,8 +39,9 @@ determined it at startup ([ADR 0036](0036-user-interface.md)). Both may
 be part of an argument, such as `--width={width}`: the rule that a
 placeholder is a complete argument keeps a value from a repository from
 being read as an option, and these two values are set by headquarters.
-Any other placeholder is a configuration error, so that a misspelled one
-does not reach the filter as text. `file_args` follow the arguments for
+Other braces are passed on as they are: filters have formats of their
+own, such as `{nm}` of delta, so a check for misspelled placeholders
+would reject valid arguments. `file_args` follow the arguments for
 the diff of one file: the box of a file names the file, so the header
 that a filter draws for it is a repetition there, such as
 `--file-style=omit` for delta, while the diff of a commit needs these
@@ -60,11 +61,13 @@ become those of the panel, so that the surface shows behind the text;
 is cut at the width.
 
 **Trust.** The command comes from the configuration of the user, like a
-launcher. The filter starts in the temporary directory, not in the
+launcher. The filter starts in the root directory, not in the
 repository, with the environment of the other child processes: delta
 reads the Git configuration of the repository it starts in, and that
 configuration is not trusted
-([ADR 0021](0021-untrusted-repository-configuration.md)). It reads
+([ADR 0021](0021-untrusted-repository-configuration.md)). The temporary
+directory would not do either: other users can write to it and could put
+a repository there. It reads
 content that is not trusted, as it does as the pager of Git.
 
 **Running.** The filter runs as a job in the detail pool, with the

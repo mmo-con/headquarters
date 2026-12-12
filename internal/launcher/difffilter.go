@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -16,11 +15,11 @@ import (
 	"github.com/mmo-con/headquarters/internal/git"
 )
 
-// maxFilterOutput limits the output that is kept of a diff filter. Color
+// MaxFilterOutput limits the output that is kept of a diff filter. Color
 // sequences make it several times as large as the diff, which is cut at
 // domain.MaxDiffBytes; beyond the limit, a filter writes something else
 // than a drawn diff.
-const maxFilterOutput = 8 << 20
+const MaxFilterOutput = 8 << 20
 
 // filterWaitDelay is the time a filter has to end after its context ended,
 // before its pipes are closed.
@@ -39,7 +38,7 @@ type DiffFilter struct {
 	name     string
 	// Err says why a configured filter cannot run.
 	Err error
-	// maxOutput replaces maxFilterOutput in tests.
+	// maxOutput replaces MaxFilterOutput in tests.
 	maxOutput int
 }
 
@@ -93,12 +92,14 @@ func (f *DiffFilter) arguments(r DiffFilterRun) []string {
 }
 
 // Run draws diff with the filter and returns what it wrote to its standard
-// output, at most maxFilterOutput bytes of whole lines; cut reports that
-// it wrote more. The filter starts in the temporary directory, outside
-// every repository: a filter such as delta reads the Git configuration of
-// the repository it starts in, which is not trusted (ADR 0021). A filter
-// that exits with an error fails with the first line of its standard
-// error; ctx bounds its run.
+// output, at most MaxFilterOutput bytes of whole lines; cut reports that
+// it wrote more. The filter starts in the root directory, outside every
+// repository: a filter such as delta reads the Git configuration of the
+// repository it starts in, which is not trusted (ADR 0021), and the
+// temporary directory is no place for it either, since other users can
+// put a repository there. A filter that exits with an error fails with
+// the first line of its standard error; ctx bounds its run, and its error
+// is that of the failure then.
 func (f *DiffFilter) Run(ctx context.Context, diff []byte, r DiffFilterRun) (out []byte, cut bool, err error) {
 	if f.Err != nil {
 		return nil, false, f.Err
@@ -106,22 +107,23 @@ func (f *DiffFilter) Run(ctx context.Context, diff []byte, r DiffFilterRun) (out
 	if f.Path == "" {
 		return nil, false, errors.New("no diff filter is configured")
 	}
-	limit := maxFilterOutput
+	limit := MaxFilterOutput
 	if f.maxOutput > 0 {
 		limit = f.maxOutput
 	}
 	stdout := &headWriter{limit: limit}
 	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, f.Path, f.arguments(r)...)
-	cmd.Dir = os.TempDir()
+	cmd.Dir = string(filepath.Separator)
 	cmd.Env = git.SanitizedEnvironment()
 	cmd.Stdin = bytes.NewReader(diff)
 	cmd.Stdout = stdout
 	cmd.Stderr = &headWriter{limit: 4096, buf: &stderr}
 	cmd.WaitDelay = filterWaitDelay
 	if err := cmd.Run(); err != nil {
-		if ctx.Err() != nil {
-			return nil, false, fmt.Errorf("%s did not finish in time", f.name)
+		if cause := ctx.Err(); cause != nil {
+			// The scheduler tells a timeout from a cancellation by it.
+			return nil, false, fmt.Errorf("%s did not finish: %w", f.name, cause)
 		}
 		if line, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n"); line != "" {
 			return nil, false, fmt.Errorf("%s: %s", f.name, line)

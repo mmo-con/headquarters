@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -24,7 +25,7 @@ type filterKey struct {
 }
 
 // filterRequest is the filter job for the diff of the focused item; file
-// reports the diff of one file.
+// records that the filter was asked for the diff of one file.
 type filterRequest struct {
 	batch uint64
 	key   filterKey
@@ -179,7 +180,7 @@ func (m *Model) filterLines(k diffKey, e diffEntry, iw int, files bool) ([]strin
 		lines = append(lines, sanitizeFilterLine(l, iw, bg, fg))
 	}
 	if out.cut {
-		lines = append(lines, line(seg{"… output of the diff filter cut at 8 MiB", t.dim}))
+		lines = append(lines, line(seg{fmt.Sprintf("… output of the diff filter cut at %d MiB", launcher.MaxFilterOutput>>20), t.dim}))
 	}
 	if e.diff.Truncated {
 		lines = append(lines, m.cutNote(files))
@@ -216,7 +217,9 @@ func (t theme) colorCode(c lipgloss.Color, background bool) string {
 // as delta gives a line its background up to the edge, becomes blanks up
 // to w cells.
 func sanitizeFilterLine(l string, w int, bg, fg string) string {
-	l = strings.TrimSuffix(l, "\r")
+	// The carriage return of a line with Windows line ends is not shown; a
+	// filter may close its colors after it.
+	l = strings.ReplaceAll(l, "\r", "")
 	var b strings.Builder
 	width, colored := 0, false
 	sgr := func(params []string) {
@@ -267,7 +270,8 @@ func sanitizeFilterLine(l string, w int, bg, fg string) string {
 				ps := strings.Split(params, ";")
 				for n := 0; n < len(ps); n++ {
 					switch p := ps[n]; {
-					case p == "" || p == "0":
+					case strings.Trim(p, "0") == "":
+						// A reset, also written as 00.
 						sgr(kept)
 						kept = nil
 						b.WriteString("\x1b[0m")
@@ -300,10 +304,14 @@ func sanitizeFilterLine(l string, w int, bg, fg string) string {
 			// another string, which ends with BEL or ESC \.
 			end := len(l)
 			if j := strings.IndexAny(l[i:], "\x07\x1b"); j >= 0 {
-				end = i + j + 1
-				if l[end-1] == 0x1b && end < len(l) && l[end] == '\\' {
+				end = i + j
+				switch {
+				case l[end] == 0x07:
 					end++
+				case end+1 < len(l) && l[end+1] == '\\':
+					end += 2
 				}
+				// Another escape character starts the next sequence.
 			}
 			i = end
 		default:

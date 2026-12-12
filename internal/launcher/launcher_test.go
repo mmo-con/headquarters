@@ -3,6 +3,7 @@ package launcher
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -352,13 +353,14 @@ func TestDiffFilterReadsTheDiffAndWritesItsOutput(t *testing.T) {
 // replaced, also within an argument, and that the arguments for files
 // follow only for the diff of one file.
 func TestDiffFilterArguments(t *testing.T) {
-	f := filterScript(t, "cat >/dev/null\necho \"$@\"\n", []string{"--width={width}", "--{background}", "{width}"}, []string{"--file", "w{width}"})
+	// Other braces, such as a format of the filter, stay as they are.
+	f := filterScript(t, "cat >/dev/null\necho \"$@\"\n", []string{"--width={width}", "--{background}", "{width}", "{nm}"}, []string{"--file", "w{width}"})
 	for _, c := range []struct {
 		run  DiffFilterRun
 		want string
 	}{
-		{DiffFilterRun{Width: 72, Dark: true}, "--width=72 --dark 72\n"},
-		{DiffFilterRun{Width: 120, File: true}, "--width=120 --light 120 --file w120\n"},
+		{DiffFilterRun{Width: 72, Dark: true}, "--width=72 --dark 72 {nm}\n"},
+		{DiffFilterRun{Width: 120, File: true}, "--width=120 --light 120 {nm} --file w120\n"},
 	} {
 		if out, _, err := f.Run(t.Context(), []byte("x\n"), c.run); err != nil || string(out) != c.want {
 			t.Errorf("%+v: output %q, error %v; want %q", c.run, out, err, c.want)
@@ -381,9 +383,9 @@ func TestDiffFilterRunsOutsideTheRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir, env, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
-	tmp, _ := filepath.EvalSymlinks(os.TempDir())
-	if dir == wd || dir != tmp {
-		t.Errorf("the filter ran in %q, want the temporary directory %q", dir, tmp)
+	// Not the temporary directory either, which other users can write to.
+	if dir == wd || dir != string(filepath.Separator) {
+		t.Errorf("the filter ran in %q, want the root directory", dir)
 	}
 	if env != "GIT_DIR=unset" {
 		t.Errorf("the filter must not inherit GIT_DIR: %q", env)
@@ -417,8 +419,8 @@ func TestDiffFilterStopsAtTheDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	if _, _, err := f.Run(ctx, []byte("x\n"), DiffFilterRun{}); err == nil {
-		t.Error("a filter stopped at the deadline must be an error")
+	if _, _, err := f.Run(ctx, []byte("x\n"), DiffFilterRun{}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a filter stopped at the deadline must fail with the error of its context: %v", err)
 	}
 	if d := time.Since(start); d > 10*time.Second {
 		t.Errorf("the filter ran for %v after a deadline of 200 ms", d)
