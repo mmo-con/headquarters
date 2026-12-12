@@ -205,18 +205,14 @@ func (b *builder) gitClient(c *fileGitClient, removed any) {
 	}
 	cfg.Args = c.Args
 	for _, ctx := range []struct {
-		name, key string
-		args      *[]string
+		name string
+		args *[]string
 	}{
-		{ContextFiles, "files_args", c.FilesArgs},
-		{ContextCommit, "commit_args", c.CommitArgs},
-		{ContextBranch, "branch_args", c.BranchArgs},
+		{ContextFiles, c.FilesArgs},
+		{ContextBranch, c.BranchArgs},
 	} {
 		if ctx.args == nil {
 			continue
-		}
-		if ctx.name != ContextCommit && slices.Contains(*ctx.args, "{commit}") {
-			b.errorf("[git_client].%s: {commit} is replaced only in commit_args", ctx.key)
 		}
 		if cfg.ContextArgs == nil {
 			cfg.ContextArgs = map[string][]string{}

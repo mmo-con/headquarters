@@ -1,8 +1,7 @@
 # ADR 0051: Launchers and keys in menus
 
-Status: Accepted, amended by [ADR 0063](0063-launchers-for-the-hosts-of-repositories.md),
-[ADR 0067](0067-git-client-at-the-focused-item.md), and
-[ADR 0068](0068-launchers-for-focused-files-and-branches.md)
+Status: Accepted, amended by [ADR 0063](0063-launchers-for-the-hosts-of-repositories.md)
+and [ADR 0068](0068-launchers-for-focused-files-and-branches.md)
 
 ## Context
 
@@ -172,9 +171,7 @@ configurations that use it.
   whatever the command names.
 - `o` means the launcher menu everywhere; `[git_client]` and
   `[commit_viewer]` remain the single action of `Enter`, with their
-  defaults. Since [ADR 0067](0067-git-client-at-the-focused-item.md),
-  `v` starts the commit viewer on a focused commit, and `Enter` the Git
-  client.
+  defaults.
 - Launchers of graphical programs no longer take over the terminal or
   inspect the repository when they are detached.
 - `o` followed by a key starts a launcher in two keys, and `y` followed by

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/mmo-con/headquarters/internal/config"
@@ -46,10 +47,10 @@ func NewGitClient(cfg config.GitClient, configFile string) *GitClient {
 }
 
 // gitClientPresets opens the clients that can start at the panel of a
-// context there; lazygit selects only the panel, tig shows the commit.
+// context there.
 var gitClientPresets = map[string]map[string][]string{
-	"lazygit": {config.ContextFiles: {"status"}, config.ContextCommit: {"log"}, config.ContextBranch: {"branch"}},
-	"tig":     {config.ContextFiles: {"status"}, config.ContextCommit: {"show", CommitPlaceholder}, config.ContextBranch: {"refs"}},
+	"lazygit": {config.ContextFiles: {"status"}, config.ContextBranch: {"branch"}},
+	"tig":     {config.ContextFiles: {"status"}, config.ContextBranch: {"refs"}},
 }
 
 // Name is the base name of the configured command, shown in the footer.
@@ -60,16 +61,9 @@ func (c *GitClient) Available() bool { return c.Err == nil }
 
 // Command returns the child process for the worktree, with the arguments of
 // context before Args, since tig reads a subcommand such as status only as
-// its first argument; context is empty for the table. Each argument that is
-// exactly {commit} is replaced by commit. The client discovers the
-// repository from its working directory.
-func (c *GitClient) Command(worktreeRoot, context, commit string) *exec.Cmd {
-	var args []string
-	for _, a := range c.contexts[context] {
-		if a == CommitPlaceholder {
-			a = commit
-		}
-		args = append(args, a)
-	}
+// its first argument; context is empty for the table. The client discovers
+// the repository from its working directory.
+func (c *GitClient) Command(worktreeRoot, context string) *exec.Cmd {
+	args := slices.Clone(c.contexts[context])
 	return command(c.Path, append(args, c.Args...), worktreeRoot)
 }

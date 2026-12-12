@@ -150,7 +150,7 @@ func TestGitClientHandoverCommand(t *testing.T) {
 	if !lg.Available() {
 		t.Fatal(lg.Err)
 	}
-	cmd := lg.Command(repo, "", "")
+	cmd := lg.Command(repo, "")
 	err = cmd.Run()
 	if code := cmd.ProcessState.ExitCode(); code != 3 || err == nil {
 		t.Fatalf("exit code %d, err %v", code, err)
@@ -163,7 +163,6 @@ func TestGitClientHandoverCommand(t *testing.T) {
 }
 
 func TestGitClientContexts(t *testing.T) {
-	const id = "0123456789abcdef0123456789abcdef01234567"
 	dir := t.TempDir()
 	for _, name := range []string{"lazygit", "tig", "gitui", "lazygit-wrapper"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"), 0o755); err != nil {
@@ -178,15 +177,14 @@ func TestGitClientContexts(t *testing.T) {
 		want    []string
 	}{
 		{"lazygit files", config.GitClient{Command: "lazygit", Args: []string{"-sm", "half"}}, config.ContextFiles, []string{"status", "-sm", "half"}},
-		{"lazygit by path", config.GitClient{Command: filepath.Join(dir, "lazygit"), Args: []string{}}, config.ContextCommit, []string{"log"}},
+		{"lazygit by path", config.GitClient{Command: filepath.Join(dir, "lazygit"), Args: []string{}}, config.ContextBranch, []string{"branch"}},
 		{"lazygit branch", config.GitClient{Command: "lazygit"}, config.ContextBranch, []string{"branch"}},
 		{"tig files", config.GitClient{Command: "tig"}, config.ContextFiles, []string{"status"}},
-		{"tig commit", config.GitClient{Command: "tig", Args: []string{"--all"}}, config.ContextCommit, []string{"show", id, "--all"}},
-		{"tig branch", config.GitClient{Command: "tig"}, config.ContextBranch, []string{"refs"}},
+		{"tig branch", config.GitClient{Command: "tig", Args: []string{"--all"}}, config.ContextBranch, []string{"refs", "--all"}},
 		{"table", config.GitClient{Command: "tig", Args: []string{"--all"}}, "", []string{"--all"}},
-		{"other client", config.GitClient{Command: "gitui"}, config.ContextCommit, []string{}},
+		{"other client", config.GitClient{Command: "gitui"}, config.ContextBranch, []string{}},
 		{"wrapper of lazygit", config.GitClient{Command: "lazygit-wrapper"}, config.ContextFiles, []string{}},
-		{"configured", config.GitClient{Command: "gitui", ContextArgs: map[string][]string{config.ContextCommit: {"x{commit}", "{commit}"}}}, config.ContextCommit, []string{"x{commit}", id}},
+		{"configured", config.GitClient{Command: "gitui", ContextArgs: map[string][]string{config.ContextFiles: {"-x"}}}, config.ContextFiles, []string{"-x"}},
 		{"configured replaces the preset", config.GitClient{Command: "lazygit", ContextArgs: map[string][]string{config.ContextFiles: {"log"}}}, config.ContextFiles, []string{"log"}},
 		{"empty turns the preset off", config.GitClient{Command: "lazygit", ContextArgs: map[string][]string{config.ContextBranch: {}}}, config.ContextBranch, []string{}},
 		{"other contexts keep the preset", config.GitClient{Command: "lazygit", ContextArgs: map[string][]string{config.ContextBranch: {}}}, config.ContextFiles, []string{"status"}},
@@ -198,7 +196,7 @@ func TestGitClientContexts(t *testing.T) {
 			if !c.Available() {
 				t.Fatal(c.Err)
 			}
-			if got := c.Command("/repo", tt.context, id).Args[1:]; !slices.Equal(got, tt.want) {
+			if got := c.Command("/repo", tt.context).Args[1:]; !slices.Equal(got, tt.want) {
 				t.Errorf("arguments = %q, want %q", got, tt.want)
 			}
 		})

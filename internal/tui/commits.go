@@ -367,11 +367,8 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 	case "esc", "c", "q":
 		m.leaveFocus()
 	case "enter":
-		return m.openGitClient(r)
-	case "v":
 		if m.focus.commitID() == "" {
-			m.setMessage("v shows a focused commit")
-			return nil
+			return m.openGitClient(r)
 		}
 		return m.openCommitViewer(r)
 	case "y":

@@ -37,8 +37,8 @@ comes from the inspection.
 table does; on a commit it still opens the commit viewer.
 [#200](https://github.com/mmo-con/headquarters/issues/200) is to open the
 Git client at the panel that belongs to the item; since
-[ADR 0067](0067-git-client-at-the-focused-item.md), `Enter` opens the
-Git client at that panel on every item, and `v` the commit viewer. `y` copies the path of a
+[ADR 0067](0067-git-client-at-the-focused-item.md), `Enter` on a file or
+a branch opens the Git client at that panel. `y` copies the path of a
 file, relative to the worktree or absolute, or the name of a branch. `o`
 offers the launchers of the repository; commit launchers only on a commit.
 Since [ADR 0068](0068-launchers-for-focused-files-and-branches.md), file

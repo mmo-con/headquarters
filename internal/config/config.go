@@ -90,7 +90,6 @@ type GitClient struct {
 // panel that Enter opens it for.
 const (
 	ContextFiles  = "files"
-	ContextCommit = "commit"
 	ContextBranch = "branch"
 )
 
@@ -310,7 +309,6 @@ type fileGitClient struct {
 	Command    string    `toml:"command"`
 	Args       []string  `toml:"args"`
 	FilesArgs  *[]string `toml:"files_args"`
-	CommitArgs *[]string `toml:"commit_args"`
 	BranchArgs *[]string `toml:"branch_args"`
 	Enabled    *bool     `toml:"enabled"`
 }
