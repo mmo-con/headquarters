@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -727,30 +728,94 @@ func (m *Model) launchersFor(host string, anyHost bool) []launcher.Custom {
 }
 
 // launcherValues returns the values of the placeholders for r and the
-// focused commit, and why {web_url} and {commit_url} have none.
-func (m *Model) launcherValues(r *domain.Repository) (launcher.Values, string) {
+// focused commit, and why a placeholder has none.
+func (m *Model) launcherValues(r *domain.Repository) (launcher.Values, map[string]string) {
 	v := launcher.Values{Path: r.Location.WorktreeRoot, Workspace: r.WorkspaceDir()}
+	missing := map[string]string{}
 	web, reason := webURL(r)
 	v.WebURL = web
+	missing[launcher.WebURLPlaceholder], missing[launcher.CommitURLPlaceholder] = reason, reason
 	if m.focus != nil {
 		v.Commit = m.focus.commit
 		if web != "" {
 			v.CommitURL, _ = launcher.CommitURL(r.PrimaryRemote.URL, v.Commit)
 		}
 	}
-	return v, reason
+	v.Branch, missing[launcher.BranchPlaceholder] = branchValue(r)
+	v.Remote, missing[launcher.RemotePlaceholder] = remoteValue(r)
+	v.Upstream, missing[launcher.UpstreamPlaceholder] = upstreamValue(r)
+	return v, missing
 }
 
-// launcherReason is why l cannot run, given why the web address is missing,
+// launcherPlaceholders are the placeholders that can lack a value, in the
+// order in which launcherReason names their reasons.
+var launcherPlaceholders = []string{launcher.WebURLPlaceholder, launcher.CommitURLPlaceholder,
+	launcher.BranchPlaceholder, launcher.RemotePlaceholder, launcher.UpstreamPlaceholder}
+
+// launcherReason is why l cannot run, given why placeholders have no value,
 // or "".
-func launcherReason(l launcher.Custom, webReason string) string {
+func launcherReason(l launcher.Custom, missing map[string]string) string {
 	if l.Err != nil {
 		return l.Err.Error()
 	}
-	if webReason != "" && (l.Uses(launcher.WebURLPlaceholder) || l.Uses(launcher.CommitURLPlaceholder)) {
-		return webReason
+	for _, ph := range launcherPlaceholders {
+		if missing[ph] != "" && l.Uses(ph) {
+			return missing[ph]
+		}
 	}
 	return ""
+}
+
+// branchValue returns the checked-out branch of r for {branch}, also the
+// branch an unborn HEAD will create, or why there is none.
+func branchValue(r *domain.Repository) (string, string) {
+	switch {
+	case !r.Head.Valid || r.Head.Value.Branch == "" && !r.Head.Value.Detached:
+		return "", "branch unknown"
+	case r.Head.Value.Detached:
+		return "", "detached HEAD"
+	}
+	return argumentValue("branch", r.Head.Value.Branch)
+}
+
+// remoteValue returns the name of the primary remote of r for {remote}, or
+// why there is none.
+func remoteValue(r *domain.Repository) (string, string) {
+	switch {
+	case !r.Remotes.Valid:
+		return "", "remotes unknown"
+	case r.PrimaryRemote == nil:
+		return "", "no remote configured"
+	}
+	return argumentValue("remote name", r.PrimaryRemote.Name)
+}
+
+// upstreamValue returns the short name of the upstream of r for
+// {upstream}, or why there is none.
+func upstreamValue(r *domain.Repository) (string, string) {
+	switch {
+	case !r.Upstream.Valid:
+		return "", "upstream unknown"
+	case !r.Upstream.Value.Configured:
+		return "", "no upstream"
+	case r.Upstream.Value.Gone:
+		return "", "upstream gone"
+	}
+	return argumentValue("upstream", r.Upstream.Value.Ref)
+}
+
+// argumentValue returns v, or why it is not passed to a launcher: control
+// characters, or a leading dash, which would make it an option of the
+// program. Git refuses such branch names only in its porcelain commands,
+// and not at all for remote names.
+func argumentValue(what, v string) (string, string) {
+	switch {
+	case strings.ContainsFunc(v, unicode.IsControl):
+		return "", "the " + what + " contains control characters"
+	case strings.HasPrefix(v, "-"):
+		return "", "the " + what + " starts with '-'"
+	}
+	return v, ""
 }
 
 // openLaunchers opens the launcher menu, or names where to add launchers
@@ -813,8 +878,8 @@ func (m *Model) keyLaunchers(key string) tea.Cmd {
 // open, as in the copy menu; a detached one starts without the terminal,
 // the store lock, or an inspection afterward (ADR 0051).
 func (m *Model) runLauncher(r *domain.Repository, l launcher.Custom) tea.Cmd {
-	v, webReason := m.launcherValues(r)
-	if reason := launcherReason(l, webReason); reason != "" {
+	v, missing := m.launcherValues(r)
+	if reason := launcherReason(l, missing); reason != "" {
 		m.setError(l.Name + ": " + reason)
 		return nil
 	}

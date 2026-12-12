@@ -46,9 +46,14 @@ func TestExpandArgs(t *testing.T) {
 		WebURL:    "https://example.com/api",
 		Commit:    "abc123",
 		CommitURL: "https://example.com/api/commit/abc123",
+		Branch:    "feature/x",
+		Remote:    "origin",
+		Upstream:  "origin/feature/x",
 	}
-	got := ExpandArgs([]string{"{path}", "--dir={path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}", "."}, v)
-	want := "/ws/repo --dir={path} /ws https://example.com/api abc123 https://example.com/api/commit/abc123 ."
+	got := ExpandArgs([]string{"{path}", "--dir={path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}", "{branch}",
+		"--head={branch}", "{remote}", "{upstream}", "."}, v)
+	want := "/ws/repo --dir={path} /ws https://example.com/api abc123 https://example.com/api/commit/abc123 feature/x " +
+		"--head={branch} origin origin/feature/x ."
 	if strings.Join(got, " ") != want {
 		t.Fatalf("got %v", got)
 	}
