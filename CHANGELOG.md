@@ -46,6 +46,11 @@ not listed.
   index and the worktree in words, the box of a branch why it is listed;
   `Enter` opens the Git client, `y` copies the path or the name
   ([#197](https://github.com/mmo-con/headquarters/issues/197)).
+- `J` and `K` in the focused detail panel step to the next or previous
+  repository of the table and keep the focus in the same list, so that,
+  for example after `is:dirty`, the changes of one repository after the
+  other can be read
+  ([#198](https://github.com/mmo-con/headquarters/issues/198)).
 
 ### Changed
 
