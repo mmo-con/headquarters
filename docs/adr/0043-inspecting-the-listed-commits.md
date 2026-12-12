@@ -2,8 +2,9 @@
 
 Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md),
 [ADR 0050](0050-structure-of-the-detail-panel.md),
-[ADR 0051](0051-launchers-and-keys-in-menus.md), and
-[ADR 0065](0065-focusing-files-and-branches.md)
+[ADR 0051](0051-launchers-and-keys-in-menus.md),
+[ADR 0065](0065-focusing-files-and-branches.md), and
+[ADR 0066](0066-diff-of-a-changed-file.md)
 
 ## Context
 
@@ -35,7 +36,9 @@ programs named in the repository configuration.
 
 headquarters may inspect, read-only, the commits that the detail panel
 lists: message, author, time, refs, statistic, and the names of changed
-files. File contents and diffs are always shown by an external program.
+files. File contents and diffs are always shown by an external program;
+since [ADR 0066](0066-diff-of-a-changed-file.md), the box of a changed
+file shows its diff.
 This amends ADR 0001.
 
 ### Focus

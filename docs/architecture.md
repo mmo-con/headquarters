@@ -80,6 +80,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Launchers for the hosts of repositories | [ADR 0063](adr/0063-launchers-for-the-hosts-of-repositories.md) |
 | Fixed structure of the detail panel | [ADR 0064](adr/0064-fixed-structure-of-the-detail-panel.md) |
 | Focusing files and branches | [ADR 0065](adr/0065-focusing-files-and-branches.md) |
+| Diff of a changed file | [ADR 0066](adr/0066-diff-of-a-changed-file.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

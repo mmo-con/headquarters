@@ -33,6 +33,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.requestOutgoing()
 	m.syncFocus()
 	m.requestCommit()
+	m.requestDiff()
 	return m, tea.Batch(cmd, m.housekeeping())
 }
 
