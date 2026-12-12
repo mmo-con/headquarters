@@ -11,7 +11,6 @@ import (
 
 // DiffPayload is attached to the event of a diff job.
 type DiffPayload struct {
-	Path string
 	Diff domain.FileDiff
 }
 
@@ -27,7 +26,7 @@ func DiffJob(client git.Interface, r domain.Repository, ch domain.Change, unborn
 		Timeout:      timeout,
 		Run: func(ctx context.Context) (any, error) {
 			d, err := client.FileDiff(ctx, loc, ch, unborn)
-			return DiffPayload{Path: ch.Path, Diff: d}, err
+			return DiffPayload{Diff: d}, err
 		},
 	}
 }

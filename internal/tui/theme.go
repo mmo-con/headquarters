@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/mattn/go-runewidth"
@@ -44,6 +45,8 @@ type theme struct {
 	// have a background of their own.
 	added, removed lipgloss.Style
 	tinted         bool
+	// id tells themes apart for the rendered lines of a diff.
+	id uint64
 
 	dimColor, selectedFg, selectedBg lipgloss.Color
 	// surface and band are the backgrounds of panels and bands; empty means
@@ -70,6 +73,7 @@ func newTheme(t config.Theme) theme {
 	added, removed, tinted := diffStyles(t)
 	noColor := lipgloss.ColorProfile() == termenv.Ascii
 	return theme{
+		id:             themeIDs.Add(1),
 		added:          added,
 		removed:        removed,
 		tinted:         tinted && !noColor,
@@ -106,6 +110,9 @@ func newTheme(t config.Theme) theme {
 	}
 }
 
+// themeIDs numbers the themes made by newTheme.
+var themeIDs atomic.Uint64
+
 // diffStyles returns the styles of added and removed lines of a diff: the
 // clean and error colors on a tint of them over the surface, as delta draws
 // them, if all three are #rrggbb colors, else the colors alone.
@@ -119,6 +126,14 @@ func diffStyles(t config.Theme) (added, removed lipgloss.Style, tinted bool) {
 	r, ok2 := mix(config.ResolveColor(t.Error), surface, diffTint)
 	if !ok1 || !ok2 {
 		return added, removed, false
+	}
+	// With fewer colors, such as 256, both tints can become one color, or
+	// the surface; the markers then stay.
+	if p := lipgloss.ColorProfile(); p != termenv.TrueColor {
+		ca, cr, cs := fmt.Sprint(p.Color(a)), fmt.Sprint(p.Color(r)), fmt.Sprint(p.Color(surface))
+		if ca == cr || ca == cs || cr == cs {
+			return added, removed, false
+		}
 	}
 	return added.Background(lipgloss.Color(a)), removed.Background(lipgloss.Color(r)), true
 }
