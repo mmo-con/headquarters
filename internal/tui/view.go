@@ -322,11 +322,11 @@ func (m *Model) footerLine() string {
 			pairs = []string{"j/k", "scroll", "PgDn/PgUp", "page", "z/Esc", "back"}
 			break
 		}
-		pairs = []string{"j/k", "move", "[/]", "section", "J/K", "repository", "Enter", m.app.GitClient.Name()}
-		if m.focus.commitID() != "" {
-			pairs = append(pairs, "v", m.app.CommitViewer.Name())
+		enter := m.app.CommitViewer.Name()
+		if m.focus.commitID() == "" {
+			enter = m.app.GitClient.Name()
 		}
-		pairs = append(pairs, "y", "copy")
+		pairs = []string{"j/k", "move", "[/]", "section", "J/K", "repository", "Enter", enter, "y", "copy"}
 		if len(m.menuLaunchers()) > 0 {
 			pairs = append(pairs, "o", "launch")
 		}

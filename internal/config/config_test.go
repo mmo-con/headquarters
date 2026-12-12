@@ -274,29 +274,20 @@ func TestGitClient(t *testing.T) {
 // TestGitClientContextArgs checks that a missing context key keeps the
 // preset of the client, while an empty array turns it off.
 func TestGitClientContextArgs(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[git_client]\nfiles_args = [\"status\"]\ncommit_args = [\"show\", \"{commit}\"]\nbranch_args = []\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("version = 1\n[git_client]\nfiles_args = [\"status\"]\nbranch_args = []\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string][]string{ContextFiles: {"status"}, ContextCommit: {"show", "{commit}"}, ContextBranch: {}}
+	want := map[string][]string{ContextFiles: {"status"}, ContextBranch: {}}
 	if !reflect.DeepEqual(cfg.GitClient.ContextArgs, want) {
 		t.Errorf("context args = %q; want %q", cfg.GitClient.ContextArgs, want)
 	}
-	cfg, err = Parse([]byte("version = 1\n[git_client]\ncommit_args = [\"log\"]\n"), "/x", env(nil))
+	cfg, err = Parse([]byte("version = 1\n[git_client]\nbranch_args = [\"log\"]\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := map[string][]string{ContextCommit: {"log"}}; !reflect.DeepEqual(cfg.GitClient.ContextArgs, want) {
+	if want := map[string][]string{ContextBranch: {"log"}}; !reflect.DeepEqual(cfg.GitClient.ContextArgs, want) {
 		t.Errorf("context args = %q; want only the configured %q", cfg.GitClient.ContextArgs, want)
-	}
-}
-
-func TestGitClientCommitPlaceholderOnlyInCommitArgs(t *testing.T) {
-	for _, key := range []string{"files_args", "branch_args"} {
-		_, err := Parse([]byte("version = 1\n[git_client]\n"+key+" = [\"show\", \"{commit}\"]\n"), "/x", env(nil))
-		if err == nil || !strings.Contains(err.Error(), "[git_client]."+key) || !strings.Contains(err.Error(), "commit_args") {
-			t.Errorf("{commit} in %s: error = %v; want one that names the key and commit_args", key, err)
-		}
 	}
 }
 

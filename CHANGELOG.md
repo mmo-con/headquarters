@@ -65,12 +65,11 @@ not listed.
 
 ### Changed
 
-- `Enter` on an item of the focused detail panel opens the Git client at
-  the panel of the item: lazygit with `status`, `log`, or `branch`, tig
-  with `status`, `show <commit>`, or `refs`. `files_args`, `commit_args`,
-  and `branch_args` in `[git_client]` replace these presets or set
-  arguments for other clients. The commit viewer moves from `Enter` to `v`
-  on a focused commit ([#200](https://github.com/mmo-con/headquarters/issues/200)).
+- `Enter` on a file or a branch of the focused detail panel opens the Git
+  client at its panel: lazygit with `status` or `branch`, tig with
+  `status` or `refs`. `files_args` and `branch_args` in `[git_client]`
+  replace these presets or set arguments for other clients
+  ([#200](https://github.com/mmo-con/headquarters/issues/200)).
 - The footer hint `c commits` reads `c inspect`, and the help names the
   keys of the focused panel "Items of the detail panel"
   ([#197](https://github.com/mmo-con/headquarters/issues/197)).
