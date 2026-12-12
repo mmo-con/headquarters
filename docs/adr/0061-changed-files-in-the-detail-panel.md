@@ -1,6 +1,6 @@
 # ADR 0061: Changed files in the detail panel
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0064](0064-fixed-structure-of-the-detail-panel.md)
 
 ## Context
 
@@ -38,7 +38,9 @@ limit never hides one; the others keep the order of `git status`. The
 counts stay exact, and a last line `+N more` names the entries not listed.
 
 **Section.** A **Changes** section stands after the repository section and
-before the incoming commits. Each line shows the two status letters of
+before the incoming commits; since
+[ADR 0064](0064-fixed-structure-of-the-detail-panel.md), it is the first
+of the lists, and a clean worktree shows `Changes –`. Each line shows the two status letters of
 `git status --short`, with a blank for an unchanged side, then the path
 with its directory dimmed; a rename shows `old → new`, and a submodule is
 marked as such. A path too long for the line loses leading directories,
@@ -47,6 +49,8 @@ replaced by `…/`, before the end of its name is cut off.
 **Small panel.** The changes are shortened after the commit lists: after
 the incoming commits, down to the first entry and `+N more`, before blank
 lines are dropped. As a section, Changes gives way after the commit lists.
+[ADR 0064](0064-fixed-structure-of-the-detail-panel.md) replaces this
+paragraph: the changes are shortened last, and no list gives way.
 
 `headquarters status` does not report the files; its `path` lets a script
 run `git status` itself.

@@ -1070,8 +1070,8 @@ func TestStashHints(t *testing.T) {
 		t.Fatalf("a store with linked worktrees must say that they share the stash:\n%s", v)
 	}
 	api.Stashes = domain.Known[int]{}
-	if v := detail(); strings.Contains(v, "stash") {
-		t.Fatalf("an unknown count must not be reported as a number of stash entries:\n%s", v)
+	if v := detail(); !strings.Contains(v, "stash     ?") || strings.Contains(v, "entries") {
+		t.Fatalf("an unknown count must be reported as unknown, not as a number of stash entries:\n%s", v)
 	}
 	if got := countText(m, api); got != "–|1|–|?||–|–" {
 		t.Fatalf("the table must show an unknown count as ?: %q", got)
@@ -1594,14 +1594,14 @@ func TestLauncherMenuOnACommit(t *testing.T) {
 			t.Fatalf("o on a commit must open the launcher menu: mode %v", m.mode)
 		}
 		v := ansi.Strip(m.View())
-		if !strings.Contains(v, "Launch ─ "+in1.ShortID) {
+		if !strings.Contains(v, "Launch ─ "+out1.ShortID) {
 			t.Errorf("the title must name the commit:\n%s", v)
 		}
 		if s, c := strings.Index(v, "Shell"), strings.Index(v, "Commit page"); s < 0 || c < 0 || s > c {
 			t.Errorf("the repository launchers must precede the commit launchers:\n%s", v)
 		}
 		keys(m, closeKey)
-		if m.mode != modeDetail || focused(m) != in1.ID {
+		if m.mode != modeDetail || focused(m) != out1.ID {
 			t.Errorf("%s must return to the commit: mode %v, commit %q", closeKey, m.mode, focused(m))
 		}
 		keys(m, "esc")
@@ -1685,7 +1685,7 @@ func TestDetachedLauncherStartsWithoutHandover(t *testing.T) {
 	if got := m.ops.StoreActivity(r.StoreID); got != "a fetch" {
 		t.Errorf("a detached launcher must not take the store: activity %q", got)
 	}
-	want := r.Location.WorktreeRoot + " " + r.Workspace + " https://host/o/api " + in1.ID + " https://host/o/api/commit/" + in1.ID
+	want := r.Location.WorktreeRoot + " " + r.Workspace + " https://host/o/api " + out1.ID + " https://host/o/api/commit/" + out1.ID
 	if got := waitForFile(t, out); got != want {
 		t.Errorf("arguments %q; want %q", got, want)
 	}
@@ -2049,6 +2049,7 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 	r.LastCommit = domain.KnownValue(&domain.CommitSummary{ShortID: "c28633b", Author: "Ada", Time: now.Add(-15 * time.Hour), Subject: "Ship it"})
 	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
 	r.ExpectedRemote = &domain.ExpectedRemote{URL: "git@a:c.git"}
+	r.BranchPolicy.Enabled = true
 	r.Branches = domain.KnownValue([]domain.BranchState{{Name: "wip", CommitTime: now}})
 	lines := m.detailLines(&r, 60).fit(100)
 	idx := func(prefix string) int {
@@ -2060,17 +2061,17 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 		return -1
 	}
 	v := ansi.Strip(strings.Join(lines, "\n"))
-	status, commits, branches, repository := idx("── Status"), idx("── Recent commits"), idx("── Other branches"), idx("── Repository")
-	if status != 0 || strings.Contains(v, "── Branch") || strings.Contains(v, "── Worktree") {
+	status, commits, branches, repository := idx("── Status"), idx("── Recent"), idx("── Branches"), idx("── Repository")
+	if status != 0 || strings.Contains(v, "── Branch ") || strings.Contains(v, "── Worktree") {
 		t.Fatalf("branch and worktree must form the first section, STATUS:\n%s", v)
 	}
 	for _, want := range []string{"branch    main → origin/main", "relation  [✓ up to date]", "fetched   2 h ago", "worktree  [✓ clean]", "remote    ≠ expected origin: git@a:c.git"} {
-		if i := idx(want); i <= status || i >= commits {
+		if i := idx(want); i <= status || i >= repository {
 			t.Errorf("STATUS must contain the line %q:\n%s", want, v)
 		}
 	}
-	if !(status < repository && repository < commits && commits < branches) {
-		t.Fatalf("the sections of a fixed height must come before the lists: STATUS, REPOSITORY, RECENT COMMITS, OTHER BRANCHES:\n%s", v)
+	if !(status < repository && repository < branches && branches < commits) {
+		t.Fatalf("the sections of a fixed height must come before the lists, in the order of the risk: STATUS, REPOSITORY, BRANCHES, RECENT:\n%s", v)
 	}
 	if i := idx("c28633b  Ship it"); i <= commits || !regexp.MustCompile(`Ship it +Ada +15 h$`).MatchString(ansi.Strip(lines[i])) {
 		t.Errorf("a recent commit must show its author and age like an incoming commit:\n%s", v)
@@ -2079,7 +2080,7 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 		t.Fatalf("remotes and linked worktrees belong to REPOSITORY:\n%s", v)
 	}
 	for _, want := range []string{"path      ~/src/svc", "origin    git@a:b.git"} {
-		if i := idx(want); i <= repository || i >= commits {
+		if i := idx(want); i <= repository || i >= branches {
 			t.Errorf("REPOSITORY must contain the line %q:\n%s", want, v)
 		}
 	}
@@ -2093,7 +2094,7 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 
 	m.repos[0].StoreID, m.repos[0].Path = r.StoreID, "/home/u/src/svc-wt"
 	lines = m.detailLines(&r, 60).fit(100)
-	if i := idx("linked    ~/src/svc-wt"); i <= idx("── Repository") || i >= idx("── Recent commits") {
+	if i := idx("linked    ~/src/svc-wt"); i <= idx("── Repository") || i >= idx("── Branches") {
 		t.Errorf("linked worktrees belong to REPOSITORY and are shortened to ~:\n%s", ansi.Strip(strings.Join(lines, "\n")))
 	}
 
@@ -2269,14 +2270,13 @@ func TestOtherBranchesCountAndDetails(t *testing.T) {
 	if len(gone) != 1 || !strings.Contains(gone[0], "⊘ upstream gone") {
 		t.Errorf("a gone upstream has its own symbol, as in the relation line: %q", gone)
 	}
+	r.BranchPolicy.Enabled = true
 	if v := strings.Join(m.detailLines(&r, 60).fit(100), "\n"); !strings.Contains(v, "wip-8") ||
 		strings.Contains(v, "wip-9") || !strings.Contains(v, "+2 more") {
 		t.Fatalf("the detail panel lists at most %d other branches:\n%s", maxBranchLines, v)
 	}
 }
 
-// TestSmallDetailPanelShortensOtherBranchesFirst checks that many other
-// branches do not push the worktree state or an error out of the panel.
 func TestDetailSectionsAndCommitLine(t *testing.T) {
 	m := newModel(t)
 	now := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
@@ -2398,7 +2398,7 @@ func TestDetailPanelListsChangedFiles(t *testing.T) {
 	}
 	v := strings.Join(lines, "\n")
 	want := []string{"── Changes ─", "UU  conflict.txt", "M   staged.txt", "MM  dir/both.txt",
-		"R   old.txt → new.txt", " M  lib (submodule)", "??  notes/", "+3 more", "", "── Recent commits ─"}
+		"R   old.txt → new.txt", " M  lib (submodule)", "??  notes/", "+3 more", "", "Outgoing ? · Incoming ?"}
 	start := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, want[0]) })
 	if start < 0 || start+len(want) > len(lines) {
 		t.Fatalf("no changes section:\n%s", v)
@@ -2439,7 +2439,8 @@ func TestChangeLineShortensTheDirectoryFirst(t *testing.T) {
 }
 
 // TestDetailPanelListsNoChangesOfAnUnknownWorktree checks that a worktree
-// whose state is unknown, or a clean one, shows no changes section.
+// whose state is unknown lists no changes but says that they are unknown,
+// and that a clean one has an empty changes section.
 func TestDetailPanelListsNoChangesOfAnUnknownWorktree(t *testing.T) {
 	m := newModel(t)
 	now := time.Now()
@@ -2448,60 +2449,255 @@ func TestDetailPanelListsNoChangesOfAnUnknownWorktree(t *testing.T) {
 	unknown.Worktree = domain.Known[domain.WorktreeState]{}
 	clean := changedRepo(now, domain.ChangeList{})
 	clean.Worktree.Value.Modified = 0
-	for name, r := range map[string]domain.Repository{"unknown": unknown, "clean": clean} {
-		if v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n")); strings.Contains(v, "Changes") {
-			t.Errorf("%s worktree: no changes section expected:\n%s", name, v)
+	for name, c := range map[string]struct {
+		r    domain.Repository
+		want string
+	}{"unknown": {unknown, "Changes ?"}, "clean": {clean, "Changes –"}} {
+		v := ansi.Strip(strings.Join(m.detailLines(&c.r, 60).fit(100), "\n"))
+		if strings.Contains(v, "── Changes") || !strings.Contains(v, c.want) {
+			t.Errorf("%s worktree: %q and no list expected:\n%s", name, c.want, v)
 		}
 	}
 }
 
-// TestSmallDetailPanelShortensChangesAfterCommits checks that a small panel
-// drops older commits before it shortens the changes, and shortens them
-// down to one entry, whose line names all entries not shown.
-func TestSmallDetailPanelShortensChangesAfterCommits(t *testing.T) {
-	d := &details{omitted: map[detailKind]int{detailChange: 2},
+// panelOutline returns the section titles and the lines of empty sections
+// of the detail panel of r, in order.
+func panelOutline(m *Model, r *domain.Repository, width int) []string {
+	var out []string
+	for _, l := range m.detailLines(r, width).fit(200) {
+		l = strings.TrimRight(ansi.Strip(l), " ")
+		switch {
+		case strings.HasPrefix(l, "── "):
+			out = append(out, strings.Trim(l, "─ "))
+		case strings.Contains(l, " – ") || strings.HasSuffix(l, " –") || strings.Contains(l, " ?") ||
+			strings.Contains(l, "no upstream") || strings.Contains(l, "upstream gone") || strings.Contains(l, "detached HEAD"):
+			if !strings.HasPrefix(l, "relation") && !strings.HasPrefix(l, "branch") && !strings.HasPrefix(l, "worktree") &&
+				!strings.HasPrefix(l, "stash") && !strings.HasPrefix(l, "fetched") {
+				out = append(out, "["+l+"]")
+			}
+		}
+	}
+	return out
+}
+
+// TestDetailPanelSectionsInAFixedOrder checks that the sections follow the
+// risk of losing work: changes, outgoing, branches, incoming, recent.
+func TestDetailPanelSectionsInAFixedOrder(t *testing.T) {
+	m, r := focusModel(t)
+	r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{{Index: '.', Worktree: 'M', Path: "a.go"}}})
+	r.BranchPolicy.Enabled = true
+	r.Branches = domain.KnownValue([]domain.BranchState{{Name: "wip", Ahead: 1, Upstream: "origin/wip", CommitTime: time.Now()}})
+	got := panelOutline(m, r, 60)
+	want := []string{"Status", "Repository", "Changes", "Outgoing", "Branches", "Incoming", "Recent"}
+	if !slices.Equal(got, want) {
+		t.Errorf("sections = %q, want %q", got, want)
+	}
+}
+
+// TestDetailPanelStatusHasFixedLines checks that the status always shows
+// the worktree and the stash entries, as known zero, unknown, or a count.
+func TestDetailPanelStatusHasFixedLines(t *testing.T) {
+	m, r := focusModel(t)
+	r.Stashes = domain.KnownValue(0)
+	v := ansi.Strip(strings.Join(m.detailLines(r, 60).fit(200), "\n"))
+	if l := strings.TrimRight(lineWith(t, v, "stash "), " "); l != "stash     –" {
+		t.Errorf("stash line = %q, want a known zero", l)
+	}
+	r.Stashes = domain.Known[int]{}
+	r.Worktree = domain.Known[domain.WorktreeState]{}
+	v = ansi.Strip(strings.Join(m.detailLines(r, 60).fit(200), "\n"))
+	for _, want := range []string{"stash     ?", "worktree  ?"} {
+		if l := strings.TrimRight(lineWith(t, v, want[:6]), " "); l != want {
+			t.Errorf("line = %q, want %q", l, want)
+		}
+	}
+}
+
+// TestDetailPanelShowsEmptySections checks that an empty section is a dim
+// line with a known zero, unknown, or the reason why it does not apply,
+// that consecutive empty sections share a line, which wraps on a narrow
+// panel, and that sections the configuration turns off are left out.
+func TestDetailPanelShowsEmptySections(t *testing.T) {
+	m, r := focusModel(t)
+	r.BranchPolicy.Enabled = true
+	clean := func() {
+		r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
+		r.Changes = domain.KnownValue(domain.ChangeList{})
+		r.Branches = domain.KnownValue([]domain.BranchState{})
+		commitLists(m, nil, nil, []domain.CommitSummary{old1, old2})
+	}
+	clean()
+	if got, want := panelOutline(m, r, 60), []string{"Status", "Repository", "[Changes – · Outgoing – · Branches – · Incoming –]", "Recent"}; !slices.Equal(got, want) {
+		t.Errorf("up to date:\n got %q\nwant %q", got, want)
+	}
+	if got, want := panelOutline(m, r, 30), []string{"Status", "Repository", "[Changes – · Outgoing –]", "[Branches – · Incoming –]", "Recent"}; !slices.Equal(got, want) {
+		t.Errorf("narrow:\n got %q\nwant %q", got, want)
+	}
+
+	for _, c := range []struct {
+		name   string
+		change func()
+		want   string
+	}{
+		{"no upstream", func() { r.Upstream = domain.KnownValue(domain.UpstreamState{}) },
+			"[Changes – · Outgoing no upstream · Branches – · Incoming no upstream]"},
+		{"gone", func() {
+			r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main", Gone: true})
+		},
+			"[Changes – · Outgoing upstream gone · Branches – · Incoming upstream gone]"},
+		{"detached", func() { r.Head = domain.KnownValue(domain.HeadState{Detached: true, CommitID: old1.ID}) },
+			"[Changes – · Outgoing detached HEAD · Branches – · Incoming detached HEAD]"},
+		{"unknown", func() {
+			r.Worktree, r.Changes, r.Branches = domain.Known[domain.WorktreeState]{}, domain.Known[domain.ChangeList]{}, domain.Known[[]domain.BranchState]{}
+		}, "[Changes ? · Outgoing – · Branches ? · Incoming –]"},
+	} {
+		clean()
+		c.change()
+		if got := panelOutline(m, r, 80); len(got) != 4 || got[2] != c.want {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
+	}
+
+	clean()
+	m.app.Config.UI.IncomingCommits, m.app.Config.UI.OutgoingCommits = 0, 0
+	r.BranchPolicy.Enabled = false
+	if got, want := panelOutline(m, r, 60), []string{"Status", "Repository", "[Changes –]", "Recent"}; !slices.Equal(got, want) {
+		t.Errorf("lists turned off:\n got %q\nwant %q", got, want)
+	}
+}
+
+// TestSmallDetailPanelGivesWayInAFixedOrder checks that a small panel
+// drops the repository section first, then shortens the lists in the
+// reverse order of the risk down to one entry, then drops blank lines,
+// then shortens the lists down to their title, and never drops a title.
+func TestSmallDetailPanelGivesWayInAFixedOrder(t *testing.T) {
+	d := &details{omitted: map[detailKind]int{},
 		title:    func(title string, _ lipgloss.Style) string { return "## " + title },
 		more:     func(n int) string { return fmt.Sprintf("+%d more", n) },
 		listMore: func(n int) string { return fmt.Sprintf("+%d more", n) }}
 	d.section("status", lipgloss.Style{})
 	d.add("status branch", detailText)
 	d.add("status worktree", detailText)
-	d.section("changes", lipgloss.Style{})
-	for i := 1; i <= 5; i++ {
-		d.add(fmt.Sprintf("change %d", i), detailChange)
+	d.giveWay = append(d.giveWay, d.section("repository", lipgloss.Style{}))
+	d.add("repo path", detailText)
+	d.add("repo remote", detailText)
+	for _, l := range []struct {
+		title, name string
+		kind        detailKind
+	}{{"changes", "change", detailChange}, {"outgoing", "out", detailOutgoing}, {"branches", "branch", detailBranch},
+		{"incoming", "in", detailIncoming}} {
+		d.section(l.title, lipgloss.Style{})
+		for i := 1; i <= 3; i++ {
+			d.add(fmt.Sprintf("%s %d", l.name, i), l.kind)
+		}
 	}
-	d.section("recent commits", lipgloss.Style{})
+	d.section("recent", lipgloss.Style{})
 	d.add("latest", detailText)
-	for i := 1; i <= 3; i++ {
-		d.add(fmt.Sprintf("older %d", i), detailOlderCommit)
-	}
+	d.add("older 1", detailOlderCommit)
+	d.add("older 2", detailOlderCommit)
+	titles := []string{"## Status", "## Changes", "## Outgoing", "## Branches", "## Incoming", "## Recent", "latest"}
 	for _, c := range []struct {
 		n          int
 		want, gone []string
 	}{
-		{14, []string{"change 5", "+2 more", "latest"}, []string{"older 1"}},
-		{12, []string{"change 3", "+4 more", "latest"}, []string{"change 4", "older 1"}},
-		{10, []string{"change 1", "+6 more", "latest"}, []string{"change 2"}},
+		{32, []string{"repo path", "older 2"}, nil},
+		{31, []string{"older 2", "in 3", "change 3"}, []string{"repo path", "## Repository"}},
+		{26, []string{"in 3"}, []string{"older 1"}},
+		{25, []string{"in 1", "+2 more", "branch 3"}, []string{"in 2"}},
+		{22, []string{"change 1", "out 1", "branch 1"}, []string{"change 2", "out 2", "branch 2"}},
+		{17, []string{"change 1", "in 1"}, nil},
+		{13, nil, []string{"change 1", "out 1", "branch 1", "in 1"}},
 	} {
-		v := strings.Join(d.fit(c.n), "\n")
-		for _, w := range c.want {
-			if !strings.Contains(v, w) {
+		lines := d.fit(c.n)
+		v := strings.Join(lines, "\n")
+		if len(lines) > c.n {
+			t.Errorf("fit(%d) returned %d lines", c.n, len(lines))
+		}
+		for _, w := range append(slices.Clone(titles), c.want...) {
+			if !slices.Contains(lines, w) && !strings.Contains(v, w) {
 				t.Errorf("fit(%d) must show %q:\n%s", c.n, w, v)
 			}
 		}
 		for _, g := range c.gone {
-			if strings.Contains(v, g) {
+			if slices.Contains(lines, g) {
 				t.Errorf("fit(%d) must not show %q:\n%s", c.n, g, v)
 			}
+		}
+		if c.n <= 17 && slices.Contains(lines, "") {
+			t.Errorf("fit(%d) must drop blank lines before it empties lists:\n%s", c.n, v)
 		}
 	}
 }
 
+// TestShortenedListNeverHidesASingleEntry checks that a list is never
+// shortened by one entry only, because the line that counts it takes the
+// room of the entry: a single change stays, and two changes become
+// "+2 more" rather than one change and "+1 more".
+func TestShortenedListNeverHidesASingleEntry(t *testing.T) {
+	d := &details{omitted: map[detailKind]int{},
+		title:    func(title string, _ lipgloss.Style) string { return "## " + title },
+		more:     func(n int) string { return fmt.Sprintf("+%d more", n) },
+		listMore: func(n int) string { return fmt.Sprintf("+%d more", n) }}
+	d.section("changes", lipgloss.Style{})
+	d.add("change 1", detailChange)
+	d.add("change 2", detailChange)
+	d.section("outgoing", lipgloss.Style{})
+	d.add("out 1", detailOutgoing)
+	d.section("recent", lipgloss.Style{})
+	d.add("latest", detailText)
+	for n := 1; n <= len(d.lines); n++ {
+		v := strings.Join(d.fit(n), "\n")
+		if strings.Contains(v, "+1 more") {
+			t.Errorf("fit(%d) must not hide a single entry:\n%s", n, v)
+		}
+	}
+	if v := strings.Join(d.fit(6), "\n"); !strings.Contains(v, "+2 more") || !strings.Contains(v, "out 1") {
+		t.Errorf("fit(6) must count both changes and keep the outgoing commit:\n%s", v)
+	}
+}
+
+// TestShortenedListHidesOneOfSomeUnreadEntries checks that a list whose
+// line counts entries that were not read anyway is shortened by a single
+// entry, since that saves a line.
+func TestShortenedListHidesOneOfSomeUnreadEntries(t *testing.T) {
+	d := &details{omitted: map[detailKind]int{detailIncoming: 5},
+		title:    func(title string, _ lipgloss.Style) string { return "## " + title },
+		more:     func(n int) string { return fmt.Sprintf("+%d more", n) },
+		listMore: func(n int) string { return fmt.Sprintf("+%d more", n) }}
+	d.section("status", lipgloss.Style{})
+	d.add("status branch", detailText)
+	d.section("incoming", lipgloss.Style{})
+	d.add("in 1", detailIncoming)
+	d.add("in 2", detailIncoming)
+	want := []string{"## Status", "status branch", "", "## Incoming", "in 1", "+6 more"}
+	if got := d.fit(6); !slices.Equal(got, want) {
+		t.Errorf("lines = %q, want %q", got, want)
+	}
+}
+
+// TestEmptySectionsKeepTheirBlankLine checks that the line of empty
+// sections stays apart from the status when the repository section before
+// it gives way.
+func TestEmptySectionsKeepTheirBlankLine(t *testing.T) {
+	d := &details{omitted: map[detailKind]int{},
+		title: func(title string, _ lipgloss.Style) string { return "## " + title },
+		more:  func(n int) string { return fmt.Sprintf("+%d more", n) }}
+	d.section("status", lipgloss.Style{})
+	d.add("status branch", detailText)
+	d.giveWay = append(d.giveWay, d.section("repository", lipgloss.Style{}))
+	d.add("repo path", detailText)
+	d.add("", detailBlank)
+	d.add("Changes –", detailEmpty)
+	d.section("recent", lipgloss.Style{})
+	d.add("latest", detailText)
+	want := []string{"## Status", "status branch", "", "Changes –", "", "## Recent", "latest"}
+	if got := d.fit(len(d.lines) - 1); !slices.Equal(got, want) {
+		t.Errorf("lines = %q, want %q", got, want)
+	}
+}
+
 // TestSmallDetailPanelKeepsEveryLineUnderItsTitle checks that a small panel
-// leaves out whole sections instead of section titles, so that no commit
-// stands under the title of another list, and that the other branches and
-// the static repository section give way before the commits, although the
-// repository section comes first.
+// never shows a line under the title of another section, at any height.
 func TestSmallDetailPanelKeepsEveryLineUnderItsTitle(t *testing.T) {
 	d := &details{omitted: map[detailKind]int{},
 		title:    func(title string, _ lipgloss.Style) string { return "## " + title },
@@ -2522,13 +2718,13 @@ func TestSmallDetailPanelKeepsEveryLineUnderItsTitle(t *testing.T) {
 		}
 		return start
 	}
-	repository := add("repository", detailText, 4)
-	add("incoming", detailIncoming, 3)
+	d.giveWay = []int{add("repository", detailText, 4)}
+	add("changes", detailChange, 3)
 	add("outgoing", detailOutgoing, 2)
+	add("branches", detailBranch, 3)
+	add("incoming", detailIncoming, 3)
 	add("recent", detailOlderCommit, 3)
-	branches := add("branches", detailBranch, 3)
-	d.giveWay = []int{branches, repository}
-	for n := 4; n <= 30; n++ {
+	for n := 4; n <= 40; n++ {
 		out := d.fit(n)
 		if len(out) > n {
 			t.Fatalf("%d rows: %d lines", n, len(out))
@@ -2543,43 +2739,6 @@ func TestSmallDetailPanelKeepsEveryLineUnderItsTitle(t *testing.T) {
 				t.Fatalf("%d rows: %q stands under the title %q:\n%s", n, l, title, strings.Join(out, "\n"))
 			}
 		}
-	}
-	newest := func(out string) bool {
-		return strings.Contains(out, "incoming 0") && strings.Contains(out, "outgoing 0") && strings.Contains(out, "recent 0")
-	}
-	// The other branches give way first.
-	if out := strings.Join(d.fit(18), "\n"); strings.Contains(out, "branches") || !strings.Contains(out, "repository 3") || !newest(out) {
-		t.Errorf("the other branches must give way before the repository and the commits:\n%s", out)
-	}
-	// Then the static repository section, although it comes before the
-	// commits, which keep their newest commits.
-	if out := strings.Join(d.fit(14), "\n"); strings.Contains(out, "repository") || !newest(out) {
-		t.Errorf("the static section must give way before the commits:\n%s", out)
-	}
-
-	// A section that gave way comes back if the room that a larger section
-	// left is enough for it.
-	d = &details{omitted: map[detailKind]int{}, title: d.title, more: d.more, listMore: d.listMore}
-	d.section("status", lipgloss.Style{})
-	d.add("status branch", detailText)
-	repository = add("repository", detailText, 6)
-	add("recent", detailOlderCommit, 1)
-	branches = add("branches", detailBranch, 3)
-	d.giveWay = []int{branches, repository}
-	if out := strings.Join(d.fit(9), "\n"); strings.Contains(out, "repository") || !strings.Contains(out, "branches 0") {
-		t.Errorf("the other branches must take the room that the repository section left:\n%s", out)
-	}
-
-	// It does not come back at the cost of commits that fit without it.
-	d = &details{omitted: map[detailKind]int{}, title: d.title, more: d.more, listMore: d.listMore}
-	d.section("status", lipgloss.Style{})
-	d.add("status branch", detailText)
-	repository = add("repository", detailText, 6)
-	add("recent", detailOlderCommit, 5)
-	branches = add("branches", detailBranch, 3)
-	d.giveWay = []int{branches, repository}
-	if out := strings.Join(d.fit(9), "\n"); strings.Contains(out, "branches") || !strings.Contains(out, "recent 4") {
-		t.Errorf("the other branches must not push out recent commits:\n%s", out)
 	}
 }
 
@@ -2614,7 +2773,10 @@ func TestStackedDetailPanelTakesTheRoomTheTableLeaves(t *testing.T) {
 	}
 }
 
-func TestSmallDetailPanelShortensOtherBranchesFirst(t *testing.T) {
+// TestSmallDetailPanelShortensOtherBranches checks that many other
+// branches do not push the worktree state, an error, or the titles of the
+// other lists out of the panel.
+func TestSmallDetailPanelShortensOtherBranches(t *testing.T) {
 	m := newModel(t)
 	r := &m.repos[m.index[m.current().ID]]
 	r.Availability = domain.Available
@@ -2628,21 +2790,21 @@ func TestSmallDetailPanelShortensOtherBranchesFirst(t *testing.T) {
 	r.Branches = domain.KnownValue(bs)
 	fetchBatch(t, m, r.ID)
 	setRow(m, 0, domain.StatusFailed, errors.New("offline"))
-	// With less room than the shortened list needs beside the status, the
-	// error, and the repository, the list gives way as a whole, before the
-	// repository (ADR 0050).
-	v := strings.Join(m.detailsBox(120, 14), "\n")
-	if strings.Contains(v, "wip-0") || !strings.Contains(v, "/r/api") {
-		t.Errorf("the other branches must give way before the repository:\n%s", v)
-	}
-	v = strings.Join(m.detailsBox(120, 16), "\n")
-	for _, want := range []string{"merging in progress", "offline", "wip-0", "more"} {
+	// The repository section gives way first; the other branches are then
+	// shortened down to their title and the count of the rest.
+	r.BranchPolicy.Enabled = true
+	v := strings.Join(m.detailsBox(120, 18), "\n")
+	for _, want := range []string{"merging in progress", "offline", "Branches", "wip-0", "+9 more", "Recent"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("a small detail panel must show %q:\n%s", want, v)
 		}
 	}
-	if strings.Contains(v, "wip-9") {
-		t.Errorf("the other branches must be shortened:\n%s", v)
+	if strings.Contains(v, "/r/api") || strings.Contains(v, "wip-1") {
+		t.Errorf("the repository must give way and the branches be shortened:\n%s", v)
+	}
+	v = strings.Join(m.detailsBox(120, 40), "\n")
+	if !strings.Contains(v, "/r/api") || !strings.Contains(v, "wip-9") {
+		t.Errorf("a large panel must show the repository and all branches:\n%s", v)
 	}
 }
 
@@ -4331,15 +4493,16 @@ func focused(m *Model) string {
 func TestDetailFocusMovesOverCommitLines(t *testing.T) {
 	m, _ := focusModel(t)
 	keys(m, "c")
-	if m.mode != modeDetail || focused(m) != in1.ID {
-		t.Fatalf("c must focus the newest incoming commit: mode %v, commit %q", m.mode, focused(m))
+	if m.mode != modeDetail || focused(m) != out1.ID {
+		t.Fatalf("c must focus the newest outgoing commit, the first list: mode %v, commit %q", m.mode, focused(m))
 	}
+	// The lists follow the order of the panel: outgoing, incoming, recent.
 	for _, step := range []struct {
 		key  string
 		want domain.CommitSummary
 	}{
-		{"j", in2}, {"j", out1}, {"j", old1}, {"k", out1}, {"G", old2}, {"j", old2}, {"g", in1}, {"k", in1},
-		{"]", out1}, {"]", old1}, {"]", old1}, {"[", out1}, {"[", in1}, {"tab", out1}, {"shift+tab", in1},
+		{"j", in1}, {"j", in2}, {"j", old1}, {"k", in2}, {"G", old2}, {"j", old2}, {"g", out1}, {"k", out1},
+		{"]", in1}, {"]", old1}, {"]", old1}, {"[", in1}, {"[", out1}, {"tab", in1}, {"shift+tab", out1},
 	} {
 		if step.key == "shift+tab" {
 			m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
@@ -4399,7 +4562,7 @@ func TestFocusedDetailPanelScrolls(t *testing.T) {
 	}
 	keys(m, "c", "G")
 	v := ansi.Strip(m.View())
-	if !strings.Contains(v, "older two") || strings.Contains(v, "incoming new") {
+	if !strings.Contains(v, "older two") || strings.Contains(v, "outgoing work") {
 		t.Errorf("the focused panel must scroll to the selected commit:\n%s", v)
 	}
 	keys(m, "esc")
@@ -4423,7 +4586,7 @@ func TestFocusedDetailPanelScrolls(t *testing.T) {
 
 func TestDetailFocusFollowsTheCommit(t *testing.T) {
 	m, r := focusModel(t)
-	keys(m, "c", "j")
+	keys(m, "c", "j", "j")
 	in0 := testCommit('0', "incoming newest")
 	commitLists(m, []domain.CommitSummary{in0, in1, in2}, []domain.CommitSummary{out1}, []domain.CommitSummary{out1, old1, old2})
 	m.Update(tickMsg{})
@@ -4454,18 +4617,18 @@ func TestCommitBoxShowsLoadingAndErrors(t *testing.T) {
 		t.Fatal("focusing a commit must read its details")
 	}
 	v := ansi.Strip(m.View())
-	if !strings.Contains(v, "Commit "+in1.ShortID) || !strings.Contains(v, "loading…") {
+	if !strings.Contains(v, "Commit "+out1.ShortID) || !strings.Contains(v, "loading…") {
 		t.Errorf("the commit box must show that it is loading:\n%s", v)
 	}
 	if strings.Contains(v, "Repositories") {
 		t.Errorf("the commit box replaces the table:\n%s", v)
 	}
-	m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{err: errors.New("bad object")}
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{err: errors.New("bad object")}
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "unavailable: bad object") {
 		t.Errorf("the commit box must show a read error:\n%s", v)
 	}
-	m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{details: domain.CommitDetails{ID: in1.ID, Author: "Ann",
-		Message: "incoming new\n\nwith a body", Unread: "changes unavailable: objects missing from the partial clone"}}
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann",
+		Message: "outgoing work\n\nwith a body", Unread: "changes unavailable: objects missing from the partial clone"}}
 	v = ansi.Strip(m.View())
 	if !strings.Contains(v, "with a body") || !strings.Contains(v, "changes unavailable: objects missing from the partial clone") {
 		t.Errorf("the commit box must show the message and why the changes were not read:\n%s", v)
@@ -4486,14 +4649,14 @@ func TestCommitBoxShowsTheAuthorAndADifferingCommitter(t *testing.T) {
 	m, r := focusModel(t)
 	keys(m, "c")
 	at := time.Date(2026, 11, 5, 18, 33, 0, 0, time.UTC)
-	d := domain.CommitDetails{ID: in1.ID, Author: "Ann", AuthorEmail: "ann@example.com", AuthorTime: at,
-		Committer: "Ann", CommitterEmail: "ann@example.com", CommitTime: at, Message: "incoming new"}
+	d := domain.CommitDetails{ID: out1.ID, Author: "Ann", AuthorEmail: "ann@example.com", AuthorTime: at,
+		Committer: "Ann", CommitterEmail: "ann@example.com", CommitTime: at, Message: "outgoing work"}
 	box := func(d domain.CommitDetails) string {
-		m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{details: d}
+		m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: d}
 		return ansi.Strip(m.View())
 	}
 	v := box(d)
-	for _, want := range []string{"commit    " + in1.ID, "author    Ann <ann@example.com>", "authored  "} {
+	for _, want := range []string{"commit    " + out1.ID, "author    Ann <ann@example.com>", "authored  "} {
 		if !strings.Contains(v, want) {
 			t.Errorf("the commit box lacks %q:\n%s", want, v)
 		}
@@ -4654,12 +4817,12 @@ func TestCommitCopy(t *testing.T) {
 	}
 	keys(m, "c", "y")
 	v := ansi.Strip(m.View())
-	for _, want := range []string{"Copy ─ " + in1.ShortID, "Commit ID", in1.ID, "Short ID", "Subject", "incoming new"} {
+	for _, want := range []string{"Copy ─ " + out1.ShortID, "Commit ID", out1.ID, "Short ID", "Subject", "outgoing work"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("the commit copy menu lacks %q:\n%s", want, v)
 		}
 	}
-	for i, want := range []string{in1.ID, in1.ShortID, "incoming new"} {
+	for i, want := range []string{out1.ID, out1.ShortID, "outgoing work"} {
 		if i > 0 {
 			keys(m, "y")
 		}
@@ -4683,13 +4846,13 @@ func TestCommitCopy(t *testing.T) {
 		t.Errorf("the author must not be offered before the details are read:\n%s", v)
 	}
 	keys(m, "esc")
-	m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{details: domain.CommitDetails{ID: in1.ID, Author: "Ann",
-		AuthorEmail: "ann@example.com", Message: "incoming new"}}
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann",
+		AuthorEmail: "ann@example.com", Message: "outgoing work"}}
 	keys(m, "y")
 	v = ansi.Strip(m.View())
 	// The values start in one column, after the longest title.
 	for _, want := range []string{"Author        Ann <ann@example.com>", "Author name   Ann", "Author email  ann@example.com",
-		"Commit ID     " + in1.ID} {
+		"Commit ID     " + out1.ID} {
 		if !strings.Contains(v, want) {
 			t.Errorf("the commit copy menu lacks %q:\n%s", want, v)
 		}
@@ -4900,10 +5063,10 @@ func TestCommitCopyMenuKeys(t *testing.T) {
 		t.Fatalf("a before the details are read must do nothing: mode %v, copied %q", m.mode, copied)
 	}
 	keys(m, "esc")
-	m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{details: domain.CommitDetails{ID: in1.ID, Author: "Ann",
-		AuthorEmail: "ann@example.com", Message: "incoming new", AuthorTime: time.Date(2026, 11, 5, 12, 0, 0, 0, time.Local)}}
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann",
+		AuthorEmail: "ann@example.com", Message: "outgoing work", AuthorTime: time.Date(2026, 11, 5, 12, 0, 0, 0, time.Local)}}
 	for _, tc := range []struct{ key, want string }{
-		{"c", in1.ID}, {"s", in1.ShortID}, {"t", "incoming new"}, {"r", in1.ShortID + " (incoming new, 2026-11-05)"},
+		{"c", out1.ID}, {"s", out1.ShortID}, {"t", "outgoing work"}, {"r", out1.ShortID + " (outgoing work, 2026-11-05)"},
 		{"a", "Ann <ann@example.com>"}, {"n", "Ann"}, {"e", "ann@example.com"},
 	} {
 		copyByKey(m, tc.key)
@@ -4968,8 +5131,8 @@ func TestCommitCopyReference(t *testing.T) {
 		return "", false
 	}
 	read := func(m *Model, r *domain.Repository, committed time.Time) {
-		m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{details: domain.CommitDetails{ID: in1.ID, Author: "Ann",
-			AuthorEmail: "ann@example.com", AuthorTime: authored, CommitTime: committed, Message: "incoming new"}}
+		m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann",
+			AuthorEmail: "ann@example.com", AuthorTime: authored, CommitTime: committed, Message: "outgoing work"}}
 	}
 
 	t.Run("copied once the details are read", func(t *testing.T) {
@@ -4991,7 +5154,7 @@ func TestCommitCopyReference(t *testing.T) {
 		if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
 			m.Update(cmd())
 		}
-		if want := in1.ShortID + " (incoming new, 2026-11-05)"; len(copied) != 1 || copied[0] != want {
+		if want := out1.ShortID + " (outgoing work, 2026-11-05)"; len(copied) != 1 || copied[0] != want {
 			t.Errorf("copied %q, want %q", copied, want)
 		}
 	})
@@ -5745,7 +5908,7 @@ func TestTogglingTheDetailPanelKeepsTheCursorVisible(t *testing.T) {
 func TestFocusShowsTheHiddenDetailPanel(t *testing.T) {
 	// The focused panel scrolls to its commits, and the small stacked panel
 	// drops the path, so its commit sections or its fetch line mark it.
-	sections := regexp.MustCompile(`── (Incoming|Outgoing|Recent) commits|(?m)^ fetched `)
+	sections := regexp.MustCompile(`── (Incoming|Outgoing|Recent) |(?m)^ fetched `)
 	panel := func(m *Model) bool { return sections.MatchString(ansi.Strip(m.View())) }
 	for _, width := range []int{140, 120} {
 		m, _ := focusModel(t)
@@ -6108,7 +6271,7 @@ func TestFocusedCommitIsNotCutOff(t *testing.T) {
 func TestCommitBoxShowsTheFileStatus(t *testing.T) {
 	m, r := focusModel(t)
 	keys(m, "c")
-	m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{details: domain.CommitDetails{ID: in1.ID, Author: "Ann", Message: "incoming new",
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann", Message: "outgoing work",
 		Added: 3, Deleted: 1, Files: []domain.FileChange{{Path: "a.go", Status: "A", Added: 3}, {Path: "b.go", Status: "D", Deleted: 1}}}}
 	v := ansi.Strip(m.View())
 	for _, want := range []string{"A  +3 −0", "D  +0 −1"} {
@@ -6833,8 +6996,8 @@ func TestFooterKeepsTheMarkKeysDuringABatch(t *testing.T) {
 func TestTabMovesTheFocusIntoTheCommitSections(t *testing.T) {
 	m, _ := focusModel(t)
 	keys(m, "tab")
-	if m.mode != modeDetail || focused(m) != in1.ID || m.filter.Family != "" {
-		t.Fatalf("Tab must focus the newest incoming commit: mode %v, commit %q, family %q", m.mode, focused(m), m.filter.Family)
+	if m.mode != modeDetail || focused(m) != out1.ID || m.filter.Family != "" {
+		t.Fatalf("Tab must focus the newest outgoing commit, the first list: mode %v, commit %q, family %q", m.mode, focused(m), m.filter.Family)
 	}
 	keys(m, "esc")
 	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
@@ -6857,7 +7020,7 @@ func TestTabLeavesTheCommitSectionsAtTheirEnds(t *testing.T) {
 		t.Fatalf("Tab in the last section must return to the table: mode %v", m.mode)
 	}
 	keys(m, "c", "[")
-	if m.mode != modeDetail || focused(m) != in1.ID {
+	if m.mode != modeDetail || focused(m) != out1.ID {
 		t.Fatalf("[ must stop in the first section: mode %v, commit %q", m.mode, focused(m))
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})

@@ -87,20 +87,19 @@ const (
 	detailText detailKind = iota
 	detailBlank
 	detailSection
-	// detailBranch is a line of the other branches list, which is shortened
-	// before other content is dropped.
+	// detailEmpty is the line of one or more empty sections, which is never
+	// dropped.
+	detailEmpty
+	// detailBranch is a line of the other branches list.
 	detailBranch
 	// detailOlderCommit is a recent commit other than the latest one; these
 	// lines are dropped first, oldest first.
 	detailOlderCommit
-	// detailOutgoing is an outgoing commit; after the older commits, these
-	// lines are dropped down to the newest, oldest first.
+	// detailOutgoing is an outgoing commit.
 	detailOutgoing
-	// detailIncoming is an incoming commit; after the outgoing commits, these
-	// lines are dropped down to the newest, oldest first.
+	// detailIncoming is an incoming commit.
 	detailIncoming
-	// detailChange is a changed entry of the worktree; after the incoming
-	// commits, these lines are dropped down to the first.
+	// detailChange is a changed entry of the worktree.
 	detailChange
 )
 
@@ -179,15 +178,14 @@ func (k keep) listed(kind detailKind) int {
 }
 
 // fit returns at most n lines. At most maxBranchLines other branches are
-// listed. If the panel is too small, older commits are dropped first,
-// oldest first, then outgoing commits down to the newest, then incoming
-// commits down to the newest, then changes down to the first, then blank
-// lines, then the other branches list is shortened. If that is not enough, whole sections give way: those
-// of giveWay first, in their order, then the others from the bottom up to
-// the second, and the rest is fitted again; a section that gave way comes
-// back if a later one left enough room, without shortening the others. A
-// section title is never dropped, so that no line stands under the title
-// of another section.
+// listed. If the panel is too small, the sections of giveWay, the static
+// repository section, give way first. Then the lists are shortened in the
+// reverse order of the risk of losing work, down to one entry each: older
+// recent commits, incoming commits, other branches, outgoing commits, and
+// changes. Then blank lines are dropped, and then the lists other than the
+// latest commit are shortened down to their title and the line that counts
+// the rest. Section titles and the lines of empty sections are never
+// dropped; if they do not fit either, the end is cut off.
 func (d *details) fit(n int) []string {
 	lines, _ := d.fitTitled(n)
 	return lines
@@ -195,60 +193,15 @@ func (d *details) fit(n int) []string {
 
 // fitTitled returns the lines of fit and whether each is a section title.
 func (d *details) fitTitled(n int) ([]string, []bool) {
-	var starts []int
-	for i, k := range d.kinds {
-		if k == detailSection {
-			starts = append(starts, i)
-		}
-	}
-	var order []int
-	for _, s := range d.giveWay {
-		if slices.Contains(starts, s) && s != starts[0] {
-			order = append(order, s)
-		}
-	}
-	for i := len(starts) - 1; i > 0; i-- {
-		if !slices.Contains(order, starts[i]) {
-			order = append(order, starts[i])
-		}
-	}
-	if out, titles, ok := d.fitSections(n); ok {
+	if out, titles, ok := d.fitSections(n, false); ok {
 		return out, titles
 	}
 	gone := map[int]bool{}
-	for i, s := range order {
+	for _, s := range d.giveWay {
 		gone[s] = true
-		out, titles, ok := d.without(gone).fitSections(n)
-		if !ok {
-			continue
-		}
-		// A section that gave way before s comes back if the room that s
-		// left is enough for it, the latest first, but not at the cost of
-		// lines of the others.
-		for j := i - 1; j >= 0; j-- {
-			delete(gone, order[j])
-			if o, t, ok := d.without(gone).fitSections(n); ok && keepsLines(o, out) {
-				out, titles = o, t
-			} else {
-				gone[order[j]] = true
-			}
-		}
-		return out, titles
 	}
-	// The first section alone is too long; its end is cut off.
-	out, titles, _ := d.without(gone).fitSections(n)
+	out, titles, _ := d.without(gone).fitSections(n, true)
 	return out[:min(n, len(out))], titles[:min(n, len(titles))]
-}
-
-// keepsLines reports whether lines contains every line of kept other than
-// a blank one.
-func keepsLines(lines, kept []string) bool {
-	for _, l := range kept {
-		if l != "" && !slices.Contains(lines, l) {
-			return false
-		}
-	}
-	return true
 }
 
 // without returns the details without the sections that start at the lines
@@ -259,10 +212,11 @@ func (d *details) without(gone map[int]bool) *details {
 	skip := false
 	for i, l := range d.lines {
 		switch {
-		case d.kinds[i] == detailSection:
+		case d.kinds[i] == detailSection || d.kinds[i] == detailEmpty:
 			skip = gone[i]
-		case d.kinds[i] == detailBlank && i+1 < len(d.kinds) && d.kinds[i+1] == detailSection:
-			// The blank line before a section belongs to it.
+		case d.kinds[i] == detailBlank && i+1 < len(d.kinds) && (d.kinds[i+1] == detailSection || d.kinds[i+1] == detailEmpty):
+			// The blank line before a section, or before the line of
+			// empty sections, belongs to it.
 			skip = gone[i+1]
 		}
 		if !skip {
@@ -272,9 +226,10 @@ func (d *details) without(gone map[int]bool) *details {
 	return &c
 }
 
-// fitSections shortens the lists of d to fit n lines, as fit describes,
-// and reports whether they fit.
-func (d *details) fitSections(n int) ([]string, []bool, bool) {
+// fitSections returns all lines of d if they fit n lines, or, with
+// shorten, shortens the lists as fit describes after the sections of
+// giveWay; it reports whether the lines fit.
+func (d *details) fitSections(n int, shorten bool) ([]string, []bool, bool) {
 	count := map[detailKind]int{}
 	for _, k := range d.kinds {
 		count[k]++
@@ -282,31 +237,40 @@ func (d *details) fitSections(n int) ([]string, []bool, bool) {
 	total := count[detailBranch]
 	k := keep{older: count[detailOlderCommit], outgoing: count[detailOutgoing], incoming: count[detailIncoming],
 		changes: count[detailChange], branches: min(total, maxBranchLines)}
-	try := func(drop ...detailKind) ([]string, []bool, bool) {
+	var drop []detailKind
+	try := func() ([]string, []bool, bool) {
 		out, titles := d.render(k, total, drop...)
 		return out, titles, len(out) <= n
 	}
-	for ; k.older >= 0; k.older-- {
-		if out, titles, ok := try(); ok {
-			return out, titles, true
-		}
+	if out, titles, ok := try(); ok || !shorten {
+		return out, titles, ok
 	}
-	k.older = 0
-	for _, list := range []*int{&k.outgoing, &k.incoming, &k.changes} {
-		for newest := min(*list, 1); *list > newest; {
-			*list--
-			if out, titles, ok := try(); ok {
-				return out, titles, true
+	shortened := func(lists []*int, floor int) ([]string, []bool, bool) {
+		for _, list := range lists {
+			for *list > floor {
+				*list--
+				if out, titles, ok := try(); ok {
+					return out, titles, true
+				}
 			}
 		}
+		return nil, nil, false
 	}
-	for b := k.branches; b >= 0; b-- {
-		k.branches = b
-		if out, titles, ok := try(detailBlank); ok {
-			return out, titles, true
-		}
+	if out, titles, ok := shortened([]*int{&k.older}, 0); ok {
+		return out, titles, true
 	}
-	return try(detailBlank)
+	lists := []*int{&k.incoming, &k.branches, &k.outgoing, &k.changes}
+	if out, titles, ok := shortened(lists, 1); ok {
+		return out, titles, true
+	}
+	drop = []detailKind{detailBlank}
+	if out, titles, ok := try(); ok {
+		return out, titles, true
+	}
+	if out, titles, ok := shortened(lists, 0); ok {
+		return out, titles, true
+	}
+	return try()
 }
 
 // render returns the lines, and whether each is a section title, with the older commits, outgoing and incoming
@@ -331,7 +295,7 @@ func (d *details) render(k keep, total int, drop ...detailKind) (out []string, t
 				add(l, kind)
 			}
 		case detailOutgoing, detailIncoming:
-			limit := k.listed(kind)
+			limit := shownOf(k.listed(kind), listTotal[kind], d.omitted[kind])
 			if seen[kind] <= limit {
 				add(l, kind)
 			}
@@ -339,18 +303,20 @@ func (d *details) render(k keep, total int, drop ...detailKind) (out []string, t
 				add(d.listMore(hidden), kind)
 			}
 		case detailChange:
-			if seen[kind] <= k.changes {
+			limit := shownOf(k.changes, listTotal[kind], d.omitted[kind])
+			if seen[kind] <= limit {
 				add(l, kind)
 			}
-			if hidden := listTotal[kind] - min(k.changes, listTotal[kind]) + d.omitted[kind]; seen[kind] == listTotal[kind] && hidden > 0 {
+			if hidden := listTotal[kind] - min(limit, listTotal[kind]) + d.omitted[kind]; seen[kind] == listTotal[kind] && hidden > 0 {
 				add(d.more(hidden), kind)
 			}
 		case detailBranch:
-			if seen[kind] <= k.branches {
+			limit := shownOf(k.branches, total, 0)
+			if seen[kind] <= limit {
 				add(l, kind)
 			}
-			if seen[kind] == total && total > k.branches {
-				add(d.more(total-k.branches), kind)
+			if seen[kind] == total && total > limit {
+				add(d.more(total-limit), kind)
 			}
 		default:
 			if !slices.Contains(drop, kind) {
@@ -361,6 +327,17 @@ func (d *details) render(k keep, total int, drop ...detailKind) (out []string, t
 	return out, titles
 }
 
+// shownOf returns the number of entries of a list of total entries that
+// are shown when kept are to be: one hidden entry is shown instead, since
+// the line that would count it takes the same room, unless the line counts
+// omitted entries that were not read anyway.
+func shownOf(kept, total, omitted int) int {
+	if total-kept == 1 && omitted == 0 {
+		return total
+	}
+	return kept
+}
+
 // detailLabelWidth aligns the labels of the detail panel.
 const detailLabelWidth = 10
 
@@ -368,13 +345,14 @@ func (m *Model) label(s string) seg {
 	return seg{runewidth.FillRight(s, detailLabelWidth), m.theme.dim}
 }
 
-// detailLines builds the detail panel for a content width of width cells.
-// The sections of a fixed height come first: the status of the branch and
-// the worktree, errors, and the location, remotes, and linked worktrees of
-// the repository. The lists follow, whose length varies: incoming,
-// outgoing, and recent commits and other branches. In a small panel, the
-// other branches and then the static repository section give way before
-// the commits.
+// detailLines builds the detail panel for a content width of width cells,
+// with the same sections in the same order for every repository: the status
+// of the branch and the worktree, errors, the location, remotes, and linked
+// worktrees of the repository, and the lists in the order of the risk of
+// losing work: changes, outgoing commits, other branches, incoming
+// commits, and recent commits. A list that the configuration turns off is
+// left out; an empty one is a dim line, which consecutive empty lists
+// share. In a small panel, the repository section gives way first.
 func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	t := m.theme
 	now := m.now()
@@ -399,17 +377,10 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		}
 		if r.Worktree.Valid {
 			d.text(append([]seg{m.label("worktree")}, m.worktreeSegs(r.Worktree.Value)...)...)
-			// An unknown count is shown as "?" in the table; a failed
-			// inspection has its own section.
-			if r.Stashes.Valid && r.Stashes.Value > 0 {
-				s := []seg{m.label("stash"), {fmt.Sprintf("%s%d %s", m.icons.stash, r.Stashes.Value,
-					plural(r.Stashes.Value, "entry", "entries")), t.warn}}
-				if len(m.worktreeSiblings(r)) > 0 {
-					s = append(s, seg{"  shared by all worktrees", t.dim})
-				}
-				d.text(s...)
-			}
+		} else {
+			d.text(m.label("worktree"), seg{"?", t.warn})
 		}
+		d.text(m.stashSegs(r)...)
 		d.text(append([]seg{m.label("fetched")}, m.fetchSegs(now, r)...)...)
 		if r.RemoteMismatch() {
 			d.text(m.label("remote"), seg{m.icons.mismatch + " expected " + remoteName(r.ExpectedRemote) + ": " +
@@ -423,7 +394,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		d.add(m.hints("e", "details"), detailText)
 	}
 
-	repository := d.section("repository", t.heading)
+	d.giveWay = append(d.giveWay, d.section("repository", t.heading))
 	d.text(m.label("path"), seg{shortenHome(r.Path), t.dim})
 	if r.Workspace != "" && r.Workspace != r.Path {
 		d.text(m.label("workspace"), seg{shortenHome(r.Workspace), t.dim})
@@ -452,67 +423,152 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		}
 	}
 
-	if inspected && r.Worktree.Valid && r.Changes.Valid && len(r.Changes.Value.Entries) > 0 {
-		d.section("changes", t.heading)
+	if inspected {
+		m.addLists(d, r, now)
+	}
+	return d
+}
+
+// emptyList is the state of a list without entries: "–" for a known zero,
+// "?" for an unknown state, or why the list does not apply.
+type emptyList struct{ title, state string }
+
+// addLists adds the lists of r in the order of the panel, with consecutive
+// empty lists on shared lines.
+func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
+	t := m.theme
+	var empty []emptyList
+	flush := func() {
+		if len(empty) > 0 {
+			d.add("", detailBlank)
+			for _, l := range m.emptyLines(empty, d.width) {
+				d.add(l, detailEmpty)
+			}
+			empty = nil
+		}
+	}
+	// section starts a list with entries after the empty ones before it.
+	section := func(title string) {
+		flush()
+		d.section(title, t.heading)
+	}
+
+	switch {
+	case !r.Worktree.Valid || !r.Changes.Valid:
+		empty = append(empty, emptyList{"changes", "?"})
+	case len(r.Changes.Value.Entries) == 0:
+		empty = append(empty, emptyList{"changes", "–"})
+	default:
+		section("changes")
 		for _, c := range r.Changes.Value.Entries {
-			d.add(m.changeLine(c, width), detailChange)
+			d.add(m.changeLine(c, d.width), detailChange)
 		}
 		d.omitted[detailChange] = r.Changes.Value.More
 	}
 
-	if inspected {
-		cs := m.commitSections(r)
-		if in := cs.incoming; in.shown {
-			d.section("incoming commits", t.heading)
-			if in.status != "" {
-				d.add(in.status, detailText)
-			}
-			for _, c := range in.commits {
-				m.addCommit(d, now, c, detailIncoming)
-			}
-			d.omitted[detailIncoming] = in.omitted
+	cs := m.commitSections(r)
+	addRange := func(title string, l commitList, kind detailKind) {
+		switch {
+		case !l.shown:
+			return
+		case l.state != "":
+			empty = append(empty, emptyList{title, l.state})
+			return
 		}
-		if out := cs.outgoing; out.shown {
-			d.section("outgoing commits", t.heading)
-			if out.status != "" {
-				d.add(out.status, detailText)
-			}
-			for _, c := range out.commits {
-				m.addCommit(d, now, c, detailOutgoing)
-			}
-			d.omitted[detailOutgoing] = out.omitted
+		section(title)
+		if l.status != "" {
+			d.add(l.status, detailText)
 		}
-		if rec := cs.recent; rec.shown {
-			if rec.none || len(rec.commits) > 0 || rec.err != nil {
-				title := "last commit"
-				if m.historyCount() > 1 {
-					title = "recent commits"
-				}
-				d.section(title, t.heading)
-			}
-			kind := detailText
-			if rec.none {
-				d.text(seg{"no commits yet", t.dim})
-			}
-			for _, c := range rec.commits {
-				m.addCommit(d, now, c, kind)
-				kind = detailOlderCommit
-			}
-			if rec.err != nil {
-				d.add(line(seg{"older commits unavailable: " + firstLine(rec.err.Error()), t.dim}), kind)
-			}
+		for _, c := range l.commits {
+			m.addCommit(d, now, c, kind)
 		}
+		d.omitted[kind] = l.omitted
+	}
+	addRange("outgoing", cs.outgoing, detailOutgoing)
 
-		if bs := m.otherBranchLines(r); len(bs) > 0 {
-			d.giveWay = append(d.giveWay, d.section("other branches", t.heading))
+	if r.BranchPolicy.Enabled {
+		switch bs := m.otherBranchLines(r); {
+		case !r.Branches.Valid:
+			empty = append(empty, emptyList{"branches", "?"})
+		case len(bs) == 0:
+			empty = append(empty, emptyList{"branches", "–"})
+		default:
+			section("branches")
 			for _, l := range bs {
 				d.add(l, detailBranch)
 			}
 		}
 	}
-	d.giveWay = append(d.giveWay, repository)
 
-	return d
+	addRange("incoming", cs.incoming, detailIncoming)
+
+	rec := cs.recent
+	switch {
+	case !rec.shown:
+		empty = append(empty, emptyList{"recent", "?"})
+		flush()
+		return
+	case !rec.none && len(rec.commits) == 0 && rec.err == nil:
+		// All recent commits are listed as outgoing; the last section can
+		// be left out without moving another.
+		flush()
+		return
+	}
+	section("recent")
+	kind := detailText
+	if rec.none {
+		d.text(seg{"no commits yet", t.dim})
+	}
+	for _, c := range rec.commits {
+		m.addCommit(d, now, c, kind)
+		kind = detailOlderCommit
+	}
+	if rec.err != nil {
+		d.add(line(seg{"older commits unavailable: " + firstLine(rec.err.Error()), t.dim}), kind)
+	}
+}
+
+// emptyLines renders empty lists as "Title state" parts, separated by
+// " · ", on as few lines of width cells as they fit on.
+func (m *Model) emptyLines(empty []emptyList, width int) []string {
+	t := m.theme
+	var out []string
+	var cur []seg
+	w := 0
+	for _, e := range empty {
+		style := t.dim
+		if e.state == "?" {
+			style = t.warn
+		}
+		part := []seg{{capitalize(e.title) + " ", t.dim}, {e.state, style}}
+		pw := runewidth.StringWidth(capitalize(e.title) + " " + e.state)
+		if len(cur) > 0 && w+3+pw > width {
+			out, cur, w = append(out, line(cur...)), nil, 0
+		}
+		if len(cur) > 0 {
+			cur, w = append(cur, seg{" · ", t.dim}), w+3
+		}
+		cur, w = append(cur, part...), w+pw
+	}
+	return append(out, line(cur...))
+}
+
+// stashSegs shows the stash entries of the store of r: a count, a known
+// zero, or unknown.
+func (m *Model) stashSegs(r *domain.Repository) []seg {
+	t := m.theme
+	switch {
+	case !r.Stashes.Valid:
+		return []seg{m.label("stash"), {"?", t.warn}}
+	case r.Stashes.Value == 0:
+		return []seg{m.label("stash"), {"–", t.dim}}
+	}
+	s := []seg{m.label("stash"), {fmt.Sprintf("%s%d %s", m.icons.stash, r.Stashes.Value,
+		plural(r.Stashes.Value, "entry", "entries")), t.warn}}
+	if len(m.worktreeSiblings(r)) > 0 {
+		s = append(s, seg{"  shared by all worktrees", t.dim})
+	}
+	return s
 }
 
 // changeLine renders a changed entry as git status --short does: the
@@ -605,8 +661,12 @@ func (m *Model) addCommit(d *details, now time.Time, c domain.CommitSummary, kin
 
 // commitList is a list of incoming or outgoing commits of the detail panel.
 type commitList struct {
-	// shown reports whether the panel has the section.
+	// shown reports whether the panel has the section, which the
+	// configuration can turn off.
 	shown bool
+	// state is set for a list without commits: "–" for a known zero, "?"
+	// for an unknown range, or why the list does not apply.
+	state string
 	// status replaces the commits while they are read or unavailable.
 	status  string
 	commits []domain.CommitSummary
@@ -638,15 +698,30 @@ func (m *Model) commitSections(r *domain.Repository) commitSections {
 	if !r.IsAvailable() || !loaded(r) {
 		return cs
 	}
-	if rng, ok := app.IncomingOf(r); ok && rng.Behind > 0 && m.incomingCount() > 0 {
-		status, commits := m.incomingStatus(r.ID, rng)
-		cs.incoming = commitList{shown: true, status: status}
-		if status == "" {
-			cs.incoming.commits, cs.incoming.omitted = commits, max(rng.Behind-len(commits), 0)
+	if m.incomingCount() > 0 {
+		rng, ok := app.IncomingOf(r)
+		switch {
+		case !ok:
+			cs.incoming = commitList{shown: true, state: "?"}
+		case rng.Behind == 0:
+			cs.incoming = commitList{shown: true, state: rangeState(r)}
+		default:
+			status, commits := m.incomingStatus(r.ID, rng)
+			cs.incoming = commitList{shown: true, status: status}
+			if status == "" {
+				cs.incoming.commits, cs.incoming.omitted = commits, max(rng.Behind-len(commits), 0)
+			}
 		}
 	}
 	var outgoing map[string]bool
-	if rng, ok := app.OutgoingOf(r); ok && rng.Ahead > 0 && m.outgoingCount() > 0 {
+	rng, ok := app.OutgoingOf(r)
+	switch {
+	case m.outgoingCount() == 0:
+	case !ok:
+		cs.outgoing = commitList{shown: true, state: "?"}
+	case rng.Ahead == 0:
+		cs.outgoing = commitList{shown: true, state: rangeState(r)}
+	default:
 		status, commits := m.outgoingStatus(r.ID, rng)
 		cs.outgoing = commitList{shown: true, status: status}
 		if status == "" {
@@ -675,14 +750,31 @@ func (m *Model) commitSections(r *domain.Repository) commitSections {
 	return cs
 }
 
+// rangeState is the state of an empty list of incoming or outgoing commits
+// of r: a known zero, or why the list does not apply.
+func rangeState(r *domain.Repository) string {
+	h, u := r.Head.Value, r.Upstream.Value
+	switch {
+	case h.Unborn:
+		return "no commits yet"
+	case h.Detached:
+		return "detached HEAD"
+	case !u.Configured:
+		return "no upstream"
+	case u.Gone:
+		return "upstream gone"
+	}
+	return "–"
+}
+
 // listed returns the commit lines in the order of the panel.
 func (cs commitSections) listed() []panelCommit {
 	var out []panelCommit
-	for _, c := range cs.incoming.commits {
-		out = append(out, panelCommit{section: detailIncoming, commit: c})
-	}
 	for _, c := range cs.outgoing.commits {
 		out = append(out, panelCommit{section: detailOutgoing, commit: c})
+	}
+	for _, c := range cs.incoming.commits {
+		out = append(out, panelCommit{section: detailIncoming, commit: c})
 	}
 	for _, c := range cs.recent.commits {
 		out = append(out, panelCommit{section: sectionRecent, commit: c})
