@@ -768,7 +768,18 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw int) (lines []string, ti
 	}
 
 	lines = slices.Concat(head, msg, []string{"", t.section("Changes", t.heading, iw), stat}, files)
-	return lines, []int{len(head) - 1, len(head) + len(msg) + 1}
+	titles = []int{len(head) - 1, len(head) + len(msg) + 1}
+	if d.Unread != "" {
+		// The line above says why the changes were not read.
+		return lines, titles
+	}
+	// The diff follows the list of its files (ADR 0070).
+	diff, fileTitles := m.commitDiffLines(r, f.commitID(), d.Parents, iw)
+	lines = append(lines, "")
+	for _, i := range fileTitles {
+		titles = append(titles, len(lines)+i)
+	}
+	return append(lines, diff...), titles
 }
 
 // changeBar draws added and deleted lines as a bar of w cells, scaled to

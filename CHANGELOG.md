@@ -61,6 +61,11 @@ not listed.
   detail panel there too, so that the box of a file or a commit takes the
   whole main area
   ([#199](https://github.com/mmo-con/headquarters/issues/199)).
+- The box of a focused commit shows the diff of the commit below the list
+  of its files, a section per file, drawn and cut like the diff of a
+  changed file and read with one more Git process when the focus rests on
+  the commit; a merge is shown against its first parent. `Enter` still
+  opens the commit viewer.
 - `{file}` in a launcher is the absolute path of the focused changed file,
   such as `["code", "--goto", "{file}"]`; such a launcher is offered only
   on a focused file and names the reason on a deleted one. On a focused

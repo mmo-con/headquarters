@@ -1,6 +1,7 @@
 # ADR 0066: Diff of a changed file
 
 Status: Accepted, amended by [ADR 0069](0069-layout-of-the-focused-detail-panel.md)
+and [ADR 0070](0070-diff-of-a-commit.md)
 
 ## Context
 
@@ -112,3 +113,5 @@ name these keys.
   starts at most one at a time.
 - A diff in headquarters is plainer than in a pager such as delta, which
   stays one key away in the Git client.
+- Since [ADR 0070](0070-diff-of-a-commit.md), the same renderer shows the
+  diff of a focused commit, with a title per file.

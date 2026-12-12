@@ -4992,8 +4992,12 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 		}
 	}
 	keys(m, "]")
-	if m.diffPending != nil && m.diffPending.key != q.key {
-		t.Errorf("a commit must not read a diff: %+v", m.diffPending)
+	if p := m.diffPending; p == nil || p.key.item != "commit:"+out1.ID {
+		t.Errorf("a commit must read its own diff: %+v", p)
+	}
+	keys(m, "]")
+	if p := m.diffPending; focusedKey(m) != "branch:wip" || p != nil {
+		t.Errorf("a branch must not read a diff, and the request of the commit must end: %q %+v", focusedKey(m), p)
 	}
 }
 
@@ -8230,6 +8234,253 @@ func TestFocusFitsAShortTerminal(t *testing.T) {
 			if n := len(strings.Split(m.View(), "\n")); n != want {
 				t.Errorf("%d×%d: the zoomed view has %d lines, want %d", width, height, n, want)
 			}
+		}
+	}
+}
+
+// commitDiffModel returns the model of focusModel with the focus on the
+// outgoing commit out1, whose details are read and list two files.
+func commitDiffModel(t *testing.T) (*Model, *domain.Repository) {
+	t.Helper()
+	m, r := focusModel(t)
+	keys(m, "c")
+	if focusedKey(m) != "commit:"+out1.ID {
+		t.Fatalf("c must focus the outgoing commit: %q", focusedKey(m))
+	}
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann",
+		Message: "outgoing work", Parents: 1, Added: 2, Files: []domain.FileChange{{Path: "a.txt", Status: "M", Added: 1},
+			{Path: "b.txt", Status: "A", Added: 1}}}}
+	return m, r
+}
+
+// twoFileDiff is the diff of a commit that changes a.txt and adds b.txt.
+var twoFileDiff = []string{
+	"diff --git a/a.txt b/a.txt", "index 1111111..2222222 100644", "--- a/a.txt", "+++ b/a.txt",
+	"@@ -1 +1,2 @@", " a", "+b",
+	"diff --git a/b.txt b/b.txt", "new file mode 100644", "index 0000000..3333333", "--- /dev/null", "+++ b/b.txt",
+	"@@ -0,0 +1 @@", "+first of b",
+}
+
+// TestFocusedCommitRequestsItsDiff checks that focusing a commit reads its
+// diff, one commit at a time, and not again once it is read.
+func TestFocusedCommitRequestsItsDiff(t *testing.T) {
+	m, _ := commitDiffModel(t)
+	p := m.diffPending
+	if p == nil || p.key.item != "commit:"+out1.ID {
+		t.Fatalf("focusing a commit must read its diff: %+v", p)
+	}
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "loading diff…") {
+		t.Errorf("the box must show that the diff is loading:\n%s", v)
+	}
+	keys(m, "j")
+	q := m.diffPending
+	if q == nil || q.key == p.key || q.key.item != "commit:"+in1.ID {
+		t.Fatalf("focusing another commit must replace the request: %+v", q)
+	}
+	setDiff(m, q.key, diffEntry{diff: domain.Diff{Lines: twoFileDiff}})
+	m.diffPending = nil
+	keys(m, "r")
+	m.Update(tickMsg{})
+	if m.diffPending != nil {
+		t.Errorf("a diff that is read must not be read again: %+v", m.diffPending)
+	}
+}
+
+// TestCommitBoxShowsTheDiffByFile checks that the box of a commit shows
+// its diff below the list of files, a section per file titled with its
+// path, with the line numbers of the new file and without the header lines
+// of the diff.
+func TestCommitBoxShowsTheDiffByFile(t *testing.T) {
+	m, _ := commitDiffModel(t)
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: twoFileDiff}})
+	v := ansi.Strip(m.View())
+	changes, a, b := strings.Index(v, "── Changes"), strings.Index(v, "── a.txt ─"), strings.Index(v, "── b.txt ─")
+	if changes < 0 || a < changes || b < a {
+		t.Fatalf("the files of the diff must follow the list of files, each with its title:\n%s", v)
+	}
+	for _, want := range []string{"1  a", "2 +b", "1 +first of b"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the box lacks %q:\n%s", want, v)
+		}
+	}
+	// The first hunk follows the title of its file without a rule of its
+	// own, which would double the title.
+	if !regexp.MustCompile(`── a\.txt ─+[^\n]*\n 1  a`).MatchString(v) {
+		t.Errorf("the first line of a.txt must follow its title:\n%s", v)
+	}
+	for _, header := range []string{"diff --git", "index 1111111", "--- a/", "+++ b/", "/dev/null", "new file mode", "@@", "loading diff"} {
+		if strings.Contains(v, header) {
+			t.Errorf("the box shows %q:\n%s", header, v)
+		}
+	}
+}
+
+// TestCommitDiffTitlesOfFilesWithoutHunks checks that a rename names both
+// paths, and that a file without hunks, such as a change of the mode alone,
+// an empty new file, or a binary file, still has its title.
+func TestCommitDiffTitlesOfFilesWithoutHunks(t *testing.T) {
+	m, _ := commitDiffModel(t)
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Binary: true, Lines: []string{
+		"diff --git a/old name.txt b/new name.txt", "similarity index 100%", "rename from old name.txt", "rename to new name.txt",
+		"diff --git a/run.sh b/run.sh", "old mode 100644", "new mode 100755",
+		"diff --git a/empty b/empty", "new file mode 100644", "index 0000000..e69de29",
+		"diff --git a/image.bin b/image.bin", "index 1111111..2222222 100644", "Binary files a/image.bin and b/image.bin differ",
+		"diff --git a/sp ace.txt b/sp ace.txt", "index 1111111..2222222 100644", "--- a/sp ace.txt\t", "+++ b/sp ace.txt\t",
+		"@@ -1 +1 @@", "-x", "+y",
+	}}})
+	v := ansi.Strip(m.View())
+	for _, want := range []string{"── old name.txt → new name.txt ─", "── run.sh ─", "mode 100644 → 100755", "── empty ─",
+		"── image.bin ─", "binary file; its changes are not shown", "── sp ace.txt ─", "1 +y"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the box lacks %q:\n%s", want, v)
+		}
+	}
+	if strings.Contains(v, "Binary files") || strings.Contains(v, "rename from") {
+		t.Errorf("the box shows header lines of the diff:\n%s", v)
+	}
+}
+
+// TestCommitDiffShowsNoControlCharacters checks that neither a line nor a
+// path of the diff of a commit passes an escape sequence on.
+func TestCommitDiffShowsNoControlCharacters(t *testing.T) {
+	m, _ := commitDiffModel(t)
+	const evil = "\x1b]0;pwned\x07\x1b[2J"
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{
+		"diff --git a/e" + evil + "vil b/e" + evil + "vil", "--- a/e" + evil + "vil", "+++ b/e" + evil + "vil",
+		"@@ -1 +1 @@ ctx" + evil, "+line" + evil + "\tend"}}})
+	v := m.View()
+	for _, bad := range []string{"\x07", "\x1b]", "\x1b[2J", "\t"} {
+		if strings.Contains(v, bad) {
+			t.Errorf("the box contains %q", bad)
+		}
+	}
+	if p := ansi.Strip(v); !strings.Contains(p, "vil ─") || !strings.Contains(p, "1 +line") {
+		t.Errorf("the box must still show the file and its line:\n%s", p)
+	}
+}
+
+// TestCommitDiffStates checks what the box of a commit says instead of a
+// diff, and that a cut diff points at the commit viewer.
+func TestCommitDiffStates(t *testing.T) {
+	m, r := commitDiffModel(t)
+	k := m.diffPending.key
+	for _, c := range []struct {
+		entry diffEntry
+		want  string
+	}{
+		{diffEntry{err: errors.New("bad object")}, "diff unavailable: bad object"},
+		{diffEntry{diff: domain.Diff{Unread: "diff not read in a partial clone; needs Git 2.44"}}, "diff not read in a partial clone"},
+		{diffEntry{diff: domain.Diff{}}, "no changes"},
+		{diffEntry{diff: domain.Diff{Lines: twoFileDiff, Truncated: true}}, "cut at 2000 lines or 1 MiB; Enter shows all of it"},
+	} {
+		setDiff(m, k, c.entry)
+		if v := ansi.Strip(m.View()); !strings.Contains(v, c.want) || strings.Contains(v, "loading diff") {
+			t.Errorf("the box lacks %q:\n%s", c.want, v)
+		}
+	}
+	e := m.commits[commitKey{r.StoreID, out1.ID}]
+	e.details.Parents = 2
+	m.commits[commitKey{r.StoreID, out1.ID}] = e
+	setDiff(m, k, diffEntry{diff: domain.Diff{}})
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "no changes against the first parent") {
+		t.Errorf("a merge without changes must name the first parent:\n%s", v)
+	}
+}
+
+// TestCommitBoxNamesUnreadChangesOnce checks that a commit whose changes
+// the details could not read names the reason once and shows no diff.
+func TestCommitBoxNamesUnreadChangesOnce(t *testing.T) {
+	m, r := commitDiffModel(t)
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann",
+		Message: "outgoing work", Unread: "changes unavailable: objects missing from the partial clone"}}
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Unread: "diff unavailable: objects missing from the partial clone"}})
+	v := ansi.Strip(m.View())
+	if strings.Count(v, "objects missing from the partial clone") != 1 || strings.Contains(v, "loading diff") {
+		t.Errorf("the reason must stand once, without a diff:\n%s", v)
+	}
+}
+
+// TestCutCommitDiffDoesNotJudgeItsLastFile checks that a file whose lines
+// were cut off is not said to have no changed lines.
+func TestCutCommitDiffDoesNotJudgeItsLastFile(t *testing.T) {
+	m, _ := commitDiffModel(t)
+	lines := append(slices.Clone(twoFileDiff), "diff --git a/c.txt b/c.txt", "index 1111111..2222222 100644", "--- a/c.txt", "+++ b/c.txt")
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: lines, Truncated: true}})
+	if v := ansi.Strip(m.View()); strings.Contains(v, "no lines changed") || !strings.Contains(v, "── c.txt ─") || !strings.Contains(v, "diff cut at") {
+		t.Errorf("the last file of a cut diff must keep its title without a verdict:\n%s", v)
+	}
+}
+
+// TestCommitDiffTitleOfAQuotedPathWithoutHunks checks the title of a file
+// whose path Git quotes and whose diff names it in the first line alone.
+func TestCommitDiffTitleOfAQuotedPathWithoutHunks(t *testing.T) {
+	m, _ := commitDiffModel(t)
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{
+		`diff --git "a/we\tird" "b/we\tird"`, "old mode 100644", "new mode 100755"}}})
+	if v := ansi.Strip(m.View()); !strings.Contains(v, `── we\tird ─`) {
+		t.Errorf("the title must name the path without quotes and prefixes:\n%s", v)
+	}
+}
+
+// TestLongRenameTitleKeepsBothPaths checks that a rename too long for the
+// title shortens both paths instead of dropping the old one.
+func TestLongRenameTitleKeepsBothPaths(t *testing.T) {
+	m, _ := commitDiffModel(t)
+	dir := strings.Repeat("dir/", 30)
+	old, renamed := dir+"old_name.go", dir+"new_name.go"
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{
+		"diff --git a/" + old + " b/" + renamed, "similarity index 100%", "rename from " + old, "rename to " + renamed}}})
+	if v := ansi.Strip(m.View()); !regexp.MustCompile(`── \S*old_name\.go → \S*new_name\.go ─`).MatchString(v) {
+		t.Errorf("the title must keep both names of the rename:\n%s", v)
+	}
+}
+
+// TestDeletedFileOfACommitDiffKeepsTheGutter checks that the lines of a
+// deleted file, which have no numbers, start in the column of the lines of
+// the other files.
+func TestDeletedFileOfACommitDiffKeepsTheGutter(t *testing.T) {
+	m, _ := commitDiffModel(t)
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: append(slices.Clone(twoFileDiff),
+		"diff --git a/gone.txt b/gone.txt", "deleted file mode 100644", "index 1111111..0000000", "--- a/gone.txt", "+++ /dev/null",
+		"@@ -1 +0,0 @@", "-bye")}})
+	v := ansi.Strip(m.View())
+	if !strings.Contains(v, "\n   -bye") || !strings.Contains(v, "\n 2 +b") {
+		t.Errorf("the removed line must start in the column of the numbered lines:\n%s", v)
+	}
+}
+
+// TestUnreadCommitRequestsNoDiff checks that no diff is read for a commit
+// whose changes the details could not read, since the box would not show
+// it.
+func TestUnreadCommitRequestsNoDiff(t *testing.T) {
+	m, r := focusModel(t)
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann",
+		Message: "outgoing work", Unread: "changes not read in a partial clone; needs Git 2.44"}}
+	keys(m, "c")
+	if focusedKey(m) != "commit:"+out1.ID || m.diffPending != nil {
+		t.Errorf("an unread commit must not read its diff: focus %q, request %+v", focusedKey(m), m.diffPending)
+	}
+	m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{err: errors.New("bad object")}
+	keys(m, "j")
+	if focusedKey(m) != "commit:"+in1.ID || m.diffPending != nil {
+		t.Errorf("a commit whose details failed must not read its diff: focus %q, request %+v", focusedKey(m), m.diffPending)
+	}
+}
+
+// TestCommitDiffsOfOneRepositoryAreKept checks that reading the diff of a
+// commit forgets the commit diffs of other repositories, so that stepping
+// through many repositories does not keep all their diffs.
+func TestCommitDiffsOfOneRepositoryAreKept(t *testing.T) {
+	m, r := commitDiffModel(t)
+	first, second := commitDiffKey(r, out1.ID), commitDiffKey(r, in1.ID)
+	other := diffKey{repo: "/r/frontend", item: "commit:" + old1.ID}
+	file := diffKey{repo: "/r/frontend", item: "change:f.go"}
+	for _, k := range []diffKey{other, file, first, second} {
+		setDiff(m, k, diffEntry{diff: domain.Diff{Lines: twoFileDiff}})
+	}
+	for k, want := range map[diffKey]bool{first: true, second: true, file: true, other: false} {
+		if _, ok := m.diffs[k]; ok != want {
+			t.Errorf("diff %+v kept: %v, want %v", k, ok, want)
 		}
 	}
 }

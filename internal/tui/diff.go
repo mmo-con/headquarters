@@ -42,15 +42,50 @@ func diffKeyOf(r *domain.Repository, c domain.Change) diffKey {
 	return diffKey{repo: r.ID, item: changeKey(c), generation: r.Inspected.Generation}
 }
 
-// requestDiff reads the diff of the focused change unless it is cached.
-// Like the commit details, a request for another file is cancelled, so
-// moving through the files starts at most one Git process at a time.
+// commitDiffKey is the cache key of the diff of a commit read in r. The
+// diff of a commit never changes, but it is kept like the diff of a file,
+// until the next inspection, and only for one repository at a time (see
+// storeDiff), so that reading many commits does not fill the memory with
+// their diffs.
+func commitDiffKey(r *domain.Repository, commit string) diffKey {
+	return diffKey{repo: r.ID, item: commitDiffPrefix + commit, generation: r.Inspected.Generation}
+}
+
+// commitDiffPrefix starts the item of the cache key of the diff of a
+// commit, as the key of a commit in the panel.
+const commitDiffPrefix = "commit:"
+
+// requestDiff reads the diff of the focused change or commit unless it is
+// cached. Like the commit details, a request for another item is
+// cancelled, so moving through the items starts at most one Git process
+// for a diff at a time.
 func (m *Model) requestDiff() {
 	f, r := m.focus, m.current()
-	if f == nil || f.item.change == nil || r == nil || !r.IsAvailable() {
+	if f == nil || r == nil || !r.IsAvailable() {
 		return
 	}
-	key := diffKeyOf(r, *f.item.change)
+	var key diffKey
+	var job jobs.Job
+	timeout := m.app.Config.Git.InspectionTimeout
+	switch {
+	case f.item.change != nil:
+		key = diffKeyOf(r, *f.item.change)
+		job = app.DiffJob(m.app.Git, *r, *f.item.change, r.Head.Valid && r.Head.Value.Unborn, timeout)
+	case f.commitID() != "":
+		// The box shows no diff below details that failed or could not
+		// read the changes, as in a partial clone, where the diff would
+		// fail for the same reason.
+		if e, ok := m.commits[commitKey{store: r.StoreID, commit: f.commitID()}]; ok && (e.err != nil || e.details.Unread != "") {
+			m.endDiffRequest()
+			return
+		}
+		key = commitDiffKey(r, f.commitID())
+		job = app.CommitDiffJob(m.app.Git, *r, f.commitID(), timeout)
+	default:
+		// A branch has no diff.
+		m.endDiffRequest()
+		return
+	}
 	if _, ok := m.diffs[key]; ok {
 		return
 	}
@@ -60,9 +95,16 @@ func (m *Model) requestDiff() {
 		}
 		m.forget(p.batch)
 	}
-	unborn := r.Head.Valid && r.Head.Value.Unborn
-	job := app.DiffJob(m.app.Git, *r, *f.item.change, unborn, m.app.Config.Git.InspectionTimeout)
 	m.diffPending = &diffRequest{batch: m.submit([]jobs.Job{job}, m.applyDiff), key: key}
+}
+
+// endDiffRequest ends the pending diff request, that of the item that had
+// the focus before one without a diff.
+func (m *Model) endDiffRequest() {
+	if p := m.diffPending; p != nil {
+		m.forget(p.batch)
+		m.diffPending = nil
+	}
 }
 
 // applyDiff stores the result of the pending diff request and forgets the
@@ -90,19 +132,30 @@ func (m *Model) applyDiff(ev jobs.Event, _ map[domain.RepositoryID]bool) {
 // storeDiff keeps the read diff of a changed file under k, numbered so
 // that its rendered lines are not mistaken for those of an earlier read.
 func (m *Model) storeDiff(k diffKey, e diffEntry) {
+	if strings.HasPrefix(k.item, commitDiffPrefix) {
+		// Commit diffs are kept for one repository: unlike the diffs of
+		// files, which the next inspection forgets, those of the commits
+		// of every repository stepped through would stay for the session.
+		for old := range m.diffs {
+			if old.repo != k.repo && strings.HasPrefix(old.item, commitDiffPrefix) {
+				delete(m.diffs, old)
+			}
+		}
+	}
 	m.diffSeq++
 	e.seq = m.diffSeq
 	m.diffs[k] = e
 }
 
 // renderedDiff holds the rendered lines of the diff of key, read as seq,
-// for a width and a theme.
+// for a width and a theme, and the indexes of the titles of its files.
 type renderedDiff struct {
-	key   diffKey
-	seq   uint64
-	width int
-	theme uint64
-	lines []string
+	key    diffKey
+	seq    uint64
+	width  int
+	theme  uint64
+	lines  []string
+	titles []int
 }
 
 // lineEndChanges marks the removed and added lines whose pairs differ in the
@@ -154,9 +207,106 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 		// Such as a staged file that is gone from the worktree again.
 		return []string{line(seg{"no difference to HEAD in the worktree", t.dim})}
 	}
+	lines, _ := m.renderDiff(k, e, iw, false)
+	return lines
+}
+
+// commitDiffLines shows the diff of the focused commit of r, which has
+// parents parents: a section per file, titled with its path. titles are
+// the indexes of these titles.
+func (m *Model) commitDiffLines(r *domain.Repository, commit string, parents, iw int) (lines []string, titles []int) {
+	t := m.theme
+	k := commitDiffKey(r, commit)
+	e, ok := m.diffs[k]
+	switch {
+	case !ok:
+		return []string{line(seg{"loading diff…", t.dim})}, nil
+	case e.err != nil:
+		return []string{line(seg{"diff unavailable: " + firstLine(e.err.Error()), t.warn})}, nil
+	case e.diff.Unread != "":
+		return []string{line(seg{e.diff.Unread, t.dim})}, nil
+	case len(e.diff.Lines) == 0 && parents > 1:
+		return []string{line(seg{"no changes against the first parent", t.dim})}, nil
+	case len(e.diff.Lines) == 0:
+		return []string{line(seg{"no changes", t.dim})}, nil
+	}
+	return m.renderDiff(k, e, iw, true)
+}
+
+// diffFile is the header of a file in a diff: the lines before its first
+// hunk.
+type diffFile struct {
+	// title is the path of the file, and from its former path after a
+	// rename or copy.
+	title, from      string
+	oldMode, newMode string
+}
+
+// readDiffFile reads the header of the file diff that starts at
+// lines[0], a "diff --git" line. The path comes from the lines that name
+// it alone, since the first line names both sides without a separator that
+// a path could not contain: a rename or copy names both paths.
+func readDiffFile(lines []string) diffFile {
+	var f diffFile
+	var from, to, minus, plus string
+	for _, l := range lines[1:] {
+		if !isDiffHeader(l) || strings.HasPrefix(l, "diff --git ") {
+			break
+		}
+		for _, field := range []struct {
+			prefix string
+			value  *string
+		}{{"old mode ", &f.oldMode}, {"new mode ", &f.newMode}, {"rename from ", &from}, {"rename to ", &to},
+			{"copy from ", &from}, {"copy to ", &to}, {"--- ", &minus}, {"+++ ", &plus}} {
+			if v, ok := strings.CutPrefix(l, field.prefix); ok {
+				*field.value = v
+			}
+		}
+	}
+	switch {
+	case from != "" && to != "":
+		f.from, f.title = diffPath(from, ""), diffPath(to, "")
+	case plus != "" && plus != "/dev/null":
+		f.title = diffPath(plus, "b/")
+	case minus != "" && minus != "/dev/null":
+		f.title = diffPath(minus, "a/")
+	default:
+		// Without a rename, both sides have the same path:
+		// "a/<path> b/<path>".
+		rest := strings.TrimPrefix(lines[0], "diff --git ")
+		if q, ok := strings.CutPrefix(rest, `"a/`); ok {
+			// Git quotes a path with special characters.
+			if i := strings.Index(q, `" "b/`); i >= 0 {
+				rest = q[:i]
+			}
+		} else if n := (len(rest) - len("a/ b/")) / 2; n > 0 && len(rest) == 2*n+len("a/ b/") {
+			rest = rest[len("a/") : len("a/")+n]
+		}
+		f.title = diffPath(rest, "")
+	}
+	return f
+}
+
+// diffPath returns the path that a header line of a diff names after
+// prefix, "a/" or "b/": without the tab that Git appends to a path with
+// spaces and without the quotes of a path with special characters, whose
+// escapes stay.
+func diffPath(s, prefix string) string {
+	s = strings.TrimSuffix(s, "\t")
+	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
+		s = s[1 : len(s)-1]
+	}
+	return strings.TrimPrefix(s, prefix)
+}
+
+// renderDiff renders the diff e, cached as k, for a content width of iw
+// cells. With files, as for a commit, every file starts with a title; a
+// diff of one file has none, since its box names the file.
+func (m *Model) renderDiff(k diffKey, e diffEntry, iw int, files bool) (lines []string, titles []int) {
+	t := m.theme
 	// A long diff is rendered once, not for every frame.
 	if v := m.diffView; v.lines != nil && v.key == k && v.seq == e.seq && v.width == iw && v.theme == t.id {
-		return v.lines
+		return v.lines, v.titles
 	}
 	var out []string
 	var oldMode, newMode string
@@ -164,12 +314,48 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 	// next is the number of the next line in the new file, 0 before the
 	// first hunk; numbers are gw cells wide.
 	next, gw := 0, numberWidth(e.diff.Lines)
+	// hunk reports that the current file has reached its first hunk, whose
+	// lines keep the room of the numbers also where next is 0: in a
+	// deleted file, which has no lines in the new file.
+	hunk := false
 	lineEnd := lineEndChanges(e.diff.Lines)
+	// content is the index of the first line after the title of the
+	// current file; a file that adds none says so.
+	content := 0
+	endFile := func(cut bool) {
+		// A file whose lines were cut off gets no verdict.
+		if files && !cut && len(titles) > 0 && len(out) == content {
+			// Such as a rename without changes, or an empty new file.
+			out = append(out, line(seg{"no lines changed", t.dim}))
+		}
+	}
 	for i, l := range e.diff.Lines {
 		// A heavily changed rename or a change of the type is two file
 		// diffs; the header of the second is left out too.
 		if strings.HasPrefix(l, "diff --git ") {
 			header = true
+			if files {
+				endFile(false)
+				f := readDiffFile(e.diff.Lines[i:])
+				if len(out) > 0 {
+					out = append(out, "")
+				}
+				titles = append(titles, len(out))
+				// The rule of a title takes four cells; a rename shares
+				// the rest between its two paths.
+				room := max(iw-6, 10)
+				title := shortenPath(domain.Printable(f.title), room)
+				if f.from != "" {
+					half := max((room-3)/2, 5)
+					title = shortenPath(domain.Printable(f.from), half) + " → " + shortenPath(domain.Printable(f.title), half)
+				}
+				out = append(out, t.section(title, t.heading, iw))
+				content, hunk = len(out), false
+				if f.oldMode != "" && f.newMode != "" {
+					out = append(out, line(seg{domain.Printable("mode " + f.oldMode + " → " + f.newMode), t.plain}))
+				}
+				next = 0
+			}
 		}
 		if header && isDiffHeader(l) {
 			// The box names the file, its state, and a rename already.
@@ -181,17 +367,28 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 			continue
 		}
 		header = false
+		if files && strings.HasPrefix(l, "Binary files ") && strings.HasSuffix(l, " differ") {
+			out = append(out, line(seg{"binary file; its changes are not shown", t.dim}))
+			continue
+		}
 		if g := hunkPattern.FindStringSubmatch(l); g != nil {
-			out = append(out, m.hunkRule(g[3], iw))
+			// Directly below the title of its file, a rule without a
+			// context would only double the title.
+			if !(files && len(out) == content && strings.TrimSpace(g[3]) == "") {
+				out = append(out, m.hunkRule(g[3], iw))
+			}
 			next, _ = strconv.Atoi(g[1])
+			hunk = true
 			continue
 		}
 		// A line of the new file gets its number; a removed line, which the
 		// new file lacks, and a note such as "\ No newline at end of file"
 		// get blanks.
 		number := ""
-		if next > 0 {
+		if next > 0 || files && hunk {
 			number = strings.Repeat(" ", gw+1)
+		}
+		if next > 0 {
 			// diff.suppressBlankEmpty writes a blank context line as "".
 			if l == "" || l[0] == '+' || l[0] == ' ' {
 				number = fmt.Sprintf("%*d ", gw, next)
@@ -227,7 +424,8 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 		}
 		out = append(out, line(seg{number, t.dim}, seg{text, style}))
 	}
-	if oldMode != "" && newMode != "" {
+	endFile(e.diff.Truncated)
+	if !files && oldMode != "" && newMode != "" {
 		out = append([]string{line(seg{domain.Printable("mode " + oldMode + " → " + newMode), t.plain})}, out...)
 	}
 	if len(out) == 0 {
@@ -235,11 +433,17 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 		out = append(out, line(seg{"no changes to the content", t.dim}))
 	}
 	if e.diff.Truncated {
-		out = append(out, line(seg{fmt.Sprintf("… diff cut at %d lines or 1 MiB; the Git client shows all of it",
-			domain.MaxDiffLines), t.dim}))
+		// Enter opens the Git client on a file and the commit viewer on a
+		// commit.
+		where := "the Git client"
+		if files {
+			where = "Enter"
+		}
+		out = append(out, line(seg{fmt.Sprintf("… diff cut at %d lines or 1 MiB; %s shows all of it",
+			domain.MaxDiffLines, where), t.dim}))
 	}
-	m.diffView = renderedDiff{key: k, seq: e.seq, width: iw, theme: t.id, lines: out}
-	return out
+	m.diffView = renderedDiff{key: k, seq: e.seq, width: iw, theme: t.id, lines: out, titles: titles}
+	return out, titles
 }
 
 // diffHeaders are the starts of the lines that git diff writes before the
