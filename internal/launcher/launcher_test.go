@@ -2,6 +2,7 @@ package launcher
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"os/exec"
@@ -316,5 +317,123 @@ func TestWaitCommand(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// filterScript writes an executable shell script and returns a diff filter
+// that runs it with the arguments args and, for files, fileArgs.
+func filterScript(t *testing.T, script string, args, fileArgs []string) *DiffFilter {
+	t.Helper()
+	exe := filepath.Join(t.TempDir(), "filter")
+	if err := os.WriteFile(exe, []byte("#!/bin/sh\n"+script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f := NewDiffFilter(config.DiffFilter{Command: append([]string{exe}, args...), FileArgs: fileArgs})
+	if f.Err != nil {
+		t.Fatal(f.Err)
+	}
+	return f
+}
+
+// TestDiffFilterReadsTheDiffAndWritesItsOutput checks that the filter gets
+// the diff on its standard input and that its standard output comes back.
+func TestDiffFilterReadsTheDiffAndWritesItsOutput(t *testing.T) {
+	f := filterScript(t, "echo first\nsed 's/^/> /'\n", nil, nil)
+	out, cut, err := f.Run(t.Context(), []byte("+a\n-b\n"), DiffFilterRun{Width: 80})
+	if err != nil || cut || string(out) != "first\n> +a\n> -b\n" {
+		t.Errorf("output %q, cut %v, error %v", out, cut, err)
+	}
+	if !f.Configured() || f.Name() != "filter" {
+		t.Errorf("configured %v, name %q", f.Configured(), f.Name())
+	}
+}
+
+// TestDiffFilterArguments checks that {width} and {background} are
+// replaced, also within an argument, and that the arguments for files
+// follow only for the diff of one file.
+func TestDiffFilterArguments(t *testing.T) {
+	f := filterScript(t, "cat >/dev/null\necho \"$@\"\n", []string{"--width={width}", "--{background}", "{width}"}, []string{"--file", "w{width}"})
+	for _, c := range []struct {
+		run  DiffFilterRun
+		want string
+	}{
+		{DiffFilterRun{Width: 72, Dark: true}, "--width=72 --dark 72\n"},
+		{DiffFilterRun{Width: 120, File: true}, "--width=120 --light 120 --file w120\n"},
+	} {
+		if out, _, err := f.Run(t.Context(), []byte("x\n"), c.run); err != nil || string(out) != c.want {
+			t.Errorf("%+v: output %q, error %v; want %q", c.run, out, err, c.want)
+		}
+	}
+}
+
+// TestDiffFilterRunsOutsideTheRepository checks that the filter does not
+// start in the working directory of headquarters or in a repository, whose
+// configuration a filter such as delta would read.
+func TestDiffFilterRunsOutsideTheRepository(t *testing.T) {
+	f := filterScript(t, "cat >/dev/null\npwd -P\necho \"GIT_DIR=${GIT_DIR:-unset}\"\n", nil, nil)
+	t.Setenv("GIT_DIR", "/elsewhere/.git")
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := f.Run(t.Context(), nil, DiffFilterRun{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, env, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	tmp, _ := filepath.EvalSymlinks(os.TempDir())
+	if dir == wd || dir != tmp {
+		t.Errorf("the filter ran in %q, want the temporary directory %q", dir, tmp)
+	}
+	if env != "GIT_DIR=unset" {
+		t.Errorf("the filter must not inherit GIT_DIR: %q", env)
+	}
+}
+
+// TestDiffFilterFailures checks that a filter that exits with an error
+// names the first line of what it wrote to its standard error, and that a
+// program that is missing is an error from the start.
+func TestDiffFilterFailures(t *testing.T) {
+	f := filterScript(t, "cat >/dev/null\necho 'bad option' >&2\necho 'more' >&2\nexit 2\n", nil, nil)
+	if _, _, err := f.Run(t.Context(), []byte("x\n"), DiffFilterRun{}); err == nil || !strings.Contains(err.Error(), "bad option") || strings.Contains(err.Error(), "more") {
+		t.Errorf("error %v, want the first line of the standard error", err)
+	}
+	missing := NewDiffFilter(config.DiffFilter{Command: []string{filepath.Join(t.TempDir(), "nope")}})
+	if missing.Err == nil || !strings.Contains(missing.Err.Error(), "[diff_filter].command") || !missing.Configured() {
+		t.Errorf("a missing program must be an error that names the option: %v", missing.Err)
+	}
+	if _, _, err := missing.Run(t.Context(), nil, DiffFilterRun{}); err == nil {
+		t.Error("a missing program must not run")
+	}
+	if none := NewDiffFilter(config.DiffFilter{}); none.Configured() || none.Err != nil {
+		t.Errorf("without a command, no filter is configured: %+v", none)
+	}
+}
+
+// TestDiffFilterStopsAtTheDeadline checks that a filter that does not end
+// is stopped when its context ends.
+func TestDiffFilterStopsAtTheDeadline(t *testing.T) {
+	f := filterScript(t, "exec sleep 30\n", nil, nil)
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if _, _, err := f.Run(ctx, []byte("x\n"), DiffFilterRun{}); err == nil {
+		t.Error("a filter stopped at the deadline must be an error")
+	}
+	if d := time.Since(start); d > 10*time.Second {
+		t.Errorf("the filter ran for %v after a deadline of 200 ms", d)
+	}
+}
+
+// TestDiffFilterOutputIsLimited checks that output beyond the limit is
+// dropped, with the line that the limit cut, and reported.
+func TestDiffFilterOutputIsLimited(t *testing.T) {
+	// 100 bytes a line, more lines than the limit holds.
+	line := strings.Repeat("x", 99)
+	f := filterScript(t, "cat >/dev/null\ni=0\nwhile [ $i -lt 400 ]; do echo "+line+"; i=$((i+1)); done\n", nil, nil)
+	f.maxOutput = 10_050
+	out, cut, err := f.Run(t.Context(), nil, DiffFilterRun{})
+	if err != nil || !cut || len(out) != 10_000 || !bytes.HasSuffix(out, []byte(line+"\n")) {
+		t.Errorf("%d bytes, cut %v, error %v; want 100 whole lines and the cut reported", len(out), cut, err)
 	}
 }
