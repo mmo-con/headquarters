@@ -272,7 +272,7 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 	}
 	r := m.current()
 	v := strings.Join(m.detailLines(r, 80).fit(100), "\n")
-	for _, want := range []string{"Recent commits", "commit fourth", "commit third", "commit second"} {
+	for _, want := range []string{"Recent", "commit fourth", "commit third", "commit second"} {
 		if !strings.Contains(v, want) {
 			t.Fatalf("the detail panel must show %q:\n%s", want, v)
 		}
@@ -286,8 +286,13 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 		t.Fatal("a cached history must not be read again while HEAD is unchanged")
 	}
 
+	// The repository section gives way first, then the oldest commit.
 	full := len(m.detailLines(r, 80).fit(100))
-	small := strings.Join(m.detailLines(r, 80).fit(full-1), "\n")
+	lines := m.detailLines(r, 80).fit(full - 1)
+	if small := strings.Join(lines, "\n"); strings.Contains(small, "── Repository") || !strings.Contains(small, "commit second") {
+		t.Fatalf("the repository section must give way before the commits:\n%s", small)
+	}
+	small := strings.Join(m.detailLines(r, 80).fit(len(lines)-1), "\n")
 	if strings.Contains(small, "commit second") || !strings.Contains(small, "commit third") || !strings.Contains(small, "── Status") {
 		t.Fatalf("the oldest commit must be dropped first:\n%s", small)
 	}
@@ -309,7 +314,7 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 	if m.historyPending != nil {
 		t.Fatal("one commit comes from the inspection and needs no Git process")
 	}
-	if v := strings.Join(m.detailLines(r, 80).fit(100), "\n"); !strings.Contains(v, "Last commit") || !strings.Contains(v, "commit fourth") {
+	if v := strings.Join(m.detailLines(r, 80).fit(100), "\n"); !strings.Contains(v, "── Recent") || !strings.Contains(v, "commit fourth") {
 		t.Fatalf("one commit is the latest commit:\n%s", v)
 	}
 }
@@ -356,8 +361,13 @@ func panelSection(m *Model, title string) string {
 	var out []string
 	in := false
 	for _, l := range strings.Split(ansi.Strip(strings.Join(m.detailLines(m.current(), 100).fit(100), "\n")), "\n") {
-		if strings.HasPrefix(l, "── ") {
+		switch {
+		case strings.HasPrefix(l, "── "):
 			in = strings.HasPrefix(l, "── "+title+" ")
+		case strings.TrimSpace(l) == "":
+			// A blank line ends a section; the line of empty sections
+			// after it belongs to none.
+			in = false
 		}
 		if in {
 			out = append(out, l)
@@ -406,7 +416,7 @@ func TestIncomingCommitsWithRealRepositories(t *testing.T) {
 	}
 
 	selectRepo(t, m, ids["behind"])
-	s := panelSection(m, "Incoming commits")
+	s := panelSection(m, "Incoming")
 	for _, want := range []string{"upstream 5", "upstream 4", "upstream 3", "Test", "… and 2 more"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("a repository behind its upstream must list %q:\n%s", want, s)
@@ -423,12 +433,12 @@ func TestIncomingCommitsWithRealRepositories(t *testing.T) {
 	}
 
 	selectRepo(t, m, ids["diverged"])
-	if s := panelSection(m, "Incoming commits"); !strings.Contains(s, "upstream 5") || !strings.Contains(s, "… and 2 more") || strings.Contains(s, "local work") {
+	if s := panelSection(m, "Incoming"); !strings.Contains(s, "upstream 5") || !strings.Contains(s, "… and 2 more") || strings.Contains(s, "local work") {
 		t.Fatalf("a diverged repository must list only the upstream commits:\n%s", s)
 	}
 	for _, name := range []string{"current", "standalone"} {
 		selectRepo(t, m, ids[name])
-		if s := panelSection(m, "Incoming commits"); s != "" || m.incomingPending != nil {
+		if s := panelSection(m, "Incoming"); s != "" || m.incomingPending != nil {
 			t.Fatalf("%s has no incoming commits and needs no Git process:\n%s", name, s)
 		}
 	}
@@ -516,57 +526,60 @@ func TestOutgoingCommitsWithRealRepositories(t *testing.T) {
 	}
 
 	selectRepo(t, m, ids["ahead"])
-	s := panelSection(m, "Outgoing commits")
+	s := panelSection(m, "Outgoing")
 	for _, want := range []string{"local 4", "local 3", "local 2", "Test", "… and 1 more"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("a repository ahead of its upstream must list %q:\n%s", want, s)
 		}
 	}
-	if strings.Contains(s, "base two") || panelSection(m, "Incoming commits") != "" {
+	if strings.Contains(s, "base two") || panelSection(m, "Incoming") != "" {
 		t.Fatalf("only the commits the upstream lacks are outgoing:\n%s", panel(100))
 	}
-	if r := panelSection(m, "Recent commits"); strings.Contains(r, "local 4") || !strings.Contains(r, "base two") {
+	if r := panelSection(m, "Recent"); strings.Contains(r, "local 4") || !strings.Contains(r, "base two") {
 		t.Fatalf("recent commits listed as outgoing must not be repeated:\n%s", r)
 	}
 
 	selectRepo(t, m, ids["one"])
-	if s, r := panelSection(m, "Outgoing commits"), panelSection(m, "Recent commits"); !strings.Contains(s, "local only") || strings.Contains(s, "more") ||
+	if s, r := panelSection(m, "Outgoing"), panelSection(m, "Recent"); !strings.Contains(s, "local only") || strings.Contains(s, "more") ||
 		strings.Contains(r, "local only") || !strings.Contains(r, "base two") {
 		t.Fatalf("a commit is listed once, as outgoing:\n%s", panel(100))
 	}
 	m.app.Config.UI.DetailCommits = 1
-	if v := panel(100); strings.Contains(v, "Last commit") || strings.Contains(v, "Recent commits") || !strings.Contains(v, "local only") {
+	if v := panel(100); strings.Contains(v, "Recent") || !strings.Contains(v, "local only") {
 		t.Fatalf("without remaining recent commits, the section is omitted:\n%s", v)
 	}
 	m.app.Config.UI.DetailCommits = 6
 
 	selectRepo(t, m, ids["diverged"])
 	v := panel(100)
-	if in, out, rec := strings.Index(v, "── Incoming commits"), strings.Index(v, "── Outgoing commits"), strings.Index(v, "── Recent commits"); in < 0 || !(in < out && out < rec) {
-		t.Fatalf("outgoing commits must come between the incoming and the recent commits:\n%s", v)
+	if in, out, rec := strings.Index(v, "── Incoming "), strings.Index(v, "── Outgoing "), strings.Index(v, "── Recent "); out < 0 || !(out < in && in < rec) {
+		t.Fatalf("outgoing commits must come before the incoming and the recent commits:\n%s", v)
 	}
-	if s := panelSection(m, "Outgoing commits"); !strings.Contains(s, "local 4") || strings.Contains(s, "upstream") {
+	if s := panelSection(m, "Outgoing"); !strings.Contains(s, "local 4") || strings.Contains(s, "upstream") {
 		t.Fatalf("a diverged repository must list only the local commits as outgoing:\n%s", s)
 	}
+	// Shrinking the panel line by line drops the repository section first,
+	// then the oldest recent commit, then incoming commits down to the
+	// newest, then outgoing ones, in the reverse order of the risk.
 	full := len(m.detailLines(m.current(), 100).fit(100))
-	for _, c := range []struct {
-		drop      int
-		has, lost []string
-	}{
-		{1, []string{"base two", "local 2", "upstream 3"}, []string{"base one"}},
-		{3, []string{"local 3", "upstream 3"}, []string{"base two", "local 2"}},
-		{5, []string{"local 4", "upstream 4"}, []string{"local 3", "upstream 3"}},
-	} {
-		v := panel(full - c.drop)
-		for _, want := range c.has {
-			if !strings.Contains(v, want) {
-				t.Errorf("%d lines fewer: %q must still be shown:\n%s", c.drop, want, v)
+	droppedAt := map[string]int{}
+	for n := full; n > 0; n-- {
+		v := panel(n)
+		for _, s := range []string{"── Repository", "base one", "upstream 4", "local 2", "upstream 5", "local 4"} {
+			if _, ok := droppedAt[s]; !ok && !strings.Contains(v, s) {
+				droppedAt[s] = n
 			}
 		}
-		for _, lost := range c.lost {
-			if strings.Contains(v, lost) {
-				t.Errorf("%d lines fewer: %q must be dropped:\n%s", c.drop, lost, v)
-			}
+	}
+	order := []string{"── Repository", "base one", "upstream 4", "local 2"}
+	for i := 1; i < len(order); i++ {
+		if !(droppedAt[order[i-1]] > droppedAt[order[i]]) {
+			t.Errorf("%q must be dropped before %q: at %d and %d lines", order[i-1], order[i], droppedAt[order[i-1]], droppedAt[order[i]])
+		}
+	}
+	for _, newest := range []string{"upstream 5", "local 4"} {
+		if droppedAt[newest] >= droppedAt["local 2"] {
+			t.Errorf("the newest commit %q must stay longer than older ones: dropped at %d lines", newest, droppedAt[newest])
 		}
 	}
 
@@ -575,7 +588,7 @@ func TestOutgoingCommitsWithRealRepositories(t *testing.T) {
 	}
 	for _, name := range []string{"current", "behind", "standalone", "gone"} {
 		selectRepo(t, m, ids[name])
-		if s := panelSection(m, "Outgoing commits"); s != "" || m.outgoingPending != nil {
+		if s := panelSection(m, "Outgoing"); s != "" || m.outgoingPending != nil {
 			t.Fatalf("%s has no outgoing commits and needs no Git process:\n%s", name, s)
 		}
 	}
@@ -583,7 +596,7 @@ func TestOutgoingCommitsWithRealRepositories(t *testing.T) {
 	m.app.Config.UI.OutgoingCommits = 0
 	m.outgoing = map[outgoingKey]incomingEntry{}
 	selectRepo(t, m, ids["ahead"])
-	if s := panelSection(m, "Outgoing commits"); s != "" || m.outgoingPending != nil {
+	if s := panelSection(m, "Outgoing"); s != "" || m.outgoingPending != nil {
 		t.Fatalf("with outgoing_commits = 0, no list is shown and no Git process runs:\n%s", s)
 	}
 }

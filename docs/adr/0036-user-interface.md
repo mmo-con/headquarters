@@ -8,8 +8,9 @@ Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md),
 [ADR 0049](0049-consistency-of-the-user-interface.md),
 [ADR 0050](0050-structure-of-the-detail-panel.md),
 [ADR 0052](0052-narrow-author-column-of-commit-lines.md),
-[ADR 0057](0057-configured-detail-panel.md), and
-[ADR 0061](0061-changed-files-in-the-detail-panel.md)
+[ADR 0057](0057-configured-detail-panel.md),
+[ADR 0061](0061-changed-files-in-the-detail-panel.md), and
+[ADR 0064](0064-fixed-structure-of-the-detail-panel.md)
 
 ## Context
 
@@ -152,6 +153,11 @@ lists after them:
 5. **Outgoing commits**.
 6. **Recent commits**, or the last commit.
 7. **Other branches**.
+
+Since [ADR 0064](0064-fixed-structure-of-the-detail-panel.md), the
+lists follow the risk of losing work, every list is shown, an empty one
+as a dim line, and the small panel gives way as that record states; the
+order and the dropping rules below are replaced by it.
 
 Which commits the three commit sections list is defined by
 [ADR 0037](0037-commit-lists-of-the-selection.md).

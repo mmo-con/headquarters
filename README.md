@@ -51,12 +51,14 @@ shortcuts.
   clone of the wrong remote.
 - Status per repository: branch, detached or unborn HEAD, operations in
   progress, staged/modified/deleted/renamed/conflicting/untracked entries,
-  upstream state, stash entries, remotes, latest commit, and last fetch time;
-  the detail panel lists the changed files with their status letters, as
-  `git status --short` shows them (up to 50, conflicts first), the most
-  recent commits (three by default), the
-  incoming upstream commits as of the last fetch, and the outgoing commits
-  that the upstream lacks. `c` focuses these commits: the full message,
+  upstream state, stash entries, remotes, latest commit, and last fetch time.
+  The detail panel has the same sections in the same order for every
+  repository, by the risk of losing work: the changed files with their
+  status letters, as `git status --short` shows them (up to 50, conflicts
+  first), the outgoing commits that the upstream lacks, other branches,
+  the incoming upstream commits as of the last fetch, and the most recent
+  commits (three by default); an empty list is a dim line such as
+  `Outgoing –` or `Outgoing no upstream`. `c` focuses these commits: the full message,
   author, commit time, `+added −removed`, and changed files of the selected commit
   appear in place of the table, and `Enter` opens it in `git show` or a
   configured commit viewer. `i` hides the detail panel and gives its

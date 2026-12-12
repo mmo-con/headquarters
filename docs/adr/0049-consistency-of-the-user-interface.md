@@ -1,7 +1,8 @@
 # ADR 0049: Consistency of the user interface
 
-Status: Accepted, amended by [ADR 0050](0050-structure-of-the-detail-panel.md)
-and [ADR 0051](0051-launchers-and-keys-in-menus.md)
+Status: Accepted, amended by [ADR 0050](0050-structure-of-the-detail-panel.md),
+[ADR 0051](0051-launchers-and-keys-in-menus.md), and
+[ADR 0064](0064-fixed-structure-of-the-detail-panel.md)
 
 ## Context
 
@@ -94,6 +95,10 @@ although `?` also marks an unknown value: a count column is titled with
 the symbol, and an unknown value has the warning color.
 
 ### Small detail panel
+
+Since [ADR 0064](0064-fixed-structure-of-the-detail-panel.md), only the
+repository section gives way, before the lists are shortened, and no
+section comes back; the rest of this passage is replaced by that record.
 
 A section title is never dropped. When the lists are shortened and the
 blank lines dropped as before, and the panel is still too small, whole

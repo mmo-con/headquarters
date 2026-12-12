@@ -121,8 +121,8 @@ reports an error; the terminal clipboard (OSC 52) is not used.
 ## Commits of the detail panel
 
 `c` or `Tab` moves the focus from the table into the detail panel, onto the
-newest commit of the first commit section: incoming, outgoing, or recent
-commits; `Shift+Tab` moves it onto the first commit of the last section.
+newest commit of the first commit section: outgoing, incoming, or recent
+commits, in the order of the panel; `Shift+Tab` moves it onto the first commit of the last section.
 While the panel has the focus, the commit box takes the place of the table
 and shows the selected commit: its short ID, list, and position in the
 title, the full ID, the author with the email and the author time, the
@@ -311,7 +311,7 @@ their commits. In a partial clone, the branch is kept, because the switch
 would fetch the files it lacks from the server.
 
 Branches that are merged or whose upstream is gone, but are kept, and every
-other branch that the detail panel reports under "Other branches" are
+other branch that the detail panel reports under "Branches" are
 listed with the reason:
 
 | Reason | Row | Meaning |
