@@ -322,15 +322,15 @@ func (m *Model) footerLine() string {
 			pairs = []string{"j/k", "scroll", "PgDn/PgUp", "page", "z/Esc", "back"}
 			break
 		}
-		enter := m.app.CommitViewer.Name()
-		if m.focus.commitID() == "" {
-			enter = m.app.GitClient.Name()
+		pairs = []string{"j/k", "move", "[/]", "section", "J/K", "repository", "Enter", m.app.GitClient.Name()}
+		if m.focus.commitID() != "" {
+			pairs = append(pairs, "v", m.app.CommitViewer.Name())
 		}
-		pairs = []string{"j/k", "move", "[/]", "section", "J/K", "repository", "Enter", enter, "y", "copy"}
+		pairs = append(pairs, "y", "copy")
 		if len(m.menuLaunchers()) > 0 {
 			pairs = append(pairs, "o", "launch")
 		}
-		pairs = append(pairs, "Esc", "back")
+		pairs, dropOrder = append(pairs, "Esc", "back"), detailHintDropOrder
 	default:
 		pairs, dropOrder = m.normalHints(), hintDropOrder
 		kept = m.markHints()
@@ -398,6 +398,11 @@ const minToast = 18
 // the footer is too narrow for all hints of the main view, so that the
 // keys of marks, Enter, f, u, Esc, and ? stay visible.
 var hintDropOrder = []string{"U", "F", "y", "c", "e", "/"}
+
+// detailHintDropOrder lists the hints of the focused panel that give way
+// first: the navigation within the panel before the copy menu, so that the
+// keys that start a program stay visible.
+var detailHintDropOrder = []string{"[/]", "J/K", "y"}
 
 // fitHints renders the hints of pairs in at most w cells. Hints give way
 // whole: first those of the keys in dropOrder, then from the right, except

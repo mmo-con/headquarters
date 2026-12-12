@@ -117,13 +117,19 @@ preset = "default"
 # foreground = "#d6dae4"
 
 # Enter starts this terminal Git client in the worktree root; another client
-# such as "gitui" or "tig" works as well.
+# such as "gitui" or "tig" works as well. On an item of the focused detail
+# panel (c), the arguments of its context precede args; lazygit and tig have
+# presets, such as ["log"] and ["show", "{commit}"] on a commit, which a
+# configured key replaces and an empty array turns off.
 [git_client]
 command = "lazygit"
 args = []
+# files_args = ["status"]
+# commit_args = ["log"]
+# branch_args = ["branch"]
 enabled = true
 
-# The program that Enter starts on a commit of the focused detail panel (c).
+# The program that v starts on a commit of the focused detail panel (c).
 # {commit} is replaced by the full commit ID when it is a complete argument.
 # Without this block, git show runs with the pager of GIT_PAGER, PAGER, or less.
 # Without LESS in the environment, the viewer gets LESS=RX, so less keeps a
