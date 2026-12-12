@@ -57,6 +57,7 @@ var Bindings = []BindingGroup{
 		{"[ / ]", "previous / next section"},
 		{"Tab / S-Tab", "next / previous section, then the table"},
 		{"J / K", "next / previous repository"},
+		{"z", "zoom the box; j/k scroll it"},
 		{"Enter", "commit: commit viewer; else Git client"},
 		{"y", "copy menu; a key copies at once"},
 		{"o", "launcher menu; a key starts at once"},

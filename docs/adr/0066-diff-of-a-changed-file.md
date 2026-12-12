@@ -1,0 +1,72 @@
+# ADR 0066: Diff of a changed file
+
+Status: Accepted
+
+## Context
+
+The box of a focused changed file
+([ADR 0065](0065-focusing-files-and-branches.md)) showed which file changed
+and how, but not what changed in it. Deciding whether a change matters or
+is debris needs the diff, and a handover to a pager per file would leave
+the dashboard for every file of every repository in a triage
+([#199](https://github.com/mmo-con/headquarters/issues/199)).
+[ADR 0001](0001-product-boundaries-and-technology.md) and
+[ADR 0043](0043-inspecting-the-listed-commits.md) stated that file
+contents and diffs are always shown by an external program.
+
+## Decision
+
+This record amends ADR 0001, ADR 0021, and ADR 0043.
+
+**Reading.** When the focus rests on a changed file, its diff against HEAD
+is read with one Git process, in the detail pool and without a lock; a
+request for another file cancels the running one, and the result is kept
+until the next inspection of the store. Commands, after
+`git --literal-pathspecs`, so that a file name such as `:(top)x` is not
+read as pathspec magic. The cache is kept per repository, not per store,
+since linked worktrees have changes of their own:
+
+| Entry | Command |
+|---|---|
+| tracked, including conflicts | `diff --no-color --no-ext-diff --no-textconv HEAD -- <path>` |
+| rename or copy | the same with `-M` and both paths |
+| untracked, or a file of an unborn HEAD | the same with `--no-index -- /dev/null <path>`; exit status 1 with output means "differs", without output an error |
+| a file of an unborn HEAD gone from the worktree | the same with `--cached -- <path>`, the staged content |
+| untracked directory | no diff; the box says so |
+
+The diff is cut at 2000 lines or 1 MiB, whichever comes first; the runner
+keeps only the first MiB of the output, and the box says that the diff was
+cut. A binary file is named, not shown, and an empty diff says that the
+worktree does not differ from HEAD. A failed read is an error, never an
+empty diff. In a partial clone no object is
+fetched: with `GIT_NO_LAZY_FETCH` (Git 2.44) a missing object fails the
+read, and older Git does not read the diff of a partial clone, as for the
+commit box.
+
+**Programs of the repository.** No external diff, textconv driver, or
+pager of the repository configuration runs. Clean filters, such as Git
+LFS, do run: entering the panel of a repository with `c` or `Tab` is an
+explicit choice of that repository, the same trust model as the safe
+update, and disabling the filters would show files tracked by a filter as
+changed throughout. The inspection itself still runs no filter
+([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)).
+
+**Rendering.** The diff is read without color and colored by the first
+character of each line: `+` added, `-` removed, `@@` hunk headers, and
+other headers dimmed. Every line passes through `domain.Printable`, so no
+escape sequence of a file reaches the terminal, which the colored output
+of Git or of a pager such as delta would allow. Tabs are expanded to stops
+of four columns, and long lines are cut at the edge. Side-by-side views
+and word highlighting stay with the Git client.
+
+**Zoom.** `z` gives the box of the focused item, a file or a commit, the
+whole main area; `j` / `k`, `PgDn` / `PgUp`, and `g` / `G` scroll it, and
+`z` or `Esc` returns to the panel.
+
+## Consequences
+
+- A triage reads the changes of a file without leaving the dashboard.
+- Resting on a file starts one Git process; moving quickly through files
+  starts at most one at a time.
+- A diff in headquarters is plainer than in a pager such as delta, which
+  stays one key away in the Git client.

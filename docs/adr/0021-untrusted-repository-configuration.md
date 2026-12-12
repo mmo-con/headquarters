@@ -1,7 +1,8 @@
 # ADR 0021: Untrusted repository configuration
 
-Status: Accepted, amended by [ADR 0031](0031-clean-filters-of-the-repository-configuration.md)
-and [ADR 0055](0055-finishing-a-merged-checked-out-branch.md)
+Status: Accepted, amended by [ADR 0031](0031-clean-filters-of-the-repository-configuration.md),
+[ADR 0055](0055-finishing-a-merged-checked-out-branch.md), and
+[ADR 0066](0066-diff-of-a-changed-file.md)
 
 ## Context
 
@@ -67,7 +68,10 @@ changed.
   clean and smudge filters during the fast-forward of the safe update and
   the switch of a finished branch
   ([ADR 0031](0031-clean-filters-of-the-repository-configuration.md),
-  [ADR 0055](0055-finishing-a-merged-checked-out-branch.md)).
+  [ADR 0055](0055-finishing-a-merged-checked-out-branch.md)), and clean
+  filters during the diff of a changed file in the detail panel, after `c`
+  or `Tab` entered the panel of the repository
+  ([ADR 0066](0066-diff-of-a-changed-file.md)).
   Hooks run after an explicit key as well: the safe update (`u`, `U`)
   starts `reference-transaction` and, for the checked-out branch,
   `post-merge`; the branch cleanup (`d`, `D`) starts

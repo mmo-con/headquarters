@@ -48,6 +48,9 @@ func panelGap(h int) int {
 // moves left to the table and takes the remaining width.
 func (m *Model) mainArea(h int) []string {
 	active := m.mode == modeNormal || m.mode == modeFilter
+	if m.zoom && m.focus != nil {
+		return m.itemBox(m.width, h)
+	}
 	t := m.measureTable()
 	// While the detail panel has the focus, the commit box takes the place
 	// of the table.
@@ -315,6 +318,10 @@ func (m *Model) footerLine() string {
 		}
 		pairs = append(pairs, "Esc", "close")
 	case modeDetail:
+		if m.zoom {
+			pairs = []string{"j/k", "scroll", "PgDn/PgUp", "page", "z/Esc", "back"}
+			break
+		}
 		enter := m.app.CommitViewer.Name()
 		if m.focus.commitID() == "" {
 			enter = m.app.GitClient.Name()

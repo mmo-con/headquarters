@@ -127,7 +127,10 @@ outgoing commits, other branches, incoming commits, or recent commits;
 has the focus, a box takes the place of the table and shows the selected
 item.
 
-The box of a changed file shows its full path, the original path of a
+The box of a changed file shows its diff against HEAD below its details,
+read with one Git process when the focus rests on the file, without color
+and colored by headquarters, cut at 2000 lines or 1 MiB, and with binary
+files named only. It also shows its full path, the original path of a
 rename, the state of the index (`staged`) and of the worktree in words, a
 conflict as `git status` names it, such as `both modified`, whether it is
 a submodule, and that a file changed in both the index and the worktree is
@@ -165,6 +168,7 @@ when no item is left.
 | `j` / `k` | next / previous item, across lists; `↓` / `↑`, `g` / `G`, `Home` / `End`, and `PgUp` / `PgDn` also work |
 | `[` / `]` | previous / next section; they stop at the first and the last |
 | `Shift+Tab` / `Tab` | previous / next section; before the first and after the last, back to the table, so that `Tab` and `Shift+Tab` move in a ring through the table and the sections |
+| `z` | zoom the box of the item to the whole main area; `j` / `k`, `PgDn` / `PgUp`, and `g` / `G` then scroll it, and `z` or `Esc` returns |
 | `J` / `K` | select the next / previous repository of the table, as filtered and sorted, and keep the focus in the same list, or on the first list with items; family rows and repositories without items are skipped, and the status line says when the first or the last repository is reached. After `/is:dirty`, this steps through the dirty repositories |
 | `Enter` | on a commit, show it in the commit viewer (`[commit_viewer]`, `git show` by default) in the terminal; on a file or a branch, open the Git client as `Enter` in the table does; the footer shows the name |
 | `y` | on a file, copy its path relative to the worktree (`p`) or absolute (`a`); on a branch, its name (`b`); on a commit, copy the full commit ID, the short ID, the subject, or, once the details are read, a reference as `git log --format=reference` writes it, such as `e6b0da3 (docs: add a recipe, 2026-12-08)`, or the author as `Name <email>`, the name, or the email; the message is not offered, because line breaks are never copied. In the menu, `c`, `s`, `t`, `r`, `a`, `n`, or `e` copies at once |

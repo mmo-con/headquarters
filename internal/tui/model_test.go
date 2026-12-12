@@ -4743,6 +4743,120 @@ func TestStepToTheNextRepositorySkipsRowsAndStopsAtTheEnds(t *testing.T) {
 	}
 }
 
+// TestFocusedChangeShowsItsDiff checks that focusing a change reads its
+// diff, one file at a time, and that the box shows it without the escape
+// sequences of its content, with tabs expanded, and with what was not
+// shown.
+func TestFocusedChangeShowsItsDiff(t *testing.T) {
+	m, _ := itemsModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	keys(m, "c")
+	p := m.diffPending
+	if p == nil {
+		t.Fatal("focusing a change must read its diff")
+	}
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "loading") {
+		t.Errorf("the box must show that the diff is loading:\n%s", v)
+	}
+	const evil = "\x1b]0;pwned\x07\x1b[2J"
+	m.diffs[p.key] = diffEntry{diff: domain.FileDiff{Lines: []string{"diff --git a/src/app.go b/src/app.go",
+		"@@ -1 +1,2 @@", " line one", "+line two" + evil, "-gone\ttab"}, Truncated: true}}
+	v := m.View()
+	for _, bad := range []string{"\x07", "\x1b]", "\x1b[2J", "\t"} {
+		if strings.Contains(v, bad) {
+			t.Errorf("the box contains %q", bad)
+		}
+	}
+	plain := ansi.Strip(v)
+	for _, want := range []string{"@@ -1 +1,2 @@", "+line two", "-gone   tab", "cut at 2000 lines or 1 MiB"} {
+		if !strings.Contains(plain, want) {
+			t.Errorf("the box lacks %q:\n%s", want, plain)
+		}
+	}
+
+	keys(m, "j")
+	q := m.diffPending
+	if q == nil || q.key == p.key {
+		t.Fatalf("focusing another change must replace the request: %+v", q)
+	}
+	for _, c := range []struct {
+		entry diffEntry
+		want  string
+	}{
+		{diffEntry{diff: domain.FileDiff{Binary: true}}, "binary file"},
+		{diffEntry{diff: domain.FileDiff{Unread: "untracked directory; the Git client lists its files"}}, "untracked directory"},
+		{diffEntry{err: errors.New("bad object")}, "diff unavailable: bad object"},
+		{diffEntry{diff: domain.FileDiff{}}, "no difference to HEAD"},
+	} {
+		m.diffs[q.key] = c.entry
+		if v := ansi.Strip(m.View()); !strings.Contains(v, c.want) {
+			t.Errorf("the box lacks %q:\n%s", c.want, v)
+		}
+	}
+	keys(m, "]")
+	if m.diffPending != nil && m.diffPending.key != q.key {
+		t.Errorf("a commit must not read a diff: %+v", m.diffPending)
+	}
+}
+
+// TestZoomedBoxScrolls checks that z gives the box of the focused item the
+// whole main area, that the keys then scroll it, and that z returns.
+func TestZoomedBoxScrolls(t *testing.T) {
+	m, _ := itemsModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 24})
+	keys(m, "c")
+	var lines []string
+	for i := range 100 {
+		lines = append(lines, fmt.Sprintf("+line %02d", i))
+	}
+	m.diffs[m.diffPending.key] = diffEntry{diff: domain.FileDiff{Lines: lines}}
+	keys(m, "z")
+	v := ansi.Strip(m.View())
+	if strings.Contains(v, "── Changes") || !strings.Contains(v, "src/app.go") || strings.Contains(v, "+line 99") {
+		t.Fatalf("z must give the box the whole main area:\n%s", v)
+	}
+	keys(m, "G")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "+line 99") || strings.Contains(v, "+line 00") {
+		t.Errorf("G must scroll the zoomed box to its end:\n%s", v)
+	}
+	keys(m, "g")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "src/app.go") {
+		t.Errorf("g must scroll the zoomed box to its start:\n%s", v)
+	}
+	keys(m, "z")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "── Changes") || m.mode != modeDetail {
+		t.Errorf("z must return to the panel: mode %v\n%s", m.mode, v)
+	}
+}
+
+// TestDiffsOfLinkedWorktreesAreApart checks that two worktrees of one store
+// with the same changed path read their own diffs.
+func TestDiffsOfLinkedWorktreesAreApart(t *testing.T) {
+	m := stepModel(t)
+	front := m.repo("/r/frontend")
+	front.StoreID = m.repo("/r/api").StoreID
+	front.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{{Index: '.', Worktree: 'M', Path: "a.go"}}})
+	m.repo("/r/dotfiles").Availability = domain.NotARepository
+	keys(m, "c")
+	m.diffs[m.diffPending.key] = diffEntry{diff: domain.FileDiff{Lines: []string{"+api change"}}}
+	keys(m, "J")
+	if v := ansi.Strip(m.View()); m.current().ID != "/r/frontend" || strings.Contains(v, "+api change") || !strings.Contains(v, "loading") {
+		t.Errorf("the other worktree must read its own diff:\n%s", v)
+	}
+}
+
+// TestZoomEndsWhenItsItemIsGone checks that the zoomed box closes when its
+// item is gone after an inspection and the focus moves to another one.
+func TestZoomEndsWhenItsItemIsGone(t *testing.T) {
+	m, r := itemsModel(t)
+	keys(m, "c", "z")
+	r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{{Index: '?', Worktree: '?', Path: "notes.md"}}})
+	m.Update(tickMsg{})
+	if m.zoom || focusedKey(m) != "untracked:notes.md" {
+		t.Errorf("zoom %v, focus %q; want the panel with the focus on the remaining change", m.zoom, focusedKey(m))
+	}
+}
+
 func focused(m *Model) string { return m.focus.commitID() }
 
 func TestDetailFocusMovesOverCommitLines(t *testing.T) {

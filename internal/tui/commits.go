@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -59,6 +60,27 @@ type commitEntry struct {
 	err     error
 }
 
+// diffKey identifies the diff of a changed file: the repository, whose
+// worktree it is, since linked worktrees of one store have changes of their
+// own; the key of the item; and the generation of the inspection that
+// listed it, so that a new inspection reads the diff again.
+type diffKey struct {
+	repo       domain.RepositoryID
+	item       string
+	generation uint64
+}
+
+type diffEntry struct {
+	diff domain.FileDiff
+	err  error
+}
+
+// diffRequest is the diff job for the focused change.
+type diffRequest struct {
+	batch uint64
+	key   diffKey
+}
+
 // commitRequest is the commit job for the focused commit.
 type commitRequest struct {
 	batch uint64
@@ -110,6 +132,7 @@ func (m *Model) setFocus(r *domain.Repository, it panelItem) {
 // the focused panel or from the quit dialog opened there.
 func (m *Model) leaveFocus() {
 	m.focus = nil
+	m.zoom, m.zoomTop = false, 0
 	if m.mode == modeDetail || m.mode == modeCopy || m.mode == modeLaunchers || m.mode == modeHelp {
 		m.mode = modeNormal
 	}
@@ -152,6 +175,8 @@ func (m *Model) syncFocus() {
 	i := slices.IndexFunc(listed, func(it panelItem) bool { return it.key() == f.key })
 	if i < 0 {
 		i = max(slices.IndexFunc(listed, func(it panelItem) bool { return it.section == f.section }), 0)
+		// The zoomed box showed the item that is gone.
+		m.zoom, m.zoomTop = false, 0
 	}
 	m.setFocus(r, listed[i])
 }
@@ -179,6 +204,56 @@ func (m *Model) requestCommit() {
 	m.commitPending = &commitRequest{batch: m.submit([]jobs.Job{job}, m.applyCommit), key: key}
 }
 
+// diffKeyOf is the cache key of the diff of the change c of r.
+func diffKeyOf(r *domain.Repository, c domain.Change) diffKey {
+	return diffKey{repo: r.ID, item: changeKey(c), generation: r.Inspected.Generation}
+}
+
+// requestDiff reads the diff of the focused change unless it is cached.
+// Like the commit details, a request for another file is cancelled, so
+// moving through the files starts at most one Git process at a time.
+func (m *Model) requestDiff() {
+	f, r := m.focus, m.current()
+	if f == nil || f.item.change == nil || r == nil || !r.IsAvailable() {
+		return
+	}
+	key := diffKeyOf(r, *f.item.change)
+	if _, ok := m.diffs[key]; ok {
+		return
+	}
+	if p := m.diffPending; p != nil {
+		if p.key == key {
+			return
+		}
+		m.forget(p.batch)
+	}
+	unborn := r.Head.Valid && r.Head.Value.Unborn
+	job := app.DiffJob(m.app.Git, *r, *f.item.change, unborn, m.app.Config.Git.InspectionTimeout)
+	m.diffPending = &diffRequest{batch: m.submit([]jobs.Job{job}, m.applyDiff), key: key}
+}
+
+// applyDiff stores the result of the pending diff request and forgets the
+// diffs of earlier inspections of the repository, so that the cache holds
+// the diffs of one inspection per repository.
+func (m *Model) applyDiff(ev jobs.Event, _ map[domain.RepositoryID]bool) {
+	p := m.diffPending
+	if p == nil || !ev.Result.Status.Final() {
+		return
+	}
+	m.diffPending = nil
+	delete(m.routes, ev.BatchID)
+	payload, ok := ev.Payload.(app.DiffPayload)
+	if !ok {
+		return
+	}
+	for k := range m.diffs {
+		if k.repo == p.key.repo && k.generation != p.key.generation {
+			delete(m.diffs, k)
+		}
+	}
+	m.diffs[p.key] = diffEntry{diff: payload.Diff, err: ev.Result.Error}
+}
+
 // applyCommit stores the result of the pending commit request.
 func (m *Model) applyCommit(ev jobs.Event, _ map[domain.RepositoryID]bool) {
 	p := m.commitPending
@@ -201,6 +276,11 @@ func (m *Model) dropCommits() {
 		m.commitPending = nil
 	}
 	m.commits = map[commitKey]commitEntry{}
+	if p := m.diffPending; p != nil {
+		m.forget(p.batch)
+		m.diffPending = nil
+	}
+	m.diffs = map[diffKey]diffEntry{}
 }
 
 // detailRows is the number of lines inside the detail panel.
@@ -217,6 +297,10 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 	r := m.current()
 	if m.focus == nil || r == nil {
 		m.leaveFocus()
+		return nil
+	}
+	if m.zoom {
+		m.keyZoom(key)
 		return nil
 	}
 	listed := m.panelItems(r)
@@ -266,6 +350,8 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 		case key == "shift+tab":
 			m.leaveFocus()
 		}
+	case "z":
+		m.zoom, m.zoomTop = true, 0
 	case "J":
 		m.stepRepository(1)
 	case "K":
@@ -371,8 +457,39 @@ func emailSeg(email string, style lipgloss.Style) []seg {
 	return []seg{{" <" + email + ">", style}}
 }
 
-// itemBox shows the focused item in place of the table. Its title names
-// the item, its list, and its position there.
+// keyZoom scrolls the zoomed box; z and Esc return to the panel.
+func (m *Model) keyZoom(key string) {
+	page := max(m.zoomRows()-1, 1)
+	switch key {
+	case "j", "down":
+		m.zoomTop++
+	case "k", "up":
+		m.zoomTop--
+	case "pgdown", " ":
+		m.zoomTop += page
+	case "pgup":
+		m.zoomTop -= page
+	case "g", "home":
+		m.zoomTop = 0
+	case "G", "end":
+		m.zoomTop = math.MaxInt / 2
+	case "z", "esc":
+		m.zoom, m.zoomTop = false, 0
+		return
+	}
+	lines, _ := m.itemLines(m.width-2, m.zoomRows())
+	m.zoomTop = min(max(m.zoomTop, 0), max(len(lines)-m.zoomRows(), 0))
+}
+
+// zoomRows is the number of lines inside the zoomed box.
+func (m *Model) zoomRows() int {
+	h := m.mainHeight()
+	return max(h-1-panelGap(h), 1)
+}
+
+// itemBox shows the focused item in place of the table, or zoomed in the
+// whole main area. Its title names the item, its list, and its position
+// there.
 func (m *Model) itemBox(w, h int) []string {
 	f := m.focus
 	r := m.current()
@@ -380,14 +497,46 @@ func (m *Model) itemBox(w, h int) []string {
 		return m.panel("Details", "", nil, w, h, false, nil)
 	}
 	info := m.theme.dim.Render(domain.Printable(m.focusPosition(r)))
+	rows := h - 1 - panelGap(h)
+	lines, titles := m.itemLines(w-2, rows)
+	if m.zoom {
+		top := min(m.zoomTop, max(len(lines)-rows, 0))
+		lines = lines[top:]
+		var shifted []int
+		for _, i := range titles {
+			if i >= top {
+				shifted = append(shifted, i-top)
+			}
+		}
+		titles = shifted
+	}
+	title := "Commit " + f.item.commit.ShortID
 	switch {
 	case f.item.change != nil:
-		return m.panel("File", info, m.changeBoxLines(r, *f.item.change, w-2), w, h, false, nil)
+		title = "File"
 	case f.item.branch != nil:
-		return m.panel("Branch "+domain.Printable(f.item.branch.Name), info, m.branchBoxLines(*f.item.branch, w-2), w, h, false, nil)
+		title = "Branch " + domain.Printable(f.item.branch.Name)
 	}
-	lines, titles := m.commitBoxLines(r, w-2, h-1-panelGap(h))
-	return m.panel("Commit "+f.item.commit.ShortID, info, lines, w, h, false, m.bands(titles...))
+	return m.panel(title, info, lines, w, h, false, m.bands(titles...))
+}
+
+// itemLines returns the lines of the box of the focused item for a content
+// width of iw cells, and the indexes of its section titles; a commit box
+// fits rows lines unless the box is zoomed, which shows all its lines.
+func (m *Model) itemLines(iw, rows int) ([]string, []int) {
+	f, r := m.focus, m.current()
+	switch {
+	case f == nil || r == nil:
+		return nil, nil
+	case f.item.change != nil:
+		return m.changeBoxLines(r, *f.item.change, iw), nil
+	case f.item.branch != nil:
+		return m.branchBoxLines(*f.item.branch, iw), nil
+	}
+	if m.zoom {
+		rows = math.MaxInt / 2
+	}
+	return m.commitBoxLines(r, iw, rows)
 }
 
 // changeStates names the status letters of a side of a change.
@@ -443,7 +592,73 @@ func (m *Model) changeBoxLines(r *domain.Repository, c domain.Change, iw int) []
 	if r.Location.WorktreeRoot != "" {
 		out = append(out, "", line(m.label("in"), seg{shortenHome(r.Location.WorktreeRoot), t.dim}))
 	}
+	return append(append(out, ""), m.diffLines(r, c, iw)...)
+}
+
+// diffLines shows the diff of the change c of r, read without color and
+// colored here by the first character of each line, so that no escape
+// sequence of the file reaches the terminal. Tabs are expanded, and long
+// lines are cut at the edge.
+func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []string {
+	t := m.theme
+	e, ok := m.diffs[diffKeyOf(r, c)]
+	switch {
+	case !ok:
+		return []string{line(seg{"loading diff…", t.dim})}
+	case e.err != nil:
+		return []string{line(seg{"diff unavailable: " + firstLine(e.err.Error()), t.warn})}
+	case e.diff.Unread != "":
+		return []string{line(seg{e.diff.Unread, t.dim})}
+	case e.diff.Binary:
+		return []string{line(seg{"binary file; its changes are not shown", t.dim})}
+	case len(e.diff.Lines) == 0:
+		// Such as a staged file that is gone from the worktree again.
+		return []string{line(seg{"no difference to HEAD in the worktree", t.dim})}
+	}
+	var out []string
+	for _, l := range e.diff.Lines {
+		style := t.dim
+		switch {
+		case strings.HasPrefix(l, "@@"):
+			style = t.heading
+		case strings.HasPrefix(l, "+++ ") || strings.HasPrefix(l, "--- "):
+		case strings.HasPrefix(l, "+"):
+			style = t.clean
+		case strings.HasPrefix(l, "-"):
+			style = t.err
+		case strings.HasPrefix(l, " "):
+			style = t.plain
+		}
+		out = append(out, line(seg{runewidth.Truncate(domain.Printable(expandTabs(l)), iw, "…"), style}))
+	}
+	if e.diff.Truncated {
+		out = append(out, line(seg{fmt.Sprintf("… diff cut at %d lines or 1 MiB; the Git client shows all of it",
+			domain.MaxDiffLines), t.dim}))
+	}
 	return out
+}
+
+// tabWidth is the distance of the tab stops in a diff.
+const tabWidth = 4
+
+// expandTabs replaces tabs with spaces up to the next tab stop.
+func expandTabs(s string) string {
+	if !strings.Contains(s, "\t") {
+		return s
+	}
+	var b strings.Builder
+	col := 0
+	for _, r := range s {
+		if r == '\t' {
+			n := tabWidth - col%tabWidth
+			b.WriteString(strings.Repeat(" ", n))
+			col += n
+			continue
+		}
+		b.WriteRune(r)
+		col++
+	}
+	return b.String()
 }
 
 // branchBoxLines shows a focused other branch: its upstream, its latest

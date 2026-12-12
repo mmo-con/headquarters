@@ -59,7 +59,7 @@ shortcuts.
   the incoming upstream commits as of the last fetch, and the most recent
   commits (three by default); an empty list is a dim line such as
   `Outgoing –` or `Outgoing no upstream`. `c` focuses these items: a file
-  shows its full path and its state in words, a branch why it is listed,
+  shows its diff against HEAD, its full path, and its state in words, a branch why it is listed,
   and a commit the full message, author, commit time, `+added −removed`,
   and changed files; the box appears in place of the table, and `Enter`
   opens a commit in `git show` or a configured commit viewer. `J` and `K` step to the next or previous

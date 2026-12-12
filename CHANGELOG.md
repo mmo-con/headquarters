@@ -51,6 +51,11 @@ not listed.
   for example after `is:dirty`, the changes of one repository after the
   other can be read
   ([#198](https://github.com/mmo-con/headquarters/issues/198)).
+- The box of a focused changed file shows its diff against HEAD, read
+  with one Git process when the focus rests on the file, colored by
+  headquarters, and cut at 2000 lines or 1 MiB; `z` zooms the box of a
+  file or a commit to the whole main area
+  ([#199](https://github.com/mmo-con/headquarters/issues/199)).
 
 ### Changed
 
