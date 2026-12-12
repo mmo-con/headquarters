@@ -4670,6 +4670,79 @@ func TestFocusedPanelHighlightsAChange(t *testing.T) {
 	}
 }
 
+// stepModel returns a model with the available repositories api, dotfiles,
+// and frontend; api and frontend have a change each, every one a commit.
+func stepModel(t *testing.T) *Model {
+	t.Helper()
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	for _, c := range []struct{ name, change string }{{"api", "a.go"}, {"dotfiles", ""}, {"frontend", "f.go"}} {
+		r := m.repo(domain.RepositoryID("/r/" + c.name))
+		r.Availability = domain.Available
+		r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+		r.LastCommit = domain.KnownValue(&domain.CommitSummary{ID: c.name + "1", ShortID: c.name, Subject: "init " + c.name,
+			Time: time.Now()})
+		var cs []domain.Change
+		if c.change != "" {
+			cs = append(cs, domain.Change{Index: '.', Worktree: 'M', Path: c.change})
+		}
+		r.Worktree = domain.KnownValue(domain.WorktreeState{Modified: len(cs), UntrackedChecked: true})
+		r.Changes = domain.KnownValue(domain.ChangeList{Entries: cs})
+	}
+	m.recompute()
+	m.moveRepoCursor(slices.IndexFunc(m.rows, func(r repoRow) bool { return r.id == "/r/api" }))
+	return m
+}
+
+// TestStepToTheNextRepositoryKeepsTheFocus checks that J and K select the
+// next and the previous repository and keep the focus in the same section,
+// or move it to the first section with items.
+func TestStepToTheNextRepositoryKeepsTheFocus(t *testing.T) {
+	m := stepModel(t)
+	keys(m, "c")
+	if focusedKey(m) != "change:a.go" {
+		t.Fatalf("c must focus the change of api: %q", focusedKey(m))
+	}
+	// The rows are sorted by name: api, dotfiles, frontend. dotfiles has no
+	// changes, so the focus moves to its first list with items, which it
+	// then keeps.
+	for _, step := range []struct{ key, repo, item string }{
+		{"J", "/r/dotfiles", "commit:dotfiles1"},
+		{"J", "/r/frontend", "commit:frontend1"},
+		{"K", "/r/dotfiles", "commit:dotfiles1"},
+		{"K", "/r/api", "commit:api1"},
+	} {
+		keys(m, step.key)
+		if m.mode != modeDetail || m.current().ID != domain.RepositoryID(step.repo) || focusedKey(m) != step.item {
+			t.Fatalf("after %s: mode %v, repository %q, item %q; want %q, %q", step.key, m.mode, m.current().ID, focusedKey(m), step.repo, step.item)
+		}
+	}
+}
+
+// TestStepToTheNextRepositorySkipsRowsAndStopsAtTheEnds checks that J and
+// K skip family rows and unavailable repositories and stop at the first
+// and the last repository.
+func TestStepToTheNextRepositorySkipsRowsAndStopsAtTheEnds(t *testing.T) {
+	m := stepModel(t)
+	m.repo("/r/dotfiles").Availability = domain.NotARepository
+	keys(m, "c", "J")
+	if m.current().ID != "/r/frontend" || focusedKey(m) != "change:f.go" {
+		t.Fatalf("J must skip the unavailable dotfiles: %q %q", m.current().ID, focusedKey(m))
+	}
+	keys(m, "J")
+	if m.current().ID != "/r/frontend" || m.message != "last repository" || m.mode != modeDetail {
+		t.Errorf("J at the last repository: %q, message %q, mode %v", m.current().ID, m.message, m.mode)
+	}
+	m.tree = true
+	m.expanded = map[domain.FamilyID]bool{"Work": true, "Personal": true}
+	m.recompute()
+	m.moveRepoCursor(slices.IndexFunc(m.rows, func(r repoRow) bool { return r.id == "/r/api" }))
+	keys(m, "esc", "c", "K")
+	if m.current().ID != "/r/api" || m.message != "first repository" {
+		t.Errorf("K must skip family rows and stop at the first repository: %q, message %q", m.current().ID, m.message)
+	}
+}
+
 func focused(m *Model) string { return m.focus.commitID() }
 
 func TestDetailFocusMovesOverCommitLines(t *testing.T) {

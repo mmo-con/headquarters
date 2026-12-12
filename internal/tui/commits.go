@@ -266,6 +266,10 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 		case key == "shift+tab":
 			m.leaveFocus()
 		}
+	case "J":
+		m.stepRepository(1)
+	case "K":
+		m.stepRepository(-1)
 	case "esc", "c", "q":
 		m.leaveFocus()
 	case "enter":
@@ -281,6 +285,34 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 		m.mode, m.overlayIdx = modeHelp, 0
 	}
 	return nil
+}
+
+// stepRepository selects the next repository row of the table in direction
+// step (-1 or 1) and keeps the focus in the panel: on the first item of the
+// same list, or of the first list with items. Family rows and repositories
+// without items, such as unavailable ones, are skipped; at the ends of the
+// table, the status line says so.
+func (m *Model) stepRepository(step int) {
+	section := m.focus.section
+	for i := m.cursor + step; i >= 0 && i < len(m.rows); i += step {
+		r := m.repo(m.rows[i].id)
+		if m.rows[i].count > 0 || r == nil {
+			continue
+		}
+		items := m.panelItems(r)
+		if len(items) == 0 {
+			continue
+		}
+		m.moveRepoCursor(i)
+		j := max(slices.IndexFunc(items, func(it panelItem) bool { return it.section == section }), 0)
+		m.setFocus(r, items[j])
+		return
+	}
+	if step > 0 {
+		m.setMessage("last repository")
+	} else {
+		m.setMessage("first repository")
+	}
 }
 
 // openCommitViewer gives the terminal to the commit viewer.
