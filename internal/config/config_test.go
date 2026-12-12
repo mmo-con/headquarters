@@ -203,6 +203,12 @@ func TestRejectsInvalidLauncherHosts(t *testing.T) {
 	}
 	tests := []struct{ name, data, want string }{
 		{"empty host", launcher("PR", `[""]`), `launchers[0] "PR": hosts must not contain an empty name`},
+		// The host of a web address is compared, so these never match.
+		{"scheme", launcher("PR", `["https://github.com"]`), `launchers[0] "PR": hosts must be host names such as "github.com", not "https://github.com"`},
+		{"space", launcher("PR", `[" gitlab.com"]`), `launchers[0] "PR": hosts must be host names such as "github.com", not " gitlab.com"`},
+		{"port", launcher("PR", `["github.com:443"]`), `launchers[0] "PR": hosts must be host names such as "github.com", not "github.com:443"`},
+		{"path", launcher("PR", `["github.com/o"]`), `launchers[0] "PR": hosts must be host names such as "github.com", not "github.com/o"`},
+		{"user", launcher("PR", `["git@github.com"]`), `launchers[0] "PR": hosts must be host names such as "github.com", not "git@github.com"`},
 		{"overlapping hosts", launcher("PR", `["github.com"]`) + launcher("Other", `["GitHub.com", "gitlab.com"]`),
 			`launchers[1] "Other": key "p" is already used by launchers[0] "PR" for host "github.com"`},
 		{"one without hosts", launcher("PR", `["github.com"]`) + launcher("Shell", ""),

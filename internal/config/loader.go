@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -463,6 +464,12 @@ func (b *builder) launcher(i int, l fileLauncher) {
 	for _, h := range l.Hosts {
 		if strings.TrimSpace(h) == "" {
 			b.errorf("launchers[%d] %q: hosts must not contain an empty name", i, l.Name)
+			continue
+		}
+		// The host of the web address of a remote is compared, without a
+		// scheme, user, port, or path, so such a name would never match.
+		if strings.ContainsAny(h, "/:@") || strings.ContainsFunc(h, unicode.IsSpace) {
+			b.errorf("launchers[%d] %q: hosts must be host names such as \"github.com\", not %q", i, l.Name, h)
 			continue
 		}
 		hosts = append(hosts, strings.ToLower(h))
