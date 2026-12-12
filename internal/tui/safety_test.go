@@ -141,6 +141,8 @@ func TestExternalTextCannotInjectEscapeSequences(t *testing.T) {
 	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main"})
 	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "https://h/" + evil}})
 	r.LastCommit = domain.KnownValue(&domain.CommitSummary{ShortID: "abc", Author: "a" + evil, Subject: "s" + evil, Time: time.Now()})
+	r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{{Index: '.', Worktree: 'M', Path: "d" + evil + "/f" + evil},
+		{Index: 'R', Worktree: '.', Path: "n" + evil, OrigPath: "o" + evil}}})
 	r.Inspected.Err = errors.New("inspection " + evil + "\nsecond line " + evil)
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{r}, Warnings: []string{"warn " + evil}}})
 	b := fetchBatch(t, m, r.ID)
@@ -160,6 +162,16 @@ func TestExternalTextCannotInjectEscapeSequences(t *testing.T) {
 			}
 		}
 		keys(m, "esc")
+	}
+	// The stacked panel of the view above is too small for the changes.
+	box := strings.Join(m.detailsBox(120, 60), "\n")
+	if !strings.Contains(box, "Changes") {
+		t.Fatalf("the detail panel must list the changes:\n%s", box)
+	}
+	for _, bad := range []string{"\x07", "\x1b]", "\x1b[2J", "\x1bc", "\u009b", "\r"} {
+		if strings.Contains(box, bad) {
+			t.Errorf("detail panel contains %q", bad)
+		}
 	}
 }
 
