@@ -194,6 +194,28 @@ detach = true
 # name = "Files"
 # command = ["yazi"]
 
+# Commit a small change without opening the Git client: what is staged, or
+# all changes to tracked files if nothing is. The editor shows the diff; an
+# empty message cancels. Untracked files are not committed.
+# [[launchers]]
+# name = "Commit"
+# command = ["sh", "-c", '''
+# if git diff --cached --quiet; then git commit -a -v; else git commit -v; fi
+# printf 'Press Enter to return'; read -r _
+# ''']
+#
+# Choose a local branch in fzf and switch to it. Git takes uncommitted
+# changes along, or refuses to switch if it would overwrite them.
+# [[launchers]]
+# name = "Switch branch"
+# command = ["sh", "-c", '''
+# branch=$(git for-each-ref --sort=-committerdate --format='%(refname:lstrip=2)' refs/heads |
+#   fzf --prompt='switch to> ')
+# [ -n "$branch" ] || exit 0
+# git switch "$branch"
+# printf 'Press Enter to return'; read -r _
+# ''']
+
 # Pull requests and CI with a forge CLI. headquarters does not integrate
 # forges itself; these launchers start in the worktree root, where the CLI
 # detects the repository and the checked-out branch, and use the CLI's own
