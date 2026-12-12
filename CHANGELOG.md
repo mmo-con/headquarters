@@ -49,7 +49,9 @@ not listed.
 - `J` and `K` in the focused detail panel step to the next or previous
   repository of the table and keep the focus in the same list, so that,
   for example after `is:dirty`, the changes of one repository after the
-  other can be read
+  other can be read; when a repository leaves the list, such as once its
+  changes are committed, the focus moves on to the next one. `r` inspects
+  the repository of the panel again
   ([#198](https://github.com/mmo-con/headquarters/issues/198)).
 - The box of a focused changed file shows its diff against HEAD, read
   with one Git process when the focus rests on the file, colored and

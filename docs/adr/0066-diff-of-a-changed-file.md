@@ -80,12 +80,17 @@ main area. One key for one effect, the panel closes and the rest takes its
 room, rather than a key of its own that would leave `i` without effect in
 the focus. Since the items that `j` / `k` move between are hidden then,
 `j` / `k`, `PgDn` / `PgUp`, and `g` / `G` scroll the box, and `i`, `Esc`,
-or `q` returns to the panel. The panel is hidden for the zoom only, not
+or `q` returns to the panel. The other keys of the panel act as there, so
+that the zoom is no dead end: after reading, `Enter` opens the Git client,
+`o` a launcher, and `J` / `K` the next repository, still zoomed. The title
+of the box of a file names its path, which stays visible while the box
+scrolls. The panel is hidden for the zoom only, not
 for the table after it: a hidden panel at the start of the focus would
 hide the items to move between. The box itself does not scroll beside the
 panel, since `j` / `k` move the focus there; a box too long for its place
-ends with the number of the lines it leaves out and `i shows all`, and the
-footer then offers `i`, so that the cut is never silent.
+ends with the number of the lines it leaves out and `i shows all`, a
+commit box that shortens its list of files says `… and 45 more · i shows
+all`, and the footer then offers `i`, so that the cut is never silent.
 
 ## Consequences
 
