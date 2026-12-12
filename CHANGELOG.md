@@ -27,7 +27,8 @@ not listed.
 - `hosts` offers a launcher only for repositories whose primary remote is
   on one of the listed hosts, such as `gh` launchers for `github.com` and
   `glab` launchers for `gitlab.com`; launchers for different hosts may
-  share a key
+  share a key. A host with a scheme, user, port, path, or spaces is a
+  configuration error, since it would never match
   ([#194](https://github.com/mmo-con/headquarters/issues/194)).
 - `wait = true` lets a launcher in the terminal show the result of its
   program, such as `exited with status 1`, and wait for Enter before the
@@ -72,7 +73,9 @@ not listed.
 - `Enter` on a file or a branch of the focused detail panel opens the Git
   client at its panel: lazygit with `status` or `branch`, tig with
   `status` or `refs`. `files_args` and `branch_args` in `[git_client]`
-  replace these presets or set arguments for other clients
+  replace these presets or set arguments for other clients. A
+  configuration whose `args` selects a lazygit panel already, such as
+  `args = ["status"]`, sets both to `[]`
   ([#200](https://github.com/mmo-con/headquarters/issues/200)).
 - The footer hint `c commits` reads `c inspect`, and the help names the
   keys of the focused panel "Items of the detail panel"
