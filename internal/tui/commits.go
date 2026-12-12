@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -624,26 +625,85 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 		return []string{line(seg{"no difference to HEAD in the worktree", t.dim})}
 	}
 	var out []string
+	var oldMode, newMode string
+	header := true
 	for _, l := range e.diff.Lines {
-		style := t.dim
+		if header && isDiffHeader(l) {
+			// The box names the file, its state, and a rename already.
+			if v, ok := strings.CutPrefix(l, "old mode "); ok {
+				oldMode = v
+			} else if v, ok := strings.CutPrefix(l, "new mode "); ok {
+				newMode = v
+			}
+			continue
+		}
+		header = false
+		text := runewidth.Truncate(domain.Printable(expandTabs(l)), iw, "…")
 		switch {
 		case strings.HasPrefix(l, "@@"):
-			style = t.heading
-		case strings.HasPrefix(l, "+++ ") || strings.HasPrefix(l, "--- "):
-		case strings.HasPrefix(l, "+"):
-			style = t.clean
-		case strings.HasPrefix(l, "-"):
-			style = t.err
+			out = append(out, m.hunkRule(l, iw))
+		case strings.HasPrefix(l, "+") || strings.HasPrefix(l, "-"):
+			style := t.added
+			if l[0] == '-' {
+				style = t.removed
+			}
+			if t.tinted {
+				text = runewidth.FillRight(text, iw)
+			}
+			out = append(out, line(seg{text, style}))
 		case strings.HasPrefix(l, " "):
-			style = t.plain
+			out = append(out, line(seg{text, t.plain}))
+		default:
+			out = append(out, line(seg{text, t.dim}))
 		}
-		out = append(out, line(seg{runewidth.Truncate(domain.Printable(expandTabs(l)), iw, "…"), style}))
+	}
+	if oldMode != "" && newMode != "" {
+		out = append([]string{line(seg{domain.Printable("mode " + oldMode + " → " + newMode), t.plain})}, out...)
+	}
+	if len(out) == 0 {
+		// Such as a rename without changes to the content.
+		out = append(out, line(seg{"no changes to the content", t.dim}))
 	}
 	if e.diff.Truncated {
 		out = append(out, line(seg{fmt.Sprintf("… diff cut at %d lines or 1 MiB; the Git client shows all of it",
 			domain.MaxDiffLines), t.dim}))
 	}
 	return out
+}
+
+// diffHeaders are the starts of the lines that git diff writes before the
+// first hunk of a file.
+var diffHeaders = []string{"diff --git ", "index ", "--- ", "+++ ", "old mode ", "new mode ", "new file mode ",
+	"deleted file mode ", "similarity index ", "dissimilarity index ", "rename from ", "rename to ", "copy from ", "copy to "}
+
+// isDiffHeader reports whether l is a line of the header of a file diff.
+func isDiffHeader(l string) bool {
+	return slices.ContainsFunc(diffHeaders, func(p string) bool { return strings.HasPrefix(l, p) })
+}
+
+// hunkPattern matches a hunk header and captures the first line in the new
+// file and the context, such as the enclosing function.
+var hunkPattern = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$`)
+
+// hunkRule shows the hunk header h as a rule over w cells that names the
+// first line of the hunk in the new file and its context.
+func (m *Model) hunkRule(h string, w int) string {
+	t := m.theme
+	g := hunkPattern.FindStringSubmatch(h)
+	if g == nil {
+		return line(seg{runewidth.Truncate(domain.Printable(h), w, "…"), t.heading})
+	}
+	segs := []seg{{"── ", t.dim}, {"line " + g[1], t.heading}}
+	used := runewidth.StringWidth("── line " + g[1])
+	if ctx := strings.TrimSpace(domain.Printable(expandTabs(g[2]))); ctx != "" && w-used-4 > 0 {
+		ctx = runewidth.Truncate(ctx, w-used-4, "…")
+		segs = append(segs, seg{" · " + ctx, t.dim})
+		used += 3 + runewidth.StringWidth(ctx)
+	}
+	if rest := w - used - 1; rest > 0 {
+		segs = append(segs, seg{" " + strings.Repeat("─", rest), t.dim})
+	}
+	return line(segs...)
 }
 
 // tabWidth is the distance of the tab stops in a diff.

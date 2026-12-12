@@ -4781,6 +4781,7 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 	}
 	const evil = "\x1b]0;pwned\x07\x1b[2J"
 	m.diffs[p.key] = diffEntry{diff: domain.FileDiff{Lines: []string{"diff --git a/src/app.go b/src/app.go",
+		"index 1111111..2222222 100644", "--- a/src/app.go", "+++ b/src/app.go",
 		"@@ -1 +1,2 @@", " line one", "+line two" + evil, "-gone\ttab"}, Truncated: true}}
 	v := m.View()
 	for _, bad := range []string{"\x07", "\x1b]", "\x1b[2J", "\t"} {
@@ -4789,9 +4790,14 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 		}
 	}
 	plain := ansi.Strip(v)
-	for _, want := range []string{"@@ -1 +1,2 @@", "+line two", "-gone   tab", "cut at 2000 lines or 1 MiB"} {
+	for _, want := range []string{"── line 1 ─", "+line two", "-gone   tab", "cut at 2000 lines or 1 MiB"} {
 		if !strings.Contains(plain, want) {
 			t.Errorf("the box lacks %q:\n%s", want, plain)
+		}
+	}
+	for _, header := range []string{"diff --git", "index 1111111", "--- a/src", "+++ b/src", "@@"} {
+		if strings.Contains(plain, header) {
+			t.Errorf("the box shows the header %q:\n%s", header, plain)
 		}
 	}
 
@@ -4808,6 +4814,10 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 		{diffEntry{diff: domain.FileDiff{Unread: "untracked directory; the Git client lists its files"}}, "untracked directory"},
 		{diffEntry{err: errors.New("bad object")}, "diff unavailable: bad object"},
 		{diffEntry{diff: domain.FileDiff{}}, "no difference to HEAD"},
+		{diffEntry{diff: domain.FileDiff{Lines: []string{"diff --git a/x b/x", "old mode 100644", "new mode 100755"}}},
+			"mode 100644 → 100755"},
+		{diffEntry{diff: domain.FileDiff{Lines: []string{"diff --git a/x b/y", "similarity index 100%", "rename from x",
+			"rename to y"}}}, "no changes to the content"},
 	} {
 		m.diffs[q.key] = c.entry
 		if v := ansi.Strip(m.View()); !strings.Contains(v, c.want) {
@@ -4817,6 +4827,47 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 	keys(m, "]")
 	if m.diffPending != nil && m.diffPending.key != q.key {
 		t.Errorf("a commit must not read a diff: %+v", m.diffPending)
+	}
+}
+
+// TestDiffHunkHeaderIsARule checks that a hunk header is a rule over the
+// width of the box that names the first line in the new file and the
+// context of the hunk.
+func TestDiffHunkHeaderIsARule(t *testing.T) {
+	m, r := itemsModel(t)
+	c := r.Changes.Value.Entries[0]
+	m.diffs[diffKeyOf(r, c)] = diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -12,3 +42,5 @@ func foo() {", " x"}}}
+	got := ansi.Strip(m.diffLines(r, c, 40)[0])
+	if want := "── line 42 · func foo() { " + strings.Repeat("─", 14); got != want {
+		t.Errorf("hunk header %q, want %q", got, want)
+	}
+}
+
+// TestDiffLinesAreTinted checks that added and removed lines have a tinted
+// background over the width of the box where the theme has #rrggbb colors,
+// and only colored text otherwise.
+func TestDiffLinesAreTinted(t *testing.T) {
+	withColors(t)
+	m, r := itemsModel(t)
+	c := r.Changes.Value.Entries[0]
+	m.diffs[diffKeyOf(r, c)] = diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -1 +1 @@", "+new", "-old", " same"}}}
+	const bg = "\x1b[48;"
+	for _, preset := range []string{"", "ansi"} {
+		if preset != "" {
+			m.theme = newTheme(config.ThemePresets[preset])
+		}
+		lines := m.diffLines(r, c, 30)
+		for i, l := range lines[1:3] {
+			if tinted := strings.Contains(l, bg) || strings.Contains(l, ";48;"); tinted != (preset == "") {
+				t.Errorf("preset %q, line %d %q: tinted %v", preset, i+1, l, tinted)
+			}
+			if preset == "" && ansi.StringWidth(l) != 30 {
+				t.Errorf("preset %q, line %d: width %d, want the box width 30", preset, i+1, ansi.StringWidth(l))
+			}
+		}
+		if strings.Contains(lines[3], bg) {
+			t.Errorf("preset %q: an unchanged line is tinted: %q", preset, lines[3])
+		}
 	}
 }
 
