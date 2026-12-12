@@ -138,6 +138,22 @@ func TestParseStatusListsChanges(t *testing.T) {
 	}
 }
 
+// TestChangedSubmoduleKeepsAConflict checks that a conflicted submodule
+// whose worktree changed keeps the status letters of its conflict, which
+// git status reports without a worktree letter of its own.
+func TestChangedSubmoduleKeepsAConflict(t *testing.T) {
+	out := "# branch.oid 1234567890abcdef\x00# branch.head main\x00" +
+		"u UU S... 160000 160000 160000 160000 aaa bbb ccc lib\x00"
+	st, err := ParseStatus([]byte(out), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.changedSubmodule("lib")
+	if got := changeLines(st.changeList()); !slices.Equal(got, []string{"UU lib [submodule] [conflict]"}) {
+		t.Errorf("changes = %q", got)
+	}
+}
+
 func TestParseStatusListsConflictsFirstAndLimitsTheList(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("# branch.oid 1234567890abcdef\x00# branch.head main\x00")
