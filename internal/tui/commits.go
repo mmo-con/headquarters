@@ -37,6 +37,14 @@ func (f *detailFocus) commitID() string {
 	return f.item.commit.ID
 }
 
+// change returns the focused changed file, or nil.
+func (f *detailFocus) change() *domain.Change {
+	if f == nil {
+		return nil
+	}
+	return f.item.change
+}
+
 // title names the focused item in the title of a menu.
 func (f *detailFocus) title() string {
 	switch {

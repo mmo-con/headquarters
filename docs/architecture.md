@@ -82,6 +82,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Focusing files and branches | [ADR 0065](adr/0065-focusing-files-and-branches.md) |
 | Diff of a changed file | [ADR 0066](adr/0066-diff-of-a-changed-file.md) |
 | Git client at the focused item | [ADR 0067](adr/0067-git-client-at-the-focused-item.md) |
+| Launchers for focused files and branches | [ADR 0068](adr/0068-launchers-for-focused-files-and-branches.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

@@ -181,6 +181,14 @@ key = "v"
 command = ["code", "--new-window", "{workspace}"]
 detach = true
 
+# A focused changed file of the detail panel in VS Code; {file} is its
+# absolute path, and the launcher is offered only on a file.
+# [[launchers]]
+# name = "File in VS Code"
+# key = "f"
+# command = ["code", "--goto", "{file}"]
+# detach = true
+
 # The repository and a focused commit in the default browser; on macOS,
 # use "open" instead of "xdg-open".
 [[launchers]]
@@ -231,11 +239,12 @@ detach = true
 # detects the repository and the checked-out branch, and use the CLI's own
 # credentials. Uncomment the ones for the CLI you have installed.
 #
-# Pull request of the current branch in the browser (GitHub CLI).
+# Pull request of the branch in the browser (GitHub CLI): the checked-out
+# branch, or the focused branch of the detail panel.
 # [[launchers]]
 # name = "Pull request in browser"
 # key = "p"
-# command = ["gh", "pr", "view", "--web"]
+# command = ["gh", "pr", "view", "--web", "{branch}"]
 # hosts = ["github.com"]
 #
 # Create a pull request for the current branch in the browser.
@@ -262,12 +271,12 @@ detach = true
 # name = "gh-dash"
 # command = ["gh", "dash"]
 #
-# Merge request of the current branch in the browser (GitLab CLI); it
-# shares the key of the GitHub launcher, each for its own host.
+# Merge request of the branch in the browser (GitLab CLI); it shares the
+# key of the GitHub launcher, each for its own host.
 # [[launchers]]
 # name = "Merge request in browser"
 # key = "p"
-# command = ["glab", "mr", "view", "--web"]
+# command = ["glab", "mr", "view", "--web", "{branch}"]
 # hosts = ["gitlab.com"]
 #
 # Merge requests and the pipeline of the current branch (GitLab CLI).
