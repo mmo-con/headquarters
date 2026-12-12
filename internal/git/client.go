@@ -62,7 +62,7 @@ type Interface interface {
 	IncomingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error)
 	OutgoingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error)
 	CommitDetails(ctx context.Context, loc domain.Location, commit string) (domain.CommitDetails, error)
-	FileDiff(ctx context.Context, loc domain.Location, ch domain.Change, unborn bool) (domain.FileDiff, error)
+	FileDiff(ctx context.Context, loc domain.Location, ch domain.Change, unborn bool) (domain.Diff, error)
 	ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string, recheck *Recheck) (BranchCleanup, error)
 	DeleteBranch(ctx context.Context, loc domain.Location, name string) error
 	DeleteBranchRef(ctx context.Context, loc domain.Location, name, commit string) error

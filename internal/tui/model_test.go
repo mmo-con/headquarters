@@ -4946,7 +4946,7 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 		t.Errorf("the box must show that the diff is loading:\n%s", v)
 	}
 	const evil = "\x1b]0;pwned\x07\x1b[2J"
-	setDiff(m, p.key, diffEntry{diff: domain.FileDiff{Lines: []string{"diff --git a/src/app.go b/src/app.go",
+	setDiff(m, p.key, diffEntry{diff: domain.Diff{Lines: []string{"diff --git a/src/app.go b/src/app.go",
 		"index 1111111..2222222 100644", "--- a/src/app.go", "+++ b/src/app.go",
 		"@@ -1 +1,2 @@", " line one", "+line two" + evil, "-gone\ttab"}, Truncated: true}})
 	v := m.View()
@@ -4977,13 +4977,13 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 		entry diffEntry
 		want  string
 	}{
-		{diffEntry{diff: domain.FileDiff{Binary: true}}, "binary file"},
-		{diffEntry{diff: domain.FileDiff{Unread: "untracked directory; the Git client lists its files"}}, "untracked directory"},
+		{diffEntry{diff: domain.Diff{Binary: true}}, "binary file"},
+		{diffEntry{diff: domain.Diff{Unread: "untracked directory; the Git client lists its files"}}, "untracked directory"},
 		{diffEntry{err: errors.New("bad object")}, "diff unavailable: bad object"},
-		{diffEntry{diff: domain.FileDiff{}}, "no difference to HEAD"},
-		{diffEntry{diff: domain.FileDiff{Lines: []string{"diff --git a/x b/x", "old mode 100644", "new mode 100755"}}},
+		{diffEntry{diff: domain.Diff{}}, "no difference to HEAD"},
+		{diffEntry{diff: domain.Diff{Lines: []string{"diff --git a/x b/x", "old mode 100644", "new mode 100755"}}},
 			"mode 100644 → 100755"},
-		{diffEntry{diff: domain.FileDiff{Lines: []string{"diff --git a/x b/y", "similarity index 100%", "rename from x",
+		{diffEntry{diff: domain.Diff{Lines: []string{"diff --git a/x b/y", "similarity index 100%", "rename from x",
 			"rename to y"}}}, "no changes to the content"},
 	} {
 		setDiff(m, q.key, c.entry)
@@ -5006,7 +5006,7 @@ func setDiff(m *Model, k diffKey, e diffEntry) { m.storeDiff(k, e) }
 func TestDiffShowsNoHeadersOfASecondFile(t *testing.T) {
 	m, r := itemsModel(t)
 	c := r.Changes.Value.Entries[0]
-	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.FileDiff{Lines: []string{"diff --git a/new b/new", "new file mode 100644",
+	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.Diff{Lines: []string{"diff --git a/new b/new", "new file mode 100644",
 		"--- /dev/null", "+++ b/new", "@@ -0,0 +1 @@", "+x", "diff --git a/old b/old", "deleted file mode 100644",
 		"--- a/old", "+++ /dev/null", "@@ -1 +0,0 @@", "-y"}}})
 	v := ansi.Strip(strings.Join(m.diffLines(r, c, 40), "\n"))
@@ -5026,7 +5026,7 @@ func TestDiffShowsNoHeadersOfASecondFile(t *testing.T) {
 func TestDiffOfCRLFLines(t *testing.T) {
 	m, r := itemsModel(t)
 	c := r.Changes.Value.Entries[0]
-	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -1,2 +1,3 @@", " a\r", "-b\r", "+b", "+c\r"}}})
+	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.Diff{Lines: []string{"@@ -1,2 +1,3 @@", " a\r", "-b\r", "+b", "+c\r"}}})
 	var got []string
 	for _, l := range m.diffLines(r, c, 30)[1:] {
 		got = append(got, strings.TrimRight(ansi.Strip(l), " "))
@@ -5041,7 +5041,7 @@ func TestDiffOfCRLFLines(t *testing.T) {
 func TestDiffCountsBlankContextLines(t *testing.T) {
 	m, r := itemsModel(t)
 	c := r.Changes.Value.Entries[0]
-	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -1,3 +1,3 @@", " x", "", "-y", "+z"}}})
+	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.Diff{Lines: []string{"@@ -1,3 +1,3 @@", " x", "", "-y", "+z"}}})
 	if got := strings.TrimRight(ansi.Strip(m.diffLines(r, c, 30)[4]), " "); got != "3 +z" {
 		t.Errorf("the added line is %q, want it numbered 3", got)
 	}
@@ -5056,7 +5056,7 @@ func TestDiffTintNeedsDistinctColors(t *testing.T) {
 	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
 	m, r := itemsModel(t)
 	c := r.Changes.Value.Entries[0]
-	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -1 +1 @@", "-old", "+new"}}})
+	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1 @@", "-old", "+new"}}})
 	for preset, want := range map[string]string{"one-dark": "  -old", "headquarters-dark": "  old"} {
 		m.theme = newTheme(config.ThemePresets[preset])
 		if got := strings.TrimRight(ansi.Strip(m.diffLines(r, c, 30)[1]), " "); got != want {
@@ -5071,11 +5071,11 @@ func TestRenderedDiffFollowsItsContentAndWidth(t *testing.T) {
 	m, r := itemsModel(t)
 	c := r.Changes.Value.Entries[0]
 	k := diffKeyOf(r, c)
-	setDiff(m, k, diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -1 +1 @@ f", "+first"}}})
+	setDiff(m, k, diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1 @@ f", "+first"}}})
 	if got := ansi.Strip(strings.Join(m.diffLines(r, c, 30), "\n")); !strings.Contains(got, "first") {
 		t.Fatalf("lines %q", got)
 	}
-	setDiff(m, k, diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -1 +1 @@ f", "+second"}}})
+	setDiff(m, k, diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1 @@ f", "+second"}}})
 	if got := ansi.Strip(strings.Join(m.diffLines(r, c, 30), "\n")); !strings.Contains(got, "second") {
 		t.Errorf("a new read must be rendered: %q", got)
 	}
@@ -5094,7 +5094,7 @@ func TestDiffHunkHeaderIsARule(t *testing.T) {
 		{"@@ -12,3 +42,5 @@ func foo() {", "── func foo() { " + strings.Repeat("─", 24)},
 		{"@@ -1 +1 @@", strings.Repeat("─", 40)},
 	} {
-		setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.FileDiff{Lines: []string{tt.header, " x"}}})
+		setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.Diff{Lines: []string{tt.header, " x"}}})
 		if got := ansi.Strip(m.diffLines(r, c, 40)[0]); got != tt.want {
 			t.Errorf("hunk header %q: %q, want %q", tt.header, got, tt.want)
 		}
@@ -5109,7 +5109,7 @@ func TestDiffLinesAreTinted(t *testing.T) {
 	withColors(t)
 	m, r := itemsModel(t)
 	c := r.Changes.Value.Entries[0]
-	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.FileDiff{Lines: []string{"@@ -9,2 +9,2 @@", "+new", "-old", " same"}}})
+	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.Diff{Lines: []string{"@@ -9,2 +9,2 @@", "+new", "-old", " same"}}})
 	const bg = "\x1b[48;"
 	for _, preset := range []string{"", "ansi"} {
 		if preset != "" {
@@ -5151,7 +5151,7 @@ func longDiffModel(t *testing.T) *Model {
 	for i := range 100 {
 		lines = append(lines, fmt.Sprintf("+line %02d", i))
 	}
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.FileDiff{Lines: lines}})
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: lines}})
 	return m
 }
 
@@ -5182,7 +5182,7 @@ func TestCutBoxPointsAtPgDn(t *testing.T) {
 		t.Errorf("the zoomed box must not point at PgDn:\n%s", v)
 	}
 	keys(m, "i")
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.FileDiff{Lines: []string{"+line 00", "+line 01"}}})
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{"+line 00", "+line 01"}}})
 	if v, f := ansi.Strip(m.View()), hintText(m.footerLine()); strings.Contains(v, "more lines") || strings.Contains(f, "PgDn/PgUp") {
 		t.Errorf("a box that fits must not point at PgDn: footer %q\n%s", f, v)
 	}
@@ -5271,7 +5271,7 @@ func TestZoomedBoxScrolls(t *testing.T) {
 	for i := range 100 {
 		lines = append(lines, fmt.Sprintf("+line %02d", i))
 	}
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.FileDiff{Lines: lines}})
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: lines}})
 	keys(m, "z")
 	if m.zoom {
 		t.Fatal("z must not zoom; i hides the detail panel as in the table")
@@ -5312,7 +5312,7 @@ func TestDiffsOfLinkedWorktreesAreApart(t *testing.T) {
 	front.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{{Index: '.', Worktree: 'M', Path: "a.go"}}})
 	m.repo("/r/dotfiles").Availability = domain.NotARepository
 	keys(m, "c")
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.FileDiff{Lines: []string{"+api change"}}})
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{"+api change"}}})
 	keys(m, "J")
 	if v := ansi.Strip(m.View()); m.current().ID != "/r/frontend" || strings.Contains(v, "+api change") || !strings.Contains(v, "loading") {
 		t.Errorf("the other worktree must read its own diff:\n%s", v)

@@ -19,18 +19,18 @@ import (
 // staged content. In a partial clone it never fetches objects from the
 // promisor remote: with GIT_NO_LAZY_FETCH (Git 2.44) a missing object fails
 // the read, and older Git does not read the diff of a partial clone.
-func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Change, unborn bool) (domain.FileDiff, error) {
+func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Change, unborn bool) (domain.Diff, error) {
 	if strings.HasSuffix(ch.Path, "/") {
-		return domain.FileDiff{Unread: "untracked directory; the Git client lists its files"}, nil
+		return domain.Diff{Unread: "untracked directory; the Git client lists its files"}, nil
 	}
 	dir := loc.WorktreeRoot
 	if !c.noLazyFetch {
 		partial, err := c.partialClone(ctx, dir)
 		if err != nil {
-			return domain.FileDiff{}, fmt.Errorf("reading the diff failed: %w", err)
+			return domain.Diff{}, fmt.Errorf("reading the diff failed: %w", err)
 		}
 		if partial {
-			return domain.FileDiff{Unread: "diff not read in a partial clone; needs Git 2.44"}, nil
+			return domain.Diff{Unread: "diff not read in a partial clone; needs Git 2.44"}, nil
 		}
 	}
 	noIndex := ch.Index == '?' || unborn && ch.Worktree != 'D'
@@ -40,7 +40,7 @@ func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Ch
 		if fi, err := os.Lstat(p); err == nil && fi.Mode()&os.ModeSymlink != 0 {
 			if di, err := os.Stat(p); err == nil && di.IsDir() {
 				target, _ := os.Readlink(p)
-				return domain.FileDiff{Unread: "symbolic link to " + target}, nil
+				return domain.Diff{Unread: "symbolic link to " + target}, nil
 			}
 		}
 	}
@@ -70,10 +70,10 @@ func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Ch
 	if err != nil && !(noIndex && res.exitCode == 1 && len(res.stdout) > 0) {
 		if ctx.Err() == nil && c.noLazyFetch {
 			if partial, _ := c.partialClone(ctx, dir); partial {
-				return domain.FileDiff{Unread: "diff unavailable: objects missing from the partial clone"}, nil
+				return domain.Diff{Unread: "diff unavailable: objects missing from the partial clone"}, nil
 			}
 		}
-		return domain.FileDiff{}, fmt.Errorf("reading the diff failed: %w", err)
+		return domain.Diff{}, fmt.Errorf("reading the diff failed: %w", err)
 	}
 	return parseDiff(res.stdout, res.truncated), nil
 }
@@ -81,12 +81,12 @@ func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Ch
 // parseDiff splits a diff into lines, cut at domain.MaxDiffLines; cut
 // reports that the output was cut at domain.MaxDiffBytes, which also drops
 // its incomplete last line.
-func parseDiff(out []byte, cut bool) domain.FileDiff {
+func parseDiff(out []byte, cut bool) domain.Diff {
 	text := string(out)
 	if cut {
 		text = text[:strings.LastIndexByte(text, '\n')+1]
 	}
-	var d domain.FileDiff
+	var d domain.Diff
 	if text != "" {
 		d.Lines = strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 	}
