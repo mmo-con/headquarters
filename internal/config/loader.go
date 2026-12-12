@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -249,15 +248,6 @@ func (b *builder) commitViewer(v *fileCommitViewer) {
 	b.cfg.CommitViewer = append([]string{exe}, v.Command[1:]...)
 }
 
-// DiffFilterPlaceholders are the placeholders in the arguments of
-// [diff_filter]: the width of the box in cells, and dark or light for the
-// background of the terminal. Their values are set by headquarters, not
-// read from a repository, so they may be part of an argument.
-var DiffFilterPlaceholders = []string{"{width}", "{background}"}
-
-// placeholderPattern matches what looks like a placeholder.
-var placeholderPattern = regexp.MustCompile(`\{[a-z_]+\}`)
-
 // diffFilter reads [diff_filter]; without it, DiffFilter stays empty and
 // headquarters draws diffs itself.
 func (b *builder) diffFilter(v *fileDiffFilter) {
@@ -272,14 +262,8 @@ func (b *builder) diffFilter(v *fileDiffFilter) {
 	if err != nil {
 		b.errorf("[diff_filter].command: %v", err)
 	}
-	// A misspelled placeholder would reach the filter as text.
-	for _, a := range slices.Concat(v.Command[1:], v.FileArgs) {
-		for _, p := range placeholderPattern.FindAllString(a, -1) {
-			if !slices.Contains(DiffFilterPlaceholders, p) {
-				b.errorf("[diff_filter]: unknown placeholder %s; the placeholders are %s", p, strings.Join(DiffFilterPlaceholders, " and "))
-			}
-		}
-	}
+	// Braces other than {width} and {background} are not checked: filters
+	// have formats of their own, such as {nm} of delta.
 	b.cfg.DiffFilter = DiffFilter{Command: append([]string{exe}, v.Command[1:]...), FileArgs: slices.Clone(v.FileArgs)}
 }
 

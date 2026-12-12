@@ -821,17 +821,26 @@ func TestDiffFilter(t *testing.T) {
 	}
 }
 
-// TestDiffFilterErrors checks that a filter without a program, arguments
-// for files without a filter, and a placeholder that headquarters does not
-// know, such as a misspelled one, are configuration errors.
+// TestDiffFilterKeepsBracesOfTheFilter checks that braces that are no
+// placeholder of headquarters are no error: filters have formats of their
+// own, such as {nm} of delta.
+func TestDiffFilterKeepsBracesOfTheFilter(t *testing.T) {
+	cfg, err := Parse([]byte("version = 1\n[diff_filter]\ncommand = [\"delta\", \"--line-numbers-left-format={nm}:\"]\nfile_args = [\"{np}\"]\n"), "/x", env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := slices.Concat(cfg.DiffFilter.Command, cfg.DiffFilter.FileArgs); !slices.Equal(got, []string{"delta", "--line-numbers-left-format={nm}:", "{np}"}) {
+		t.Errorf("arguments = %q", got)
+	}
+}
+
+// TestDiffFilterErrors checks that a filter without a program and
+// arguments for files without a filter are configuration errors.
 func TestDiffFilterErrors(t *testing.T) {
 	for name, c := range map[string]struct{ text, want string }{
-		"empty command":       {"[diff_filter]\ncommand = []\n", "[diff_filter].command must be a non-empty argument array"},
-		"empty program":       {"[diff_filter]\ncommand = [\"\"]\n", "[diff_filter].command must be a non-empty argument array"},
-		"file_args alone":     {"[diff_filter]\nfile_args = [\"-x\"]\n", "[diff_filter].command must be a non-empty argument array"},
-		"unknown placeholder": {"[diff_filter]\ncommand = [\"delta\", \"--width={widht}\"]\n", "[diff_filter]: unknown placeholder {widht}"},
-		"unknown in file_args": {"[diff_filter]\ncommand = [\"delta\"]\nfile_args = [\"{commit}\"]\n",
-			"[diff_filter]: unknown placeholder {commit}"},
+		"empty command":   {"[diff_filter]\ncommand = []\n", "[diff_filter].command must be a non-empty argument array"},
+		"empty program":   {"[diff_filter]\ncommand = [\"\"]\n", "[diff_filter].command must be a non-empty argument array"},
+		"file_args alone": {"[diff_filter]\nfile_args = [\"-x\"]\n", "[diff_filter].command must be a non-empty argument array"},
 	} {
 		_, err := Parse([]byte("version = 1\n"+c.text), "/x", env(nil))
 		if err == nil || !strings.Contains(err.Error(), c.want) {

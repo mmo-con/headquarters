@@ -8805,7 +8805,7 @@ func TestFilterLineExpandsTabsAndEndsAtTheEdge(t *testing.T) {
 	if got := sanitizeFilterLine("a\tb\x1b[31m\tc", 80, "", ""); ansi.Strip(got) != "a   b   c" {
 		t.Errorf("tabs must reach the stops of four cells: %q", ansi.Strip(got))
 	}
-	for in, want := range map[string]string{"abcdefgh": "abcde", "日本語x": "日本", "ab\x1b[31mcdefgh": "abcde", "abc\r": "abc"} {
+	for in, want := range map[string]string{"abcdefgh": "abcde", "日本語x": "日本", "ab\x1b[31mcdefgh": "abcde"} {
 		got := sanitizeFilterLine(in, 5, "", "")
 		if p := ansi.Strip(got); p != want || ansi.StringWidth(got) > 5 {
 			t.Errorf("%q: line %q, want %q in at most 5 cells", in, p, want)
@@ -8996,5 +8996,27 @@ func TestCutsAreNamedBelowTheOutputOfTheDiffFilter(t *testing.T) {
 		if !strings.Contains(v, want) {
 			t.Errorf("the box lacks %q:\n%s", want, v)
 		}
+	}
+}
+
+// TestFilterLineDropsCarriageReturns checks that the carriage return of a
+// line with Windows line ends is not shown, also where the filter closes
+// its colors after it.
+func TestFilterLineDropsCarriageReturns(t *testing.T) {
+	if got := ansi.Strip(sanitizeFilterLine("\x1b[32m+foo\r\x1b[0m", 80, "", "")); got != "+foo" {
+		t.Errorf("line %q, want +foo", got)
+	}
+}
+
+// TestFilterLineKnowsEveryResetAndTheEndOfAString checks that a reset
+// written with several zeros stands alone as the reset that the panel
+// looks for, and that a string sequence without its end does not swallow
+// the escape character of the sequence after it.
+func TestFilterLineKnowsEveryResetAndTheEndOfAString(t *testing.T) {
+	if got, want := sanitizeFilterLine("\x1b[01;32m+a\x1b[00m rest", 80, "", ""), "\x1b[01;32m+a\x1b[0m rest\x1b[0m"; got != want {
+		t.Errorf("line %q, want %q", got, want)
+	}
+	if got, want := sanitizeFilterLine("\x1b]8;;http://x\x1b[31mred", 80, "", ""), "\x1b[31mred\x1b[0m"; got != want {
+		t.Errorf("line %q, want %q", got, want)
 	}
 }

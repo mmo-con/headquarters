@@ -310,7 +310,8 @@ file_args = ["--file-style=omit"]
 ```
 
 No shell is involved. Two placeholders are replaced, also within an
-argument; any other placeholder is a configuration error:
+argument; other braces, such as a format of delta with `{nm}`, are passed
+on as they are:
 
 - `{width}` is the width of the box in cells. A filter that ignores it
   has its lines cut at the edge.
@@ -330,8 +331,8 @@ diff-so-fancy, has little to color.
 
 Of the output, headquarters keeps the text and the colors; every other
 escape sequence, such as a hyperlink, is dropped. The filter starts in the
-temporary directory, so that it reads your Git configuration but not that
-of the repository, runs with the timeout of an inspection, and has up to
+root directory, so that it reads your Git configuration but not that of
+the repository, runs with the timeout of an inspection, and has up to
 8 MiB of its output kept. If it cannot be started, fails, or writes
 nothing, headquarters draws the diff itself, below a line with the reason;
 `headquarters --check` names a program that cannot be started. Without
