@@ -1,7 +1,8 @@
 # ADR 0051: Launchers and keys in menus
 
-Status: Accepted, amended by [ADR 0063](0063-launchers-for-the-hosts-of-repositories.md)
-and [ADR 0067](0067-git-client-at-the-focused-item.md)
+Status: Accepted, amended by [ADR 0063](0063-launchers-for-the-hosts-of-repositories.md),
+[ADR 0067](0067-git-client-at-the-focused-item.md), and
+[ADR 0068](0068-launchers-for-focused-files-and-branches.md)
 
 ## Context
 
@@ -54,6 +55,10 @@ Placeholders are replaced only when they form a complete argument:
 | `{commit}` | the full ID of the focused commit |
 | `{commit_url}` | `{web_url}/commit/{commit}`, the path of GitHub, GitLab, and Gitea |
 
+Since [ADR 0068](0068-launchers-for-focused-files-and-branches.md), `{file}`
+is the focused changed file, and `{branch}`, `{remote}`, and `{upstream}`
+are listed there.
+
 The web address keeps an HTTPS remote without credentials and without a
 `.git` suffix; for an SSH remote it uses the host and the repository path,
 without the SSH user and port, assuming that the web interface uses the
@@ -66,7 +71,9 @@ and could start with `-` and be read as an option, while `{web_url}` and
 ### Contexts
 
 A launcher that uses `{commit}` or `{commit_url}` is a commit launcher;
-every other launcher is a repository launcher. `o` opens the launcher menu
+every other launcher is a repository launcher. Since
+[ADR 0068](0068-launchers-for-focused-files-and-branches.md), a launcher with
+`{file}` is a file launcher, offered on a focused file. `o` opens the launcher menu
 in the main view, with the repository launchers, and on a focused commit,
 with the repository launchers and then the commit launchers, each in the
 order of the configuration. Closing the menu on a commit returns to the

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -696,8 +697,9 @@ func (m *Model) startUpdate() {
 }
 
 // menuLaunchers returns the entries of the launcher menu: the repository
-// launchers, and on a focused commit the commit launchers after them, each
-// in the order of the configuration, without the launchers for other hosts.
+// launchers, and on a focused commit the commit launchers after them, or on
+// a focused file the file launchers, each in the order of the
+// configuration, without the launchers for other hosts.
 func (m *Model) menuLaunchers() []launcher.Custom { return m.launchersFor(m.launcherHost(), false) }
 
 // launcherHost is the host of the primary remote of the selection, or "".
@@ -711,25 +713,29 @@ func (m *Model) launcherHost() string {
 // launchersFor returns the entries of the menu for a repository on host,
 // or for any host.
 func (m *Model) launchersFor(host string, anyHost bool) []launcher.Custom {
-	var repo, commit []launcher.Custom
+	var repo, commit, file []launcher.Custom
 	for _, l := range m.app.Launchers {
-		if !anyHost && !l.ForHost(host) {
-			continue
-		}
-		if l.ForCommits() {
+		switch {
+		case !anyHost && !l.ForHost(host):
+		case l.ForCommits():
 			commit = append(commit, l)
-		} else {
+		case l.ForFiles():
+			file = append(file, l)
+		default:
 			repo = append(repo, l)
 		}
 	}
-	if m.focus.commitID() != "" {
+	switch {
+	case m.focus.commitID() != "":
 		return append(repo, commit...)
+	case m.focus.change() != nil:
+		return append(repo, file...)
 	}
 	return repo
 }
 
 // launcherValues returns the values of the placeholders for r and the
-// focused commit, and why a placeholder has none.
+// focused item, and why a placeholder has none.
 func (m *Model) launcherValues(r *domain.Repository) (launcher.Values, map[string]string) {
 	v := launcher.Values{Path: r.Location.WorktreeRoot, Workspace: r.WorkspaceDir()}
 	missing := map[string]string{}
@@ -745,13 +751,59 @@ func (m *Model) launcherValues(r *domain.Repository) (launcher.Values, map[strin
 	v.Branch, missing[launcher.BranchPlaceholder] = branchValue(r)
 	v.Remote, missing[launcher.RemotePlaceholder] = remoteValue(r)
 	v.Upstream, missing[launcher.UpstreamPlaceholder] = upstreamValue(r)
+	if b := m.focusedBranch(); b != nil {
+		v.Branch, missing[launcher.BranchPlaceholder] = argumentValue("branch", b.Name)
+		v.Upstream, missing[launcher.UpstreamPlaceholder] = branchUpstreamValue(b)
+	}
+	v.File, missing[launcher.FilePlaceholder] = fileValue(r, m.focus.change())
 	return v, missing
+}
+
+// focusedBranch returns the focused branch of the panel, or nil.
+func (m *Model) focusedBranch() *domain.BranchState {
+	if m.focus == nil {
+		return nil
+	}
+	return m.focus.item.branch
+}
+
+// branchUpstreamValue returns the short name of the upstream of a listed
+// branch for {upstream}, or why there is none.
+func branchUpstreamValue(b *domain.BranchState) (string, string) {
+	switch {
+	case b.Upstream == "":
+		return "", "no upstream"
+	case b.Gone:
+		return "", "upstream gone"
+	}
+	return argumentValue("upstream", b.Upstream)
+}
+
+// fileValue returns the absolute path of the changed file c of r for
+// {file}, or why there is none. A deleted file is told by the status
+// letters, without a look at the worktree: a deletion in the worktree, or a
+// conflict that both sides deleted; in other conflicts, Git leaves the
+// remaining version in the worktree. A deletion staged alone says nothing
+// about the worktree, since the index lacks the path: after git rm
+// --cached, the file stays, maybe ignored or beyond the listed entries.
+func fileValue(r *domain.Repository, c *domain.Change) (string, string) {
+	if c == nil {
+		return "", "no file focused"
+	}
+	deleted := c.Worktree == 'D'
+	if c.Conflict {
+		deleted = c.Index == 'D' && c.Worktree == 'D'
+	}
+	if deleted {
+		return "", "the file is deleted"
+	}
+	return argumentValue("file path", filepath.Join(r.Location.WorktreeRoot, c.Path))
 }
 
 // launcherPlaceholders are the placeholders that can lack a value, in the
 // order in which launcherReason names their reasons.
 var launcherPlaceholders = []string{launcher.WebURLPlaceholder, launcher.CommitURLPlaceholder,
-	launcher.BranchPlaceholder, launcher.RemotePlaceholder, launcher.UpstreamPlaceholder}
+	launcher.BranchPlaceholder, launcher.RemotePlaceholder, launcher.UpstreamPlaceholder, launcher.FilePlaceholder}
 
 // launcherReason is why l cannot run, given why placeholders have no value,
 // or "".
@@ -839,8 +891,11 @@ func (m *Model) openLaunchers() {
 			return
 		}
 		kind := "repositories"
-		if m.focus.commitID() != "" {
+		switch {
+		case m.focus.commitID() != "":
 			kind = "commits"
+		case m.focus.change() != nil:
+			kind = "files"
 		}
 		m.setMessage("no launchers for " + kind + "; add [[launchers]] to the configuration")
 		return
