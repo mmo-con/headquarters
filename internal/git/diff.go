@@ -78,6 +78,42 @@ func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Ch
 	return parseDiff(res.stdout, res.truncated), nil
 }
 
+// CommitDiff reads the diff of a commit for its box (ADR 0070), cut like
+// the diff of a file. Like CommitDetails, it compares a merge with its
+// first parent and a root commit with the empty tree, and diff-tree starts
+// no pager, external diff, or textconv driver of the repository
+// configuration; it reads no file of the worktree, so no clean filter runs
+// either. core.quotePath is off, so that the bytes of a file name reach
+// Printable instead of octal escapes. In a partial clone it never fetches
+// objects from the promisor remote, as FileDiff.
+func (c *Client) CommitDiff(ctx context.Context, loc domain.Location, commit string) (domain.Diff, error) {
+	if !isObjectID(commit) {
+		return domain.Diff{}, fmt.Errorf("reading the diff failed: invalid commit ID")
+	}
+	dir := loc.WorktreeRoot
+	if !c.noLazyFetch {
+		partial, err := c.partialClone(ctx, dir)
+		if err != nil {
+			return domain.Diff{}, fmt.Errorf("reading the diff failed: %w", err)
+		}
+		if partial {
+			return domain.Diff{Unread: "diff not read in a partial clone; needs Git 2.44"}, nil
+		}
+	}
+	res, err := c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv, maxStdout: domain.MaxDiffBytes},
+		"-c", "diff.suppressBlankEmpty=false", "-c", "core.quotePath=false", "diff-tree", "-p", "-r", "--root", "-M",
+		"--no-commit-id", "--diff-merges=first-parent", "--no-color", "--no-ext-diff", "--no-textconv", commit, "--")
+	if err != nil {
+		if ctx.Err() == nil && c.noLazyFetch {
+			if partial, _ := c.partialClone(ctx, dir); partial {
+				return domain.Diff{Unread: "diff unavailable: objects missing from the partial clone"}, nil
+			}
+		}
+		return domain.Diff{}, fmt.Errorf("reading the diff failed: %w", err)
+	}
+	return parseDiff(res.stdout, res.truncated), nil
+}
+
 // parseDiff splits a diff into lines, cut at domain.MaxDiffLines; cut
 // reports that the output was cut at domain.MaxDiffBytes, which also drops
 // its incomplete last line.

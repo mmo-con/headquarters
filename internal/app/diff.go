@@ -30,3 +30,20 @@ func DiffJob(client git.Interface, r domain.Repository, ch domain.Change, unborn
 		},
 	}
 }
+
+// CommitDiffJob creates a read-only job that reads the diff of commit in r
+// for the box of a focused commit. Like DiffJob, it runs in the detail pool
+// and takes no lock.
+func CommitDiffJob(client git.Interface, r domain.Repository, commit string, timeout time.Duration) jobs.Job {
+	loc := r.Location
+	return jobs.Job{
+		Kind:         jobs.KindDetail,
+		RepositoryID: r.ID,
+		StoreID:      r.StoreID,
+		Timeout:      timeout,
+		Run: func(ctx context.Context) (any, error) {
+			d, err := client.CommitDiff(ctx, loc, commit)
+			return DiffPayload{Diff: d}, err
+		},
+	}
+}
