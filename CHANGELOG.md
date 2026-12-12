@@ -59,7 +59,7 @@ not listed.
   tinted by headquarters, with the line numbers of the new file, and cut
   at 2000 lines or 1 MiB; `i` hides the
   detail panel there too, so that the box of a file or a commit takes the
-  whole main area and scrolls, which a cut box and the footer point at
+  whole main area
   ([#199](https://github.com/mmo-con/headquarters/issues/199)).
 - `{file}` in a launcher is the absolute path of the focused changed file,
   such as `["code", "--goto", "{file}"]`; such a launcher is offered only
@@ -70,6 +70,12 @@ not listed.
 
 ### Changed
 
+- The box of a focused file, commit, or branch scrolls beside the detail
+  panel: `PgDn` / `PgUp` by a page, `Ctrl+D` / `Ctrl+U` by half a page. A
+  box with more lines ends with their number and `PgDn scrolls`. `PgDn` /
+  `PgUp` no longer move the focus by a page of items; `[` / `]` jump
+  between the lists. The commit box shows every changed file and the whole
+  message instead of shortening them.
 - `Enter` on a file or a branch of the focused detail panel opens the Git
   client at its panel: lazygit with `status` or `branch`, tig with
   `status` or `refs`. `files_args` and `branch_args` in `[git_client]`

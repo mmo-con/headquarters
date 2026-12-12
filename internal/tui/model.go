@@ -214,10 +214,10 @@ type Model struct {
 	diffSeq     uint64
 	diffView    renderedDiff
 	diffPending *diffRequest
-	// zoom gives the box of the focused item the whole main area, scrolled
-	// down by zoomTop lines.
-	zoom    bool
-	zoomTop int
+	// zoom gives the box of the focused item the whole main area. boxTop
+	// is the number of lines that the box is scrolled down, zoomed or not.
+	zoom   bool
+	boxTop int
 
 	fatal error
 	now   func() time.Time

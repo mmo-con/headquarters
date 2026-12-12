@@ -79,6 +79,10 @@ func keys(m *Model, ks ...string) {
 			msg = tea.KeyMsg{Type: tea.KeyPgDown}
 		case "pgup":
 			msg = tea.KeyMsg{Type: tea.KeyPgUp}
+		case "ctrl+d":
+			msg = tea.KeyMsg{Type: tea.KeyCtrlD}
+		case "ctrl+u":
+			msg = tea.KeyMsg{Type: tea.KeyCtrlU}
 		case "home":
 			msg = tea.KeyMsg{Type: tea.KeyHome}
 		case "end":
@@ -4826,10 +4830,10 @@ func TestKeysOfThePanelActInTheZoom(t *testing.T) {
 	if !strings.HasPrefix(m.message, "no launchers for files") {
 		t.Errorf("o must act in the zoom: message %q", m.message)
 	}
-	m.zoomTop = 3
+	m.boxTop = 3
 	keys(m, "J")
-	if !m.zoom || m.zoomTop != 0 || m.current().ID != "/r/frontend" {
-		t.Errorf("J must keep the zoom at the top of the next repository: zoom %v, top %d, %q", m.zoom, m.zoomTop, m.current().ID)
+	if !m.zoom || m.boxTop != 0 || m.current().ID != "/r/frontend" {
+		t.Errorf("J must keep the zoom at the top of the next repository: zoom %v, top %d, %q", m.zoom, m.boxTop, m.current().ID)
 	}
 	if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil {
 		t.Errorf("Enter must open the Git client from the zoom: message %q", m.message)
@@ -4864,22 +4868,33 @@ func TestFileBoxTitleNamesThePath(t *testing.T) {
 	}
 }
 
-// TestCutCommitBoxPointsAtTheZoom checks that a commit box that leaves
-// files out points at the zoom, in the box and in the footer.
-func TestCutCommitBoxPointsAtTheZoom(t *testing.T) {
+// TestCommitBoxShowsAllAndScrolls checks that the commit box leaves out
+// neither files nor lines of the message, and scrolls instead.
+func TestCommitBoxShowsAllAndScrolls(t *testing.T) {
 	m, r := focusModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 24})
 	keys(m, "c")
-	d := domain.CommitDetails{ID: out1.ID, Author: "Ann", Message: "outgoing work"}
+	d := domain.CommitDetails{ID: out1.ID, Author: "Ann", Message: "outgoing work\n" + strings.Repeat("\nbody", 30) + "\nmessage end"}
 	for i := range 60 {
 		d.Files = append(d.Files, domain.FileChange{Path: fmt.Sprintf("f%02d.go", i), Status: "M", Added: 1})
 	}
 	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: d}
-	if v := ansi.Strip(m.View()); !regexp.MustCompile(`… and \d+ more · i shows all`).MatchString(v) {
-		t.Errorf("a cut commit box must point at the zoom:\n%s", v)
+	v := ansi.Strip(m.View())
+	if regexp.MustCompile(`… and \d+ more`).MatchString(v) || !strings.Contains(v, "more lines · PgDn scrolls") {
+		t.Errorf("a long commit box must scroll instead of leaving files out:\n%s", v)
 	}
-	if f := hintText(m.footerLine()); !strings.Contains(f, "i full view") {
-		t.Errorf("the footer of a cut commit box must offer i: %q", f)
+	seen := v
+	for range 20 {
+		keys(m, "pgdown")
+		seen += ansi.Strip(m.View())
+	}
+	for _, want := range []string{"message end", "f00.go", "f59.go"} {
+		if !strings.Contains(seen, want) {
+			t.Errorf("scrolling the commit box must show %q", want)
+		}
+	}
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "f59.go") || strings.Contains(v, "more lines") {
+		t.Errorf("the end of the commit box must show its last file and no hint:\n%s", v)
 	}
 }
 
@@ -5116,10 +5131,11 @@ func TestDiffLinesAreTinted(t *testing.T) {
 	}
 }
 
-// TestCutBoxPointsAtTheZoom checks that a box too long for its place ends
-// with the number of the lines it leaves out and that the footer offers i
-// then, and neither does so for a box that fits or when zoomed.
-func TestCutBoxPointsAtTheZoom(t *testing.T) {
+// longDiffModel returns the model of itemsModel in a terminal of 140×24
+// cells with the focus on a changed file whose diff has 100 added lines,
+// "+line 00" to "+line 99", more than the box shows.
+func longDiffModel(t *testing.T) *Model {
+	t.Helper()
 	m, _ := itemsModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 24})
 	keys(m, "c")
@@ -5128,25 +5144,102 @@ func TestCutBoxPointsAtTheZoom(t *testing.T) {
 		lines = append(lines, fmt.Sprintf("+line %02d", i))
 	}
 	setDiff(m, m.diffPending.key, diffEntry{diff: domain.FileDiff{Lines: lines}})
+	return m
+}
+
+// TestCutBoxPointsAtPgDn checks that a box longer than its place ends with
+// the number of the lines below and the key that scrolls, that the footer
+// offers the keys, and that neither does for a box that fits.
+func TestCutBoxPointsAtPgDn(t *testing.T) {
+	m := longDiffModel(t)
 	v := ansi.Strip(m.View())
-	g := regexp.MustCompile(`\+line (\d\d)[^\n]*\n[^\n]*… (\d+) more lines · i shows all`).FindStringSubmatch(v)
+	g := regexp.MustCompile(`\+line (\d\d)[^\n]*\n[^\n]*… (\d+) more lines · PgDn scrolls`).FindStringSubmatch(v)
 	if g == nil {
 		t.Fatalf("a cut box must end with the number of the lines left out:\n%s", v)
 	}
 	if last, n := atoi(t, g[1]), atoi(t, g[2]); last+n != 99 {
 		t.Errorf("the last shown line is %d and %d more are left out; want 99 in all", last, n)
 	}
-	if f := hintText(m.footerLine()); !strings.Contains(f, "i full view") {
-		t.Errorf("the footer of a cut box must offer i: %q", f)
+	if f := hintText(m.footerLine()); !strings.Contains(f, "PgDn/PgUp scroll") {
+		t.Errorf("the footer of a cut box must offer PgDn and PgUp: %q", f)
+	}
+	for range 20 {
+		keys(m, "pgdown")
+	}
+	if v, f := ansi.Strip(m.View()), hintText(m.footerLine()); strings.Contains(v, "more lines") || !strings.Contains(f, "PgDn/PgUp scroll") {
+		t.Errorf("the end of the box must not point further down, and the footer must keep the keys: footer %q\n%s", f, v)
 	}
 	keys(m, "i")
 	if v := ansi.Strip(m.View()); strings.Contains(v, "more lines") {
-		t.Errorf("the zoomed box must not point at the zoom:\n%s", v)
+		t.Errorf("the zoomed box must not point at PgDn:\n%s", v)
 	}
 	keys(m, "i")
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.FileDiff{Lines: lines[:2]}})
-	if v, f := ansi.Strip(m.View()), hintText(m.footerLine()); strings.Contains(v, "more lines") || strings.Contains(f, "i full view") {
-		t.Errorf("a box that fits must not point at the zoom: footer %q\n%s", f, v)
+	setDiff(m, m.diffPending.key, diffEntry{diff: domain.FileDiff{Lines: []string{"+line 00", "+line 01"}}})
+	if v, f := ansi.Strip(m.View()), hintText(m.footerLine()); strings.Contains(v, "more lines") || strings.Contains(f, "PgDn/PgUp") {
+		t.Errorf("a box that fits must not point at PgDn: footer %q\n%s", f, v)
+	}
+}
+
+// TestBoxScrollsBesideThePanel checks that PgDn and PgUp scroll the box of
+// the focused item beside the panel, while j and k still move the focus.
+func TestBoxScrollsBesideThePanel(t *testing.T) {
+	m := longDiffModel(t)
+	keys(m, "pgdown")
+	v := ansi.Strip(m.View())
+	if strings.Contains(v, "+line 00") || !strings.Contains(v, "+line 20") || !strings.Contains(v, "── Changes") {
+		t.Fatalf("PgDn must scroll the box beside the panel:\n%s", v)
+	}
+	if focusedKey(m) != "change:src/app.go" {
+		t.Errorf("PgDn must not move the focus: %q", focusedKey(m))
+	}
+	keys(m, "pgup")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "+line 00") {
+		t.Errorf("PgUp must scroll back:\n%s", v)
+	}
+	keys(m, "j")
+	if focusedKey(m) != "untracked:notes.md" {
+		t.Errorf("j must still move the focus: %q", focusedKey(m))
+	}
+}
+
+// TestBoxScrollsHalfPagesAndStopsAtItsEnds checks that Ctrl+D and Ctrl+U
+// scroll half a page and that scrolling stops at both ends of the box.
+func TestBoxScrollsHalfPagesAndStopsAtItsEnds(t *testing.T) {
+	m := longDiffModel(t)
+	keys(m, "pgdown")
+	page := m.boxTop
+	keys(m, "pgup", "ctrl+d")
+	if half := m.boxTop; half <= 0 || half >= page {
+		t.Errorf("Ctrl+D scrolled %d lines, PgDn %d; want half a page", half, page)
+	}
+	keys(m, "ctrl+u", "ctrl+u", "pgup")
+	if v := ansi.Strip(m.View()); m.boxTop != 0 || !strings.Contains(v, "+line 00") {
+		t.Errorf("scrolling up must stop at the start: top %d\n%s", m.boxTop, v)
+	}
+	for range 30 {
+		keys(m, "pgdown")
+	}
+	end := m.boxTop
+	keys(m, "ctrl+d")
+	if v := ansi.Strip(m.View()); m.boxTop != end || !strings.Contains(v, "+line 99") {
+		t.Errorf("scrolling down must stop at the end: top %d, was %d\n%s", m.boxTop, end, v)
+	}
+}
+
+// TestBoxScrollResetsWithTheItem checks that the box of another item, or
+// of another repository, starts at its top.
+func TestBoxScrollResetsWithTheItem(t *testing.T) {
+	m := longDiffModel(t)
+	keys(m, "pgdown", "j", "k")
+	if v := ansi.Strip(m.View()); m.boxTop != 0 || !strings.Contains(v, "+line 00") {
+		t.Errorf("returning to the file must show the top of its diff: top %d\n%s", m.boxTop, v)
+	}
+	s := stepModel(t)
+	keys(s, "c")
+	s.boxTop = 5
+	keys(s, "J")
+	if s.boxTop != 0 {
+		t.Errorf("J must show the top of the box of the next repository: top %d", s.boxTop)
 	}
 }
 
@@ -5465,64 +5558,6 @@ func TestQuitDialogReturnsToTheTableWhenTheFocusIsGone(t *testing.T) {
 		keys(m, "esc")
 		if m.mode != modeNormal || m.focus != nil {
 			t.Errorf("overlay %q: closing the dialog must return to the table: mode %v", overlay, m.mode)
-		}
-	}
-}
-
-func TestCommitBoxFitsItsRows(t *testing.T) {
-	numbered := func(prefix string, n int) []string {
-		out := make([]string, n)
-		for i := range out {
-			out[i] = fmt.Sprintf("%s%d", prefix, i+1)
-		}
-		return out
-	}
-	more := func(n int) string { return fmt.Sprintf("more %d", n) }
-	for _, tc := range []struct {
-		name                   string
-		head, msg, files, rows int
-		wantMsg, wantFiles     string
-	}{
-		{"fits", 2, 2, 3, 21, "m1 m2", "f1 f2 f3"},
-		{"files shortened to five", 2, 1, 8, 11, "m1", "f1 f2 f3 f4 more 4"},
-		{"then the message cut off", 2, 4, 8, 12, "m1 …", "f1 f2 f3 f4 more 4"},
-		{"small box keeps the subject and the count of hidden files", 5, 3, 8, 12, "m1", "f1 f2 more 6"},
-		{"tiny box keeps the subject only", 5, 3, 8, 9, "m1", ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			p := commitBoxParts{head: numbered("h", tc.head), msg: numbered("m", tc.msg), stat: "stat", files: numbered("f", tc.files)}
-			out, changes := p.fit(tc.rows, more, "…")
-			if len(out) > tc.rows {
-				t.Errorf("%d lines for %d rows: %q", len(out), tc.rows, out)
-			}
-			i := slices.Index(out, "stat")
-			if i < 1 || !slices.Equal(out[:tc.head], p.head) {
-				t.Fatalf("header and statistic must stay: %q", out)
-			}
-			if changes != i-1 {
-				t.Errorf("the title of the changes is at %d, want %d", changes, i-1)
-			}
-			if out[i-2] != "" {
-				t.Errorf("a blank line must precede the title of the changes: %q", out)
-			}
-			if got := strings.Join(out[tc.head:i-2], " "); got != tc.wantMsg {
-				t.Errorf("message %q, want %q", got, tc.wantMsg)
-			}
-			if got := strings.Join(out[i+1:], " "); got != tc.wantFiles {
-				t.Errorf("files %q, want %q", got, tc.wantFiles)
-			}
-		})
-	}
-
-	// The committer and the commit time give way, the latest first, before
-	// the box would cut off its statistic.
-	p := commitBoxParts{head: []string{"h1", "h2", "h3", "c1", "c2", "title"}, spare: []int{3, 4},
-		msg: numbered("m", 2), stat: "stat", files: numbered("f", 3)}
-	for rows, want := range map[int]string{11: "h1 h2 h3 c1 c2 title", 9: "h1 h2 h3 c1 title", 8: "h1 h2 h3 title"} {
-		out, _ := p.fit(rows, more, "…")
-		i := slices.Index(out, "title")
-		if len(out) > rows || i < 0 || strings.Join(out[:i+1], " ") != want || !slices.Contains(out, "m1") || !slices.Contains(out, "stat") {
-			t.Errorf("%d rows: %q, want the header %q, the subject, and the statistic", rows, out, want)
 		}
 	}
 }

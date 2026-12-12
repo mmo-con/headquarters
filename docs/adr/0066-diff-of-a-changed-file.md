@@ -1,6 +1,6 @@
 # ADR 0066: Diff of a changed file
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0069](0069-layout-of-the-focused-detail-panel.md)
 
 ## Context
 
@@ -100,7 +100,10 @@ hide the items to move between. The box itself does not scroll beside the
 panel, since `j` / `k` move the focus there; a box too long for its place
 ends with the number of the lines it leaves out and `i shows all`, a
 commit box that shortens its list of files says `… and 45 more · i shows
-all`, and the footer then offers `i`, so that the cut is never silent.
+all`, and the footer then offers `i`, so that the cut is never silent. Since
+[ADR 0069](0069-layout-of-the-focused-detail-panel.md), the box scrolls
+beside the panel with `PgDn` / `PgUp`, and its last line and the footer
+name these keys.
 
 ## Consequences
 

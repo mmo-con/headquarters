@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 
@@ -109,14 +108,13 @@ func (m *Model) enterName() string {
 }
 
 // boxCut reports whether the box of the focused item, not zoomed, has more
-// lines than its place; a commit box shortens itself to fit.
+// lines than its place and scrolls.
 func (m *Model) boxCut() bool {
 	if m.focus == nil || m.zoom {
 		return false
 	}
-	w, h, _ := m.layout(m.measureTable(), m.mainHeight())
-	lines, _ := m.itemLines(w-2, math.MaxInt/2)
-	return len(lines) > h-1-panelGap(h)
+	w, rows := m.boxSize()
+	return len(m.boxLines(w-2)) > rows
 }
 
 // stackedDetailsHeight is the height of the detail panel below the table
@@ -357,7 +355,7 @@ func (m *Model) footerLine() string {
 		}
 		pairs = []string{"j/k", "move", "[/]", "section", "J/K", "repository", "Enter", m.enterName()}
 		if m.boxCut() {
-			pairs = append(pairs, "i", "full view")
+			pairs = append(pairs, "PgDn/PgUp", "scroll")
 		}
 		pairs = append(pairs, "y", "copy")
 		if len(m.menuLaunchers()) > 0 {

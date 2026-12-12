@@ -149,10 +149,7 @@ committer and the commit time where they differ, refs, the full message
 wrapped,
 `+added −removed · n files`, and the changed files with their status
 (`A` added, `M` modified, `D` deleted, `R` renamed, `C` copied), line
-counts, and a bar of their changes. When the box is too small, the files are
-shortened to five first, then the message is cut off down to its subject,
-then the files are shortened further; a last line counts the files not
-shown. The details are read once per
+counts, and a bar of their changes. The details are read once per
 commit with one Git process, which starts no pager, external diff, or
 textconv driver of the repository configuration, and are kept for the
 session. A merge is counted against its first parent. In a partial clone,
@@ -174,10 +171,11 @@ returns to the table.
 
 | Key | Action |
 |---|---|
-| `j` / `k` | next / previous item, across lists; `↓` / `↑`, `g` / `G`, `Home` / `End`, and `PgUp` / `PgDn` also work |
+| `j` / `k` | next / previous item, across lists; `↓` / `↑`, `g` / `G`, and `Home` / `End` also work |
+| `PgDn` / `PgUp` | scroll the box of the item by a page; `Ctrl+D` / `Ctrl+U` scroll half a page. The box starts at its top when the focus moves to another item or repository. A box with lines below its place ends with `… 37 more lines · PgDn scrolls`, and the footer then offers `PgDn/PgUp` |
 | `[` / `]` | previous / next section; they stop at the first and the last |
 | `Shift+Tab` / `Tab` | previous / next section; before the first and after the last, back to the table, so that `Tab` and `Shift+Tab` move in a ring through the table and the sections |
-| `i` | hide the detail panel, as `i` does in the table: the box of the item takes the whole main area, and `j` / `k`, `PgDn` / `PgUp`, and `g` / `G` then scroll it, since the items it would move between are hidden; `i`, `Esc`, or `q` returns. The other keys of the panel act as there, so that `Enter`, `o`, or `J` follow the reading; `J` / `K` keep the box zoomed. The title of the box of a file names its path. A box too long for its place ends with `… 37 more lines · i shows all`, and the footer then offers `i` |
+| `i` | hide the detail panel, as `i` does in the table: the box of the item takes the whole main area, and `j` / `k` and `g` / `G` then scroll it too, since the items it would move between are hidden; `i`, `Esc`, or `q` returns. The other keys of the panel act as there, so that `Enter`, `o`, or `J` follow the reading; `J` / `K` keep the box zoomed. The title of the box of a file names its path |
 | `J` / `K` | select the next / previous repository of the table, as filtered and sorted, and keep the focus in the same list, or on the first list with items; family rows and repositories without items are skipped, and the status line says when the first or the last repository is reached. While the commit lists of the next repository are read, the focus rests on its first item and moves to the list once they are read. After `/is:dirty`, this steps through the dirty repositories |
 | `Enter` | on a commit, show it in the commit viewer (`[commit_viewer]`, `git show` by default) in the terminal; on a file or a branch, open the Git client at its panel: lazygit with `status` or `branch`, tig with `status` or `refs`, other clients as `Enter` in the table does, unless `[git_client]` sets the arguments; the footer shows the name |
 | `y` | on a file, copy its path relative to the worktree (`p`) or absolute (`a`); on a branch, its name (`b`); on a commit, copy the full commit ID, the short ID, the subject, or, once the details are read, a reference as `git log --format=reference` writes it, such as `e6b0da3 (docs: add a recipe, 2026-12-08)`, or the author as `Name <email>`, the name, or the email; the message is not offered, because line breaks are never copied. In the menu, `c`, `s`, `t`, `r`, `a`, `n`, or `e` copies at once |
