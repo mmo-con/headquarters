@@ -4883,7 +4883,7 @@ func TestDetailFocusMovesOverCommitLines(t *testing.T) {
 		}
 	}
 	f := hintText(m.footerLine())
-	for _, want := range []string{"j/k move", "[/] section", "Enter git show", "y copy", "Esc back"} {
+	for _, want := range []string{"j/k move", "[/] section", "Enter " + m.app.GitClient.Name(), "v git show", "y copy", "Esc back"} {
 		if !strings.Contains(f, want) {
 			t.Errorf("footer %q lacks %q", f, want)
 		}
@@ -5161,19 +5161,58 @@ func TestCommitViewerHandover(t *testing.T) {
 	if n, ok := m.ops.Fetch(m.repos, []domain.Repository{*r}); !ok {
 		t.Fatal(n.Text)
 	}
-	keys(m, "c", "enter")
+	keys(m, "c", "v")
 	if m.message != "a fetch is in progress for api" {
 		t.Errorf("a busy store must refuse the viewer: message %q", m.message)
 	}
 	setRow(m, 0, domain.StatusSucceeded, nil)
-	if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil || m.ops.StoreActivity(r.StoreID) != "an interactive session" {
-		t.Errorf("Enter must hand the terminal to the viewer: message %q", m.message)
+	if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")}); cmd == nil || m.ops.StoreActivity(r.StoreID) != "an interactive session" {
+		t.Errorf("v must hand the terminal to the viewer: message %q", m.message)
 	}
 	m.app.CommitViewer = launcher.NewCommitViewer([]string{"nope-xyz", "{commit}"})
 	m.ops.EndHandover(r.StoreID)
-	keys(m, "enter")
+	keys(m, "v")
 	if !m.messageErr || !strings.Contains(m.message, "[commit_viewer].command") {
 		t.Errorf("an unavailable viewer must be reported: %q", m.message)
+	}
+}
+
+// TestEnterOpensTheGitClientAtTheFocusedItem checks that Enter on a file,
+// a commit, or a branch of the focused panel starts the Git client with the
+// arguments of its context, and in the table without them.
+func TestEnterOpensTheGitClientAtTheFocusedItem(t *testing.T) {
+	m, r := itemsModel(t)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "tig"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m.app.GitClient = launcher.NewGitClient(config.GitClient{Command: filepath.Join(dir, "tig"), Enabled: true}, "")
+	keys(m, "c")
+	for _, step := range []struct {
+		key  string
+		want []string
+	}{
+		{"", []string{"status"}}, {"j", []string{"status"}}, {"j", []string{"show", out1.ID}}, {"j", []string{"refs"}}, {"esc", []string{}},
+	} {
+		if step.key != "" {
+			keys(m, step.key)
+		}
+		if got := m.gitClientCommand(r).Args[1:]; !slices.Equal(got, step.want) {
+			t.Errorf("on %q: arguments %q, want %q", focusedKey(m), got, step.want)
+		}
+	}
+}
+
+// TestCommitViewerOnlyOnCommits checks that v and its hint belong to a
+// focused commit.
+func TestCommitViewerOnlyOnCommits(t *testing.T) {
+	m, r := itemsModel(t)
+	keys(m, "c")
+	if f := hintText(m.footerLine()); strings.Contains(f, "v git show") || !strings.Contains(f, "Enter "+m.app.GitClient.Name()) {
+		t.Errorf("footer on a file %q: want Enter for the Git client and no v", f)
+	}
+	if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")}); cmd != nil || m.ops.StoreActivity(r.StoreID) != "" || m.message != "v shows a focused commit" {
+		t.Errorf("v on a file must only hint at commits: message %q", m.message)
 	}
 }
 

@@ -920,7 +920,24 @@ func (m *Model) openGitClient(r *domain.Repository) tea.Cmd {
 		m.setError(m.app.GitClient.Err.Error())
 		return nil
 	}
-	return m.handover(*r, m.app.GitClient.Name(), m.app.GitClient.Command(r.Location.WorktreeRoot, "", ""), false, false)
+	return m.handover(*r, m.app.GitClient.Name(), m.gitClientCommand(r), false, false)
+}
+
+// gitClientCommand starts the Git client at the context of the focused item
+// of the panel, if there is one.
+func (m *Model) gitClientCommand(r *domain.Repository) *exec.Cmd {
+	context := ""
+	if f := m.focus; f != nil && m.mode == modeDetail {
+		switch {
+		case f.item.change != nil:
+			context = config.ContextFiles
+		case f.item.branch != nil:
+			context = config.ContextBranch
+		case f.item.isCommit():
+			context = config.ContextCommit
+		}
+	}
+	return m.app.GitClient.Command(r.Location.WorktreeRoot, context, m.focus.commitID())
 }
 
 func (m *Model) interactiveFetch(r domain.Repository) tea.Cmd {
