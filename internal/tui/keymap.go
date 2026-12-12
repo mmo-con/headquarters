@@ -52,12 +52,12 @@ var Bindings = []BindingGroup{
 		{"c / Tab", "inspect the commits of the detail panel"},
 		{"S-Tab", "inspect the last commit section"},
 	}},
-	{Title: "Commits of the detail panel", Bindings: []Binding{
-		{"j / k", "next / previous commit"},
+	{Title: "Items of the detail panel", Bindings: []Binding{
+		{"j / k", "next / previous file, commit, or branch"},
 		{"[ / ]", "previous / next section"},
 		{"Tab / S-Tab", "next / previous section, then the table"},
-		{"Enter", "show in the commit viewer"},
-		{"y", "copy menu; c s t r a n e copy at once"},
+		{"Enter", "commit: commit viewer; else Git client"},
+		{"y", "copy menu; a key copies at once"},
 		{"o", "launcher menu; a key starts at once"},
 		{"Esc / c", "back to the table"},
 	}},

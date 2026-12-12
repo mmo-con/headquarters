@@ -1224,14 +1224,14 @@ func TestFooterOffersErrorsAndCommitsOfTheRow(t *testing.T) {
 	hints := func() string { return strings.Join(m.normalHints(), " ") }
 	r := &m.repos[m.index[m.current().ID]]
 	r.EntryError = errors.New("not a repository")
-	if h := hints(); !strings.Contains(h, "e errors") || strings.Contains(h, "c commits") {
-		t.Errorf("an entry with an error offers e, one without commits no c: %q", h)
+	if h := hints(); !strings.Contains(h, "e errors") || strings.Contains(h, "c inspect") {
+		t.Errorf("an entry with an error offers e, one without items no c: %q", h)
 	}
 	r.Availability, r.EntryError = domain.Available, nil
 	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
 	r.LastCommit = domain.KnownValue(&domain.CommitSummary{ID: "c1", ShortID: "c1", Time: time.Now()})
-	if h := hints(); strings.Contains(h, "e errors") || !strings.Contains(h, "c commits") {
-		t.Errorf("a repository without an error offers no e, one with listed commits c: %q", h)
+	if h := hints(); strings.Contains(h, "e errors") || !strings.Contains(h, "c inspect") {
+		t.Errorf("a repository without an error offers no e, one with listed items c: %q", h)
 	}
 }
 
@@ -4483,12 +4483,194 @@ func focusModel(t *testing.T) (*Model, *domain.Repository) {
 	return m, r
 }
 
-func focused(m *Model) string {
+// itemsModel returns the model of focusModel whose repository also has two
+// changes and another branch, so that every list of the panel has items.
+func itemsModel(t *testing.T) (*Model, *domain.Repository) {
+	t.Helper()
+	m, r := focusModel(t)
+	r.Worktree = domain.KnownValue(domain.WorktreeState{Staged: 1, Modified: 1, Untracked: 1, UntrackedChecked: true})
+	r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{
+		{Index: 'M', Worktree: 'M', Path: "src/app.go"}, {Index: '?', Worktree: '?', Path: "notes.md"}}})
+	r.BranchPolicy.Enabled = true
+	r.Branches = domain.KnownValue([]domain.BranchState{{Name: "wip", Upstream: "origin/wip", Ahead: 2,
+		CommitID: strings.Repeat("9", 40), ShortID: "9999999", Author: "Ann", Subject: "wip work", CommitTime: time.Now().Add(-time.Hour)}})
+	return m, r
+}
+
+func focusedKey(m *Model) string {
 	if m.focus == nil {
 		return ""
 	}
-	return m.focus.commit
+	return m.focus.key
 }
+
+// TestDetailFocusMovesOverAllItems checks that the focus moves over the
+// changes, the commits, and the other branches in the order of the panel.
+func TestDetailFocusMovesOverAllItems(t *testing.T) {
+	m, _ := itemsModel(t)
+	keys(m, "c")
+	if m.mode != modeDetail || focusedKey(m) != "change:src/app.go" {
+		t.Fatalf("c must focus the first change: mode %v, item %q", m.mode, focusedKey(m))
+	}
+	for _, step := range []struct{ key, want string }{
+		{"j", "untracked:notes.md"}, {"j", "commit:" + out1.ID}, {"j", "branch:wip"}, {"j", "commit:" + in1.ID},
+		{"G", "commit:" + old2.ID}, {"g", "change:src/app.go"}, {"]", "commit:" + out1.ID}, {"]", "branch:wip"},
+		{"]", "commit:" + in1.ID}, {"[", "branch:wip"}, {"[", "commit:" + out1.ID}, {"[", "change:src/app.go"},
+	} {
+		keys(m, step.key)
+		if focusedKey(m) != step.want {
+			t.Fatalf("after %s: focus on %q, want %q", step.key, focusedKey(m), step.want)
+		}
+	}
+	keys(m, "esc")
+	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	if focusedKey(m) != "commit:"+old1.ID {
+		t.Errorf("Shift+Tab must focus the first item of the last section: %q", focusedKey(m))
+	}
+}
+
+// TestFocusPassesAFileListedTwice checks that a path that git status lists
+// twice, as a staged deletion and as untracked after git rm --cached, is
+// two items that j passes.
+func TestFocusPassesAFileListedTwice(t *testing.T) {
+	m, r := itemsModel(t)
+	r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{
+		{Index: 'D', Worktree: '.', Path: "foo"}, {Index: '?', Worktree: '?', Path: "foo"}, {Index: '?', Worktree: '?', Path: "zzz"}}})
+	keys(m, "c", "j", "j")
+	if focusedKey(m) != "untracked:zzz" {
+		t.Errorf("j must pass both entries of foo: focus on %q", focusedKey(m))
+	}
+}
+
+// TestFocusedChangeBox checks that the box of a focused change shows its
+// full path and its state in words.
+func TestFocusedChangeBox(t *testing.T) {
+	m, r := itemsModel(t)
+	long := "internal/service/handlers/orders/very/deep/directory/create_order_handler_test.go"
+	r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{
+		{Index: 'M', Worktree: 'M', Path: "src/app.go"},
+		{Index: 'R', Worktree: '.', Path: "new.go", OrigPath: "old.go"},
+		{Index: 'U', Worktree: 'U', Path: "conflict.go", Conflict: true},
+		{Index: '.', Worktree: 'M', Path: "lib", Submodule: true},
+		{Index: '?', Worktree: '?', Path: long},
+	}})
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	keys(m, "c")
+	for i, want := range [][]string{
+		{"File", "src/app.go", "staged    modified", "worktree  modified", "partially staged"},
+		{"new.go", "from      old.go", "staged    renamed"},
+		{"conflict.go", "conflict  both modified"},
+		{"lib", "worktree  modified", "submodule"},
+		{"untracked", "create_order_handler_test.go"},
+	} {
+		v := ansi.Strip(m.View())
+		for _, w := range want {
+			if !strings.Contains(v, w) {
+				t.Errorf("change %d: the box lacks %q:\n%s", i, w, v)
+			}
+		}
+		if i == 1 && strings.Contains(v, "partially staged") {
+			t.Errorf("a staged rename is not partially staged:\n%s", v)
+		}
+		keys(m, "j")
+	}
+}
+
+// TestFocusedBranchBox checks that the box of a focused branch shows its
+// upstream, its latest commit, and why it is listed.
+func TestFocusedBranchBox(t *testing.T) {
+	m, _ := itemsModel(t)
+	keys(m, "c", "]", "]")
+	if focusedKey(m) != "branch:wip" {
+		t.Fatalf("focus on %q", focusedKey(m))
+	}
+	v := ansi.Strip(m.View())
+	for _, want := range []string{"Branch wip", "branch    wip", "upstream  origin/wip", "2 commits ahead of its upstream, not pushed",
+		"9999999", "wip work", "1 h"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the branch box lacks %q:\n%s", want, v)
+		}
+	}
+}
+
+// TestFocusedItemActions checks Enter, y, and o on a change and a branch:
+// the Git client, their own values to copy, and only the launchers of the
+// repository.
+func TestFocusedItemActions(t *testing.T) {
+	m, r := itemsModel(t)
+	m.app.GitClient = launcher.NewGitClient(config.GitClient{Command: "true", Enabled: true}, "")
+	m.app.Launchers = launcher.NewCustom([]config.Launcher{shellLauncher, commitPageLauncher})
+	r.Location.WorktreeRoot = "/w/api"
+	keys(m, "c")
+	if h := hintText(m.footerLine()); !strings.Contains(h, "Enter true") {
+		t.Errorf("the footer must name the Git client on a change: %q", h)
+	}
+	keys(m, "y")
+	v := ansi.Strip(m.View())
+	for _, want := range []string{"Copy ─ src/app.go", "src/app.go", "/w/api/src/app.go"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the copy menu of a change lacks %q:\n%s", want, v)
+		}
+	}
+	keys(m, "esc", "o")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "Shell") || strings.Contains(v, "Commit page") {
+		t.Errorf("a change must offer only the launchers of the repository:\n%s", v)
+	}
+	keys(m, "esc", "]", "]", "y")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "Copy ─ wip") || !strings.Contains(v, "Branch") {
+		t.Errorf("the copy menu of a branch must offer its name:\n%s", v)
+	}
+	keys(m, "esc")
+	if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil || m.ops.StoreActivity(r.StoreID) != "an interactive session" {
+		t.Errorf("Enter on a branch must open the Git client: activity %q, message %q", m.ops.StoreActivity(r.StoreID), m.message)
+	}
+}
+
+// TestFocusFollowsItsItem checks that the focus stays on a change after the
+// list changes, moves to the top of its section when the change is gone,
+// and returns to the table when no item is left.
+func TestFocusFollowsItsItem(t *testing.T) {
+	m, r := itemsModel(t)
+	keys(m, "c", "j")
+	r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{
+		{Index: '.', Worktree: 'M', Path: "a.go"}, {Index: '?', Worktree: '?', Path: "notes.md"}}})
+	m.Update(tickMsg{})
+	if focusedKey(m) != "untracked:notes.md" {
+		t.Fatalf("the focus must stay on its change: %q", focusedKey(m))
+	}
+	r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{{Index: '.', Worktree: 'M', Path: "a.go"}}})
+	m.Update(tickMsg{})
+	if focusedKey(m) != "change:a.go" {
+		t.Fatalf("a change that is gone moves the focus to the top of its section: %q", focusedKey(m))
+	}
+	r.Availability = domain.NotARepository
+	m.Update(tickMsg{})
+	if m.mode != modeNormal || m.focus != nil {
+		t.Fatalf("without items, the focus returns to the table: mode %v", m.mode)
+	}
+}
+
+// TestFocusedPanelHighlightsAChange checks that a focused change is
+// highlighted and scrolled into view.
+func TestFocusedPanelHighlightsAChange(t *testing.T) {
+	m, r := itemsModel(t)
+	var cs []domain.Change
+	for i := range 30 {
+		cs = append(cs, domain.Change{Index: '.', Worktree: 'M', Path: fmt.Sprintf("file%02d.go", i)})
+	}
+	r.Changes = domain.KnownValue(domain.ChangeList{Entries: cs})
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 20})
+	keys(m, "c")
+	for range 25 {
+		keys(m, "j")
+	}
+	box := ansi.Strip(strings.Join(m.detailsBox(56, 18), "\n"))
+	if d := m.detailLines(r, 54); !strings.Contains(ansi.Strip(d.selected), "file25.go") || !strings.Contains(box, "file25.go") {
+		t.Fatalf("the focused change must be selected and shown:\n%s", box)
+	}
+}
+
+func focused(m *Model) string { return m.focus.commitID() }
 
 func TestDetailFocusMovesOverCommitLines(t *testing.T) {
 	m, _ := focusModel(t)
@@ -4520,7 +4702,7 @@ func TestDetailFocusMovesOverCommitLines(t *testing.T) {
 		}
 	}
 	keys(m, "?")
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "Commits of the detail panel") {
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "Items of the detail panel") {
 		t.Errorf("the help must list the keys of the focused panel:\n%s", v)
 	}
 	keys(m, "esc")
@@ -4542,14 +4724,14 @@ func TestDetailFocusMovesOverCommitLines(t *testing.T) {
 func TestDetailFocusNeedsCommits(t *testing.T) {
 	m := newModel(t)
 	keys(m, "c")
-	if m.mode != modeNormal || m.message != "no commits to inspect" {
-		t.Errorf("without commits, c must stay in the table: mode %v, message %q", m.mode, m.message)
+	if m.mode != modeNormal || m.message != "nothing to inspect" {
+		t.Errorf("without items, c must stay in the table: mode %v, message %q", m.mode, m.message)
 	}
 	m.tree = true
 	m.recompute()
 	m.moveRepoCursor(0)
 	keys(m, "c")
-	if m.mode != modeNormal || m.message != "select a repository to inspect its commits" {
+	if m.mode != modeNormal || m.message != "select a repository to inspect its details" {
 		t.Errorf("on a family row, c must stay in the table: mode %v, message %q", m.mode, m.message)
 	}
 }

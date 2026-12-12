@@ -98,7 +98,7 @@ text.
 | `Enter` | open selected repository in the Git client (`[git_client]`, lazygit by default; the footer shows its name), or expand/collapse a selected family row |
 | `o` | open the menu of the launchers for the repository (`[[launchers]]`); an entry that cannot run for the repository names the reason, such as `no web URL for this remote`, and keeps the menu open when chosen; without such launchers, `o` names `[[launchers]]` in the configuration instead of opening a menu. In the menu, a launcher's `key` starts it at once |
 | `y` | copy the worktree path, branch name, primary remote URL, or its web URL to the clipboard; in the menu, `p`, `b`, `u`, or `w` copies at once |
-| `c` / `Tab` | inspect the commits of the detail panel; see [Commits of the detail panel](#commits-of-the-detail-panel) |
+| `c` / `Tab` | inspect the changed files, commits, and other branches of the detail panel; see [Items of the detail panel](#items-of-the-detail-panel) |
 | `Shift+Tab` | inspect the commits of the last section of the detail panel |
 
 The copy menu shows each value before it is copied. An entry is unavailable,
@@ -118,13 +118,24 @@ headquarters copies with `pbcopy` on macOS and with `wl-copy` (Wayland),
 usable tool, for example in an SSH session without a display, copying
 reports an error; the terminal clipboard (OSC 52) is not used.
 
-## Commits of the detail panel
+## Items of the detail panel
 
 `c` or `Tab` moves the focus from the table into the detail panel, onto the
-newest commit of the first commit section: outgoing, incoming, or recent
-commits, in the order of the panel; `Shift+Tab` moves it onto the first commit of the last section.
-While the panel has the focus, the commit box takes the place of the table
-and shows the selected commit: its short ID, list, and position in the
+first item of the first list in the order of the panel: changed files,
+outgoing commits, other branches, incoming commits, or recent commits;
+`Shift+Tab` moves it onto the first item of the last list. While the panel
+has the focus, a box takes the place of the table and shows the selected
+item.
+
+The box of a changed file shows its full path, the original path of a
+rename, the state of the index (`staged`) and of the worktree in words, a
+conflict as `git status` names it, such as `both modified`, whether it is
+a submodule, and that a file changed in both the index and the worktree is
+partially staged. The box of another branch shows its upstream, why it is
+listed, such as `2 commits ahead of its upstream, not pushed`, and its
+latest commit.
+
+The commit box shows the selected commit: its short ID, list, and position in the
 title, the full ID, the author with the email and the author time, the
 committer and the commit time where they differ, refs, the full message
 wrapped,
@@ -142,20 +153,21 @@ line counts need objects the clone lacks, or always with Git older than
 2.44, it shows the message and the reason instead of the changes; `Enter`
 shows them in the commit viewer, which may fetch them.
 
-The focused panel scrolls instead of dropping commit lines, so every listed
-commit is reachable; the numbers of listed commits are those of
+The focused panel scrolls instead of dropping lines, so every listed item
+is reachable; the numbers of listed commits are those of
 [`[ui]`](configuration.md). When the lists are read again, the focus stays
-on its commit; if the commit is gone, it moves to the top of its section,
-and back to the table when no commit is left.
+on its item, a file by its path, a commit by its ID, a branch by its name;
+if the item is gone, it moves to the top of its list, and back to the table
+when no item is left.
 
 | Key | Action |
 |---|---|
-| `j` / `k` | next / previous commit, across sections; `↓` / `↑`, `g` / `G`, `Home` / `End`, and `PgUp` / `PgDn` also work |
+| `j` / `k` | next / previous item, across lists; `↓` / `↑`, `g` / `G`, `Home` / `End`, and `PgUp` / `PgDn` also work |
 | `[` / `]` | previous / next section; they stop at the first and the last |
 | `Shift+Tab` / `Tab` | previous / next section; before the first and after the last, back to the table, so that `Tab` and `Shift+Tab` move in a ring through the table and the sections |
-| `Enter` | show the commit in the commit viewer (`[commit_viewer]`, `git show` by default; the footer shows its name) in the terminal |
-| `y` | copy the full commit ID, the short ID, the subject, or, once the details are read, a reference as `git log --format=reference` writes it, such as `e6b0da3 (docs: add a recipe, 2026-12-08)`, or the author as `Name <email>`, the name, or the email; the message is not offered, because line breaks are never copied. In the menu, `c`, `s`, `t`, `r`, `a`, `n`, or `e` copies at once |
-| `o` | open the launcher menu with the launchers for the repository and then those for commits, such as one that opens the commit page with `{commit_url}`; closing it returns to the commit |
+| `Enter` | on a commit, show it in the commit viewer (`[commit_viewer]`, `git show` by default) in the terminal; on a file or a branch, open the Git client as `Enter` in the table does; the footer shows the name |
+| `y` | on a file, copy its path relative to the worktree (`p`) or absolute (`a`); on a branch, its name (`b`); on a commit, copy the full commit ID, the short ID, the subject, or, once the details are read, a reference as `git log --format=reference` writes it, such as `e6b0da3 (docs: add a recipe, 2026-12-08)`, or the author as `Name <email>`, the name, or the email; the message is not offered, because line breaks are never copied. In the menu, `c`, `s`, `t`, `r`, `a`, `n`, or `e` copies at once |
+| `o` | open the launcher menu with the launchers for the repository and, on a commit, then those for commits, such as one that opens the commit page with `{commit_url}`; closing it returns to the item |
 | `Esc` / `c` | back to the table; `q` also works |
 
 ## Batch

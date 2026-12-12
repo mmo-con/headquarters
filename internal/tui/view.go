@@ -53,7 +53,7 @@ func (m *Model) mainArea(h int) []string {
 	// of the table.
 	left := func(w, h int) []string {
 		if m.focus != nil {
-			return m.commitBox(w, h)
+			return m.itemBox(w, h)
 		}
 		return m.reposBox(t, w, h, active)
 	}
@@ -315,7 +315,11 @@ func (m *Model) footerLine() string {
 		}
 		pairs = append(pairs, "Esc", "close")
 	case modeDetail:
-		pairs = []string{"j/k", "move", "[/]", "section", "Enter", m.app.CommitViewer.Name(), "y", "copy"}
+		enter := m.app.CommitViewer.Name()
+		if m.focus.commitID() == "" {
+			enter = m.app.GitClient.Name()
+		}
+		pairs = []string{"j/k", "move", "[/]", "section", "Enter", enter, "y", "copy"}
 		if len(m.menuLaunchers()) > 0 {
 			pairs = append(pairs, "o", "launch")
 		}
@@ -443,8 +447,8 @@ func (m *Model) normalHints() []string {
 		if m.firstError(r) != "" {
 			pairs = append(pairs, "e", "errors")
 		}
-		if len(m.commitSections(r).listed()) > 0 {
-			pairs = append(pairs, "c", "commits")
+		if len(m.panelItems(r)) > 0 {
+			pairs = append(pairs, "c", "inspect")
 		}
 	}
 	if len(m.marks) == 0 {

@@ -321,7 +321,7 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 			m.recompute()
 		}
 	case "tab":
-		m.focusCommits()
+		m.focusItems()
 	case "shift+tab":
 		m.focusLastSection()
 	case "t":
@@ -409,7 +409,7 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 	case "y":
 		m.openCopy()
 	case "c":
-		m.focusCommits()
+		m.focusItems()
 	case " ":
 		if row := m.currentRow(); row.count > 0 {
 			m.toggleFamilyMarks(row.family)
@@ -721,7 +721,7 @@ func (m *Model) launchersFor(host string, anyHost bool) []launcher.Custom {
 			repo = append(repo, l)
 		}
 	}
-	if m.focus != nil {
+	if m.focus.commitID() != "" {
 		return append(repo, commit...)
 	}
 	return repo
@@ -736,7 +736,7 @@ func (m *Model) launcherValues(r *domain.Repository) (launcher.Values, map[strin
 	v.WebURL = web
 	missing[launcher.WebURLPlaceholder], missing[launcher.CommitURLPlaceholder] = reason, reason
 	if m.focus != nil {
-		v.Commit = m.focus.commit
+		v.Commit = m.focus.commitID()
 		if web != "" {
 			v.CommitURL, _ = launcher.CommitURL(r.PrimaryRemote.URL, v.Commit)
 		}
@@ -838,7 +838,7 @@ func (m *Model) openLaunchers() {
 			return
 		}
 		kind := "repositories"
-		if m.focus != nil {
+		if m.focus.commitID() != "" {
 			kind = "commits"
 		}
 		m.setMessage("no launchers for " + kind + "; add [[launchers]] to the configuration")

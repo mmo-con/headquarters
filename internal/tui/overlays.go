@@ -1087,7 +1087,7 @@ func (m *Model) viewLaunchers(iw, rows int) (string, []string) {
 		return title, nil
 	}
 	if m.focus != nil {
-		title += " ─ " + m.focus.summary.ShortID
+		title += " ─ " + m.focus.title()
 	} else {
 		title += " ─ " + r.Name
 	}

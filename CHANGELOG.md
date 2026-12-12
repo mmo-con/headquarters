@@ -24,19 +24,16 @@ not listed.
   `gh pr create --web --head {branch}`. A launcher whose placeholder has
   no value, such as `{branch}` on a detached HEAD, or a value that starts
   with `-`, names the reason in the menu ([#195](https://github.com/mmo-con/headquarters/issues/195)).
-
 - `hosts` offers a launcher only for repositories whose primary remote is
   on one of the listed hosts, such as `gh` launchers for `github.com` and
   `glab` launchers for `gitlab.com`; launchers for different hosts may
   share a key
   ([#194](https://github.com/mmo-con/headquarters/issues/194)).
-
 - `wait = true` lets a launcher in the terminal show the result of its
   program, such as `exited with status 1`, and wait for Enter before the
   dashboard returns, instead of a shell that ends with
   `printf 'Press Enter to return'; read -r _`. The recipes use it
   ([#193](https://github.com/mmo-con/headquarters/issues/193)).
-
 - The detail panel lists the changed files of the worktree in a *Changes*
   section before the commits, with the status letters of
   `git status --short`, a rename as `old → new`, and submodules marked. It
@@ -44,9 +41,17 @@ not listed.
   `+N more` names the rest. The list comes from the status run of the
   inspection and starts no Git process
   ([#192](https://github.com/mmo-con/headquarters/issues/192)).
+- `c` and `Tab` also focus the changed files and the other branches of the
+  detail panel. The box of a file shows its full path and the state of the
+  index and the worktree in words, the box of a branch why it is listed;
+  `Enter` opens the Git client, `y` copies the path or the name
+  ([#197](https://github.com/mmo-con/headquarters/issues/197)).
 
 ### Changed
 
+- The footer hint `c commits` reads `c inspect`, and the help names the
+  keys of the focused panel "Items of the detail panel"
+  ([#197](https://github.com/mmo-con/headquarters/issues/197)).
 - The detail panel has the same sections in the same order for every
   repository, by the risk of losing work: changes, outgoing commits, other
   branches, incoming commits, and recent commits. An empty list is a dim
