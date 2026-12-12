@@ -213,18 +213,21 @@ all marked rows are hidden. With marks, the footer starts with `f`, `u`, and
 | `Esc` / `n` | cancel |
 
 The confirmation groups the rows by what the update does with them:
-`Update`, `Blocked`, and `Up to date`, each with the repositories before
-the pinned branches. The rows show the state before the fetch, including
-the number of incoming upstream commits as of the last fetch (`↓3`, or
-`↓?` if the upstream state is unknown), of local commits not in the
-upstream (`↑2`), and the age of the last fetch, which stays empty for an
+`Update`, `Blocked`, and `Up to date`, each with the repositories before the
+pinned branches. With more than one group, a line below the question counts
+their rows, such as `30 to update · 20 blocked`, also when the list is too
+long to show every group. The rows show the state before the fetch,
+including the number of incoming upstream commits as of the last fetch
+(`↓3`, or `↓?` if the upstream state is unknown), of local commits not in
+the upstream (`↑2`), and the age of the last fetch, which stays empty for an
 unavailable entry and a repository without a remote. A row that is not
 updated shows a short reason from the table below. Below the list, the
 selected row shows the full reason after `reason`, with refs, counts, and
 the remedy, in up to two lines, followed by the incoming commits of the
-selected repository, up to `[ui].incoming_commits`; the dialog keeps its
-height while the selection moves. In a narrow terminal, the name and
-branch columns are shortened so that the short reason stays complete.
+selected repository, up to `[ui].incoming_commits`, or fewer beside a long
+list; the dialog keeps its height while the selection moves. In a narrow
+terminal, the name and branch columns are shortened so that the short reason
+stays complete.
 
 | Row | Full reason |
 |---|---|

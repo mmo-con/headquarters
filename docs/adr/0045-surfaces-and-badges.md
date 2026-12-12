@@ -1,8 +1,9 @@
 # ADR 0045: Surfaces and badges
 
 Status: Accepted, amended by [ADR 0049](0049-consistency-of-the-user-interface.md),
-[ADR 0050](0050-structure-of-the-detail-panel.md), and
-[ADR 0054](0054-theme-colors-and-presets.md)
+[ADR 0050](0050-structure-of-the-detail-panel.md),
+[ADR 0054](0054-theme-colors-and-presets.md), and
+[ADR 0059](0059-long-lists-in-confirmations.md)
 
 ## Context
 
@@ -239,15 +240,17 @@ text color, the branch in its color, the counts in their colors, ages and
 the server and merge columns dim, and a short reason in the warning
 color. A dim header line titles every column. The question is followed by
 one dim line of explanation; the update confirmation adds one for pinned
-branches when it lists them.
+branches when it lists them, and the number of rows per group
+([ADR 0059](0059-long-lists-in-confirmations.md)).
 
 The reason of the update and the detail block of the cleanup have the
 lowercase labels of the detail panel, `reason`, `upstream`, `default`,
 `commit`, and `decision`, and short IDs have the warning color. The
 incoming commits of the selected row take a room of fixed height: a blank
 line, the title, and as many lines as the row with the most incoming
-commits needs, up to `[ui].incoming_commits` and a line for the rest. The
-dialog keeps its height while the selection moves, so it does not jump.
+commits needs, up to `[ui].incoming_commits` and a line for the rest; a
+long list shortens it
+([ADR 0059](0059-long-lists-in-confirmations.md)). The dialog keeps its height while the selection moves, so it does not jump.
 A grouped list keeps at least six lines, three rows and the titles of two
 groups with the blank line between them.
 

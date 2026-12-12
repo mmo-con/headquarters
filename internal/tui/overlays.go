@@ -579,7 +579,7 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 			incoming = nil
 		}
 	}
-	body := append(head, operationWindow(list, group, selLine, avail)...)
+	body := append(head, groupWindow(list, group, selLine, avail)...)
 	body = append(body, reason...)
 	body = append(body, incoming...)
 	return fmt.Sprintf("%s ─ %d %s ─ %s", op, total, plural(total, "repository", "repositories"), state), append(body, detail...)
@@ -641,10 +641,11 @@ func rowReason(err error) string {
 	return firstLine(err.Error())
 }
 
-// operationWindow returns at most rows lines around the selected line. If the
+// groupWindow returns at most rows lines of a grouped list around the
+// selected line; group holds the line of the title of each line. If the
 // title of the first shown group is scrolled off, it is kept as the first
 // line, because the rows carry their status only through their group.
-func operationWindow(list []string, group []int, selected, rows int) []string {
+func groupWindow(list []string, group []int, selected, rows int) []string {
 	if len(list) <= rows || rows < 2 {
 		return window(list, selected, rows)
 	}
@@ -733,7 +734,8 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 		return seg{runewidth.FillRight(runewidth.Truncate(domain.Printable(text), w, "…"), w) + " ", style}
 	}
 	items := p.items()
-	groups := []listGroup{{title: "Update", style: t.behind}, {title: "Blocked", style: t.warn}, {title: "Up to date", style: t.clean}}
+	groups := []listGroup{{title: "Update", count: "to update", style: t.behind}, {title: "Blocked", count: "blocked", style: t.warn},
+		{title: "Up to date", count: "up to date", style: t.clean}}
 	most := 0
 	for i, it := range items {
 		ss := []seg{cell(it.name(), nameW, t.plain)}
@@ -773,7 +775,7 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 		g.rows = append(g.rows, m.listRow(trimSegs(ss), i == m.overlayIdx, iw))
 		g.indices = append(g.indices, i)
 	}
-	list, selLine := m.groupedList(groups, m.overlayIdx, iw)
+	list, group, selLine := m.groupedList(groups, m.overlayIdx, iw)
 
 	columns := runewidth.FillRight("Repository", nameW) + " "
 	if branchW > 0 {
@@ -782,6 +784,9 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 	columns += runewidth.FillRight("Commits", previewCountsWidth) + " " + runewidth.FillRight("Fetched", previewFetchWidth) + " Reason"
 	n := len(p.ok) + len(p.skip)
 	head := []string{t.bold.Render(fmt.Sprintf("Fetch and update %d %s?", n, plural(n, "repository", "repositories")))}
+	if counts := m.groupCounts(groups); len(counts) > 0 {
+		head = append(head, line(counts...))
+	}
 	head = append(head, m.dimLines("Fetches first, then only fast-forwards; local changes stay untouched.", iw)...)
 	if len(p.branches) > 0 {
 		// The rows of branches need a word, as they are not the checked-out branch.
@@ -799,12 +804,15 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 	// The incoming commits of the selected row take the same room for
 	// every row, so the dialog keeps its height while the selection moves:
 	// a blank line, the title, and the commits of the row with the most,
-	// up to the configured number and a line for the rest.
+	// up to the configured number and a line for the rest. If the list does
+	// not fit beside it, the room shrinks first, down to minCommitLines.
+	avail := rows - len(head) - reasonLines
 	block := 0
 	if m.incomingCount() > 0 && most > 0 {
-		block = 2 + min(most, m.incomingCount()+1)
+		commits := min(most, m.incomingCount()+1)
+		block = 2 + max(min(commits, avail-len(list)-2), min(commits, minCommitLines))
 	}
-	body := append(head, window(list, selLine, min(len(list), max(rows-len(head)-reasonLines-block, minListLines)))...)
+	body := append(head, groupWindow(list, group, selLine, min(len(list), max(avail-block, minListLines)))...)
 	if reasonLines > 0 {
 		body = append(body, m.previewReason(iw)...)
 	}
@@ -904,35 +912,66 @@ func (p *updatePreview) items() []previewItem {
 // them take three more lines.
 const minListLines = 6
 
+// minCommitLines is the number of lines for incoming commits that the
+// update confirmation keeps beside a long list.
+const minCommitLines = 3
+
 // listGroup is a group of rows of a dialog list: a band with the title and
 // the number of rows, then the rows; indices are the selection indices of
-// the rows.
+// the rows. count names the group after a number, for groupCounts.
 type listGroup struct {
 	title   string
+	count   string
 	style   lipgloss.Style
 	rows    []string
 	indices []int
 }
 
 // groupedList joins the groups that have rows, with a blank line between
-// them, and returns the line of the selected row.
-func (m *Model) groupedList(groups []listGroup, selected, iw int) (lines []string, selLine int) {
+// them, and returns the line of the title of each line, for groupWindow,
+// and the line of the selected row.
+func (m *Model) groupedList(groups []listGroup, selected, iw int) (lines []string, group []int, selLine int) {
 	for _, g := range groups {
 		if len(g.rows) == 0 {
 			continue
 		}
 		if len(lines) > 0 {
 			lines = append(lines, "")
+			group = append(group, len(lines))
 		}
+		title := len(lines)
 		lines = append(lines, m.theme.section(fmt.Sprintf("%s %d", g.title, len(g.rows)), g.style, iw))
+		group = append(group, title)
 		for i, r := range g.rows {
 			if g.indices[i] == selected {
 				selLine = len(lines)
 			}
 			lines = append(lines, r)
+			group = append(group, title)
 		}
 	}
-	return lines, selLine
+	return lines, group, selLine
+}
+
+// groupCounts states the number of rows of each group that has rows, since
+// a long list does not show every group. A single group needs no counts:
+// its title is always shown.
+func (m *Model) groupCounts(groups []listGroup) []seg {
+	var out []seg
+	n := 0
+	for _, g := range groups {
+		if len(g.rows) == 0 {
+			continue
+		}
+		if n++; n > 1 {
+			out = append(out, seg{" · ", m.theme.dim})
+		}
+		out = append(out, seg{fmt.Sprintf("%d %s", len(g.rows), g.count), g.style})
+	}
+	if n < 2 {
+		return nil
+	}
+	return out
 }
 
 // listRow renders a row of a dialog list like a row of the table, with the

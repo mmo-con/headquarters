@@ -295,7 +295,7 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 		g.rows = append(g.rows, m.cleanupRow(c, columns, i == m.overlayIdx, iw))
 		g.indices = append(g.indices, i)
 	}
-	list, selLine := m.groupedList(groups, m.overlayIdx, iw)
+	list, group, selLine := m.groupedList(groups, m.overlayIdx, iw)
 	var head []string
 	switch {
 	case p.pending > 0:
@@ -333,7 +333,7 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 	if p.pending == 0 && len(all) > 0 {
 		reserve = cleanupDetailHeight
 	}
-	body := append(head, window(list, selLine, min(len(list), max(rows-len(head)-reserve, minListLines)))...)
+	body := append(head, groupWindow(list, group, selLine, min(len(list), max(rows-len(head)-reserve, minListLines)))...)
 	if reserve > 0 && rows-len(body) >= reserve && m.overlayIdx < len(all) {
 		body = append(body, m.cleanupDetail(all[m.overlayIdx], iw)...)
 	}

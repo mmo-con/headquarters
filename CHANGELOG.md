@@ -96,6 +96,12 @@ not listed.
 
 ### Fixed
 
+- The update confirmation states how many repositories and pinned branches
+  are updated, blocked, or up to date. In a low terminal or with many
+  repositories, the list showed only the first rows, and nothing said that
+  others are blocked. The list now takes room from the incoming commits
+  before rows are hidden, and the rows stay under the title of their group
+  when the list scrolls, also in the branch cleanup confirmation.
 - `headquarters status --filter` with a `family:` token that no repository
   belongs to, such as a mistyped family or the first word of a family name
   with a space, exits with status 2 and names the families; it reported no
