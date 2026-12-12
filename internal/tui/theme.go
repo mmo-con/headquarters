@@ -45,6 +45,8 @@ type theme struct {
 	// have a background of their own.
 	added, removed lipgloss.Style
 	tinted         bool
+	// addedWord and removedWord are the changed words of such a line.
+	addedWord, removedWord lipgloss.Style
 	// id tells themes apart for the rendered lines of a diff.
 	id uint64
 
@@ -70,13 +72,15 @@ func newTheme(t config.Theme) theme {
 	if c(t.Band) == "" {
 		heading = t.Foreground
 	}
-	added, removed, tinted := diffStyles(t)
+	added, removed, addedWord, removedWord, tinted := diffStyles(t)
 	noColor := lipgloss.ColorProfile() == termenv.Ascii
 	return theme{
 		id:             themeIDs.Add(1),
 		added:          added,
 		removed:        removed,
 		tinted:         tinted && !noColor,
+		addedWord:      addedWord,
+		removedWord:    removedWord,
 		activeBorder:   fg(t.ActiveBorder),
 		inactiveBorder: fg(t.InactiveBorder),
 		title:          fg(t.Title).Bold(true),
@@ -115,8 +119,9 @@ var themeIDs atomic.Uint64
 
 // diffStyles returns the styles of added and removed lines of a diff: the
 // clean and error colors on a tint of them over the surface, as delta draws
-// them, if all three are #rrggbb colors, else the colors alone.
-func diffStyles(t config.Theme) (added, removed lipgloss.Style, tinted bool) {
+// them, if all three are #rrggbb colors, else the colors alone, and the
+// styles of the changed words of such lines (see wordStyle).
+func diffStyles(t config.Theme) (added, removed, addedWord, removedWord lipgloss.Style, tinted bool) {
 	fg := func(v string) lipgloss.Style {
 		return lipgloss.NewStyle().Foreground(lipgloss.Color(config.ResolveColor(v)))
 	}
@@ -124,19 +129,44 @@ func diffStyles(t config.Theme) (added, removed lipgloss.Style, tinted bool) {
 	surface := config.ResolveColor(t.Surface)
 	a, ok1 := mix(config.ResolveColor(t.Clean), surface, diffTint)
 	r, ok2 := mix(config.ResolveColor(t.Error), surface, diffTint)
+	plain := func() (_, _, _, _ lipgloss.Style, _ bool) {
+		return added, removed, wordStyle(t.Clean, t.Surface, "", added), wordStyle(t.Error, t.Surface, "", removed), false
+	}
 	if !ok1 || !ok2 {
-		return added, removed, false
+		return plain()
 	}
 	// With fewer colors, such as 256, both tints can become one color, or
 	// the surface; the markers then stay.
 	if p := lipgloss.ColorProfile(); p != termenv.TrueColor {
 		ca, cr, cs := fmt.Sprint(p.Color(a)), fmt.Sprint(p.Color(r)), fmt.Sprint(p.Color(surface))
 		if ca == cr || ca == cs || cr == cs {
-			return added, removed, false
+			return plain()
 		}
 	}
-	return added.Background(lipgloss.Color(a)), removed.Background(lipgloss.Color(r)), true
+	added, removed = added.Background(lipgloss.Color(a)), removed.Background(lipgloss.Color(r))
+	return added, removed, wordStyle(t.Clean, t.Surface, a, added), wordStyle(t.Error, t.Surface, r, removed), true
 }
+
+// wordStyle returns the style of a changed word in a line of a diff in the
+// style line, whose tint is the #rrggbb color tint, or "" without tints:
+// on a stronger tint of the line color over the surface, as delta draws
+// it, if the terminal tells the two tints apart, else in reverse video, as
+// diff-highlight of Git draws it. Without colors, neither shows, and the
+// markers carry the change alone.
+func wordStyle(color, surface, tint string, line lipgloss.Style) lipgloss.Style {
+	strong, ok := mix(config.ResolveColor(color), config.ResolveColor(surface), diffWordTint)
+	if tint == "" || !ok {
+		return line.Reverse(true)
+	}
+	if p := lipgloss.ColorProfile(); p != termenv.TrueColor && fmt.Sprint(p.Color(strong)) == fmt.Sprint(p.Color(tint)) {
+		return line.Reverse(true)
+	}
+	return line.Background(lipgloss.Color(strong))
+}
+
+// diffWordTint is the share of the line color in the background of a
+// changed word, which stands out from the tint of its line.
+const diffWordTint = 0.4
 
 // diffTint is the share of the line color in the background of a changed
 // line: enough to tell the lines apart, little enough to keep the text

@@ -147,6 +147,24 @@ func (m *Model) storeDiff(k diffKey, e diffEntry) {
 	m.diffs[k] = e
 }
 
+// wordMarksCache holds the changed words of the lines of the diff of key,
+// read as seq. They do not depend on the width, so a resize does not
+// compare the lines again.
+type wordMarksCache struct {
+	key   diffKey
+	seq   uint64
+	marks map[int][]bool
+}
+
+// wordMarks returns the changed words of the lines of the diff e, cached
+// as k.
+func (m *Model) wordMarks(k diffKey, e diffEntry) map[int][]bool {
+	if v := m.diffWords; v.marks == nil || v.key != k || v.seq != e.seq {
+		m.diffWords = wordMarksCache{key: k, seq: e.seq, marks: wordChanges(e.diff.Lines)}
+	}
+	return m.diffWords.marks
+}
+
 // renderedDiff holds the rendered lines of the diff of key, read as seq,
 // for a width and a theme, and the indexes of the titles of its files.
 type renderedDiff struct {
@@ -319,6 +337,7 @@ func (m *Model) renderDiff(k diffKey, e diffEntry, iw int, files bool) (lines []
 	// deleted file, which has no lines in the new file.
 	hunk := false
 	lineEnd := lineEndChanges(e.diff.Lines)
+	words := m.wordMarks(k, e)
 	// content is the index of the first line after the title of the
 	// current file; a file that adds none says so.
 	content := 0
@@ -417,12 +436,21 @@ func (m *Model) renderDiff(k diffKey, e diffEntry, iw int, files bool) (lines []
 				body += "␍"
 			}
 		}
-		w := max(iw-runewidth.StringWidth(number), 1)
-		text := runewidth.Truncate(domain.Printable(expandTabs(body)), w, "…")
-		if t.tinted && changed {
-			text = runewidth.FillRight(text, w)
+		// The changed words of a line with a partner stand out; their
+		// marks count the runes after the marker.
+		word, offset := style, 0
+		if changed {
+			word = t.addedWord
+			if l[0] == '-' {
+				word = t.removedWord
+			}
+			if !t.tinted {
+				offset = 1
+			}
 		}
-		out = append(out, line(seg{number, t.dim}, seg{text, style}))
+		w := max(iw-runewidth.StringWidth(number), 1)
+		segs := markedSegs(body, words[i], offset, style, word, w, t.tinted && changed)
+		out = append(out, line(append([]seg{{number, t.dim}}, segs...)...))
 	}
 	endFile(e.diff.Truncated)
 	if !files && oldMode != "" && newMode != "" {
