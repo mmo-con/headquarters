@@ -271,6 +271,27 @@ type ChangeList struct {
 	More int
 }
 
+// The diff of a changed file is cut at MaxDiffLines lines or MaxDiffBytes
+// bytes, whichever comes first.
+const (
+	MaxDiffLines = 2000
+	MaxDiffBytes = 1 << 20
+)
+
+// FileDiff is the diff of a changed file against HEAD, read for the box of
+// a focused change. Lines are as Git writes them, without color; they must
+// pass through Printable before display.
+type FileDiff struct {
+	Lines []string
+	// Truncated reports a diff cut at MaxDiffLines or MaxDiffBytes.
+	Truncated bool
+	// Binary reports a binary file, whose changes are not shown.
+	Binary bool
+	// Unread says why the diff was not read, such as for an untracked
+	// directory; Lines is then empty.
+	Unread string
+}
+
 // Change is a changed entry of a worktree as git status reports it. Path
 // and OrigPath are kept as Git reports them, so that they can be passed
 // back to Git; they must pass through Printable before display.
