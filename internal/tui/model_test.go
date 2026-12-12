@@ -2775,8 +2775,9 @@ func TestStackedDetailPanelTakesTheRoomTheTableLeaves(t *testing.T) {
 		t.Errorf("a filter must not move the panels: table rows = %d", rows)
 	}
 	m.focus = &detailFocus{}
-	if rows, details := m.tableRows(), m.detailRows(); rows != 5 || details != 19-2 {
-		t.Errorf("with the focus, the panels share the height: table rows = %d, detail rows = %d", rows, details)
+	// The line that names the repository takes one of the 38 lines.
+	if rows, details := m.tableRows(), m.detailRows(); rows != 5 || details != 37/2-2 {
+		t.Errorf("with the focus, the panels share the height below the line of the repository: table rows = %d, detail rows = %d", rows, details)
 	}
 	m.focus = nil
 
@@ -8041,7 +8042,8 @@ func TestBoxTakesThePlaceOfTheTableBelowTheRailWidth(t *testing.T) {
 	m, _ := itemsModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 149, Height: 40})
 	keys(m, "c")
-	if l := mainLines(m)[0]; strings.Contains(l, "Repositories") || !strings.HasPrefix(l, "  File src/app.go") {
+	// The box stands below the line that names the repository.
+	if v, l := strings.Join(mainLines(m), "\n"), mainLines(m)[1]; strings.Contains(v, "Repositories") || !strings.HasPrefix(l, "  File src/app.go") {
 		t.Errorf("below 150 columns, the box must take the place of the table: %q", l)
 	}
 }
@@ -8103,5 +8105,66 @@ func TestRailShowsNoControlCharactersOfNames(t *testing.T) {
 	keys(m, "c")
 	if v := m.View(); strings.Contains(v, "\x07") || strings.Contains(v, "\x1b]") {
 		t.Errorf("the rail must not pass control characters on:\n%q", v)
+	}
+}
+
+// TestContextLineNamesTheRepositoryAndItsNeighbors checks that without the
+// rail a line above the box names the repository of the focused panel,
+// its position, and the repositories that K and J lead to.
+func TestContextLineNamesTheRepositoryAndItsNeighbors(t *testing.T) {
+	m := stepModel(t)
+	m.repo("/r/dotfiles").Availability = domain.NotARepository
+	keys(m, "c")
+	l := mainLines(m)[0]
+	if !strings.HasPrefix(l, " api ") || !strings.Contains(l, "1 of 3") || !strings.Contains(l, "[J] frontend") || strings.Contains(l, "[K]") {
+		t.Errorf("the line must name api, its position, and frontend after J, but nothing after K: %q", l)
+	}
+	keys(m, "J")
+	l = mainLines(m)[0]
+	if !strings.HasPrefix(l, " frontend ") || !strings.Contains(l, "3 of 3") || !strings.Contains(l, "[K] api") || strings.Contains(l, "[J]") {
+		t.Errorf("the line must name frontend, its position, and api after K, but nothing after J: %q", l)
+	}
+	if n := len(strings.Split(m.View(), "\n")); n != m.height {
+		t.Errorf("the view has %d lines, want %d", n, m.height)
+	}
+}
+
+// TestContextLineStandsWhereTheRailIsMissing checks that the line stands
+// above the zoomed box at every width, but neither beside the rail nor
+// above the table.
+func TestContextLineStandsWhereTheRailIsMissing(t *testing.T) {
+	m, _ := itemsModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
+	if l := mainLines(m)[0]; !strings.HasPrefix(l, "  Repositories") {
+		t.Errorf("the table needs no line above it: %q", l)
+	}
+	keys(m, "c")
+	if l := mainLines(m)[0]; !strings.HasPrefix(l, "  Repositories") {
+		t.Errorf("beside the rail, no line must name the repository again: %q", l)
+	}
+	keys(m, "i")
+	lines := mainLines(m)
+	if !strings.HasPrefix(lines[0], " api ") || !strings.Contains(lines[0], "1 of 3") || !strings.HasPrefix(lines[1], "  File src/app.go") {
+		t.Errorf("the zoomed box must stand below a line that names the repository:\n%s\n%s", lines[0], lines[1])
+	}
+	if n := len(strings.Split(m.View(), "\n")); n != m.height {
+		t.Errorf("the zoomed view has %d lines, want %d", n, m.height)
+	}
+}
+
+// TestContextLineShowsNoControlCharactersOfNames checks that the names of
+// the repository and of its neighbors reach the line without their control
+// characters.
+func TestContextLineShowsNoControlCharactersOfNames(t *testing.T) {
+	m := stepModel(t)
+	const evil = "\x1b]0;pwned\x07"
+	m.repo("/r/api").Name = "a" + evil + "pi"
+	m.repo("/r/dotfiles").Name = "dot" + evil + "files"
+	keys(m, "c")
+	if l := mainLines(m)[0]; !strings.Contains(l, "[J] dot") {
+		t.Fatalf("the line must name the next repository: %q", l)
+	}
+	if v := m.View(); strings.Contains(v, "\x07") || strings.Contains(v, "\x1b]") {
+		t.Errorf("the line must not pass control characters on:\n%q", v)
 	}
 }
