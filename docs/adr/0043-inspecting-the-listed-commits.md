@@ -1,8 +1,9 @@
 # ADR 0043: Inspecting the listed commits
 
 Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md),
-[ADR 0050](0050-structure-of-the-detail-panel.md), and
-[ADR 0051](0051-launchers-and-keys-in-menus.md)
+[ADR 0050](0050-structure-of-the-detail-panel.md),
+[ADR 0051](0051-launchers-and-keys-in-menus.md), and
+[ADR 0065](0065-focusing-files-and-branches.md)
 
 ## Context
 
@@ -41,7 +42,9 @@ This amends ADR 0001.
 
 `c` or `Tab` moves the focus from the table into the detail panel, onto the
 newest commit of the first commit section; `Shift+Tab` moves it onto the
-first commit of the last section. Only commit lines are selectable.
+first commit of the last section. Only commit lines are selectable; since
+[ADR 0065](0065-focusing-files-and-branches.md), changed files and other
+branches are as well.
 `j`/`k` move across sections, `g`/`G` and `PgUp`/`PgDn` as in the table,
 `[`/`]` and `Shift+Tab`/`Tab` jump to the previous or next section. `[`
 and `]` stop at the first and the last section; `Shift+Tab` and `Tab`

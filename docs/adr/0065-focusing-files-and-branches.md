@@ -1,0 +1,51 @@
+# ADR 0065: Focusing files and branches
+
+Status: Accepted
+
+## Context
+
+[ADR 0043](0043-inspecting-the-listed-commits.md) made the commits of the
+detail panel selectable: their box takes the place of the table, and
+`Enter` shows a commit in the commit viewer. The changed files of
+[ADR 0061](0061-changed-files-in-the-detail-panel.md) and the other
+branches were lines that could not be selected: a long path cut off at
+the edge of the panel could not be read in full, a file could not be
+copied, and why a branch is listed was a short reason only
+([#197](https://github.com/mmo-con/headquarters/issues/197)).
+
+## Decision
+
+This record amends ADR 0043.
+
+The focus of the detail panel extends from commits to all its items:
+changed files, commits, and other branches, in the order of the panel
+([ADR 0064](0064-fixed-structure-of-the-detail-panel.md)). The keys stay
+those of ADR 0043. The focus is tied to the key of an item, the path of a
+file, the ID of a commit, or the name of a branch, so it stays on the item
+when the lists are read again.
+
+The box of a focused file shows its full path, wrapped, the original path
+of a rename, the state of the index and of the worktree in words, a
+conflict as `git status` names it, whether the entry is a submodule, and
+that a file changed in both the index and the worktree is partially
+staged. The box of a branch shows its upstream, why it is listed in words,
+and its latest commit. Neither box starts a Git process; their content
+comes from the inspection.
+
+`Enter` on a file or a branch opens the Git client, as `Enter` in the
+table does; on a commit it still opens the commit viewer.
+[#200](https://github.com/mmo-con/headquarters/issues/200) is to open the
+Git client at the panel that belongs to the item. `y` copies the path of a
+file, relative to the worktree or absolute, or the name of a branch. `o`
+offers the launchers of the repository; commit launchers only on a commit.
+
+The hint in the footer of the table reads `c inspect`, and the help names
+the keys "Items of the detail panel".
+
+## Consequences
+
+- A long path or the reason of a branch can be read in full without a
+  handover.
+- What changed in a file is not shown yet; the Git client shows it.
+- The focus starts at the first changed file of a dirty repository, not at
+  a commit.

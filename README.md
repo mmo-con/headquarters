@@ -58,7 +58,9 @@ shortcuts.
   first), the outgoing commits that the upstream lacks, other branches,
   the incoming upstream commits as of the last fetch, and the most recent
   commits (three by default); an empty list is a dim line such as
-  `Outgoing –` or `Outgoing no upstream`. `c` focuses these commits: the full message,
+  `Outgoing –` or `Outgoing no upstream`. `c` focuses these items: a file
+  shows its full path and its state in words, a branch why it is listed,
+  and a commit the full message,
   author, commit time, `+added −removed`, and changed files of the selected commit
   appear in place of the table, and `Enter` opens it in `git show` or a
   configured commit viewer. `i` hides the detail panel and gives its
