@@ -519,6 +519,12 @@ func (m *Model) itemBox(w, h int) []string {
 			}
 		}
 		titles = shifted
+	} else if len(lines) > rows && rows > 0 {
+		// The last line says what is left out and how to see it.
+		keep := rows - 1
+		hint := fmt.Sprintf("… %d more lines · z shows all", len(lines)-keep)
+		lines = append(lines[:keep:keep], line(seg{hint, m.theme.dim}))
+		titles = slices.DeleteFunc(titles, func(i int) bool { return i >= keep })
 	}
 	title := "Commit " + f.item.commit.ShortID
 	switch {

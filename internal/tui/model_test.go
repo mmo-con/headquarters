@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -4884,6 +4885,49 @@ func TestDiffLinesAreTinted(t *testing.T) {
 			t.Errorf("preset %q: an unchanged line is tinted: %q", preset, lines[3])
 		}
 	}
+}
+
+// TestCutBoxPointsAtTheZoom checks that a box too long for its place ends
+// with the number of the lines it leaves out and that the footer offers z
+// then, and neither does so for a box that fits or when zoomed.
+func TestCutBoxPointsAtTheZoom(t *testing.T) {
+	m, _ := itemsModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 24})
+	keys(m, "c")
+	var lines []string
+	for i := range 100 {
+		lines = append(lines, fmt.Sprintf("+line %02d", i))
+	}
+	m.diffs[m.diffPending.key] = diffEntry{diff: domain.FileDiff{Lines: lines}}
+	v := ansi.Strip(m.View())
+	g := regexp.MustCompile(`\+line (\d\d)[^\n]*\n[^\n]*… (\d+) more lines · z shows all`).FindStringSubmatch(v)
+	if g == nil {
+		t.Fatalf("a cut box must end with the number of the lines left out:\n%s", v)
+	}
+	if last, n := atoi(t, g[1]), atoi(t, g[2]); last+n != 99 {
+		t.Errorf("the last shown line is %d and %d more are left out; want 99 in all", last, n)
+	}
+	if f := hintText(m.footerLine()); !strings.Contains(f, "z zoom") {
+		t.Errorf("the footer of a cut box must offer z: %q", f)
+	}
+	keys(m, "z")
+	if v := ansi.Strip(m.View()); strings.Contains(v, "more lines") {
+		t.Errorf("the zoomed box must not point at the zoom:\n%s", v)
+	}
+	keys(m, "z")
+	m.diffs[m.diffPending.key] = diffEntry{diff: domain.FileDiff{Lines: lines[:2]}}
+	if v, f := ansi.Strip(m.View()), hintText(m.footerLine()); strings.Contains(v, "more lines") || strings.Contains(f, "z zoom") {
+		t.Errorf("a box that fits must not point at the zoom: footer %q\n%s", f, v)
+	}
+}
+
+func atoi(t *testing.T, s string) int {
+	t.Helper()
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 // TestZoomedBoxScrolls checks that z gives the box of the focused item the
