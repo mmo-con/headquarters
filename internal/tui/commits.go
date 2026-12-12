@@ -5,6 +5,7 @@ import (
 	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -627,6 +628,9 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 	var out []string
 	var oldMode, newMode string
 	header := true
+	// next is the number of the next line in the new file, 0 before the
+	// first hunk; numbers are gw cells wide.
+	next, gw := 0, numberWidth(e.diff.Lines)
 	for _, l := range e.diff.Lines {
 		if header && isDiffHeader(l) {
 			// The box names the file, its state, and a rename already.
@@ -638,24 +642,42 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 			continue
 		}
 		header = false
-		text := runewidth.Truncate(domain.Printable(expandTabs(l)), iw, "…")
-		switch {
-		case strings.HasPrefix(l, "@@"):
-			out = append(out, m.hunkRule(l, iw))
-		case strings.HasPrefix(l, "+") || strings.HasPrefix(l, "-"):
-			style := t.added
-			if l[0] == '-' {
-				style = t.removed
-			}
-			if t.tinted {
-				text = runewidth.FillRight(text, iw)
-			}
-			out = append(out, line(seg{text, style}))
-		case strings.HasPrefix(l, " "):
-			out = append(out, line(seg{text, t.plain}))
-		default:
-			out = append(out, line(seg{text, t.dim}))
+		if g := hunkPattern.FindStringSubmatch(l); g != nil {
+			out = append(out, m.hunkRule(g[3], iw))
+			next, _ = strconv.Atoi(g[1])
+			continue
 		}
+		// A line of the new file gets its number; a removed line, which the
+		// new file lacks, and a note such as "\ No newline at end of file"
+		// get blanks.
+		number := ""
+		if next > 0 {
+			number = strings.Repeat(" ", gw+1)
+			if l != "" && (l[0] == '+' || l[0] == ' ') {
+				number = fmt.Sprintf("%*d ", gw, next)
+				next++
+			}
+		}
+		style, body, changed := t.dim, l, false
+		switch {
+		case strings.HasPrefix(l, "+"):
+			style, changed = t.added, true
+		case strings.HasPrefix(l, "-"):
+			style, changed = t.removed, true
+		case strings.HasPrefix(l, " "):
+			style = t.plain
+		}
+		// The tint tells added and removed lines apart, so the markers give
+		// way; without it, they are the only sign.
+		if t.tinted && (changed || strings.HasPrefix(l, " ")) {
+			body = l[1:]
+		}
+		w := max(iw-runewidth.StringWidth(number), 1)
+		text := runewidth.Truncate(domain.Printable(expandTabs(body)), w, "…")
+		if t.tinted && changed {
+			text = runewidth.FillRight(text, w)
+		}
+		out = append(out, line(seg{number, t.dim}, seg{text, style}))
 	}
 	if oldMode != "" && newMode != "" {
 		out = append([]string{line(seg{domain.Printable("mode " + oldMode + " → " + newMode), t.plain})}, out...)
@@ -682,28 +704,38 @@ func isDiffHeader(l string) bool {
 }
 
 // hunkPattern matches a hunk header and captures the first line in the new
-// file and the context, such as the enclosing function.
-var hunkPattern = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$`)
+// file, the number of its lines there, and the context, such as the
+// enclosing function.
+var hunkPattern = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@ ?(.*)$`)
 
-// hunkRule shows the hunk header h as a rule over w cells that names the
-// first line of the hunk in the new file and its context.
-func (m *Model) hunkRule(h string, w int) string {
+// numberWidth returns the width of the largest line number of the new file
+// in the hunks of a diff.
+func numberWidth(lines []string) int {
+	most := 0
+	for _, l := range lines {
+		if g := hunkPattern.FindStringSubmatch(l); g != nil {
+			start, _ := strconv.Atoi(g[1])
+			n := 1
+			if g[2] != "" {
+				n, _ = strconv.Atoi(g[2])
+			}
+			most = max(most, start, start+n-1)
+		}
+	}
+	return len(strconv.Itoa(most))
+}
+
+// hunkRule shows a hunk header as a rule over w cells with the context of
+// the hunk; the line numbers stand beside the lines.
+func (m *Model) hunkRule(context string, w int) string {
 	t := m.theme
-	g := hunkPattern.FindStringSubmatch(h)
-	if g == nil {
-		return line(seg{runewidth.Truncate(domain.Printable(h), w, "…"), t.heading})
+	ctx := strings.TrimSpace(domain.Printable(expandTabs(context)))
+	if ctx == "" || w < 8 {
+		return line(seg{strings.Repeat("─", w), t.dim})
 	}
-	segs := []seg{{"── ", t.dim}, {"line " + g[1], t.heading}}
-	used := runewidth.StringWidth("── line " + g[1])
-	if ctx := strings.TrimSpace(domain.Printable(expandTabs(g[2]))); ctx != "" && w-used-4 > 0 {
-		ctx = runewidth.Truncate(ctx, w-used-4, "…")
-		segs = append(segs, seg{" · " + ctx, t.dim})
-		used += 3 + runewidth.StringWidth(ctx)
-	}
-	if rest := w - used - 1; rest > 0 {
-		segs = append(segs, seg{" " + strings.Repeat("─", rest), t.dim})
-	}
-	return line(segs...)
+	ctx = runewidth.Truncate(ctx, w-4, "…")
+	rest := max(w-4-runewidth.StringWidth(ctx), 0)
+	return line(seg{"── ", t.dim}, seg{ctx, t.heading}, seg{" " + strings.Repeat("─", rest), t.dim})
 }
 
 // tabWidth is the distance of the tab stops in a diff.
