@@ -124,8 +124,12 @@ reports an error; the terminal clipboard (OSC 52) is not used.
 first item of the first list in the order of the panel: changed files,
 outgoing commits, other branches, incoming commits, or recent commits;
 `Shift+Tab` moves it onto the first item of the last list. While the panel
-has the focus, a box takes the place of the table and shows the selected
-item.
+has the focus, a box shows the selected item. From 150 columns, the main
+area then shows the repositories, the panel, and the box from left to
+right: the table shrinks to a rail with the mark, the health symbol, and
+the name of each row, whose title names the position among the
+repositories, such as `3 of 17`. On a narrower terminal, the box takes the
+place of the table.
 
 The box of a changed file shows its diff against HEAD below its details,
 read with one Git process when the focus rests on the file, without color

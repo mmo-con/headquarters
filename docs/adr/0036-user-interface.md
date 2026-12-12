@@ -9,8 +9,9 @@ Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md),
 [ADR 0050](0050-structure-of-the-detail-panel.md),
 [ADR 0052](0052-narrow-author-column-of-commit-lines.md),
 [ADR 0057](0057-configured-detail-panel.md),
-[ADR 0061](0061-changed-files-in-the-detail-panel.md), and
-[ADR 0064](0064-fixed-structure-of-the-detail-panel.md)
+[ADR 0061](0061-changed-files-in-the-detail-panel.md),
+[ADR 0064](0064-fixed-structure-of-the-detail-panel.md), and
+[ADR 0069](0069-layout-of-the-focused-detail-panel.md)
 
 ## Context
 
@@ -192,6 +193,9 @@ stacked. Beside the table, the detail panel takes 40% of the width and at
 most 70 columns; when the table needs less, the detail panel moves left and
 takes the remaining width. On a wide terminal, the table first spreads its
 columns ([ADR 0048](0048-spreading-the-table-on-wide-terminals.md)). Row highlighting ends at the table edge.
+While the detail panel has the focus, the main area from 150 columns shows
+a rail of the repositories, the panel, and the box of the focused item
+([ADR 0069](0069-layout-of-the-focused-detail-panel.md)).
 
 `i` hides the detail panel and shows it again, for a user who scans many
 repositories and needs the details only now and then. Hidden, the

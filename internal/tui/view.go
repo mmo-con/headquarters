@@ -19,6 +19,18 @@ const wideLayout = 130
 // remaining width for its columns.
 const maxDetailWidth = 70
 
+// railLayout is the minimum width for the rail of the repositories beside
+// the focused detail panel and the box of its item.
+const railLayout = 150
+
+// railWidth is the width of the rail: room for the position among up to
+// 999 repositories in its title and for names of about 20 cells.
+const railWidth = 28
+
+// maxFocusedDetailWidth limits the focused detail panel between the rail
+// and the box, which gets the remaining width for diffs.
+const maxFocusedDetailWidth = 60
+
 func (m *Model) View() string {
 	main := m.mainArea(m.mainHeight())
 	if modal := m.modal(len(main)); modal != nil {
@@ -52,8 +64,22 @@ func (m *Model) mainArea(h int) []string {
 		return m.itemBox(m.width, h)
 	}
 	t := m.measureTable()
-	// While the detail panel has the focus, the commit box takes the place
-	// of the table.
+	if m.railShown() {
+		// The way into the depth leads to the right: the repositories, the
+		// items of the selected one, and the focused item. One column of
+		// the terminal background, or a rule, separates the panels.
+		bw, _, dw := m.layout(t, h)
+		beside := func(lines []string) []string {
+			for i := range lines {
+				lines[i] = m.panelSeparator() + lines[i]
+			}
+			return lines
+		}
+		return joinColumns(joinColumns(m.reposBox(t, railWidth, h, false), beside(m.detailsBox(dw-1, h))),
+			beside(m.itemBox(bw, h)))
+	}
+	// Without room for the rail, the box of the focused item takes the
+	// place of the table.
 	left := func(w, h int) []string {
 		if m.focus != nil {
 			return m.itemBox(w, h)
@@ -65,26 +91,38 @@ func (m *Model) mainArea(h int) []string {
 		return left(lw, lh)
 	}
 	if m.width >= wideLayout {
-		// One column of the terminal background separates the panels; a
-		// rule does without surfaces, which would set them apart.
-		sep := " "
-		if m.theme.surface == "" || m.theme.noColor {
-			sep = m.theme.inactiveBorder.Render("│")
-		}
 		right := m.detailsBox(dw-1, h)
 		for i := range right {
-			right[i] = sep + right[i]
+			right[i] = m.panelSeparator() + right[i]
 		}
 		return joinColumns(left(lw, lh), right)
 	}
 	return append(left(lw, lh), m.detailsBox(m.width, h-lh)...)
 }
 
+// panelSeparator is the column between two panels side by side: one
+// column of the terminal background, or a rule without surfaces, which
+// would set the panels apart.
+func (m *Model) panelSeparator() string {
+	if m.theme.surface == "" || m.theme.noColor {
+		return m.theme.inactiveBorder.Render("│")
+	}
+	return " "
+}
+
+// railShown reports whether the main area shows the repositories as a rail
+// beside the focused detail panel and the box of its item.
+func (m *Model) railShown() bool { return m.focus != nil && !m.zoom && m.width >= railLayout }
+
 // layout returns the width and height of the table, or of the box of the
-// focused item in its place, in a main area of height h, and the width of
-// the detail panel beside it in the wide layout.
+// focused item, in a main area of height h, and the width of the detail
+// panel beside it in the wide layout, including the column that separates
+// it. Beside the rail, the box gives another column to its separator.
 func (m *Model) layout(t repoTable, h int) (w, lh, dw int) {
 	switch {
+	case m.railShown():
+		dw = min(m.width*30/100, maxFocusedDetailWidth)
+		return m.width - railWidth - dw - 1, h, dw
 	case !m.detailsShown():
 		// The table keeps its width and spread, as in the stacked layout,
 		// so that hiding the panel does not rearrange it.

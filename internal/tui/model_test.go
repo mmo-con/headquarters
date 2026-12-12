@@ -7975,3 +7975,133 @@ func TestTabLeavesTheCommitSectionsAtTheirEnds(t *testing.T) {
 		t.Fatalf("Shift+Tab in the first section must return to the table: mode %v", m.mode)
 	}
 }
+
+// mainLines returns the lines of the main area of a view as plain text.
+func mainLines(m *Model) []string {
+	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	return lines[1 : len(lines)-1]
+}
+
+// cursorLine returns the line of the main area that holds the cursor of
+// the repositories.
+func cursorLine(t *testing.T, m *Model) string {
+	t.Helper()
+	for _, l := range mainLines(m) {
+		if strings.HasPrefix(l, " "+m.icons.cursor) {
+			return l
+		}
+	}
+	t.Fatalf("no line has the cursor of the repositories:\n%s", ansi.Strip(m.View()))
+	return ""
+}
+
+// TestFocusKeepsTheRepositoriesBesideThePanel checks that from 150 columns
+// the focused panel keeps the repositories as a rail of health symbols and
+// names at the left, followed by the panel and the box of the item.
+func TestFocusKeepsTheRepositoriesBesideThePanel(t *testing.T) {
+	m, _ := itemsModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
+	keys(m, "c")
+	lines := mainLines(m)
+	rail, panel, box := strings.Index(lines[0], "Repositories"), strings.Index(lines[0], " api "), strings.Index(lines[0], "File src/app.go")
+	if rail < 0 || panel < rail || box < panel {
+		t.Fatalf("the title line must name the repositories, the panel, and the box from left to right:\n%s", lines[0])
+	}
+	v := strings.Join(lines, "\n")
+	for _, name := range []string{"dotfiles", "frontend"} {
+		if !strings.Contains(v, name) {
+			t.Errorf("the rail must list %s:\n%s", name, v)
+		}
+	}
+	for _, title := range []string{"Branch ", "Family", "State"} {
+		if strings.Contains(v, title) {
+			t.Errorf("the rail must not show the column %q:\n%s", title, v)
+		}
+	}
+	if l := cursorLine(t, m); !strings.Contains(l, "api") {
+		t.Errorf("the cursor of the rail must be on api: %q", l)
+	}
+	if !regexp.MustCompile(regexp.QuoteMeta(m.icons.unavailable) + ` dotfiles`).MatchString(v) {
+		t.Errorf("the rail must show the health symbol before the name:\n%s", v)
+	}
+	if !strings.Contains(lines[0], "Repositories   1 of 3") {
+		t.Errorf("the title of the rail must name the position: %q", lines[0])
+	}
+	// The rail ends where the panel starts, on every line.
+	for _, l := range lines {
+		if w := ansi.StringWidth(l); w != 160 {
+			t.Fatalf("a line of the main area is %d cells wide, want 160: %q", w, l)
+		}
+	}
+}
+
+// TestBoxTakesThePlaceOfTheTableBelowTheRailWidth checks that a terminal
+// narrower than 150 columns has no room for the rail.
+func TestBoxTakesThePlaceOfTheTableBelowTheRailWidth(t *testing.T) {
+	m, _ := itemsModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 149, Height: 40})
+	keys(m, "c")
+	if l := mainLines(m)[0]; strings.Contains(l, "Repositories") || !strings.HasPrefix(l, "  File src/app.go") {
+		t.Errorf("below 150 columns, the box must take the place of the table: %q", l)
+	}
+}
+
+// TestStepMovesTheCursorOfTheRail checks that J and K move the cursor of
+// the rail, and that the table returns with it.
+func TestStepMovesTheCursorOfTheRail(t *testing.T) {
+	m := stepModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
+	// J skips dotfiles, which has nothing to focus.
+	m.repo("/r/dotfiles").Availability = domain.NotARepository
+	keys(m, "c", "J")
+	if l := cursorLine(t, m); !strings.Contains(l, "frontend") || !strings.Contains(mainLines(m)[0], "3 of 3") {
+		t.Errorf("J must move the cursor of the rail to frontend, the third row: %q\n%s", l, mainLines(m)[0])
+	}
+	keys(m, "K")
+	if l := cursorLine(t, m); !strings.Contains(l, "api") {
+		t.Errorf("K must move the cursor of the rail back to api: %q", l)
+	}
+	keys(m, "J", "esc")
+	if l, v := cursorLine(t, m), ansi.Strip(m.View()); !strings.Contains(l, "frontend") || !strings.Contains(v, "Branch") {
+		t.Errorf("leaving the focus must show the table with the cursor on frontend: %q\n%s", l, v)
+	}
+}
+
+// TestRailShowsFamiliesAndMarks checks that the rail of the tree keeps the
+// family rows and counts the position among the repositories, and that a
+// mark stays visible.
+func TestRailShowsFamiliesAndMarks(t *testing.T) {
+	m := stepModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
+	m.tree = true
+	m.expanded = map[domain.FamilyID]bool{"Work": true, "Personal": true}
+	m.recompute()
+	m.moveRepoCursor(slices.IndexFunc(m.rows, func(r repoRow) bool { return r.id == "/r/frontend" }))
+	keys(m, " ", "c")
+	if m.focus == nil {
+		t.Fatal("c must focus the panel of frontend")
+	}
+	lines := mainLines(m)
+	v := strings.Join(lines, "\n")
+	if !strings.Contains(v, "Personal (1)") || !strings.Contains(v, "Work (2)") {
+		t.Errorf("the rail of the tree must keep the family rows:\n%s", v)
+	}
+	if l := cursorLine(t, m); !strings.Contains(l, m.icons.mark) || !strings.Contains(l, "frontend") {
+		t.Errorf("the rail must show the mark of frontend: %q", l)
+	}
+	if !strings.Contains(lines[0], "Repositories   3 of 3") {
+		t.Errorf("the title must count the position among the repositories, not the rows: %q", lines[0])
+	}
+}
+
+// TestRailShowsNoControlCharactersOfNames checks that the name of a
+// repository reaches the rail without its control characters.
+func TestRailShowsNoControlCharactersOfNames(t *testing.T) {
+	m, _ := itemsModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
+	m.repo("/r/frontend").Name = "front\x1b]0;pwned\x07end"
+	keys(m, "c")
+	if v := m.View(); strings.Contains(v, "\x07") || strings.Contains(v, "\x1b]") {
+		t.Errorf("the rail must not pass control characters on:\n%q", v)
+	}
+}
