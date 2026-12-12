@@ -16,7 +16,9 @@ not listed.
 
 ## [Unreleased]
 
-### Upgrading from 2.2
+## [3.0.0] – 2026-12-12
+
+### Upgrading from 2.x
 
 - The launcher menu no longer has the built-in entry *Open remote in
   browser*, and `o` on a focused commit opens the launcher menu instead of
@@ -24,6 +26,15 @@ not listed.
   `command = ["xdg-open", "{web_url}"]` and
   `command = ["xdg-open", "{commit_url}"]` with `detach = true`; see
   [docs/configuration.md](docs/configuration.md).
+- Scripts that read `commit_time` of the other branches in the report of
+  `headquarters status` read `commit.time` instead: the entries of
+  `branches` have a `commit` like `head.commit`. The `schema` number stays
+  1.
+- `remote.url` in the report no longer contains `***@` in place of the user
+  information of an HTTP(S) URL; the user information is left out.
+- `headquarters status --filter` with a `family:` token that no repository
+  belongs to exits with status 2; it reported no repositories and exited
+  with status 0. Check the family names in scripts.
 
 ### Added
 
@@ -73,7 +84,6 @@ not listed.
 - The other branches in the report of `headquarters status` have their
   latest `commit` with hash, author, subject, and time, like `head.commit`,
   instead of only `commit_time`.
-
 - On a narrow detail panel, such as beside the table from 130 to about 160
   columns, commit lines show only the start of the author's name, such as
   `Sam…`, so that the subject keeps 8 more cells.
@@ -751,7 +761,8 @@ status overview, families, list and tree views, filters and sorting,
 concurrent fetch, safe fast-forward updates after one confirmation, and
 handover to lazygit.
 
-[Unreleased]: https://github.com/mmo-con/headquarters/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/mmo-con/headquarters/compare/v2.2.0...v3.0.0
 [2.2.0]: https://github.com/mmo-con/headquarters/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/mmo-con/headquarters/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/mmo-con/headquarters/compare/v1.3.0...v2.0.0
