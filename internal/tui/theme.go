@@ -68,10 +68,11 @@ func newTheme(t config.Theme) theme {
 		heading = t.Foreground
 	}
 	added, removed, tinted := diffStyles(t)
+	noColor := lipgloss.ColorProfile() == termenv.Ascii
 	return theme{
 		added:          added,
 		removed:        removed,
-		tinted:         tinted,
+		tinted:         tinted && !noColor,
 		activeBorder:   fg(t.ActiveBorder),
 		inactiveBorder: fg(t.InactiveBorder),
 		title:          fg(t.Title).Bold(true),
@@ -101,7 +102,7 @@ func newTheme(t config.Theme) theme {
 		surface:        c(t.Surface),
 		band:           c(t.Band),
 		foreground:     c(t.Foreground),
-		noColor:        lipgloss.ColorProfile() == termenv.Ascii,
+		noColor:        noColor,
 	}
 }
 

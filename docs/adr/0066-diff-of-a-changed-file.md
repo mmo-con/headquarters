@@ -57,12 +57,16 @@ character of each line. The header lines of the file, such as
 names the file, its state, and a rename; a change of the file mode stays
 as `mode 100644 → 100755`, and a diff without anything else, such as a
 rename alone, says that the content did not change. A hunk header is a
-rule, such as `── line 42 · func foo ──`, with the first line of the hunk
-in the new file and its context. Added and removed lines are green and
-red, on a tint of their color over the surface across the width of the
-box, as delta draws them, if the theme gives both as `#rrggbb` colors;
-otherwise, as in the ANSI presets and without colors, the text alone is
-colored. Every line passes through `domain.Printable`, so no escape
+rule with its context, such as `── func foo ──`. Beside each line stands
+its number in the new file, the number to go to in an editor; a removed
+line, which the new file lacks, has none, since a second column of old
+numbers would cost the narrow panel about five more cells. Added and
+removed lines are green and red, on a tint of their color over the
+surface across the width of the box, as delta draws them, if the theme
+gives both as `#rrggbb` colors and the terminal shows colors; the tint
+then tells them apart, and the markers `+` and `-` are left out.
+Otherwise, as in the ANSI presets and without colors, the text alone is
+colored and the markers stay, since they are the only sign. Every line passes through `domain.Printable`, so no escape
 sequence of a file reaches the terminal, which the colored output of Git
 or of a pager such as delta would allow. Tabs are expanded to stops of
 four columns, and long lines are cut at the edge. Side-by-side views,
