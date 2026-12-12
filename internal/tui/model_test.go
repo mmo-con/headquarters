@@ -2513,7 +2513,23 @@ func TestDetailPanelStatusHasFixedLines(t *testing.T) {
 	}
 }
 
-// TestDetailPanelShowsEmptySections checks that an empty section is a dim
+// TestEmptySectionTitlesLookLikeTitles checks that the title of an empty
+// section has the style of the section titles, while its state stays dim.
+func TestEmptySectionTitlesLookLikeTitles(t *testing.T) {
+	withColors(t)
+	m, r := focusModel(t)
+	r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
+	r.Changes = domain.KnownValue(domain.ChangeList{})
+	commitLists(m, nil, nil, []domain.CommitSummary{old1, old2})
+	v := strings.Join(m.detailsBox(60, 30), "\n")
+	for _, want := range []string{m.theme.heading.Render("Changes"), m.theme.heading.Render("Outgoing"), m.theme.dim.Render(" –")} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the empty sections lack %q:\n%s", want, v)
+		}
+	}
+}
+
+// TestDetailPanelShowsEmptySections checks that an empty section is a
 // line with a known zero, unknown, or the reason why it does not apply,
 // that consecutive empty sections share a line, which wraps on a narrow
 // panel, and that sections the configuration turns off are left out.
