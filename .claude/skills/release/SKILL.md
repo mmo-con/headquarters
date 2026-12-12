@@ -17,6 +17,15 @@ failing check you cannot fix on the release branch, an unexpected commit on
 `main`, or an existing tag. Never force-push, delete or move a tag, change a
 ruleset, or bypass a required check.
 
+## Waiting for the CI
+
+A run that is queued or in progress is not a failure, and neither is a run
+that does not exist yet: GitHub creates it some seconds after a push, a
+merge, or a tag. Wait for the run to appear, checking again for up to two
+minutes, then follow it with `gh run watch ID --exit-status`. Stop only if
+the run fails, is cancelled, or does not appear in that time. Where this
+description says that a run passed, wait for it in this way.
+
 ## What the repository enforces
 
 - Tags have the form `vMAJOR.MINOR.PATCH`. A ruleset forbids deleting or
@@ -59,7 +68,10 @@ reasons with each proposal.
    release; only `Fixed` or `Security` entries make a patch release. The
    layout, colors, and messages are not part of the public interface: a
    `Changed` or `Removed` entry that touches only them makes a minor
-   release.
+   release. A key that the documentation names counts as public interface.
+   A key that it covers only by a catch-all, such as "any other key closes
+   the view", does not: narrowing the catch-all makes a minor release, with
+   an entry under `Upgrading from X.Y`.
 2. **Changelog.** Compare the commits and pull requests with the entries
    under `Unreleased` and propose corrections:
    - a user-visible change without an entry
@@ -138,15 +150,15 @@ checks and the tag to be created. After the approval:
 2. Check that `main` holds exactly the commits of the pull request on top of
    the previous `main`, and that its tree equals the tree of the branch
    (`git diff --quiet doc/release-X.Y.Z main`). Stop if not.
-3. Wait until the CI run for the new `HEAD` of `main` passed.
+3. Wait until the push run of the CI for the new `HEAD` of `main` passed.
 4. `make tag TAG=vX.Y.Z` and `git push origin vX.Y.Z`.
 
 ## Phase 3: check the draft
 
-Wait for the CI run of the tag (`gh run list --branch vX.Y.Z`, then
-`gh run watch`). If a job failed for a reason outside the code, such as a
-runner problem, rerun it with `gh run rerun --failed`; never create a second
-tag for the same version. Then check, in a temporary directory:
+Wait for the CI run of the tag (`gh run list --branch vX.Y.Z`). If a job
+failed for a reason outside the code, such as a runner problem, rerun it
+with `gh run rerun --failed`; never create a second tag for the same version.
+Then check, in a temporary directory:
 
 - the draft has the four archives `headquarters_vX.Y.Z_{linux,darwin}_{amd64,arm64}.tar.gz`,
   `checksums.txt`, and `install.sh` (`gh release view vX.Y.Z --json isDraft,assets,body`)
@@ -160,7 +172,9 @@ tag for the same version. Then check, in a temporary directory:
 
 ## Approval 3: publish
 
-Show the results of phase 3 and the draft URL. After the approval:
+Show the results of phase 3 and the draft URL. Until the release is
+published, the URL has the form `releases/tag/untagged-…`; that is not an
+error. After the approval:
 
 - `gh release edit vX.Y.Z --draft=false --latest`
 - install the published release into a temporary directory and check the
