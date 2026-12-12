@@ -377,6 +377,7 @@ no built-in entries.
 | `key` | string | optional; a letter `a` to `z` or a digit `0` to `9` that starts the launcher in the open menu |
 | `detach` | boolean | `true` starts the program without the terminal; default `false` |
 | `wait` | boolean | `true` shows the result after the program exits and waits for Enter; default `false`; not together with `detach` |
+| `hosts` | array of strings | optional; offers the launcher only for repositories whose primary remote is on one of these hosts |
 
 No shell is involved. Placeholders must be complete arguments:
 
@@ -394,8 +395,17 @@ No shell is involved. Placeholders must be complete arguments:
 
 The menu shows a launcher's `key` as a keycap before its name; `o` and the
 key start it. `j`, `k`, `o`, and `q` are keys of the menu itself, and a
-key may belong to only one launcher; otherwise the configuration is
-rejected. A key acts only in the open menu, never in the main view.
+key may belong to only one launcher, unless the launchers are for
+different hosts; otherwise the configuration is rejected. A key acts only
+in the open menu, never in the main view.
+
+A launcher with `hosts` is offered only for a repository whose primary
+remote has its web address on one of these hosts, the host of `{web_url}`;
+case does not matter. A repository without such a remote does not offer it.
+SSH host aliases are not resolved, so list an alias such as `github-work`
+itself. Launchers whose host lists have no host in common may share a key,
+so that one key starts the pull request launcher of GitHub or the merge
+request launcher of GitLab, whichever fits the repository.
 
 A launcher with `{commit}` or `{commit_url}` is listed only in the menu of
 a focused commit, after the launchers of the repository. Without a remote
@@ -543,9 +553,28 @@ name = "gh-dash"
 command = ["gh", "dash"]
 ```
 
-The GitLab equivalents of the first and third example are
-`["glab", "mr", "view", "--web"]` and
-`["sh", "-c", "glab mr list; glab ci status"]` with `wait = true`.
+With `hosts`, launchers for GitHub and GitLab can share a key; each is
+offered only for repositories on its host:
+
+```toml
+[[launchers]]
+name = "Pull request in browser"
+key = "p"
+command = ["gh", "pr", "view", "--web"]
+hosts = ["github.com"]
+
+[[launchers]]
+name = "Merge request in browser"
+key = "p"
+command = ["glab", "mr", "view", "--web"]
+hosts = ["gitlab.com"]
+
+[[launchers]]
+name = "Merge requests and CI"
+command = ["sh", "-c", "glab mr list; glab ci status"]
+hosts = ["gitlab.com"]
+wait = true
+```
 
 #### Cloning from GitHub
 

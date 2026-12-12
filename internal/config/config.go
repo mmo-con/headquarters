@@ -158,6 +158,9 @@ type Launcher struct {
 	// Wait shows the result of the program and waits for Enter before the
 	// dashboard returns.
 	Wait bool
+	// Hosts limits the launcher to repositories whose primary remote is on
+	// one of these hosts, in lower case; empty means every repository.
+	Hosts []string
 }
 
 // Duration decodes Go duration strings such as "10s".
@@ -307,4 +310,5 @@ type fileLauncher struct {
 	Key     *string  `toml:"key"`
 	Detach  bool     `toml:"detach"`
 	Wait    bool     `toml:"wait"`
+	Hosts   []string `toml:"hosts"`
 }

@@ -151,7 +151,9 @@ enabled = true
 # only in the menu of a focused commit. An optional key, a letter or a
 # digit other than j, k, o, and q, starts a launcher in the open menu.
 # wait = true shows the result after the program exits and waits for Enter,
-# so that the output of a program that only prints stays readable.
+# so that the output of a program that only prints stays readable. hosts
+# offers a launcher only for repositories whose primary remote is on one of
+# the listed hosts; launchers for different hosts may share a key.
 [[launchers]]
 name = "Shell"
 key = "s"
@@ -224,7 +226,9 @@ detach = true
 # Pull request of the current branch in the browser (GitHub CLI).
 # [[launchers]]
 # name = "Pull request in browser"
+# key = "p"
 # command = ["gh", "pr", "view", "--web"]
+# hosts = ["github.com"]
 #
 # Create a pull request for the current branch in the browser.
 # [[launchers]]
@@ -250,10 +254,13 @@ detach = true
 # name = "gh-dash"
 # command = ["gh", "dash"]
 #
-# Merge request of the current branch in the browser (GitLab CLI).
+# Merge request of the current branch in the browser (GitLab CLI); it
+# shares the key of the GitHub launcher, each for its own host.
 # [[launchers]]
 # name = "Merge request in browser"
+# key = "p"
 # command = ["glab", "mr", "view", "--web"]
+# hosts = ["gitlab.com"]
 #
 # Merge requests and the pipeline of the current branch (GitLab CLI).
 # [[launchers]]
