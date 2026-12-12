@@ -1,6 +1,7 @@
 # ADR 0050: Structure of the detail panel
 
 Status: Accepted, amended by [ADR 0052](0052-narrow-author-column-of-commit-lines.md)
+and [ADR 0061](0061-changed-files-in-the-detail-panel.md)
 
 ## Context
 
@@ -28,7 +29,9 @@ after them:
 3. **Repository**: the path and workspace with the home directory
    shortened to `~`, the remotes with their names in the label column, and
    the linked worktrees. The family and the source are no longer listed.
-4. **Incoming commits**, **outgoing commits**, and **recent commits**.
+4. **Incoming commits**, **outgoing commits**, and **recent commits**;
+   since [ADR 0061](0061-changed-files-in-the-detail-panel.md), the
+   **changes** of the worktree come before them.
 5. **Other branches**.
 
 The lists are shortened as before. When that is not enough, whole sections

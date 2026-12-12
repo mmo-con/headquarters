@@ -52,7 +52,9 @@ shortcuts.
 - Status per repository: branch, detached or unborn HEAD, operations in
   progress, staged/modified/deleted/renamed/conflicting/untracked entries,
   upstream state, stash entries, remotes, latest commit, and last fetch time;
-  the detail panel lists the most recent commits (three by default), the
+  the detail panel lists the changed files with their status letters, as
+  `git status --short` shows them (up to 50, conflicts first), the most
+  recent commits (three by default), the
   incoming upstream commits as of the last fetch, and the outgoing commits
   that the upstream lacks. `c` focuses these commits: the full message,
   author, commit time, `+added −removed`, and changed files of the selected commit

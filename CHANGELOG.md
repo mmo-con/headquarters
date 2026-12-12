@@ -16,6 +16,16 @@ not listed.
 
 ## [Unreleased]
 
+### Added
+
+- The detail panel lists the changed files of the worktree in a *Changes*
+  section before the commits, with the status letters of
+  `git status --short`, a rename as `old → new`, and submodules marked. It
+  lists up to 50 entries, conflicts first; the counts stay exact, and
+  `+N more` names the rest. The list comes from the status run of the
+  inspection and starts no Git process
+  ([#192](https://github.com/mmo-con/headquarters/issues/192)).
+
 ## [3.0.0] – 2026-12-12
 
 ### Upgrading from 2.x

@@ -2366,6 +2366,137 @@ func TestNarrowLineShortensTheAuthorColumn(t *testing.T) {
 	}
 }
 
+// changedRepo returns an inspected repository with the changes cs.
+func changedRepo(now time.Time, cs domain.ChangeList) domain.Repository {
+	r := repo("svc", "Work", true)
+	r.Availability = domain.Available
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	r.LastCommit = domain.KnownValue(&domain.CommitSummary{ShortID: "c28633b", Author: "Sam",
+		Time: now.Add(-time.Hour), Subject: "Show delivery estimate"})
+	r.Changes = domain.KnownValue(cs)
+	return r
+}
+
+// TestDetailPanelListsChangedFiles checks that the changes stand between
+// the repository and the commits, with the status letters of git status
+// --short, a rename as old → new, and the number of entries not listed.
+func TestDetailPanelListsChangedFiles(t *testing.T) {
+	m := newModel(t)
+	now := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
+	m.now = func() time.Time { return now }
+	r := changedRepo(now, domain.ChangeList{Entries: []domain.Change{
+		{Index: 'U', Worktree: 'U', Path: "conflict.txt", Conflict: true},
+		{Index: 'M', Worktree: '.', Path: "staged.txt"},
+		{Index: 'M', Worktree: 'M', Path: "dir/both.txt"},
+		{Index: 'R', Worktree: '.', Path: "new.txt", OrigPath: "old.txt"},
+		{Index: '.', Worktree: 'M', Path: "lib", Submodule: true},
+		{Index: '?', Worktree: '?', Path: "notes/"},
+	}, More: 3})
+	lines := m.detailLines(&r, 60).fit(100)
+	for i := range lines {
+		lines[i] = strings.TrimRight(ansi.Strip(lines[i]), " ")
+	}
+	v := strings.Join(lines, "\n")
+	want := []string{"── Changes ─", "UU  conflict.txt", "M   staged.txt", "MM  dir/both.txt",
+		"R   old.txt → new.txt", " M  lib (submodule)", "??  notes/", "+3 more", "", "── Recent commits ─"}
+	start := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, want[0]) })
+	if start < 0 || start+len(want) > len(lines) {
+		t.Fatalf("no changes section:\n%s", v)
+	}
+	for i, w := range want {
+		if l := lines[start+i]; !strings.HasPrefix(l, w) || (w == "" && l != "") {
+			t.Errorf("line %d = %q, want %q\n%s", i, l, w, v)
+		}
+	}
+	if repo := strings.Index(v, "── Repository ─"); repo < 0 || repo > strings.Index(v, want[0]) {
+		t.Errorf("the changes must follow the repository section:\n%s", v)
+	}
+}
+
+// TestChangeLineShortensTheDirectoryFirst checks that a path too long for
+// the panel loses the start of its directory before the file name.
+func TestChangeLineShortensTheDirectoryFirst(t *testing.T) {
+	m := newModel(t)
+	now := time.Now()
+	r := changedRepo(now, domain.ChangeList{Entries: []domain.Change{
+		{Index: '.', Worktree: 'M', Path: "internal/service/handlers/orders/create_order.go"},
+		{Index: '.', Worktree: 'M', Path: "a/an_extremely_long_file_name_that_does_not_fit.go"},
+	}})
+	var got []string
+	for _, l := range m.detailLines(&r, 30).fit(100) {
+		if l = strings.TrimRight(ansi.Strip(l), " "); strings.HasPrefix(l, " M  ") {
+			got = append(got, l)
+		}
+	}
+	want := []string{" M  …/orders/create_order.go", " M  an_extremely_long_file_na…"}
+	if !slices.Equal(got, want) {
+		t.Errorf("lines = %q, want %q", got, want)
+	}
+	// An untracked directory keeps its slash, also when its name is cut.
+	if got := shortenPath("a/b/averyverylongdirectory/", 10); got != "averyver…/" {
+		t.Errorf("shortenPath = %q, want the name cut before the slash", got)
+	}
+}
+
+// TestDetailPanelListsNoChangesOfAnUnknownWorktree checks that a worktree
+// whose state is unknown, or a clean one, shows no changes section.
+func TestDetailPanelListsNoChangesOfAnUnknownWorktree(t *testing.T) {
+	m := newModel(t)
+	now := time.Now()
+	unknown := changedRepo(now, domain.ChangeList{Entries: []domain.Change{{Index: '.', Worktree: 'M', Path: "f"}}})
+	// The list alone must not make an unknown worktree look known.
+	unknown.Worktree = domain.Known[domain.WorktreeState]{}
+	clean := changedRepo(now, domain.ChangeList{})
+	clean.Worktree.Value.Modified = 0
+	for name, r := range map[string]domain.Repository{"unknown": unknown, "clean": clean} {
+		if v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n")); strings.Contains(v, "Changes") {
+			t.Errorf("%s worktree: no changes section expected:\n%s", name, v)
+		}
+	}
+}
+
+// TestSmallDetailPanelShortensChangesAfterCommits checks that a small panel
+// drops older commits before it shortens the changes, and shortens them
+// down to one entry, whose line names all entries not shown.
+func TestSmallDetailPanelShortensChangesAfterCommits(t *testing.T) {
+	d := &details{omitted: map[detailKind]int{detailChange: 2},
+		title:    func(title string, _ lipgloss.Style) string { return "## " + title },
+		more:     func(n int) string { return fmt.Sprintf("+%d more", n) },
+		listMore: func(n int) string { return fmt.Sprintf("+%d more", n) }}
+	d.section("status", lipgloss.Style{})
+	d.add("status branch", detailText)
+	d.add("status worktree", detailText)
+	d.section("changes", lipgloss.Style{})
+	for i := 1; i <= 5; i++ {
+		d.add(fmt.Sprintf("change %d", i), detailChange)
+	}
+	d.section("recent commits", lipgloss.Style{})
+	d.add("latest", detailText)
+	for i := 1; i <= 3; i++ {
+		d.add(fmt.Sprintf("older %d", i), detailOlderCommit)
+	}
+	for _, c := range []struct {
+		n          int
+		want, gone []string
+	}{
+		{14, []string{"change 5", "+2 more", "latest"}, []string{"older 1"}},
+		{12, []string{"change 3", "+4 more", "latest"}, []string{"change 4", "older 1"}},
+		{10, []string{"change 1", "+6 more", "latest"}, []string{"change 2"}},
+	} {
+		v := strings.Join(d.fit(c.n), "\n")
+		for _, w := range c.want {
+			if !strings.Contains(v, w) {
+				t.Errorf("fit(%d) must show %q:\n%s", c.n, w, v)
+			}
+		}
+		for _, g := range c.gone {
+			if strings.Contains(v, g) {
+				t.Errorf("fit(%d) must not show %q:\n%s", c.n, g, v)
+			}
+		}
+	}
+}
+
 // TestSmallDetailPanelKeepsEveryLineUnderItsTitle checks that a small panel
 // leaves out whole sections instead of section titles, so that no commit
 // stands under the title of another list, and that the other branches and
