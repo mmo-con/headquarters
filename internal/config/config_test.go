@@ -144,6 +144,22 @@ command = ["bash"]
 	}
 }
 
+// TestLauncherWait checks that wait is read, and that it cannot be
+// combined with detach, which starts the program without the terminal.
+func TestLauncherWait(t *testing.T) {
+	cfg, err := Parse([]byte("version = 1\n[[launchers]]\nname = \"Checks\"\ncommand = [\"gh\"]\nwait = true\n"), "/x", env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Launchers[0].Wait {
+		t.Errorf("launcher = %+v; want wait", cfg.Launchers[0])
+	}
+	_, err = Parse([]byte("version = 1\n[[launchers]]\nname = \"Browser\"\ncommand = [\"xdg-open\"]\nwait = true\ndetach = true\n"), "/x", env(nil))
+	if want := `launchers[0] "Browser": wait needs the terminal and cannot be combined with detach`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %v; want it to contain %q", err, want)
+	}
+}
+
 // TestRejectsInvalidLauncherKeys checks that a launcher key that the menu
 // cannot use is a configuration error that names the launcher.
 func TestRejectsInvalidLauncherKeys(t *testing.T) {

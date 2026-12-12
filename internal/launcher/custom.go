@@ -1,9 +1,14 @@
 package launcher
 
 import (
+	"fmt"
+	"io"
+	"os"
 	"os/exec"
 	"slices"
 	"syscall"
+
+	"github.com/charmbracelet/x/term"
 
 	"github.com/mmo-con/headquarters/internal/config"
 )
@@ -34,6 +39,7 @@ type Custom struct {
 	Name   string
 	Key    string
 	Detach bool
+	Wait   bool
 	Path   string
 	Args   []string
 	Err    error
@@ -43,7 +49,7 @@ type Custom struct {
 func NewCustom(cfgs []config.Launcher) []Custom {
 	out := make([]Custom, 0, len(cfgs))
 	for _, c := range cfgs {
-		l := Custom{Name: c.Name, Key: c.Key, Detach: c.Detach, Args: c.Command[1:]}
+		l := Custom{Name: c.Name, Key: c.Key, Detach: c.Detach, Wait: c.Wait, Args: c.Command[1:]}
 		l.Path, l.Err = Resolve(c.Command[0])
 		out = append(out, l)
 	}
@@ -62,6 +68,83 @@ func (c Custom) Uses(ph string) bool { return slices.Contains(c.Args, ph) }
 // offered only on a focused commit.
 func (c Custom) ForCommits() bool {
 	return c.Uses(CommitPlaceholder) || c.Uses(CommitURLPlaceholder)
+}
+
+// WaitCommand runs a launcher in the terminal and, after it exits, shows
+// its result and waits for Enter, so that its output stays readable. Like
+// Bubble Tea's handover of an exec.Cmd, it gives the program the terminal
+// for each stream the command leaves unset.
+type WaitCommand struct {
+	cmd    *exec.Cmd
+	stdin  io.Reader
+	stdout io.Writer
+}
+
+// NewWaitCommand returns cmd as a command that waits after it exits.
+func NewWaitCommand(cmd *exec.Cmd) *WaitCommand { return &WaitCommand{cmd: cmd} }
+
+func (w *WaitCommand) SetStdin(r io.Reader) {
+	w.stdin = r
+	if w.cmd.Stdin == nil {
+		w.cmd.Stdin = r
+	}
+}
+
+func (w *WaitCommand) SetStdout(o io.Writer) {
+	w.stdout = o
+	if w.cmd.Stdout == nil {
+		w.cmd.Stdout = o
+	}
+}
+
+func (w *WaitCommand) SetStderr(e io.Writer) {
+	if w.cmd.Stderr == nil {
+		w.cmd.Stderr = e
+	}
+}
+
+// Run runs the program and returns its error. If the program ran, it then
+// writes the result and reads one line, so that Enter returns; it reads
+// byte by byte, so that no input after the line is taken from the
+// dashboard. A program that is killed in raw mode leaves the terminal
+// without line editing, where Enter sends a carriage return and neither
+// Ctrl+C nor Ctrl+D ends the read; the state of the terminal is therefore
+// restored before the prompt, and a carriage return ends the line too.
+func (w *WaitCommand) Run() error {
+	var restore func()
+	if f, ok := w.stdin.(*os.File); ok && term.IsTerminal(f.Fd()) {
+		if state, err := term.GetState(f.Fd()); err == nil {
+			// The prompt still works without the restore, with a carriage
+			// return; an error leaves nothing else to do.
+			restore = func() { _ = term.Restore(f.Fd(), state) }
+		}
+	}
+	err := w.cmd.Run()
+	ps := w.cmd.ProcessState
+	if ps == nil || w.stdin == nil || w.stdout == nil {
+		return err
+	}
+	if restore != nil {
+		restore()
+	}
+	result := "finished"
+	switch {
+	case ps.ExitCode() > 0:
+		result = fmt.Sprintf("exited with status %d", ps.ExitCode())
+	case !ps.Success():
+		result = "ended: " + ps.String()
+	}
+	// An error writing the prompt leaves nothing to wait for.
+	if _, werr := fmt.Fprintf(w.stdout, "\n%s. Press Enter to return ", result); werr != nil {
+		return err
+	}
+	b := make([]byte, 1)
+	for {
+		n, rerr := w.stdin.Read(b)
+		if rerr != nil || n == 1 && (b[0] == '\n' || b[0] == '\r') {
+			return err
+		}
+	}
 }
 
 // Start starts a detached launcher without the terminal: in its own

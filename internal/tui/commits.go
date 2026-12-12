@@ -276,7 +276,7 @@ func (m *Model) openCommitViewer(r *domain.Repository) tea.Cmd {
 		m.setError(err.Error())
 		return nil
 	}
-	return m.handover(*r, m.app.CommitViewer.Name(), cmd, false)
+	return m.handover(*r, m.app.CommitViewer.Name(), cmd, false, false)
 }
 
 // commitCopyItems returns the values of the focused commit that can be

@@ -800,7 +800,7 @@ func (m *Model) runLauncher(r *domain.Repository, l launcher.Custom) tea.Cmd {
 		m.setMessage("started " + l.Name)
 		return nil
 	}
-	return m.handover(*r, l.Name, l.Command(v), false)
+	return m.handover(*r, l.Name, l.Command(v), false, l.Wait)
 }
 
 func (m *Model) startFetch(targets []domain.Repository, hidden int) {
@@ -827,7 +827,7 @@ func (m *Model) openGitClient(r *domain.Repository) tea.Cmd {
 		m.setError(m.app.GitClient.Err.Error())
 		return nil
 	}
-	return m.handover(*r, m.app.GitClient.Name(), m.app.GitClient.Command(r.Location.WorktreeRoot), false)
+	return m.handover(*r, m.app.GitClient.Name(), m.app.GitClient.Command(r.Location.WorktreeRoot), false, false)
 }
 
 func (m *Model) interactiveFetch(r domain.Repository) tea.Cmd {
@@ -835,23 +835,28 @@ func (m *Model) interactiveFetch(r domain.Repository) tea.Cmd {
 		m.setError(r.Name + " is " + r.Availability.String())
 		return nil
 	}
-	return m.handover(r, "git fetch", m.app.InteractiveFetchCommand(r), true)
+	return m.handover(r, "git fetch", m.app.InteractiveFetchCommand(r), true, false)
 }
 
 // handover gives the terminal to cmd. The store is locked so that no job runs
 // for it while the child process owns the terminal. fetch marks a fetch,
-// whose end replaces the remembered results of the store.
-func (m *Model) handover(r domain.Repository, label string, cmd *exec.Cmd, fetch bool) tea.Cmd {
+// whose end replaces the remembered results of the store; wait shows the
+// result of cmd and waits for Enter before the dashboard returns.
+func (m *Model) handover(r domain.Repository, label string, cmd *exec.Cmd, fetch, wait bool) tea.Cmd {
 	if busy, ok := m.ops.BeginHandover(r.StoreID); !ok {
 		m.setError(fmt.Sprintf("%s is in progress for %s", busy, r.Name))
 		return nil
 	}
 	repo, store := r.ID, r.StoreID
-	return tea.ExecProcess(cmd, func(err error) tea.Msg {
+	done := func(err error) tea.Msg {
 		var exitErr *exec.ExitError
 		fatal := err != nil && cmd.ProcessState != nil && !errors.As(err, &exitErr)
 		return handoverDoneMsg{label: label, repo: repo, store: store, fetch: fetch, err: err, fatal: fatal}
-	})
+	}
+	if wait {
+		return tea.Exec(launcher.NewWaitCommand(cmd), done)
+	}
+	return tea.ExecProcess(cmd, done)
 }
 
 func (m *Model) finishHandover(msg handoverDoneMsg) tea.Cmd {

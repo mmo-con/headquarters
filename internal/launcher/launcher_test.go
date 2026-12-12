@@ -1,7 +1,10 @@
 package launcher
 
 import (
+	"bytes"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -206,5 +209,65 @@ func TestCommitViewer(t *testing.T) {
 	}
 	if v := NewCommitViewer(nil); v.Configured() || v.Name() != "git show" {
 		t.Errorf("without configuration, git show is the viewer: %+v", v)
+	}
+}
+
+// TestWaitCommand checks that a launcher with wait shows the result of its
+// program, returns its error, and then reads exactly one line, or returns
+// at the end of input. Standard input is a pipe, an *os.File like the
+// terminal, so that the program inherits it instead of a copy of it.
+func TestWaitCommand(t *testing.T) {
+	tests := []struct {
+		name, script, input, want string
+		fails, eof                bool
+	}{
+		{"finished", "echo out", "\nrest", "out\n\nfinished. Press Enter to return ", false, false},
+		{"failed", "exit 3", "\nrest", "\nexited with status 3. Press Enter to return ", true, false},
+		{"end of input", "true", "", "\nfinished. Press Enter to return ", false, true},
+		// A program that leaves the terminal raw makes Enter send a carriage
+		// return.
+		{"carriage return", "true", "\rrest", "\nfinished. Press Enter to return ", false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, wr, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.Close()
+			if _, err := wr.WriteString(tt.input); err != nil {
+				t.Fatal(err)
+			}
+			if tt.eof {
+				wr.Close()
+			} else {
+				defer wr.Close()
+			}
+			w := NewWaitCommand(exec.Command("sh", "-c", tt.script))
+			var out bytes.Buffer
+			w.SetStdin(r)
+			w.SetStdout(&out)
+			w.SetStderr(&out)
+			done := make(chan error, 1)
+			go func() { done <- w.Run() }()
+			select {
+			case err = <-done:
+			case <-time.After(10 * time.Second):
+				t.Fatal("Run did not return after a line or the end of input")
+			}
+			if (err != nil) != tt.fails {
+				t.Errorf("err = %v, want failure %v", err, tt.fails)
+			}
+			if out.String() != tt.want {
+				t.Errorf("output = %q, want %q", out.String(), tt.want)
+			}
+			if !tt.eof {
+				wr.Close()
+				rest, _ := io.ReadAll(r)
+				if string(rest) != "rest" {
+					t.Errorf("unread input = %q, want only the first line read", rest)
+				}
+			}
+		})
 	}
 }
