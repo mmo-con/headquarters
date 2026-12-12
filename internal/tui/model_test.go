@@ -8729,3 +8729,86 @@ func TestWordChangesJoinNeighboringWords(t *testing.T) {
 		t.Errorf("marks = %v, want %v", got, want)
 	}
 }
+
+// TestFilterLineKeepsColors checks that the color sequences of a filter
+// pass, with 256 colors, true colors, and attributes, and its text.
+func TestFilterLineKeepsColors(t *testing.T) {
+	in := "\x1b[38;5;81mfoo\x1b[48;2;1;2;3mbar\x1b[1;4mbaz\x1b[38:2::9:8:7mqux"
+	if got, want := sanitizeFilterLine(in, 80, "", ""), in+"\x1b[0m"; got != want {
+		t.Errorf("line %q, want %q", got, want)
+	}
+	if got := sanitizeFilterLine("plain text", 80, "", ""); got != "plain text" {
+		t.Errorf("a line without sequences must stay as it is: %q", got)
+	}
+}
+
+// TestFilterLineDropsEverythingButColors checks that no other sequence
+// and no control character of a filter reaches the terminal: hyperlinks,
+// cursor movement, private modes, character sets, device control strings,
+// C1 controls, and a sequence that the end of the line cuts off.
+func TestFilterLineDropsEverythingButColors(t *testing.T) {
+	in := "\x1b]8;;http://example.com\x1b\\link\x1b]8;;\x07 \x1b[2J\x1b[10;10Ha\x1b[?25lb\x1b[>4;2mc\x1b(Bd\x1bPq#0\x1b\\e\x07f\u009b31mg\x1b[31mh\x1b[38;5"
+	got := sanitizeFilterLine(in, 80, "", "")
+	if strings.ContainsAny(ansi.Strip(got), "\x1b\x07\u009b") {
+		t.Errorf("the line passes control characters on: %q", got)
+	}
+	for _, seq := range regexp.MustCompile(`\x1b[^m]{0,12}`).FindAllString(got, -1) {
+		if !regexp.MustCompile(`^\x1b\[[0-9;:]*$`).MatchString(seq) {
+			t.Errorf("the line passes the sequence %q on: %q", seq, got)
+		}
+	}
+	plain := ansi.Strip(got)
+	for _, want := range []string{"link ", "ab", "cd", "gh"} {
+		if !strings.Contains(plain, want) {
+			t.Errorf("the line lacks the text %q: %q", want, plain)
+		}
+	}
+	if strings.Contains(plain, "http") || strings.Contains(plain, "q#0") {
+		t.Errorf("the line shows the content of a dropped sequence: %q", plain)
+	}
+}
+
+// TestFilterLineKeepsThePanelBehindIt checks that a reset stands alone, so
+// that the panel can put its surface behind what follows, and that the
+// default background and foreground become the colors of the panel.
+func TestFilterLineKeepsThePanelBehindIt(t *testing.T) {
+	if got, want := sanitizeFilterLine("\x1b[0;31mred\x1b[mplain\x1b[1;0;4mx", 80, "", ""),
+		"\x1b[0m\x1b[31mred\x1b[0mplain\x1b[1m\x1b[0m\x1b[4mx\x1b[0m"; got != want {
+		t.Errorf("line %q, want %q", got, want)
+	}
+	if got, want := sanitizeFilterLine("\x1b[49;39;1mx", 80, "48;5;235", "38;5;250"), "\x1b[48;5;235;38;5;250;1mx\x1b[0m"; got != want {
+		t.Errorf("line %q, want %q", got, want)
+	}
+	if got, want := sanitizeFilterLine("\x1b[49mx", 80, "", ""), "\x1b[49mx\x1b[0m"; got != want {
+		t.Errorf("without a panel color, the default stays: %q, want %q", got, want)
+	}
+}
+
+// TestFilterLineFillsToTheEdge checks that "erase to the end of the line",
+// with which a filter gives a line its background up to the edge, becomes
+// blanks, and that the other erase sequences are dropped.
+func TestFilterLineFillsToTheEdge(t *testing.T) {
+	for _, erase := range []string{"\x1b[K", "\x1b[0K"} {
+		if got, want := sanitizeFilterLine("\x1b[42mab"+erase, 6, "", ""), "\x1b[42mab    \x1b[0m"; got != want {
+			t.Errorf("%q: line %q, want %q", erase, got, want)
+		}
+	}
+	if got, want := sanitizeFilterLine("\x1b[42mab\x1b[1K\x1b[2K", 6, "", ""), "\x1b[42mab\x1b[0m"; got != want {
+		t.Errorf("line %q, want %q", got, want)
+	}
+}
+
+// TestFilterLineExpandsTabsAndEndsAtTheEdge checks that tabs become blanks
+// up to the next stop, and that the line is cut at the width, before a
+// wide character that does not fit.
+func TestFilterLineExpandsTabsAndEndsAtTheEdge(t *testing.T) {
+	if got := sanitizeFilterLine("a\tb\x1b[31m\tc", 80, "", ""); ansi.Strip(got) != "a   b   c" {
+		t.Errorf("tabs must reach the stops of four cells: %q", ansi.Strip(got))
+	}
+	for in, want := range map[string]string{"abcdefgh": "abcde", "日本語x": "日本", "ab\x1b[31mcdefgh": "abcde", "abc\r": "abc"} {
+		got := sanitizeFilterLine(in, 5, "", "")
+		if p := ansi.Strip(got); p != want || ansi.StringWidth(got) > 5 {
+			t.Errorf("%q: line %q, want %q in at most 5 cells", in, p, want)
+		}
+	}
+}
