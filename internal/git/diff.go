@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -32,13 +33,29 @@ func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Ch
 			return domain.FileDiff{Unread: "diff not read in a partial clone; needs Git 2.44"}, nil
 		}
 	}
-	// A file name such as :(top)x would otherwise be read as pathspec magic.
-	args := []string{"--literal-pathspecs", "diff", "--no-color", "--no-ext-diff", "--no-textconv"}
 	noIndex := ch.Index == '?' || unborn && ch.Worktree != 'D'
+	if noIndex {
+		// git diff --no-index cannot read a symbolic link to a directory.
+		p := filepath.Join(dir, ch.Path)
+		if fi, err := os.Lstat(p); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+			if di, err := os.Stat(p); err == nil && di.IsDir() {
+				target, _ := os.Readlink(p)
+				return domain.FileDiff{Unread: "symbolic link to " + target}, nil
+			}
+		}
+	}
+	// A file name such as :(top)x would otherwise be read as pathspec magic.
+	// diff.suppressBlankEmpty of the repository would drop the space of a
+	// blank context line, which the line numbers count.
+	args := []string{"-c", "diff.suppressBlankEmpty=false", "--literal-pathspecs", "diff", "--no-color", "--no-ext-diff",
+		"--no-textconv"}
 	switch {
 	case unborn && !noIndex:
 		// Without HEAD, --cached compares the index with the empty tree.
 		args = append(args, "--cached", "--", ch.Path)
+	case noIndex && ch.Path == "-":
+		// With --no-index, - is standard input even after --.
+		args = append(args, "--no-index", "--", os.DevNull, "./-")
 	case noIndex:
 		args = append(args, "--no-index", "--", os.DevNull, ch.Path)
 	case ch.OrigPath != "":

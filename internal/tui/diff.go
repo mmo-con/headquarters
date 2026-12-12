@@ -27,6 +27,8 @@ type diffKey struct {
 type diffEntry struct {
 	diff domain.FileDiff
 	err  error
+	// seq numbers the read, see storeDiff.
+	seq uint64
 }
 
 // diffRequest is the diff job for the focused change.
@@ -82,7 +84,53 @@ func (m *Model) applyDiff(ev jobs.Event, _ map[domain.RepositoryID]bool) {
 			delete(m.diffs, k)
 		}
 	}
-	m.diffs[p.key] = diffEntry{diff: payload.Diff, err: ev.Result.Error}
+	m.storeDiff(p.key, diffEntry{diff: payload.Diff, err: ev.Result.Error})
+}
+
+// storeDiff keeps the read diff of a changed file under k, numbered so
+// that its rendered lines are not mistaken for those of an earlier read.
+func (m *Model) storeDiff(k diffKey, e diffEntry) {
+	m.diffSeq++
+	e.seq = m.diffSeq
+	m.diffs[k] = e
+}
+
+// renderedDiff holds the rendered lines of the diff of key, read as seq,
+// for a width and a theme.
+type renderedDiff struct {
+	key   diffKey
+	seq   uint64
+	width int
+	theme uint64
+	lines []string
+}
+
+// lineEndChanges marks the removed and added lines whose pairs differ in the
+// carriage return at their end alone: a run of removed lines followed by a
+// run of added ones, compared line by line.
+func lineEndChanges(lines []string) map[int]bool {
+	marks := map[int]bool{}
+	for i := 0; i < len(lines); {
+		if !strings.HasPrefix(lines[i], "-") {
+			i++
+			continue
+		}
+		start := i
+		for i < len(lines) && strings.HasPrefix(lines[i], "-") {
+			i++
+		}
+		plus := i
+		for i < len(lines) && strings.HasPrefix(lines[i], "+") {
+			i++
+		}
+		for k := 0; k < plus-start && plus+k < i; k++ {
+			a, b := lines[start+k][1:], lines[plus+k][1:]
+			if a != b && strings.TrimSuffix(a, "\r") == strings.TrimSuffix(b, "\r") {
+				marks[start+k], marks[plus+k] = true, true
+			}
+		}
+	}
+	return marks
 }
 
 // diffLines shows the diff of the change c of r, read without color and
@@ -91,7 +139,8 @@ func (m *Model) applyDiff(ev jobs.Event, _ map[domain.RepositoryID]bool) {
 // lines are cut at the edge.
 func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []string {
 	t := m.theme
-	e, ok := m.diffs[diffKeyOf(r, c)]
+	k := diffKeyOf(r, c)
+	e, ok := m.diffs[k]
 	switch {
 	case !ok:
 		return []string{line(seg{"loading diff…", t.dim})}
@@ -105,13 +154,23 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 		// Such as a staged file that is gone from the worktree again.
 		return []string{line(seg{"no difference to HEAD in the worktree", t.dim})}
 	}
+	// A long diff is rendered once, not for every frame.
+	if v := m.diffView; v.lines != nil && v.key == k && v.seq == e.seq && v.width == iw && v.theme == t.id {
+		return v.lines
+	}
 	var out []string
 	var oldMode, newMode string
 	header := true
 	// next is the number of the next line in the new file, 0 before the
 	// first hunk; numbers are gw cells wide.
 	next, gw := 0, numberWidth(e.diff.Lines)
-	for _, l := range e.diff.Lines {
+	lineEnd := lineEndChanges(e.diff.Lines)
+	for i, l := range e.diff.Lines {
+		// A heavily changed rename or a change of the type is two file
+		// diffs; the header of the second is left out too.
+		if strings.HasPrefix(l, "diff --git ") {
+			header = true
+		}
 		if header && isDiffHeader(l) {
 			// The box names the file, its state, and a rename already.
 			if v, ok := strings.CutPrefix(l, "old mode "); ok {
@@ -133,7 +192,8 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 		number := ""
 		if next > 0 {
 			number = strings.Repeat(" ", gw+1)
-			if l != "" && (l[0] == '+' || l[0] == ' ') {
+			// diff.suppressBlankEmpty writes a blank context line as "".
+			if l == "" || l[0] == '+' || l[0] == ' ' {
 				number = fmt.Sprintf("%*d ", gw, next)
 				next++
 			}
@@ -151,6 +211,14 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 		// way; without it, they are the only sign.
 		if t.tinted && (changed || strings.HasPrefix(l, " ")) {
 			body = l[1:]
+		}
+		// The carriage return of a CRLF line is not shown, unless the line
+		// end is all that changed, which ␍ then marks.
+		if b, ok := strings.CutSuffix(body, "\r"); ok {
+			body = b
+			if lineEnd[i] {
+				body += "␍"
+			}
 		}
 		w := max(iw-runewidth.StringWidth(number), 1)
 		text := runewidth.Truncate(domain.Printable(expandTabs(body)), w, "…")
@@ -170,6 +238,7 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 		out = append(out, line(seg{fmt.Sprintf("… diff cut at %d lines or 1 MiB; the Git client shows all of it",
 			domain.MaxDiffLines), t.dim}))
 	}
+	m.diffView = renderedDiff{key: k, seq: e.seq, width: iw, theme: t.id, lines: out}
 	return out
 }
 

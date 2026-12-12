@@ -206,10 +206,13 @@ type Model struct {
 	// focused commit is ever requested, one at a time.
 	commits       map[commitKey]commitEntry
 	commitPending *commitRequest
-	// diffs caches the diffs of changed files by store, item, and the
+	// diffs caches the diffs of changed files by repository, item, and the
 	// generation of the inspection that listed them; only the focused
-	// change is ever requested, one at a time.
+	// change is ever requested, one at a time. diffSeq numbers the reads,
+	// and diffView holds the rendered lines of the diff shown last.
 	diffs       map[diffKey]diffEntry
+	diffSeq     uint64
+	diffView    renderedDiff
 	diffPending *diffRequest
 	// zoom gives the box of the focused item the whole main area, scrolled
 	// down by zoomTop lines.
