@@ -75,8 +75,8 @@ not listed.
   ([#197](https://github.com/mmo-con/headquarters/issues/197)).
 - The detail panel has the same sections in the same order for every
   repository, by the risk of losing work: changes, outgoing commits, other
-  branches, incoming commits, and recent commits. An empty list is a dim
-  line with `–`, `?` for an unknown state, or the reason why it does not
+  branches, incoming commits, and recent commits. An empty list is a
+  line with its title and a dimmed `–`, `?` for an unknown state, or the reason why it does not
   apply, such as `Outgoing no upstream`; consecutive empty lists share a
   line. The worktree and stash lines are always shown. The list titles are
   shorter: *Outgoing*, *Branches*, *Incoming*, and *Recent*. In a small

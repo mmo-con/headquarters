@@ -609,7 +609,9 @@ func (m *Model) emptyLines(empty []emptyList, width int) []string {
 		if e.state == "?" {
 			style = t.warn
 		}
-		part := []seg{{capitalize(e.title) + " ", t.dim}, {e.state, style}}
+		// The title keeps the style of the section titles, so that it reads
+		// as one; the state recedes.
+		part := []seg{{capitalize(e.title), t.heading}, {" " + e.state, style}}
 		pw := runewidth.StringWidth(capitalize(e.title) + " " + e.state)
 		if len(cur) > 0 && w+3+pw > width {
 			out, cur, w = append(out, line(cur...)), nil, 0

@@ -44,8 +44,9 @@ for every repository, so the structure stays the same. Recent is left out
 when all its commits are listed as outgoing; as the last section, it moves
 no other.
 
-**Empty lists.** A list without entries is a dim line with its title and
-its state: `–` for a known zero, `?` for an unknown state
+**Empty lists.** A list without entries is a line with its title, in the
+style of the section titles so that it still reads as a section, and its
+state, dimmed: `–` for a known zero, `?` for an unknown state
 ([ADR 0006](0006-domain-state-and-errors.md)), or the reason why it does
 not apply, such as `no upstream`, `upstream gone`, `detached HEAD`, or
 `no commits yet` for incoming and outgoing commits; `Outgoing –` would

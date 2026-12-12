@@ -57,8 +57,8 @@ shortcuts.
   status letters, as `git status --short` shows them (up to 50, conflicts
   first), the outgoing commits that the upstream lacks, other branches,
   the incoming upstream commits as of the last fetch, and the most recent
-  commits (three by default); an empty list is a dim line such as
-  `Outgoing –` or `Outgoing no upstream`. `c` focuses these items: a file
+  commits (three by default); an empty list is a short line with a dimmed
+  state, such as `Outgoing –` or `Outgoing no upstream`. `c` focuses these items: a file
   shows its diff against HEAD, its full path, and its state in words, a branch why it is listed,
   and a commit the full message, author, commit time, `+added −removed`,
   and changed files; the box appears in place of the table, and `Enter`
