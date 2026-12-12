@@ -463,6 +463,42 @@ name = "Files"
 command = ["yazi"]
 ```
 
+#### Committing and switching branches
+
+headquarters does not commit, and it switches a branch only to finish a
+merged one. For a small change, these launchers do it without opening the
+Git client; the second one needs [`fzf`](https://github.com/junegunn/fzf):
+
+```toml
+# Commit what is staged, or all changes to tracked files if nothing is.
+[[launchers]]
+name = "Commit"
+command = ["sh", "-c", '''
+if git diff --cached --quiet; then git commit -a -v; else git commit -v; fi
+printf 'Press Enter to return'; read -r _
+''']
+
+# Choose a local branch, the latest commit first, and switch to it.
+[[launchers]]
+name = "Switch branch"
+command = ["sh", "-c", '''
+branch=$(git for-each-ref --sort=-committerdate --format='%(refname:lstrip=2)' refs/heads |
+  fzf --prompt='switch to> ')
+[ -n "$branch" ] || exit 0
+git switch "$branch"
+printf 'Press Enter to return'; read -r _
+''']
+```
+
+- `git commit -v` opens your editor with the diff below the message, so you
+  see what is committed. Saving an empty message cancels and leaves the
+  index as it was. Hooks and signing work as in a terminal.
+- Untracked files are listed in the editor but not committed; stage them
+  in the Git client first. If something is staged, only that is committed.
+- `git switch` takes uncommitted changes along to the other branch and
+  lists the files. It refuses to switch if it would overwrite a change or if
+  another worktree has the branch checked out. `Esc` in `fzf` cancels.
+
 #### Pull requests and CI
 
 headquarters shows the local Git state, not pull requests, CI runs, or
