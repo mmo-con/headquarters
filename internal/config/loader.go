@@ -457,6 +457,9 @@ func (b *builder) launcher(i int, l fileLauncher) {
 			}
 		}
 	}
+	if slices.Contains(cmd[1:], "{file}") && (slices.Contains(cmd[1:], "{commit}") || slices.Contains(cmd[1:], "{commit_url}")) {
+		b.errorf("launchers[%d] %q: {file} and a commit placeholder are never offered together", i, l.Name)
+	}
 	if l.Wait && l.Detach {
 		b.errorf("launchers[%d] %q: wait needs the terminal and cannot be combined with detach", i, l.Name)
 	}
@@ -479,7 +482,7 @@ func (b *builder) launcher(i int, l fileLauncher) {
 // launcherPlaceholders are replaced in the arguments of a launcher only when
 // they form a complete argument.
 var launcherPlaceholders = []string{"{path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}", "{branch}", "{remote}",
-	"{upstream}"}
+	"{upstream}", "{file}"}
 
 // keyConflict returns the first of the launchers at indexes that one menu
 // can offer together with l, and the host they share if both have hosts.
