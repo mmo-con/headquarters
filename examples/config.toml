@@ -147,6 +147,15 @@ enabled = true
 # delta side by side; the commit ID is passed to the shell as $1:
 # command = ["sh", "-c", "git show --no-ext-diff --no-textconv --no-show-signature --diff-merges=first-parent \"$1\" | delta --paging=always --side-by-side", "sh", "{commit}"]
 
+# A diff filter draws the diffs of changed files and commits in the box in
+# place of headquarters: a program that reads a diff on its standard input
+# and writes colored text. {width} is the width of the box and {background}
+# dark or light; file_args follow for the diff of one file, whose box names
+# the file already. Only the colors of the output pass.
+# [diff_filter]
+# command = ["delta", "--paging=never", "--width={width}", "--{background}"]
+# file_args = ["--file-style=omit"]
+
 # Launchers are the entries of the o menu; headquarters has no built-in
 # ones. They are argument arrays; no shell is involved. Placeholders are
 # replaced when they are a complete argument: {path} by the worktree root,

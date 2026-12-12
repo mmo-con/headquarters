@@ -225,7 +225,7 @@ func (m *Model) diffLines(r *domain.Repository, c domain.Change, iw int) []strin
 		// Such as a staged file that is gone from the worktree again.
 		return []string{line(seg{"no difference to HEAD in the worktree", t.dim})}
 	}
-	lines, _ := m.renderDiff(k, e, iw, false)
+	lines, _ := m.drawDiff(k, e, iw, false)
 	return lines
 }
 
@@ -248,7 +248,38 @@ func (m *Model) commitDiffLines(r *domain.Repository, commit string, parents, iw
 	case len(e.diff.Lines) == 0:
 		return []string{line(seg{"no changes", t.dim})}, nil
 	}
-	return m.renderDiff(k, e, iw, true)
+	return m.drawDiff(k, e, iw, true)
+}
+
+// drawDiff returns the lines of the diff e, which has lines to draw: those
+// that the configured filter wrote (ADR 0071), or those that headquarters
+// draws, also below the reason of a filter that failed. files and titles
+// are those of renderDiff; the output of a filter has no titles.
+func (m *Model) drawDiff(k diffKey, e diffEntry, iw int, files bool) (lines []string, titles []int) {
+	out, state := m.filterLines(k, e, iw, files)
+	switch state {
+	case filterLoading:
+		return []string{line(seg{"loading diff…", m.theme.dim})}, nil
+	case filterReady:
+		return out, nil
+	case filterFailed:
+		own, ownTitles := m.renderDiff(k, e, iw, files)
+		for _, i := range ownTitles {
+			titles = append(titles, len(out)+i)
+		}
+		return append(slices.Clone(out), own...), titles
+	}
+	return m.renderDiff(k, e, iw, files)
+}
+
+// cutNote says that a diff was cut and what shows all of it: Enter opens
+// the Git client on a file and the commit viewer on a commit.
+func (m *Model) cutNote(files bool) string {
+	where := "the Git client"
+	if files {
+		where = "Enter"
+	}
+	return line(seg{fmt.Sprintf("… diff cut at %d lines or 1 MiB; %s shows all of it", domain.MaxDiffLines, where), m.theme.dim})
 }
 
 // diffFile is the header of a file in a diff: the lines before its first
@@ -461,14 +492,7 @@ func (m *Model) renderDiff(k diffKey, e diffEntry, iw int, files bool) (lines []
 		out = append(out, line(seg{"no changes to the content", t.dim}))
 	}
 	if e.diff.Truncated {
-		// Enter opens the Git client on a file and the commit viewer on a
-		// commit.
-		where := "the Git client"
-		if files {
-			where = "Enter"
-		}
-		out = append(out, line(seg{fmt.Sprintf("… diff cut at %d lines or 1 MiB; %s shows all of it",
-			domain.MaxDiffLines, where), t.dim}))
+		out = append(out, m.cutNote(files))
 	}
 	m.diffView = renderedDiff{key: k, seq: e.seq, width: iw, theme: t.id, lines: out, titles: titles}
 	return out, titles

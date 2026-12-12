@@ -1,6 +1,6 @@
 # ADR 0070: Diff of a commit
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0071](0071-diff-filter.md)
 
 ## Context
 
@@ -89,5 +89,5 @@ that it has none against its first parent.
 - After an inspection, or after the commits of another repository were
   read, the diff of a commit is read again when the focus returns to it.
 - The diff of a commit is as plain as the diff of a file. A filter such as
-  delta is not supported; if the plain diff proves too little in use, a
-  filter is the next step, not an embedded viewer.
+  delta was not supported; since [ADR 0071](0071-diff-filter.md), one can
+  draw the diffs of the box.

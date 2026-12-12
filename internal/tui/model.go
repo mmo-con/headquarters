@@ -210,11 +210,16 @@ type Model struct {
 	// generation of the inspection that listed them; only the focused
 	// change is ever requested, one at a time. diffSeq numbers the reads,
 	// and diffView holds the rendered lines of the diff shown last.
-	diffs       map[diffKey]diffEntry
-	diffSeq     uint64
-	diffView    renderedDiff
-	diffWords   wordMarksCache
-	diffPending *diffRequest
+	diffs     map[diffKey]diffEntry
+	diffSeq   uint64
+	diffView  renderedDiff
+	diffWords wordMarksCache
+	// filterOut is the output of the diff filter for the diff shown last,
+	// filterView its sanitized lines, and filterPending its request.
+	filterOut     filterOutput
+	filterView    renderedDiff
+	filterPending *filterRequest
+	diffPending   *diffRequest
 	// zoom gives the box of the focused item the whole main area. boxTop
 	// is the number of lines that the box is scrolled down, zoomed or not.
 	zoom   bool

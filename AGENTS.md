@@ -37,7 +37,9 @@ Check every change against these; each comes from an accepted ADR.
   or `Behind = 0`
   ([ADR 0006](docs/adr/0006-domain-state-and-errors.md)).
 - Text from repositories, such as commit subjects, names, stderr, and
-  directory names, passes through `domain.Printable` before display, and
+  directory names, passes through `domain.Printable` before display, also
+  the output of a diff filter, of which only color sequences are kept
+  besides ([ADR 0071](docs/adr/0071-diff-filter.md)), and
   remote URLs through `domain.RedactURL`
   ([ADR 0006](docs/adr/0006-domain-state-and-errors.md)); a URL that must
   stay usable, on the clipboard or in a field of the status report, through

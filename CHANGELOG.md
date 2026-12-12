@@ -61,6 +61,11 @@ not listed.
   detail panel there too, so that the box of a file or a commit takes the
   whole main area
   ([#199](https://github.com/mmo-con/headquarters/issues/199)).
+- `[diff_filter]` lets a program such as delta draw the diffs of files and
+  commits in the box: `command` reads the diff on its standard input and
+  writes colored text, with `{width}` and `{background}` in its arguments,
+  and `file_args` follow for the diff of one file. Only its colors pass;
+  if it fails, headquarters draws the diff itself and names the reason.
 - The diffs of files and commits mark the changed words of a line: where
   a removed line and the added line that replaces it share at least half
   of their words, the words that differ stand on a stronger tint, or in

@@ -17,7 +17,7 @@ constraints.
 | `internal/git` | isolated Git command runner, parsers, inspection, fetch, update, branch fast-forward, branch deletion |
 | `internal/jobs` | scheduler, timeouts, store locks, event queue |
 | `internal/app` | application services, inspections, operations, branch cleanup, handover, health classification, filters, sorting, status collection and report |
-| `internal/launcher` | Git client, commit viewer, launchers, web addresses |
+| `internal/launcher` | Git client, commit viewer, launchers, diff filter, web addresses |
 | `internal/clipboard` | native clipboard tools, value checks |
 | `internal/domain` | repository and operation models |
 | `internal/tui` | Bubble Tea model, views, layout, theme, icons, key map |
@@ -85,6 +85,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Launchers for focused files and branches | [ADR 0068](adr/0068-launchers-for-focused-files-and-branches.md) |
 | Layout of the focused detail panel | [ADR 0069](adr/0069-layout-of-the-focused-detail-panel.md) |
 | Diff of a commit | [ADR 0070](adr/0070-diff-of-a-commit.md) |
+| Diff filter | [ADR 0071](adr/0071-diff-filter.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
