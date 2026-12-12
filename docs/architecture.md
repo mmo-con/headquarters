@@ -73,6 +73,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Fields and null values of the status report | [ADR 0056](adr/0056-fields-and-null-values-of-the-status-report.md) |
 | Configured detail panel | [ADR 0057](adr/0057-configured-detail-panel.md) |
 | Status inspects only the candidates of the filter | [ADR 0058](adr/0058-status-inspects-only-filter-candidates.md) |
+| Long lists in confirmations | [ADR 0059](adr/0059-long-lists-in-confirmations.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

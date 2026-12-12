@@ -6174,6 +6174,124 @@ func TestUpdatePreviewKeepsItsHeightWithIncomingCommits(t *testing.T) {
 	}
 }
 
+// openMixedPreview opens the update confirmation in a terminal of height
+// lines for updates repositories that are 3 commits behind, one of them 13,
+// and blocked repositories with local changes.
+func openMixedPreview(t *testing.T, height, updates, blocked int) *Model {
+	t.Helper()
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 150, Height: height})
+	m.app.Config.UI.IncomingCommits = 10
+	var repos []domain.Repository
+	for i := range updates {
+		r := updatable(fmt.Sprintf("update-%02d", i))
+		r.Upstream.Value.Behind = 3
+		if i == 1 {
+			r.Upstream.Value.Behind = 13
+		}
+		incomingFor(m, r, min(r.Upstream.Value.Behind, 10))
+		repos = append(repos, r)
+	}
+	for i := range blocked {
+		r := updatable(fmt.Sprintf("blocked-%02d", i))
+		r.Worktree.Value.Modified = 1
+		incomingFor(m, r, 2)
+		repos = append(repos, r)
+	}
+	ok, skip := app.PlanUpdate(repos, func(domain.StoreID) string { return "" })
+	m.preview = &updatePreview{ok: ok, skip: skip}
+	m.mode, m.overlayIdx = modeUpdatePreview, 0
+	return m
+}
+
+// dialogLines returns the plain lines of the open dialog and the rows that
+// the terminal has for them.
+func dialogLines(m *Model) (lines []string, rows int) {
+	_, rows, _, lines, _ = m.dialog(m.mainHeight())
+	for i, l := range lines {
+		lines[i] = ansi.Strip(l)
+	}
+	return lines, rows
+}
+
+// TestUpdatePreviewCountsTheGroups checks that the confirmation says how
+// many rows are updated, blocked, and up to date, also when the list is too
+// long to show every group, and that it leaves out groups without rows.
+func TestUpdatePreviewCountsTheGroups(t *testing.T) {
+	m := openMixedPreview(t, 24, 30, 20)
+	lines, _ := dialogLines(m)
+	if len(linesWith(lines, "Blocked 20")) != 0 {
+		t.Fatalf("the test needs a list that hides the blocked group:\n%s", strings.Join(lines, "\n"))
+	}
+	if lines[1] != "30 to update · 20 blocked" {
+		t.Errorf("counts = %q", lines[1])
+	}
+
+	m = newModel(t)
+	m.app.Config.UI.IncomingCommits = 0
+	current := updatable("current")
+	current.Upstream.Value.Behind = 0
+	kept := keptBranch(current, "release", 1, 2, "diverged", "diverged from origin/release")
+	lines = previewLines(m, 96, 0, []app.BranchUpdate{kept}, updatable("api"), current)
+	if lines[1] != "1 to update · 1 blocked · 1 up to date" {
+		t.Errorf("counts with a pinned branch = %q", lines[1])
+	}
+}
+
+// TestUpdatePreviewPrefersTheListToTheRoomOfCommits checks that the room
+// for the incoming commits shrinks before rows of the list are hidden, that
+// it keeps three lines, and that the dialog fits its terminal and keeps its
+// height while the selection moves.
+func TestUpdatePreviewPrefersTheListToTheRoomOfCommits(t *testing.T) {
+	m := openMixedPreview(t, 33, 5, 4)
+	n := -1
+	for sel := range 9 {
+		m.overlayIdx = sel
+		lines, rows := dialogLines(m)
+		for _, name := range []string{"update-", "blocked-"} {
+			want := map[string]int{"update-": 5, "blocked-": 4}[name]
+			if got := len(slices.DeleteFunc(slices.Clone(lines), func(l string) bool { return !strings.HasPrefix(l, name) })); got != want {
+				t.Fatalf("row %d: %d rows %s, want %d:\n%s", sel, got, name, want, strings.Join(lines, "\n"))
+			}
+		}
+		if len(lines) > rows || n >= 0 && len(lines) != n {
+			t.Fatalf("row %d: %d lines in %d rows, want %d:\n%s", sel, len(lines), rows, n, strings.Join(lines, "\n"))
+		}
+		n = len(lines)
+	}
+
+	m = openMixedPreview(t, 33, 30, 20)
+	if lines, _ := dialogLines(m); len(linesWith(lines, "  change ")) != 3 {
+		t.Errorf("a long list must leave room for three commits:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+// TestConfirmationsKeepTheGroupTitleWhenScrolled checks that the rows of a
+// confirmation stay under the title of their group in a long list.
+func TestConfirmationsKeepTheGroupTitleWhenScrolled(t *testing.T) {
+	var rows []app.CleanupCandidate
+	for i := range 40 {
+		c := cleanupDetailRows()[2]
+		c.Branch = fmt.Sprintf("feature/%02d", i)
+		rows = append(rows, c)
+	}
+	for _, tt := range []struct {
+		name, title, row string
+		m                *Model
+	}{
+		{"update", "Update 30 ", "update-20 ", openMixedPreview(t, 33, 30, 20)},
+		{"cleanup", "Keep 40 ", "feature/20 ", cleanupModel(t, 150, 33, rows...)},
+	} {
+		tt.m.overlayIdx = 20
+		lines, _ := dialogLines(tt.m)
+		title := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, tt.title) })
+		row := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, tt.row) })
+		if title < 0 || row < title {
+			t.Errorf("%s: title at %d, selected row at %d:\n%s", tt.name, title, row, strings.Join(lines, "\n"))
+		}
+	}
+}
+
 // TestUpdatePreviewGroupsTheRows checks that the rows are grouped by what
 // the update does with them, repositories before branches, and that the
 // selection follows the shown order.
