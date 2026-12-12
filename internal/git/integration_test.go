@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -1144,42 +1145,44 @@ func TestInspectionReportsChangedSubmodules(t *testing.T) {
 		change func(t *testing.T, repo, sub string)
 		opts   git.InspectOptions
 		want   domain.WorktreeState
+		// changes are the listed entries, as git status --short shows them.
+		changes []string
 	}{
 		{"modified file", func(t *testing.T, repo, sub string) {
 			tu.WriteFile(t, filepath.Join(sub, "l.txt"), "changed\n")
-		}, git.InspectOptions{}, domain.WorktreeState{Modified: 1}},
+		}, git.InspectOptions{}, domain.WorktreeState{Modified: 1}, []string{".M lib [submodule]"}},
 		{"untracked file", func(t *testing.T, repo, sub string) {
 			tu.WriteFile(t, filepath.Join(sub, "new"), "new\n")
-		}, git.InspectOptions{}, domain.WorktreeState{Modified: 1}},
+		}, git.InspectOptions{}, domain.WorktreeState{Modified: 1}, []string{".M lib [submodule]"}},
 		{"untracked file, untracked files not read", func(t *testing.T, repo, sub string) {
 			tu.WriteFile(t, filepath.Join(sub, "new"), "new\n")
-		}, git.InspectOptions{Untracked: domain.UntrackedNo}, domain.WorktreeState{}},
+		}, git.InspectOptions{Untracked: domain.UntrackedNo}, domain.WorktreeState{}, nil},
 		{"moved and modified", func(t *testing.T, repo, sub string) {
 			tu.Commit(t, sub, "m.txt", "m\n", "move")
 			tu.WriteFile(t, filepath.Join(sub, "l.txt"), "changed\n")
-		}, git.InspectOptions{}, domain.WorktreeState{Modified: 1}},
+		}, git.InspectOptions{}, domain.WorktreeState{Modified: 1}, []string{".M lib [submodule]"}},
 		{"moved only", func(t *testing.T, repo, sub string) {
 			tu.Commit(t, sub, "m.txt", "m\n", "move")
-		}, git.InspectOptions{}, domain.WorktreeState{Modified: 1, SubmoduleCommits: 1}},
+		}, git.InspectOptions{}, domain.WorktreeState{Modified: 1, SubmoduleCommits: 1}, []string{".M lib [submodule]"}},
 		{"modified, ignore=dirty in .gitmodules", func(t *testing.T, repo, sub string) {
 			tu.Git(t, repo, "config", "--file", ".gitmodules", "submodule.lib.ignore", "dirty")
 			tu.Git(t, repo, "commit", "-q", "-am", "ignore dirty")
 			tu.WriteFile(t, filepath.Join(sub, "l.txt"), "changed\n")
-		}, git.InspectOptions{}, domain.WorktreeState{}},
+		}, git.InspectOptions{}, domain.WorktreeState{}, nil},
 		{"untracked file, ignore=untracked in the configuration", func(t *testing.T, repo, sub string) {
 			tu.Git(t, repo, "config", "submodule.lib.ignore", "untracked")
 			tu.WriteFile(t, filepath.Join(sub, "new"), "new\n")
-		}, git.InspectOptions{}, domain.WorktreeState{}},
+		}, git.InspectOptions{}, domain.WorktreeState{}, nil},
 		{"moved and staged, ignore=all", func(t *testing.T, repo, sub string) {
 			tu.Git(t, repo, "config", "submodule.lib.ignore", "all")
 			tu.Commit(t, sub, "m.txt", "m\n", "move")
 			tu.Git(t, repo, "add", "lib")
-		}, git.InspectOptions{}, domain.WorktreeState{Staged: 1}},
+		}, git.InspectOptions{}, domain.WorktreeState{Staged: 1}, []string{"M. lib [submodule]"}},
 		{"moved and modified, ignore=all", func(t *testing.T, repo, sub string) {
 			tu.Git(t, repo, "config", "submodule.lib.ignore", "all")
 			tu.Commit(t, sub, "m.txt", "m\n", "move")
 			tu.WriteFile(t, filepath.Join(sub, "l.txt"), "changed\n")
-		}, git.InspectOptions{}, domain.WorktreeState{}},
+		}, git.InspectOptions{}, domain.WorktreeState{}, nil},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1196,8 +1199,25 @@ func TestInspectionReportsChangedSubmodules(t *testing.T) {
 				t.Errorf("worktree = %+v, want %+v (git status: %s)", got, tc.want,
 					tu.Git(t, repo, "status", "--porcelain=v2"))
 			}
+			if changes := listedChanges(in); !slices.Equal(changes, tc.changes) {
+				t.Errorf("changes = %q, want %q", changes, tc.changes)
+			}
 		})
 	}
+}
+
+// listedChanges renders the listed changes of in as "XY path", marking
+// submodules.
+func listedChanges(in domain.Inspection) []string {
+	var out []string
+	for _, c := range in.Changes.Value.Entries {
+		l := string([]byte{c.Index, c.Worktree}) + " " + c.Path
+		if c.Submodule {
+			l += " [submodule]"
+		}
+		out = append(out, l)
+	}
+	return out
 }
 
 // countingGit returns a client whose Git executable logs one line per process

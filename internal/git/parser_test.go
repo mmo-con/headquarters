@@ -1,11 +1,14 @@
 package git
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mmo-con/headquarters/internal/domain"
 )
 
 func TestParseStatusHeadersAndCounts(t *testing.T) {
@@ -78,6 +81,84 @@ func TestParseStatusCountsIntentToAdd(t *testing.T) {
 	}
 	if w := st.Worktree; w.Modified != 1 || w.Clean() {
 		t.Errorf("worktree = %+v, want 1 modified", w)
+	}
+}
+
+// changeLines renders the listed changes as "XY path", with the original
+// path of a rename before an arrow and markers for submodules and
+// conflicts.
+func changeLines(cl domain.ChangeList) []string {
+	var out []string
+	for _, c := range cl.Entries {
+		l := string([]byte{c.Index, c.Worktree}) + " "
+		if c.OrigPath != "" {
+			l += c.OrigPath + " -> "
+		}
+		l += c.Path
+		if c.Submodule {
+			l += " [submodule]"
+		}
+		if c.Conflict {
+			l += " [conflict]"
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+func TestParseStatusListsChanges(t *testing.T) {
+	out := "# branch.oid 1234567890abcdef\x00" +
+		"# branch.head main\x00" +
+		"1 M. N... 100644 100644 100644 aaa bbb staged.txt\x00" +
+		"1 MM N... 100644 100644 100644 aaa bbb dir/both.txt\x00" +
+		"1 .D N... 100644 100644 000000 aaa aaa deleted.txt\x00" +
+		"1 .A N... 000000 000000 100644 000 000 intent to add\x00" +
+		"1 .M S.M. 160000 160000 160000 aaa aaa lib\x00" +
+		"2 R. N... 100644 100644 100644 aaa aaa R100 new name.txt\x00old name.txt\x00" +
+		"u UU N... 100644 100644 100644 100644 aaa bbb ccc conflict.txt\x00" +
+		"? untracked dir/\x00" +
+		"! ignored.txt\x00"
+	st, err := ParseStatus([]byte(out), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cl := st.changeList()
+	want := []string{
+		"UU conflict.txt [conflict]",
+		"M. staged.txt",
+		"MM dir/both.txt",
+		".D deleted.txt",
+		".A intent to add",
+		".M lib [submodule]",
+		"R. old name.txt -> new name.txt",
+		"?? untracked dir/",
+	}
+	if got := changeLines(cl); !slices.Equal(got, want) || cl.More != 0 {
+		t.Errorf("changes = %q, more %d, want %q", got, cl.More, want)
+	}
+}
+
+func TestParseStatusListsConflictsFirstAndLimitsTheList(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("# branch.oid 1234567890abcdef\x00# branch.head main\x00")
+	for i := range domain.MaxListedChanges + 9 {
+		fmt.Fprintf(&b, "1 .M N... 100644 100644 100644 aaa bbb f%02d\x00", i)
+	}
+	b.WriteString("u AA N... 000000 100644 100644 100644 000 bbb ccc late-conflict\x00")
+	st, err := ParseStatus([]byte(b.String()), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cl := st.changeList()
+	got := changeLines(cl)
+	if len(got) != domain.MaxListedChanges || cl.More != 10 {
+		t.Fatalf("listed %d, more %d, want %d and 10", len(got), cl.More, domain.MaxListedChanges)
+	}
+	if got[0] != "AA late-conflict [conflict]" || got[1] != ".M f00" || got[len(got)-1] != ".M f48" {
+		t.Errorf("order = %q ... %q", got[:2], got[len(got)-1])
+	}
+	if st.Worktree.Modified != domain.MaxListedChanges+9 || st.Worktree.Conflicts != 1 {
+		t.Errorf("counts = %+v, want exact counts beyond the limit", st.Worktree)
 	}
 }
 

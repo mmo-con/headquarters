@@ -42,6 +42,7 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 	}
 	in.Head = domain.KnownValue(st.Head)
 	in.Worktree = domain.KnownValue(st.Worktree)
+	in.Changes = domain.KnownValue(st.changeList())
 	in.Upstream = domain.KnownValue(st.Upstream)
 
 	var firstErr error
