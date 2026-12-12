@@ -52,12 +52,23 @@ changed throughout. The inspection itself still runs no filter
 ([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)).
 
 **Rendering.** The diff is read without color and colored by the first
-character of each line: `+` added, `-` removed, `@@` hunk headers, and
-other headers dimmed. Every line passes through `domain.Printable`, so no
-escape sequence of a file reaches the terminal, which the colored output
-of Git or of a pager such as delta would allow. Tabs are expanded to stops
-of four columns, and long lines are cut at the edge. Side-by-side views
-and word highlighting stay with the Git client.
+character of each line. The header lines of the file, such as
+`diff --git`, `index`, and `---` / `+++`, are left out, since the box
+names the file, its state, and a rename; a change of the file mode stays
+as `mode 100644 → 100755`, and a diff without anything else, such as a
+rename alone, says that the content did not change. A hunk header is a
+rule, such as `── line 42 · func foo ──`, with the first line of the hunk
+in the new file and its context. Added and removed lines are green and
+red, on a tint of their color over the surface across the width of the
+box, as delta draws them, if the theme gives both as `#rrggbb` colors;
+otherwise, as in the ANSI presets and without colors, the text alone is
+colored. Every line passes through `domain.Printable`, so no escape
+sequence of a file reaches the terminal, which the colored output of Git
+or of a pager such as delta would allow. Tabs are expanded to stops of
+four columns, and long lines are cut at the edge. Side-by-side views,
+syntax highlighting, and word highlighting stay with the Git client; the
+last two would need a parser of every language or a second pass over
+paired lines, and the first does not fit the panel.
 
 **Zoom.** `z` gives the box of the focused item, a file or a commit, the
 whole main area; `j` / `k`, `PgDn` / `PgUp`, and `g` / `G` scroll it, and
