@@ -18,6 +18,12 @@ not listed.
 
 ### Added
 
+- `wait = true` lets a launcher in the terminal show the result of its
+  program, such as `exited with status 1`, and wait for Enter before the
+  dashboard returns, instead of a shell that ends with
+  `printf 'Press Enter to return'; read -r _`. The recipes use it
+  ([#193](https://github.com/mmo-con/headquarters/issues/193)).
+
 - The detail panel lists the changed files of the worktree in a *Changes*
   section before the commits, with the status letters of
   `git status --short`, a rename as `old → new`, and submodules marked. It
