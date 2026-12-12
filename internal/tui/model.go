@@ -213,6 +213,7 @@ type Model struct {
 	diffs       map[diffKey]diffEntry
 	diffSeq     uint64
 	diffView    renderedDiff
+	diffWords   wordMarksCache
 	diffPending *diffRequest
 	// zoom gives the box of the focused item the whole main area. boxTop
 	// is the number of lines that the box is scrolled down, zoomed or not.

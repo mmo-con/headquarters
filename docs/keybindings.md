@@ -141,7 +141,10 @@ files named only. The header lines of the diff are left out, a hunk
 header is a rule with its context, such as `── func foo ──`, and each line
 has its number in the new file. Where the theme has `#rrggbb` colors
 that the terminal tells apart, added and removed lines are tinted across
-the box instead of marked with `+` and `-`. A changed line end alone, such
+the box instead of marked with `+` and `-`. Where a removed line and the added
+line that replaces it share at least half of their words, the words that
+differ stand out: on a stronger tint, or in reverse video in a theme
+without tints. A changed line end alone, such
 as from CRLF to LF, is marked with `␍`. It also shows its full path, the original path of a
 rename, the state of the index (`staged`) and of the worktree in words, a
 conflict as `git status` names it, such as `both modified`, whether it is

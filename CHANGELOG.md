@@ -61,6 +61,10 @@ not listed.
   detail panel there too, so that the box of a file or a commit takes the
   whole main area
   ([#199](https://github.com/mmo-con/headquarters/issues/199)).
+- The diffs of files and commits mark the changed words of a line: where
+  a removed line and the added line that replaces it share at least half
+  of their words, the words that differ stand on a stronger tint, or in
+  reverse video in a theme without tints.
 - The box of a focused commit shows the diff of the commit below the list
   of its files, a section per file, drawn and cut like the diff of a
   changed file and read with one more Git process when the focus rests on

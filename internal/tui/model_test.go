@@ -8484,3 +8484,248 @@ func TestCommitDiffsOfOneRepositoryAreKept(t *testing.T) {
 		}
 	}
 }
+
+// markedWords returns the parts of the lines of a diff that wordChanges
+// marks, per line index, joined by "|"; a line without marks has no entry.
+func markedWords(lines []string) map[int]string {
+	out := map[int]string{}
+	for i, mask := range wordChanges(lines) {
+		body := []rune(strings.TrimSuffix(lines[i][1:], "\r"))
+		var parts []string
+		for j := 0; j < len(body); j++ {
+			if !mask[j] {
+				continue
+			}
+			k := j
+			for k < len(body) && mask[k] {
+				k++
+			}
+			parts = append(parts, string(body[j:k]))
+			j = k
+		}
+		out[i] = strings.Join(parts, "|")
+	}
+	return out
+}
+
+// TestWordChangesMarkTheChangedWords checks which words of a removed and an
+// added line are marked: those that differ, also in several places of a
+// line.
+func TestWordChangesMarkTheChangedWords(t *testing.T) {
+	got := markedWords([]string{"@@ -1,2 +1,2 @@", "-foo bar baz", "-call(a, b, c)", "+foo qux baz", "+call(x, b, y)"})
+	want := map[int]string{1: "bar", 3: "qux", 2: "a|c", 4: "x|y"}
+	if !maps.Equal(got, want) {
+		t.Errorf("marks = %v, want %v", got, want)
+	}
+}
+
+// TestWordChangesLeaveUnrelatedLinesAlone checks that lines with less than
+// half of their words in common are not compared, since nearly all of them
+// would be marked.
+func TestWordChangesLeaveUnrelatedLinesAlone(t *testing.T) {
+	if got := markedWords([]string{"@@ -1 +1 @@", "-alpha beta gamma delta", "+one two three delta"}); len(got) != 0 {
+		t.Errorf("unrelated lines are marked: %v", got)
+	}
+}
+
+// TestWordChangesPairLinesInOrder checks that removed lines are paired
+// with the added lines that follow them, one by one, and that a line
+// without a partner has no marks.
+func TestWordChangesPairLinesInOrder(t *testing.T) {
+	got := markedWords([]string{"@@ -1,2 +1,3 @@", "-a = 1", "-b = 2", "+a = 10", "+b = 20", "+b = 30", " ctx", "+c = 3", " ctx", "-d = 4"})
+	want := map[int]string{1: "1", 3: "10", 2: "2", 4: "20"}
+	if !maps.Equal(got, want) {
+		t.Errorf("marks = %v, want %v", got, want)
+	}
+}
+
+// TestWordChangesStayWithinAHunk checks that lines are not paired across a
+// hunk header or the header of a file, whose lines also start with - and +.
+func TestWordChangesStayWithinAHunk(t *testing.T) {
+	got := markedWords([]string{"diff --git a/x b/x", "--- a/x", "+++ b/x", "@@ -1 +0,0 @@", "-keep this line", "@@ -9,0 +8 @@", "+keep that line",
+		"diff --git a/y b/y", "--- a/y", "+++ b/y", "@@ -1 +1 @@", "-y one", "+y two"})
+	want := map[int]string{11: "one", 12: "two"}
+	if !maps.Equal(got, want) {
+		t.Errorf("marks = %v, want %v", got, want)
+	}
+}
+
+// TestWordChangesIgnoreALineEndAlone checks that a line whose line end
+// alone changed, which ␍ marks, has no marked words.
+func TestWordChangesIgnoreALineEndAlone(t *testing.T) {
+	if got := markedWords([]string{"@@ -1 +1 @@", "-same text\r", "+same text"}); len(got) != 0 {
+		t.Errorf("a changed line end marks words: %v", got)
+	}
+}
+
+// TestWordChangesSkipVeryLongLines checks that a line of more than
+// maxWordTokens tokens, such as of a minified file, is not compared.
+func TestWordChangesSkipVeryLongLines(t *testing.T) {
+	long := strings.Repeat("w ", maxWordTokens)
+	if got := markedWords([]string{"@@ -1 +1 @@", "-" + long + "a", "+" + long + "b"}); len(got) != 0 {
+		t.Errorf("a very long line is compared: %d lines marked", len(got))
+	}
+	short := strings.Repeat("w ", 10)
+	if got := markedWords([]string{"@@ -1 +1 @@", "-" + short + "a", "+" + short + "b"}); len(got) != 2 {
+		t.Errorf("a short line must be compared: %v", got)
+	}
+}
+
+// sgrRuns splits a rendered line into its runs of text with the parameters
+// of the sequence that styles them.
+func sgrRuns(rendered string) (runs []struct{ params, text string }) {
+	for _, g := range regexp.MustCompile(`\x1b\[([0-9;]*)m([^\x1b]*)`).FindAllStringSubmatch(rendered, -1) {
+		if g[2] != "" {
+			runs = append(runs, struct{ params, text string }{g[1], g[2]})
+		}
+	}
+	return runs
+}
+
+// wordDiffLines renders the diff of the first change of the model of
+// itemsModel, two lines that differ in one word, 30 cells wide.
+func wordDiffLines(t *testing.T, m *Model, r *domain.Repository, lines ...string) []string {
+	t.Helper()
+	c := r.Changes.Value.Entries[0]
+	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.Diff{Lines: append([]string{"@@ -1 +1 @@"}, lines...)}})
+	return m.diffLines(r, c, 30)[1:]
+}
+
+// TestChangedWordsStandOutOnTheTint checks that a changed word of a tinted
+// line stands on a background of its own, and the rest on the tint of the
+// line, across the width of the box.
+func TestChangedWordsStandOutOnTheTint(t *testing.T) {
+	withColors(t)
+	m, r := itemsModel(t)
+	for i, l := range wordDiffLines(t, m, r, "-foo bar baz", "+foo qux baz") {
+		word := []string{"bar", "qux"}[i]
+		runs := sgrRuns(l)
+		if len(runs) < 4 || runs[1].text != "foo " || runs[2].text != word || !strings.HasPrefix(runs[3].text, " baz") {
+			t.Fatalf("line %d: runs %q, want the number, %q, %q, and the rest", i, runs, "foo ", word)
+		}
+		if runs[2].params == runs[1].params || runs[1].params != runs[3].params || !strings.Contains(runs[2].params, "48;") {
+			t.Errorf("line %d: the changed word must have a background of its own: %q", i, runs)
+		}
+		if ansi.StringWidth(l) != 30 {
+			t.Errorf("line %d: width %d, want the box width 30", i, ansi.StringWidth(l))
+		}
+	}
+}
+
+// TestChangedWordsAreReversedWithoutATint checks that a theme without
+// tints shows a changed word in reverse video beside the markers, and that
+// nothing marks it without colors, where + and - carry the change alone.
+func TestChangedWordsAreReversedWithoutATint(t *testing.T) {
+	m, r := itemsModel(t)
+	plain := wordDiffLines(t, m, r, "-foo bar baz", "+foo qux baz")
+	if strings.Contains(plain[1], "\x1b") || !strings.Contains(plain[1], "+foo qux baz") {
+		t.Errorf("without colors, the line must be plain text: %q", plain[1])
+	}
+	withColors(t)
+	m.theme = newTheme(config.ThemePresets["ansi"])
+	lines := wordDiffLines(t, m, r, "-foo bar baz", "+foo qux baz")
+	if got := strings.TrimRight(ansi.Strip(lines[1]), " "); got != "1 +foo qux baz" {
+		t.Errorf("the markers must stay without a tint: %q", got)
+	}
+	reversed := ""
+	for _, run := range sgrRuns(lines[1]) {
+		if slices.Contains(strings.Split(run.params, ";"), "7") {
+			reversed += run.text
+		}
+	}
+	if reversed != "qux" {
+		t.Errorf("reversed %q, want the changed word alone: %q", reversed, lines[1])
+	}
+}
+
+// TestChangedWordsKeepTheirPlaceAndTheWidth checks that the mark follows
+// its word through the expansion of tabs, that a long line is still cut at
+// the edge, and that no escape sequence of the content passes.
+func TestChangedWordsKeepTheirPlaceAndTheWidth(t *testing.T) {
+	withColors(t)
+	m, r := itemsModel(t)
+	const evil = "\x1b]0;pwned\x07"
+	lines := wordDiffLines(t, m, r, "-\tfoo\tbar "+evil+strings.Repeat("x", 40), "+\tfoo\tqux "+evil+strings.Repeat("x", 40))
+	l := lines[1]
+	if strings.Contains(l, "\x07") || strings.Contains(l, "\x1b]") || strings.Contains(l, "\t") {
+		t.Errorf("the line passes control characters on: %q", l)
+	}
+	if got := ansi.Strip(l); !strings.HasPrefix(got, "1     foo qux ") || !strings.HasSuffix(got, "…") || ansi.StringWidth(l) != 30 {
+		t.Errorf("the line must expand its tabs and end at the edge: %q, width %d", got, ansi.StringWidth(l))
+	}
+	runs := sgrRuns(l)
+	if i := slices.IndexFunc(runs, func(r struct{ params, text string }) bool { return r.text == "qux" }); i < 1 || runs[i].params == runs[i-1].params {
+		t.Errorf("the changed word must keep its mark behind the tabs: %q", runs)
+	}
+}
+
+// TestWordChangesDoNotCountPunctuation checks that lines that share only
+// brackets and commas, as unrelated lines of code do, are not compared.
+func TestWordChangesDoNotCountPunctuation(t *testing.T) {
+	if got := markedWords([]string{"@@ -1 +1 @@", "-foo(a, b);", "+bar(c, d);"}); len(got) != 0 {
+		t.Errorf("lines without a common word are marked: %v", got)
+	}
+	// Lines without words are still compared; the removed line has
+	// nothing that the added one lacks.
+	if got, want := markedWords([]string{"@@ -1 +1 @@", "-})", "+});"}), map[int]string{1: "", 2: ";"}; !maps.Equal(got, want) {
+		t.Errorf("marks = %v, want %v", got, want)
+	}
+}
+
+// TestWordChangesPairAcrossTheNoteOfAMissingNewline checks that the note
+// that Git writes after the last line of a file without a newline does not
+// part a removed line from the added line that replaces it.
+func TestWordChangesPairAcrossTheNoteOfAMissingNewline(t *testing.T) {
+	got := markedWords([]string{"@@ -1 +1 @@", "-foo bar baz", `\ No newline at end of file`, "+foo qux baz", `\ No newline at end of file`})
+	if want := map[int]string{1: "bar", 3: "qux"}; !maps.Equal(got, want) {
+		t.Errorf("marks = %v, want %v", got, want)
+	}
+}
+
+// TestWordChangesKeepCombiningMarksWithTheirWord checks that a word with
+// a combining mark is one token, so that no style changes between a letter
+// and its accent.
+func TestWordChangesKeepCombiningMarksWithTheirWord(t *testing.T) {
+	got := markedWords([]string{"@@ -1 +1 @@", "-café x y", "+cafè x y"})
+	if want := map[int]string{1: "café", 2: "cafè"}; !maps.Equal(got, want) {
+		t.Errorf("marks = %v, want %v", got, want)
+	}
+}
+
+// TestWordChangesBoundTheirWork checks that lines whose differing parts
+// are long, as in rewritten rows of generated data, are not compared: the
+// table of the comparison has the product of their tokens as cells.
+func TestWordChangesBoundTheirWork(t *testing.T) {
+	row := func(prefix string, n int) string {
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, "%s%d,", prefix, i)
+		}
+		return b.String()
+	}
+	// 400 tokens a line, not above maxWordTokens, and half of the words in
+	// common, so that only the size of the differing parts, 200 tokens
+	// each, rules the comparison out.
+	a, b := row("a", 100)+row("k", 99)+"same ", row("b", 100)+row("k", 99)+"same "
+	if n := len(wordTokens(a)); n != maxWordTokens {
+		t.Fatalf("the line has %d tokens, want %d", n, maxWordTokens)
+	}
+	if got := markedWords([]string{"@@ -1 +1 @@", "-" + a, "+" + b}); len(got) != 0 {
+		t.Errorf("lines with long differing parts are compared: %d lines marked", len(got))
+	}
+	// Short differing parts in lines as long are compared.
+	a, b = row("k", 199)+"old ", row("k", 199)+"new "
+	if got, want := markedWords([]string{"@@ -1 +1 @@", "-" + a, "+" + b}), map[int]string{1: "old", 2: "new"}; !maps.Equal(got, want) {
+		t.Errorf("marks = %v, want %v", got, want)
+	}
+}
+
+// TestWordChangesJoinNeighboringWords checks that the blanks between
+// changed words are marked with them, so that a changed phrase is one mark
+// instead of a row of single words.
+func TestWordChangesJoinNeighboringWords(t *testing.T) {
+	got := markedWords([]string{"@@ -1 +1 @@", "-keep one two keep keep keep", "+keep three four five keep keep keep"})
+	if want := map[int]string{1: "one two", 2: "three four five"}; !maps.Equal(got, want) {
+		t.Errorf("marks = %v, want %v", got, want)
+	}
+}

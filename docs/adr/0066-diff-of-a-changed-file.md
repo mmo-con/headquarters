@@ -80,10 +80,36 @@ four columns, and long lines are cut at the edge. The carriage return of
 a line with Windows line ends is not shown, unless a removed and an added
 line differ in it alone, which `␍` then marks. The rendered lines are kept
 until the diff, the width, or the theme changes, since a long diff would
-cost every frame tens of milliseconds. Side-by-side views,
-syntax highlighting, and word highlighting stay with the Git client; the
-last two would need a parser of every language or a second pass over
-paired lines, and the first does not fit the panel.
+cost every frame tens of milliseconds.
+
+The changed words of a line stand out, since a line that differs in one
+word otherwise has to be compared by eye. Within a hunk, the removed lines
+of a run are paired, one by one, with the added lines that follow them.
+The lines of a pair are split into words, runs of blanks, and single other
+characters, and the tokens outside their longest common subsequence are
+marked, so that several changes in a line are marked each. A combining
+mark stays with its letter. A pair that shares less than half of its
+words is not marked, since the lines are unrelated and nearly all of them
+would be; brackets and other punctuation do not count as words, since
+unrelated lines of code share them. Neither is a line of more than 400
+tokens marked, nor a pair whose differing parts, between the common start
+and end, need a table of more than 20,000 cells, the product of their
+tokens: related lines differ in a small part, and a diff of a thousand
+rewritten rows of generated data would otherwise fill such tables before
+its first frame. A line whose line end alone changed is not marked
+either, and the note of a missing newline at the end of a file does not
+part a pair. A marked word stands on a
+stronger tint of the line color, as delta draws it, where lines are tinted
+and the terminal tells the two tints apart, else in reverse video, as
+diff-highlight of Git draws it; without colors nothing marks it, and `+`
+and `-` carry the change alone. The marks are kept until the diff changes,
+not per width.
+
+This is where the renderer of headquarters ends. Side-by-side views and
+syntax highlighting stay with the Git client and the commit viewer: the
+first does not fit the panel, and the second would need a parser of every
+language. A user who wants more than a plain diff is served by a program
+made for it, not by a second one inside headquarters.
 
 **Zoom.** `i` hides the detail panel in the focus as it does in the
 table: the box of the focused item, a file or a commit, takes the whole
