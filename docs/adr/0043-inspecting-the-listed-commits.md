@@ -5,8 +5,9 @@ Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md),
 [ADR 0051](0051-launchers-and-keys-in-menus.md),
 [ADR 0065](0065-focusing-files-and-branches.md),
 [ADR 0066](0066-diff-of-a-changed-file.md),
-[ADR 0069](0069-layout-of-the-focused-detail-panel.md), and
-[ADR 0070](0070-diff-of-a-commit.md)
+[ADR 0069](0069-layout-of-the-focused-detail-panel.md),
+[ADR 0070](0070-diff-of-a-commit.md), and
+[ADR 0071](0071-diff-renderer.md)
 
 ## Context
 
@@ -163,9 +164,9 @@ or configured, gets `LESS=RX`: Git sets `LESS=FRX` for its pager only if
 `LESS` is not set, and `-F` would quit at once for a commit that fits on
 one screen, so that the user interface redraws over it before it can be
 read. This keeps every `less` that Git starts open, from `PAGER` or
-`GIT_PAGER` and with any arguments; a `LESS` of the user is kept. delta
-passes `--quit-if-one-screen` to `less` itself, so a configured viewer
-with delta names its pager, for example `--pager='less -+F -R'`. A merge
+`GIT_PAGER` and with any arguments; a `LESS` of the user is kept. Since
+[ADR 0071](0071-diff-renderer.md), a configured diff renderer, such as
+delta, draws the commit before this pager. A merge
 is shown against its first
 parent, as the box counts it; the combined diff that `git show` shows by
 default is empty for a clean merge. `pager.show` is set, because a

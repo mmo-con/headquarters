@@ -368,6 +368,54 @@ func TestDiffRendererArguments(t *testing.T) {
 	}
 }
 
+// pagerOutput runs the shell command pager as Git runs its pager, with in
+// on its standard input.
+func pagerOutput(t *testing.T, pager, in string) string {
+	t.Helper()
+	cmd := exec.Command("sh", "-c", pager)
+	cmd.Dir = t.TempDir()
+	cmd.Stdin = strings.NewReader(in)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s: %v\n%s", pager, err, out)
+	}
+	return string(out)
+}
+
+// TestDiffRendererFullscreenArguments checks that the renderer gets its
+// arguments for the whole terminal there, not those for one file, with the
+// placeholders replaced, and every argument as it is configured, whatever
+// characters of the shell it holds.
+func TestDiffRendererFullscreenArguments(t *testing.T) {
+	special := []string{"two words", "it's", "$HOME", "`id`", "a;b|c&d", "*", "", "\"q\"", "back\\slash"}
+	d := rendererScript(t, "cat >/dev/null\nfor a; do printf '<%s>' \"$a\"; done\n", append([]string{"--width={width}"}, special...), []string{"--file"})
+	d.FullscreenArgs = []string{"--side-by-side", "--{background}"}
+	got := pagerOutput(t, d.PagerCommand(DiffRendererRun{Width: 200, Dark: true, Fullscreen: true}, "cat"), "x\n")
+	if want := "<--width=200><" + strings.Join(special, "><") + "><--side-by-side><--dark>"; got != want {
+		t.Errorf("arguments %s\nwant %s", got, want)
+	}
+	// The box does not get them.
+	out, _, err := d.Run(t.Context(), []byte("x\n"), DiffRendererRun{Width: 80, File: true})
+	if err != nil || strings.Contains(string(out), "side-by-side") || !strings.Contains(string(out), "<--file>") {
+		t.Errorf("arguments in the box: %s, error %v", out, err)
+	}
+}
+
+// TestDiffRendererFailureReachesThePager checks that the pager names the
+// failure of a renderer, with what it says about it, so that it is never
+// empty without a reason.
+func TestDiffRendererFailureReachesThePager(t *testing.T) {
+	for script, want := range map[string]string{
+		"echo 'bad option' >&2\nexit 2\n": "pager: bad option\npager: diff renderer failed: renderer exited with status 2\n",
+		"exit 1\n":                        "pager: diff renderer failed: renderer exited with status 1\n",
+	} {
+		d := rendererScript(t, "cat >/dev/null\n"+script, nil, nil)
+		if got := pagerOutput(t, d.PagerCommand(DiffRendererRun{Fullscreen: true}, "sed 's/^/pager: /'"), "x\n"); got != want {
+			t.Errorf("the pager got %q, want %q", got, want)
+		}
+	}
+}
+
 // TestDiffRendererRunsOutsideTheRepository checks that the renderer does not
 // start in the working directory of headquarters or in a repository, whose
 // configuration a renderer such as delta would read.

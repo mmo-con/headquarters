@@ -143,11 +143,14 @@ func (a *Application) InteractiveFetchCommand(r domain.Repository) *exec.Cmd {
 // CommitViewerCommand returns the viewer of commit in r for the terminal
 // handover: the configured [commit_viewer], or git show with the pager of
 // $PAGER or less, never one of the repository configuration; GIT_PAGER of
-// the environment still takes precedence. Without LESS, Git sets LESS=FRX
+// the environment still takes precedence. With run, the configured diff
+// renderer draws the commit before that pager, unless it cannot start; as
+// part of the configuration of headquarters, it takes precedence over
+// GIT_PAGER. Without LESS, Git sets LESS=FRX
 // for its pager, and -F would quit at once for a commit that fits on one
 // screen, before the user interface redraws over it; LESS=RX keeps it open
 // for every less that Git starts. A LESS of the user is kept.
-func (a *Application) CommitViewerCommand(r domain.Repository, commit string) (*exec.Cmd, error) {
+func (a *Application) CommitViewerCommand(r domain.Repository, commit string, run *launcher.DiffRendererRun) (*exec.Cmd, error) {
 	var cmd *exec.Cmd
 	if v := a.CommitViewer; v.Configured() {
 		if v.Err != nil {
@@ -159,7 +162,11 @@ func (a *Application) CommitViewerCommand(r domain.Repository, commit string) (*
 		if pager == "" {
 			pager = "less"
 		}
-		cmd = a.Git.ShowCommitCommand(r.Location, commit, pager)
+		if d := a.DiffRenderer; run != nil && d.Configured() && d.Err == nil {
+			cmd = a.Git.ShowPlainCommitCommand(r.Location, commit, d.PagerCommand(*run, pager))
+		} else {
+			cmd = a.Git.ShowCommitCommand(r.Location, commit, pager)
+		}
 	}
 	if _, ok := os.LookupEnv("LESS"); !ok {
 		cmd.Env = append(cmd.Env, "LESS=RX")

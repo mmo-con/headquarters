@@ -2,6 +2,7 @@ package git
 
 import (
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -15,6 +16,12 @@ var redirectingVars = []string{
 	"GIT_OBJECT_DIRECTORY",
 	"GIT_NAMESPACE",
 }
+
+// RedirectingVariables returns the names of the environment variables that
+// name a repository to Git, for a shell command that has to unset them
+// because Git starts it: Git sets GIT_DIR for its pager, for example in a
+// linked worktree.
+func RedirectingVariables() []string { return slices.Clone(redirectingVars) }
 
 // SanitizedEnvironment returns the process environment without
 // repository-redirecting GIT_* variables. It is used for every child process,

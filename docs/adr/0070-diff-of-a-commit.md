@@ -83,6 +83,9 @@ that it has none against its first parent.
 
 - A commit is read where it is selected, without leaving the dashboard;
   the commit viewer is for side-by-side views, syntax colors, or `tig`.
+  Since [ADR 0071](0071-diff-renderer.md), the renderer of the box draws
+  the commit there too, so that it is for searching, for a diff that the
+  box cuts, or for `tig`.
 - Resting on a commit starts two Git processes instead of one, and one
   more with Git older than 2.44 for the check of a partial clone; moving
   quickly through commits runs at most one of each kind at a time.

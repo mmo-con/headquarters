@@ -246,81 +246,74 @@ that asks to rename it to `[git_client]`.
 | `command` | array of strings | none | executable and arguments; `{commit}` is replaced by the full commit ID |
 
 `Enter` on a commit of the focused detail panel (`c`) starts the commit
-viewer in the worktree root, like the Git client. `{commit}` is replaced
-only when it is a complete argument; no shell is involved:
+viewer in the worktree root, like the Git client. This block replaces it
+with another program, such as [tig](https://jonas.github.io/tig/); for
+other colors or a side-by-side view of the diff,
+[`[diff_renderer]`](#diff_renderer) is enough. `{commit}` is replaced only
+when it is a complete argument; no shell is involved:
 
 ```toml
 [commit_viewer]
 command = ["tig", "show", "{commit}"]
 ```
 
-Without this block, headquarters runs `git show --stat --patch` with the
-pager of `GIT_PAGER`, else `$PAGER`, else `less`, and shows a merge against
-its first parent, as the commit box counts it. A pager, external diff,
-textconv driver, or diff tool of the repository configuration is never
-used, by the default viewer or for the commit box.
+Without this block, headquarters runs `git show --stat --patch` and shows a
+merge against its first parent, as the commit box counts it. With
+`[diff_renderer]`, the renderer draws the commit, and `$PAGER`, else
+`less`, scrolls it. Otherwise the pager is that of `GIT_PAGER`, else
+`$PAGER`, else `less`. A pager, external diff, textconv driver, or diff
+tool of the repository configuration is never used, by the default viewer
+or for the commit box.
 
 If `LESS` is not set, the viewer, default or configured, gets `LESS=RX`.
 Git would set `LESS=FRX` for its pager, and `-F` quits at once for a commit
 that fits on one screen, before headquarters redraws over it. A `LESS` of
-your own is kept; without `F`, short commits stay open.
+your own is kept; without `F`, short commits stay open, and without `R`,
+`less` shows color sequences as text.
 
-A configured viewer that runs `git show` itself has to keep this
-protection: `--no-ext-diff`, `--no-textconv`, and `--no-show-signature`
-prevent the repository configuration from starting programs, and a pager
-must be set with `pager.show`, because a `pager.show` of the repository
-takes precedence over `core.pager`. Its pager must not quit on one screen:
-delta starts `less` with `--quit-if-one-screen` unless `--pager` names it,
-whatever `LESS` says.
-For example, with [delta](https://github.com/dandavison/delta) as the
-pager:
-
-```toml
-[commit_viewer]
-command = ["git", "-c", "pager.show=delta --pager='less -+F -R'", "show", "--no-ext-diff", "--no-textconv",
-           "--no-show-signature", "--diff-merges=first-parent", "{commit}"]
-```
-
-`GIT_PAGER` of the environment takes precedence over `pager.show`. To pass
-options to delta, such as `--side-by-side`, or to use delta regardless of
-`GIT_PAGER`, pipe the output through a shell; the commit ID is passed as
-`$1`, not inserted into the script:
-
-```toml
-[commit_viewer]
-command = ["sh", "-c", "git show --no-ext-diff --no-textconv --no-show-signature --diff-merges=first-parent \"$1\" | delta --paging=always --side-by-side", "sh", "{commit}"]
-```
+A configured viewer has to keep this protection itself. One that runs
+`git show` needs `--no-ext-diff`, `--no-textconv`, and
+`--no-show-signature`, and sets its pager with `pager.show`, because a
+`pager.show` of the repository takes precedence over `core.pager`. delta
+reads the configuration of the repository it starts in and runs the
+program that `delta.pager` names there, unless `--pager` is given.
 
 ## `[diff_renderer]`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `command` | array of strings | none | executable and arguments of a program that reads a diff on its standard input and writes it as colored text |
-| `file_args` | array of strings | `[]` | arguments that follow those of `command` for the diff of one file |
+| `file_args` | array of strings | `[]` | arguments that follow those of `command` for the diff of one file in the box |
+| `fullscreen_args` | array of strings | `[]` | arguments that follow those of `command` when `Enter` shows a commit in the whole terminal |
 
 Without this block, headquarters draws the diffs of changed files and of
 commits itself. With it, the renderer draws them, in the same box, which
-scrolls and zooms as before. For example, with
+scrolls and zooms as before, and also the commit that `Enter` shows in the
+whole terminal, unless [`[commit_viewer]`](#commit_viewer) names another
+program. For example, with
 [delta](https://github.com/dandavison/delta):
 
 ```toml
 [diff_renderer]
 command = ["delta", "--paging=never", "--width={width}", "--{background}"]
 file_args = ["--file-style=omit"]
+fullscreen_args = ["--side-by-side"]
 ```
 
-No shell is involved. Two placeholders are replaced, also within an
-argument; other braces, such as a format of delta with `{nm}`, are passed
+The arguments reach the program as they are written; no shell interprets
+them. Two placeholders are replaced, also within an argument; other braces, such as a format of delta with `{nm}`, are passed
 on as they are:
 
-- `{width}` is the width of the box in cells. A renderer that ignores it
-  has its lines cut at the edge.
+- `{width}` is the width of the box, or of the terminal for `Enter`, in
+  cells. A renderer that ignores it has its lines cut at the edge of the
+  box.
 - `{background}` is `dark` or `light`, the background of the terminal as
   headquarters determined it at startup.
 
 `file_args` are for what a renderer draws to name the file: the box of a
 changed file names it already, while the diff of a commit needs these
-headers between its files.
+headers between its files. `fullscreen_args` are for what needs the width
+of the terminal, such as two columns, which are narrow in the box.
 
 The renderer gets the diff as Git writes it without color and must write
 and end: an interactive pager does not work, and delta needs
@@ -329,14 +322,15 @@ and end: an interactive pager does not work, and delta needs
 A program that expects the colored diff of Git as its input, such as
 diff-so-fancy, has little to color.
 
-Of the output, headquarters keeps the text and the colors; every other
+Of the output for the box, headquarters keeps the text and the colors; every other
 escape sequence, such as a hyperlink, is dropped. The renderer starts in the
 root directory, so that it reads your Git configuration but not that of
 the repository, runs with the timeout of an inspection, and has up to
 8 MiB of its output kept. If it cannot be started, fails, or writes
 nothing, headquarters draws the diff itself, below a line with the reason;
-`headquarters --check` names a program that cannot be started. Without
-colors, such as with `NO_COLOR`, the renderer is not run. With a renderer, the
+`headquarters --check` names a program that cannot be started. For `Enter`,
+a renderer that cannot be started is left out, and the message of one that
+fails is shown in the pager. Without colors, such as with `NO_COLOR`, the renderer is not run. With a renderer, the
 line numbers, tints, and marked words are those that the renderer draws.
 
 ## `[ui]`

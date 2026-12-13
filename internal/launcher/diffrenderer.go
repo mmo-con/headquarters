@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -27,15 +28,19 @@ const rendererWaitDelay = 2 * time.Second
 
 // DiffRenderer is the configured [diff_renderer]: a program that reads a diff
 // on its standard input and writes it as colored text, such as delta
-// (ADR 0071). It is no interactive child process: it runs in the
-// background, bound to a context, and never gets the terminal.
+// (ADR 0071). It is no interactive program: for the box, it runs in the
+// background, bound to a context, and for the commit viewer before the
+// pager, which gets the terminal.
 type DiffRenderer struct {
 	// Path is the resolved executable; Args are its arguments and FileArgs
 	// those that follow them for the diff of one file.
 	Path     string
 	Args     []string
 	FileArgs []string
-	name     string
+	// FullscreenArgs follow Args where the renderer draws for the whole
+	// terminal.
+	FullscreenArgs []string
+	name           string
 	// Err says why a configured renderer cannot run.
 	Err error
 	// maxOutput replaces MaxRendererOutput in tests.
@@ -43,12 +48,14 @@ type DiffRenderer struct {
 }
 
 // DiffRendererRun says for what a renderer draws a diff: the width of the box
-// in cells, whether the background of the terminal is dark, and whether
+// or the terminal in cells, whether the background of the terminal is dark, and whether
 // the diff is that of one file, whose box names the file already.
 type DiffRendererRun struct {
 	Width int
 	Dark  bool
 	File  bool
+	// Fullscreen reports a commit shown in the whole terminal.
+	Fullscreen bool
 }
 
 // NewDiffRenderer resolves the configured renderer once at startup.
@@ -56,7 +63,7 @@ func NewDiffRenderer(c config.DiffRenderer) *DiffRenderer {
 	if len(c.Command) == 0 {
 		return &DiffRenderer{}
 	}
-	d := &DiffRenderer{Args: c.Command[1:], FileArgs: c.FileArgs, name: filepath.Base(c.Command[0])}
+	d := &DiffRenderer{Args: c.Command[1:], FileArgs: c.FileArgs, FullscreenArgs: c.FullscreenArgs, name: filepath.Base(c.Command[0])}
 	path, err := Resolve(c.Command[0])
 	if err != nil {
 		d.Err = errors.New("cannot start the diff renderer: " + err.Error() + "; check [diff_renderer].command")
@@ -82,13 +89,36 @@ func (d *DiffRenderer) arguments(r DiffRendererRun) []string {
 	replace := strings.NewReplacer("{width}", strconv.Itoa(r.Width), "{background}", background)
 	args := d.Args
 	if r.File {
-		args = append(append([]string{}, args...), d.FileArgs...)
+		args = slices.Concat(args, d.FileArgs)
+	}
+	if r.Fullscreen {
+		args = slices.Concat(args, d.FullscreenArgs)
 	}
 	out := make([]string, len(args))
 	for i, a := range args {
 		out[i] = replace.Replace(a)
 	}
 	return out
+}
+
+// PagerCommand returns the shell command with which Git shows a commit
+// drawn by the renderer: the renderer, then pager, itself a shell command
+// as in PAGER. The renderer starts in the root directory and without the
+// variables that name the repository, for the reason that Run gives. What
+// it writes to its standard error goes to the pager too, followed by its
+// exit status if it fails, so that the pager is not empty without a reason.
+func (d *DiffRenderer) PagerCommand(r DiffRendererRun, pager string) string {
+	words := []string{shellQuote(d.Path)}
+	for _, a := range d.arguments(r) {
+		words = append(words, shellQuote(a))
+	}
+	return "(cd / && unset " + strings.Join(git.RedirectingVariables(), " ") + " && { " + strings.Join(words, " ") +
+		" || echo " + shellQuote("diff renderer failed: "+d.name+" exited with status") + " $?; }) 2>&1 | " + pager
+}
+
+// shellQuote returns s as one word of a POSIX shell.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // Run draws diff with the renderer and returns what it wrote to its standard

@@ -264,7 +264,8 @@ func (b *builder) diffRenderer(v *fileDiffRenderer) {
 	}
 	// Braces other than {width} and {background} are not checked: renderers
 	// have formats of their own, such as {nm} of delta.
-	b.cfg.DiffRenderer = DiffRenderer{Command: append([]string{exe}, v.Command[1:]...), FileArgs: slices.Clone(v.FileArgs)}
+	b.cfg.DiffRenderer = DiffRenderer{Command: append([]string{exe}, v.Command[1:]...), FileArgs: slices.Clone(v.FileArgs),
+		FullscreenArgs: slices.Clone(v.FullscreenArgs)}
 }
 
 func (b *builder) repository(i int, r fileRepository) {

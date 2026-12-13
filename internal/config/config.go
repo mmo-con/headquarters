@@ -29,10 +29,12 @@ type Config struct {
 
 // DiffRenderer is the configured [diff_renderer]: a program that reads a diff
 // on its standard input and writes colored text. Command is empty without
-// one. FileArgs follow the arguments of Command for the diff of one file.
+// one. FileArgs follow the arguments of Command for the diff of one file,
+// and FullscreenArgs for a commit in the whole terminal.
 type DiffRenderer struct {
-	Command  []string
-	FileArgs []string
+	Command        []string
+	FileArgs       []string
+	FullscreenArgs []string
 }
 
 type Repository struct {
@@ -329,8 +331,9 @@ type fileCommitViewer struct {
 }
 
 type fileDiffRenderer struct {
-	Command  []string `toml:"command"`
-	FileArgs []string `toml:"file_args"`
+	Command        []string `toml:"command"`
+	FileArgs       []string `toml:"file_args"`
+	FullscreenArgs []string `toml:"fullscreen_args"`
 }
 
 type fileLauncher struct {

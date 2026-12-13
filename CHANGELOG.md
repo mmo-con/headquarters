@@ -66,6 +66,10 @@ not listed.
   writes colored text, with `{width}` and `{background}` in its arguments,
   and `file_args` follow for the diff of one file. Only its colors pass;
   if it fails, headquarters draws the diff itself and names the reason.
+  The commit that `Enter` shows in the whole terminal is drawn the same
+  way, with `fullscreen_args`, such as `--side-by-side`, and scrolled by
+  `$PAGER` or `less`; a `[commit_viewer]` is needed only for another
+  program, such as `tig`.
 - The diffs of files and commits mark the changed words of a line: where
   a removed line and the added line that replaces it share at least half
   of their words, the words that differ stand on a stronger tint, or in
@@ -117,6 +121,14 @@ not listed.
   shortened, the changes last; titles stay. `c` and `Tab` start at the
   newest outgoing commit
   ([#196](https://github.com/mmo-con/headquarters/issues/196)).
+
+### Fixed
+
+- The documentation no longer shows delta as a `[commit_viewer]`. The
+  example with `sh -c` and `delta --paging=always` let the repository
+  configuration start a program: delta runs the `delta.pager` that it
+  finds in the repository. Replace a copy of it, and the one with
+  `pager.show`, with `[diff_renderer]`.
 
 ## [3.0.0] – 2026-12-12
 

@@ -62,6 +62,15 @@ func (m *Model) diffRendererActive() bool {
 	return m.app.DiffRenderer != nil && m.app.DiffRenderer.Configured() && !m.theme.noColor
 }
 
+// fullscreenRun says how the renderer draws a commit for the commit viewer,
+// which has the whole terminal; nil if no renderer draws the diffs.
+func (m *Model) fullscreenRun() *launcher.DiffRendererRun {
+	if !m.diffRendererActive() {
+		return nil
+	}
+	return &launcher.DiffRendererRun{Width: m.width, Dark: m.dark, Fullscreen: true}
+}
+
 // focusedDiff returns the diff of the focused item, a changed file or a
 // commit, if it is read and has lines to draw; file reports the diff of
 // one file. The states without such lines, such as a binary file or
