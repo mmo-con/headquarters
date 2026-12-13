@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -326,6 +327,28 @@ func TestWorkspace(t *testing.T) {
 		r := got[rel]
 		if dir := r.WorkspaceDir(); dir != want {
 			t.Errorf("%s: workspace %q, want %q", rel, dir, want)
+		}
+	}
+}
+
+// TestPrimaryRemoteAndExpectedURL checks that either option works without the
+// other.
+func TestPrimaryRemoteAndExpectedURL(t *testing.T) {
+	repo := filepath.Join(tu.Canonical(t, t.TempDir()), "repo")
+	for _, tc := range []struct {
+		primary, url string
+		want         *domain.ExpectedRemote
+	}{
+		{"", "", nil},
+		{"fork", "", &domain.ExpectedRemote{Name: "fork"}},
+		{"", "git@host:o/r", &domain.ExpectedRemote{URL: "git@host:o/r"}},
+		{"fork", "git@host:o/r", &domain.ExpectedRemote{Name: "fork", URL: "git@host:o/r"}},
+	} {
+		cfg := config.Default()
+		cfg.Repositories = []config.Repository{{Path: repo, Enabled: true, PrimaryRemote: tc.primary, ExpectedURL: tc.url}}
+		res := build(t, cfg)
+		if len(res.Repositories) != 1 || !reflect.DeepEqual(res.Repositories[0].ExpectedRemote, tc.want) {
+			t.Errorf("primary_remote %q, expected_url %q: want %+v, got %+v", tc.primary, tc.url, tc.want, res.Repositories)
 		}
 	}
 }

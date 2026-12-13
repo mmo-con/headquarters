@@ -23,6 +23,12 @@ not listed.
   `[commit_viewer]` without `{commit}`. Both were accepted and did not work.
 - `include = []` in `[[discovery]]` is an error instead of including
   everything; leave the key out for that.
+- In `[[repositories]]`, `expected_url` replaces `remote`, and
+  `primary_remote` replaces `remote_name`.
+- `expected_remote.url` in the report of `headquarters status` is `null` for
+  an entry with `primary_remote` but without `expected_url`. The recipe
+  `headquarters-record` in [docs/status.md](docs/status.md) skips such an
+  entry if it is missing; update a copy of it.
 - `[git_client].command` is an argument array like every other `command`,
   and `args` is gone: `command = "tig"` with `args = ["--all"]` becomes
   `command = ["tig", "--all"]`.
@@ -103,6 +109,10 @@ not listed.
 
 ### Changed
 
+- `primary_remote` chooses the primary remote of a repository on its own;
+  `remote_name` had no effect without `remote`. If the named remote does not
+  exist, the repository shows a remote mismatch, because the primary remote
+  then falls back to `origin`.
 - From 150 columns, the focused detail panel keeps the repositories in
   view: the table shrinks to a rail with the health symbol and the name of
   each row, followed by the panel and the box of the item, so that `J` /

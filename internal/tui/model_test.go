@@ -2039,6 +2039,19 @@ func lineWith(t *testing.T, v, s string) string {
 	return ""
 }
 
+// TestDetailPanelNamesAMissingPrimaryRemote checks the mismatch of an entry
+// that names a primary remote without a URL.
+func TestDetailPanelNamesAMissingPrimaryRemote(t *testing.T) {
+	m := newModel(t)
+	r := repo("svc", "Work", false)
+	r.Availability = domain.Available
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
+	r.ExpectedRemote = &domain.ExpectedRemote{Name: "fork"}
+	if v := ansi.Strip(strings.Join(m.detailLines(&r, 60).fit(100), "\n")); !strings.Contains(v, "remote    ≠ fork does not exist") {
+		t.Errorf("the panel must name the missing remote:\n%s", v)
+	}
+}
+
 func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 	t.Setenv("HOME", "/home/u")
 	m := newModel(t)

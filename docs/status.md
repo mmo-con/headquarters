@@ -182,7 +182,8 @@ own `schema` field; there is no `generated_at` and no `summary`.
   | `worktree.untracked` | `worktree.untracked_mode` `no` |
   | `branches` | `known` `false`, or `[branches].enabled = false` in the configuration |
   | `remote` | `remotes` `[]` |
-  | `expected_remote` | no `remote` configured for the entry |
+  | `expected_remote` | neither `primary_remote` nor `expected_url` configured for the entry |
+  | `url` of `expected_remote` | no `expected_url` configured for the entry |
   | `fetch_result` | no `--fetch`, or the repository was not fetched |
   | `fetch_result.error` | `fetch_result.status` other than `failed` |
   | `error` | no error |
@@ -210,13 +211,14 @@ own `schema` field; there is no `generated_at` and no `summary`.
 - `remotes` lists every remote with its `name` and `url`, in the order of
   the Git configuration, and is `[]` without a remote. `remote` is the
   primary one among them, as for the web address and the branch cleanup:
-  the configured `remote_name`, else `origin`, else the alphabetically
+  the configured `primary_remote`, else `origin`, else the alphabetically
   first; it is `null` without a remote.
-- `expected_remote` is the remote that the `remote` and `remote_name` of a
-  `[[repositories]]` entry assert, with `name` `origin` if no
-  `remote_name` is given; `null` if the entry asserts none. A `missing`
-  entry reports it too, and `mismatch` means that the remote of that name
-  has another URL or does not exist.
+- `expected_remote` is the remote that the `primary_remote` and
+  `expected_url` of a `[[repositories]]` entry assert, with `name` `origin`
+  if no `primary_remote` is given and `url` `null` if no `expected_url` is
+  given; `null` if the entry asserts none. A `missing` entry reports it too,
+  and `mismatch` means that the remote of that name has another URL or does
+  not exist.
 - Text from repositories is stripped of control characters. URLs in fields,
   such as `remote.url`, lose the user information of HTTP(S) URLs and the
   password of other URLs, so that they stay usable; SSH user names such as
@@ -279,12 +281,12 @@ report=$(headquarters status --format ndjson) || exit 1
 printf '%s\n' "$report" | jq -r --arg home "$home/" '
     select(.linked != true)
     | (.remote // .expected_remote) as $r
-    | select($r != null)
+    | select($r.url != null)
     | [if .path | startswith($home) then "~/" + .path[($home | length):] else .path end,
        $r.name, $r.url]
     | @tsv' > "$file" || exit 1
 printf '%s\n' "$report" | jq -r '
-    select(.linked == true or (.remote == null and .expected_remote == null))
+    select(.linked == true or (.remote == null and .expected_remote.url == null))
     | "not recorded (\(if .linked == true then "linked worktree"
         elif .availability != "available" then .availability
         elif .known == false then "state unknown"
@@ -322,7 +324,7 @@ headquarters-restore ~/dotfiles/headquarters/repositories.tsv
 ```
 
 - A repository is recorded with its primary remote, or, if its path is
-  missing, with the remote that its `[[repositories]]` entry expects, so
+  missing, with the `expected_url` of its `[[repositories]]` entry, so
   that an entry that is already missing is not dropped from the file.
 - `headquarters-record` lists what it leaves out on standard error: linked
   worktrees, which belong to a repository and are created again with

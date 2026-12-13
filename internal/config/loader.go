@@ -262,9 +262,6 @@ func (b *builder) repository(i int, r fileRepository) {
 	if r.Untracked != "" && !validUntracked(r.Untracked) {
 		b.errorf("repositories[%d].untracked must be \"normal\" or \"no\", not %q", i, r.Untracked)
 	}
-	if r.RemoteName != "" && r.Remote == "" {
-		b.warnf("repositories[%d]: remote_name has no effect without remote", i)
-	}
 	var pinned []string
 	if r.PinnedBranches != nil {
 		pinned = append([]string{}, *r.PinnedBranches...)
@@ -281,8 +278,8 @@ func (b *builder) repository(i int, r fileRepository) {
 		enabled = *r.Enabled
 	}
 	b.cfg.Repositories = append(b.cfg.Repositories, Repository{
-		Path: p, Name: strings.TrimSpace(r.Name), Family: r.Family, Workspace: ws, Enabled: enabled, Remote: r.Remote,
-		RemoteName: r.RemoteName, Untracked: r.Untracked, PinnedBranches: pinned,
+		Path: p, Name: strings.TrimSpace(r.Name), Family: r.Family, Workspace: ws, Enabled: enabled,
+		PrimaryRemote: r.PrimaryRemote, ExpectedURL: r.ExpectedURL, Untracked: r.Untracked, PinnedBranches: pinned,
 	})
 }
 

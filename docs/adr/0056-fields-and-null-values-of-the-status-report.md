@@ -1,6 +1,6 @@
 # ADR 0056: Fields and null values of the status report
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0072](0072-consistency-of-the-configuration.md)
 
 ## Context
 
@@ -54,7 +54,8 @@ value does not apply. The one exception is `branches`, which
 | `worktree.untracked` | `worktree.untracked_mode` `no` |
 | `branches` | `known: false`, or `[branches].enabled = false` in the configuration |
 | `remote` | `remotes` `[]` |
-| `expected_remote` | no `remote` configured for the entry |
+| `expected_remote` | neither `primary_remote` nor `expected_url` configured for the entry |
+| `url` of `expected_remote` | no `expected_url` configured for the entry |
 | `fetch_result` | no `--fetch`, or the repository was not fetched |
 | `fetch_result.error` | `fetch_result.status` other than `failed` |
 | `error` | no error |

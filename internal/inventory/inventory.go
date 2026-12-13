@@ -230,8 +230,8 @@ func resolve(ctx context.Context, cfg *config.Config, c *candidate, v Validator)
 			r.BranchPolicy.Pinned = e.PinnedBranches
 			r.BranchPolicy.ReportMissing = true
 		}
-		if e.Remote != "" {
-			r.ExpectedRemote = &domain.ExpectedRemote{Name: e.RemoteName, URL: e.Remote}
+		if e.PrimaryRemote != "" || e.ExpectedURL != "" {
+			r.ExpectedRemote = &domain.ExpectedRemote{Name: e.PrimaryRemote, URL: e.ExpectedURL}
 		}
 	}
 

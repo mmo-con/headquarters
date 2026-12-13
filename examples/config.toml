@@ -16,9 +16,11 @@ path = "~/devrepos/company/api"
 # parent directories if several repositories share it.
 name = "company-api"
 family = "Work"
-# Optional assertion: a different URL is reported as a mismatch.
-remote = "git@github.com:example/api.git"
-remote_name = "origin"
+# Optional: the primary remote, used for web addresses and the branch
+# cleanup, and the URL that it must have. A missing remote or a different
+# URL is reported as a mismatch.
+primary_remote = "origin"
+expected_url = "git@github.com:example/api.git"
 
 # Suppress a repository that a discovery rule would include.
 [[repositories]]
