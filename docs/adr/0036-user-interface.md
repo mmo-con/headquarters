@@ -10,8 +10,9 @@ Status: Accepted, amended by [ADR 0043](0043-inspecting-the-listed-commits.md),
 [ADR 0052](0052-narrow-author-column-of-commit-lines.md),
 [ADR 0057](0057-configured-detail-panel.md),
 [ADR 0061](0061-changed-files-in-the-detail-panel.md),
-[ADR 0064](0064-fixed-structure-of-the-detail-panel.md), and
-[ADR 0069](0069-layout-of-the-focused-detail-panel.md)
+[ADR 0064](0064-fixed-structure-of-the-detail-panel.md),
+[ADR 0069](0069-layout-of-the-focused-detail-panel.md), and
+[ADR 0074](0074-pages-of-the-help-view.md)
 
 ## Context
 
@@ -51,7 +52,9 @@ inapplicable count is empty
 Use lazygit-style panels with titles; panels stand on surfaces instead of
 borders ([ADR 0045](0045-surfaces-and-badges.md)). Dialogs have rounded
 borders and are centered over a dimmed main view. The footer shows only actions applicable
-to the current mode, row, and selection; `?` shows all keys. The version
+to the current mode, row, and selection; `?` shows the keys of the focused
+part of the view first and all keys and the legend on further pages
+([ADR 0074](0074-pages-of-the-help-view.md)). The version
 appears only in the bottom border of the help view: headquarters does not
 check for updates
 ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)), so a

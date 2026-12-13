@@ -88,6 +88,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Diff renderer | [ADR 0071](adr/0071-diff-renderer.md) |
 | Consistency of the configuration | [ADR 0072](adr/0072-consistency-of-the-configuration.md) |
 | File of a commit | [ADR 0073](adr/0073-file-of-a-commit.md) |
+| Pages of the help view | [ADR 0074](adr/0074-pages-of-the-help-view.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

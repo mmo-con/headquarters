@@ -8,11 +8,22 @@ type Binding struct {
 	Action string
 }
 
+// helpContext names the part of the main view in which the keys of a group
+// act. The help view opens with the groups of the part it was opened from.
+type helpContext int
+
+const (
+	// contextDialog is the context of a dialog, which names its keys in
+	// the footer; only the page of all keys lists such a group.
+	contextDialog helpContext = iota
+	contextTable
+	contextDetail
+)
+
 // BindingGroup is a titled list of bindings.
 type BindingGroup struct {
-	Title string
-	// Right places the group in the right column of the wide help view.
-	Right bool
+	Title   string
+	Context helpContext
 	// Legend marks a group that explains symbols instead of keys.
 	Legend   bool
 	Bindings []Binding
@@ -20,7 +31,7 @@ type BindingGroup struct {
 
 // Bindings lists every key binding of the application.
 var Bindings = []BindingGroup{
-	{Title: "Navigation", Bindings: []Binding{
+	{Title: "Navigation", Context: contextTable, Bindings: []Binding{
 		{"j / ↓", "next row"},
 		{"k / ↑", "previous row"},
 		{"g / G", "first / last row (also Home / End)"},
@@ -29,7 +40,7 @@ var Bindings = []BindingGroup{
 		{"l / →", "tree: expand family"},
 		{"[ / ]", "tree: previous / next family"},
 	}},
-	{Title: "View", Bindings: []Binding{
+	{Title: "View", Context: contextTable, Bindings: []Binding{
 		{"/", "text filter; Tab completes a token"},
 		{"1 … 8", "quick filter (see header)"},
 		{"Esc", "clear filter / close dialog"},
@@ -42,17 +53,17 @@ var Bindings = []BindingGroup{
 		{"R", "reload config and inventory"},
 		{"e", "errors and warnings"},
 		{"b", "operations view"},
-		{"?", "help"},
+		{"?", "help; Tab turns its pages"},
 		{"q / Ctrl+C", "quit (asks while a batch runs)"},
 	}},
-	{Title: "Repository", Bindings: []Binding{
+	{Title: "Repository", Context: contextTable, Bindings: []Binding{
 		{"Enter", "open in Git client; tree: toggle family"},
 		{"o", "launcher menu; a key starts at once"},
 		{"y", "copy menu; p b u w copy at once"},
 		{"c / Tab", "inspect the commits of the detail panel"},
 		{"S-Tab", "inspect the last commit section"},
 	}},
-	{Title: "Items of the detail panel", Bindings: []Binding{
+	{Title: "Items of the detail panel", Context: contextDetail, Bindings: []Binding{
 		{"j / k", "next / previous file, commit, or branch"},
 		{"[ / ]", "previous / next section"},
 		{"Tab / S-Tab", "next / previous section, then the table"},
@@ -66,7 +77,7 @@ var Bindings = []BindingGroup{
 		{"r", "inspect the repository again"},
 		{"Esc / c", "back to the table"},
 	}},
-	{Title: "Batch", Right: true, Bindings: []Binding{
+	{Title: "Batch", Context: contextTable, Bindings: []Binding{
 		{"Space", "toggle mark (row or family)"},
 		{"a / A", "mark all visible / clear marks"},
 		{"f", "fetch marked, else row/family"},
@@ -76,13 +87,13 @@ var Bindings = []BindingGroup{
 		{"d", "delete merged: marked, else row/family"},
 		{"D", "delete merged of visible repositories"},
 	}},
-	{Title: "Update confirmation", Right: true, Bindings: []Binding{
+	{Title: "Update confirmation", Bindings: []Binding{
 		{"Enter / y", "fetch, then update"},
 	}},
-	{Title: "Branch cleanup confirmation", Right: true, Bindings: []Binding{
+	{Title: "Branch cleanup confirmation", Bindings: []Binding{
 		{"Enter / y", "delete the listed merged branches"},
 	}},
-	{Title: "Operations view", Right: true, Bindings: []Binding{
+	{Title: "Operations view", Bindings: []Binding{
 		{"Enter", "open row in Git client"},
 		{"c", "cancel batch / pending update"},
 		{"x", "retry failed operations"},
@@ -90,11 +101,11 @@ var Bindings = []BindingGroup{
 		{"t", "retry failed fetch in terminal"},
 		{"Esc / b", "close (batch continues)"},
 	}},
-	{Title: "Error view", Right: true, Bindings: []Binding{
+	{Title: "Error view", Bindings: []Binding{
 		{"j / k", "scroll; also PgUp / PgDn, g / G"},
 		{"t", "fetch again in terminal after a failure"},
 	}},
-	{Title: "Help view", Right: true, Bindings: []Binding{
+	{Title: "Help view", Bindings: []Binding{
 		{"j / k", "scroll; also PgUp / PgDn, g / G"},
 		// Both keys as the key would widen the column, and the help would
 		// no longer fit a terminal of 120 columns without wrapping.

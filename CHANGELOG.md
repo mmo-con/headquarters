@@ -26,8 +26,10 @@ not listed.
 
 ### Changed
 
-- The help view shows the legend of the symbols on a page of its own
-  instead of below the keys, which took half of its length. `Tab` and
+- The help view opens with the keys that act where it was opened, those of
+  the table or those of the focused detail panel, which fit a terminal of
+  120×30 without scrolling. All keys and the legend of the symbols, which
+  took a third of its length, are pages of their own. `Tab` and
   `Shift+Tab` turn the pages; the title names the page shown and the footer
   the next one.
 

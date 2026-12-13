@@ -3807,23 +3807,104 @@ func TestHelpIsNoWiderThanItsContent(t *testing.T) {
 	}
 }
 
+// helpText returns the plain dialog of the open help, without the main view
+// around it, whose panels have titles of their own.
+func helpText(m *Model) string {
+	return ansi.Strip(strings.Join(m.modal(m.mainHeight()), "\n"))
+}
+
 // helpTitle returns the top border of the open help, which names its page.
 func helpTitle(m *Model) string {
 	return ansi.Strip(m.modal(m.mainHeight())[0])
 }
 
-// TestHelpOpensWithTheKeysAlone checks that the help opens with the keys
-// and leaves the legends to their own page.
-func TestHelpOpensWithTheKeysAlone(t *testing.T) {
+// TestHelpOpensWithTheKeysOfTheTable checks that the help opened from the
+// table lists the keys that act there and not those of the detail panel or
+// of a dialog.
+func TestHelpOpensWithTheKeysOfTheTable(t *testing.T) {
 	m := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 80})
 	keys(m, "?")
-	v := ansi.Strip(m.View())
-	if !strings.Contains(v, "Navigation") || !strings.Contains(v, "Operations view") {
-		t.Errorf("the help must open with the keys:\n%s", v)
+	v := helpText(m)
+	if title := helpTitle(m); !strings.Contains(title, "Help ─ table") {
+		t.Errorf("the title must name the table: %q", title)
 	}
-	if strings.Contains(v, "Health column") || strings.Contains(v, "── Symbols") {
-		t.Errorf("the page of the keys must not have a legend:\n%s", v)
+	for _, group := range []string{"Navigation", "View", "Repository", "Batch"} {
+		if !strings.Contains(v, "── "+group+" ") {
+			t.Errorf("the help of the table must list the group %q:\n%s", group, v)
+		}
+	}
+	for _, group := range []string{"Items of the detail panel", "Operations view", "Error view", "Update confirmation", "Help view", "Health column", "Symbols"} {
+		if strings.Contains(v, "── "+group+" ") {
+			t.Errorf("the help of the table must not list the group %q", group)
+		}
+	}
+}
+
+// TestHelpOpensWithTheKeysOfTheDetailPanel checks that the help opened from
+// the focused detail panel lists its keys alone and returns to it.
+func TestHelpOpensWithTheKeysOfTheDetailPanel(t *testing.T) {
+	m := stepModel(t)
+	keys(m, "c")
+	if m.mode != modeDetail {
+		t.Fatalf("c must focus the detail panel: mode %v", m.mode)
+	}
+	keys(m, "?")
+	v := helpText(m)
+	if title := helpTitle(m); !strings.Contains(title, "Help ─ detail panel") {
+		t.Errorf("the title must name the detail panel: %q", title)
+	}
+	if !strings.Contains(v, "── Items of the detail panel ") || !strings.Contains(v, "back to the table") {
+		t.Errorf("the help of the detail panel must list its keys:\n%s", v)
+	}
+	for _, group := range []string{"Navigation", "View", "Repository", "Batch", "Operations view", "Symbols"} {
+		if strings.Contains(v, "── "+group+" ") {
+			t.Errorf("the help of the detail panel must not list the group %q", group)
+		}
+	}
+	keys(m, "esc")
+	if m.mode != modeDetail {
+		t.Errorf("closing the help must return to the detail panel: mode %v", m.mode)
+	}
+}
+
+// TestHelpListsEveryKeyOnOnePage checks that the page of all keys still
+// lists every binding, from the table and from the detail panel, and no
+// legend.
+func TestHelpListsEveryKeyOnOnePage(t *testing.T) {
+	for name, open := range map[string][]string{"table": {"?", "tab"}, "detail panel": {"c", "?", "tab"}} {
+		m := stepModel(t)
+		m.Update(tea.WindowSizeMsg{Width: 120, Height: 80})
+		keys(m, open...)
+		v := helpText(m)
+		if title := helpTitle(m); !strings.Contains(title, "Help ─ all keys") {
+			t.Errorf("%s: Tab must show the page of all keys: %q", name, title)
+		}
+		for _, g := range Bindings {
+			if !strings.Contains(v, "── "+g.Title+" ") {
+				t.Errorf("%s: the page of all keys must list the group %q", name, g.Title)
+			}
+			for _, b := range g.Bindings {
+				if !strings.Contains(v, "["+b.Keys+"]") || !strings.Contains(v, b.Action) {
+					t.Errorf("%s: the page of all keys must list %q (%s)", name, b.Keys, b.Action)
+				}
+			}
+		}
+		if strings.Contains(v, "Health column") || strings.Contains(v, "── Symbols") {
+			t.Errorf("%s: the page of all keys must not have a legend:\n%s", name, v)
+		}
+	}
+}
+
+// TestHelpOfTheTableFitsTheScreen checks what the page of the context is
+// for: in a terminal of 120×30, the keys of the table show without
+// scrolling.
+func TestHelpOfTheTableFitsTheScreen(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	keys(m, "?")
+	if p := helpPosition(m); p != "" {
+		t.Errorf("the keys of the table must fit 120×30: %q\n%s", p, ansi.Strip(m.View()))
 	}
 }
 
@@ -3834,7 +3915,7 @@ func TestHelpExplainsTheSymbolsOnAPageOfTheirOwn(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 80})
 	for _, set := range []string{"unicode", "nerd", "ascii"} {
 		m.icons = iconSet(set)
-		keys(m, "?", "tab")
+		keys(m, "?", "tab", "tab")
 		v := ansi.Strip(m.View())
 		if !strings.Contains(v, "Health column") {
 			t.Fatalf("%s: the help must have a health legend:\n%s", set, v)
@@ -3900,12 +3981,13 @@ func TestHelpStartsAPageAtItsTop(t *testing.T) {
 func TestHelpNamesItsPageAndTheNext(t *testing.T) {
 	m := newModel(t)
 	keys(m, "?")
-	if title, footer := helpTitle(m), ansi.Strip(m.footerLine()); !strings.Contains(title, "Help ─ all keys") || !strings.Contains(footer, "[Tab] symbols") {
-		t.Errorf("first page: title %q, footer %q", title, footer)
-	}
-	keys(m, "tab")
-	if title, footer := helpTitle(m), ansi.Strip(m.footerLine()); !strings.Contains(title, "Help ─ symbols") || !strings.Contains(footer, "[Tab] all keys") {
-		t.Errorf("second page: title %q, footer %q", title, footer)
+	for i, page := range []struct{ title, next string }{
+		{"Help ─ table", "[Tab] all keys"}, {"Help ─ all keys", "[Tab] symbols"}, {"Help ─ symbols", "[Tab] table"},
+	} {
+		if title, footer := helpTitle(m), ansi.Strip(m.footerLine()); !strings.Contains(title, page.title) || !strings.Contains(footer, page.next) {
+			t.Errorf("page %d: title %q, footer %q, want %q and %q", i+1, title, footer, page.title, page.next)
+		}
+		keys(m, "tab")
 	}
 }
 
