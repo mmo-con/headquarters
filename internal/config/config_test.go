@@ -55,7 +55,7 @@ func TestDefaultsWhenEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.Git.Executable != "git" || cfg.Git.InspectionParallelism != 8 || cfg.Git.FetchParallelism != 4 ||
-		!cfg.Git.FetchPrune || cfg.GitClient.Command != "lazygit" || !cfg.GitClient.Enabled || cfg.Git.Untracked != "normal" {
+		!cfg.Git.FetchPrune || !slices.Equal(cfg.GitClient.Command, []string{"lazygit"}) || !cfg.GitClient.Enabled || cfg.Git.Untracked != "normal" {
 		t.Fatalf("%+v", cfg)
 	}
 }
@@ -84,6 +84,7 @@ func TestRejectsInvalidConfiguration(t *testing.T) {
 		"file and commit":     "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{file}\", \"{commit}\"]\n",
 		"file and commit URL": "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{commit_url}\", \"{file}\"]\n",
 		"partial {commit}":    "version = 1\n[commit_viewer]\ncommand = [\"tig\", \"show\", \"{commit}^!\"]\n",
+		"empty client":        "version = 1\n[git_client]\ncommand = []\n",
 		"empty viewer":        "version = 1\n[commit_viewer]\ncommand = []\n",
 		"bad pattern":         "version = 1\n[[discovery]]\nroot = \"/r\"\nexclude = [\"[\"]\n",
 		"bad depth":           "version = 1\n[[discovery]]\nroot = \"/r\"\nmax_depth = 0\n",
@@ -265,11 +266,11 @@ func TestRejectsInvalidLauncherKeys(t *testing.T) {
 }
 
 func TestGitClient(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[git_client]\ncommand = \"tig\"\nargs = [\"--all\"]\nenabled = false\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("version = 1\n[git_client]\ncommand = [\"~/bin/tig\", \"--all\"]\nenabled = false\n"), "/x", env(map[string]string{"HOME": "/h"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (GitClient{Command: "tig", Args: []string{"--all"}, Enabled: false}); !reflect.DeepEqual(cfg.GitClient, want) {
+	if want := (GitClient{Command: []string{"/h/bin/tig", "--all"}, Enabled: false}); !reflect.DeepEqual(cfg.GitClient, want) {
 		t.Errorf("git client = %+v; want %+v", cfg.GitClient, want)
 	}
 	if len(cfg.Warnings) != 0 {
@@ -280,11 +281,11 @@ func TestGitClient(t *testing.T) {
 // TestGitClientContextArgs checks that a missing context key keeps the
 // preset of the client, while an empty array turns it off.
 func TestGitClientContextArgs(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[git_client]\nfiles_args = [\"status\"]\nbranch_args = []\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("version = 1\n[git_client]\nfile_args = [\"status\"]\nbranch_args = []\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string][]string{ContextFiles: {"status"}, ContextBranch: {}}
+	want := map[string][]string{ContextFile: {"status"}, ContextBranch: {}}
 	if !reflect.DeepEqual(cfg.GitClient.ContextArgs, want) {
 		t.Errorf("context args = %q; want %q", cfg.GitClient.ContextArgs, want)
 	}
@@ -302,7 +303,7 @@ func TestGitClientContextArgs(t *testing.T) {
 func TestRemovedLazygitBlock(t *testing.T) {
 	tests := map[string]string{
 		"only [lazygit]": "[lazygit]\ncommand = \"gitui\"\nargs = [\"-l\"]\nenabled = false\n",
-		"both blocks":    "[git_client]\ncommand = \"tig\"\n[lazygit]\ncommand = \"gitui\"\n",
+		"both blocks":    "[git_client]\ncommand = [\"tig\"]\n[lazygit]\ncommand = \"gitui\"\n",
 	}
 	for name, data := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -329,7 +330,7 @@ func TestCommitViewer(t *testing.T) {
 }
 
 func TestGitClientErrorNamesTheBlock(t *testing.T) {
-	_, err := Parse([]byte("version = 1\n[git_client]\ncommand = \"${NOPE}/tig\"\n"), "/x", env(nil))
+	_, err := Parse([]byte("version = 1\n[git_client]\ncommand = [\"${NOPE}/tig\"]\n"), "/x", env(nil))
 	if err == nil || !strings.Contains(err.Error(), "[git_client].command") {
 		t.Errorf("error for [git_client] must name the block: %v", err)
 	}

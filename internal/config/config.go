@@ -89,11 +89,11 @@ type Branches struct {
 // GitClient configures the terminal Git client that Enter starts in the
 // worktree of the selected repository.
 type GitClient struct {
-	Command string
-	Args    []string
+	Command []string
 	// ContextArgs holds the configured arguments per context, such as
-	// ContextFiles; a context without an entry uses the preset of the
-	// client.
+	// ContextFile, which follow the executable and precede the other
+	// arguments of Command; a context without an entry uses the preset of
+	// the client.
 	ContextArgs map[string][]string
 	Enabled     bool
 }
@@ -101,7 +101,7 @@ type GitClient struct {
 // Contexts of the Git client: the kind of the focused item of the detail
 // panel that Enter opens it for.
 const (
-	ContextFiles  = "files"
+	ContextFile   = "file"
 	ContextBranch = "branch"
 )
 
@@ -320,9 +320,9 @@ type fileGit struct {
 }
 
 type fileGitClient struct {
-	Command    string    `toml:"command"`
-	Args       []string  `toml:"args"`
-	FilesArgs  *[]string `toml:"files_args"`
+	// Pointers distinguish absent lists from empty ones.
+	Command    *[]string `toml:"command"`
+	FileArgs   *[]string `toml:"file_args"`
 	BranchArgs *[]string `toml:"branch_args"`
 	Enabled    *bool     `toml:"enabled"`
 }

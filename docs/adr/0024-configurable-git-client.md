@@ -1,6 +1,7 @@
 # ADR 0024: Configurable Git client
 
 Status: Accepted, amended by [ADR 0067](0067-git-client-at-the-focused-item.md)
+and [ADR 0072](0072-consistency-of-the-configuration.md)
 
 ## Context
 
@@ -16,8 +17,9 @@ rejected, so a plain rename would have made them invalid.
 
 ## Decision
 
-The role is called the Git client. `[git_client]` configures it with the
-same fields as before: `command`, `args`, and `enabled`; since
+The role is called the Git client. `[git_client]` configures it with
+`command`, an argument array since
+[ADR 0072](0072-consistency-of-the-configuration.md), and `enabled`; since
 [ADR 0067](0067-git-client-at-the-focused-item.md), also arguments for the
 item that `Enter` opens it for. lazygit remains the default command. The help and the footer name the configured program by the
 base name of its command.

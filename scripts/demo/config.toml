@@ -59,8 +59,7 @@ family = 'Developer Tools'
 pinned = ["main", "master", "develop"]
 
 [git_client]
-command = "lazygit"
-args = []
+command = ["lazygit"]
 enabled = true
 
 [ui]

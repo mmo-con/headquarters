@@ -49,7 +49,7 @@ func Default() *Config {
 			Pinned:  append([]string(nil), DefaultPinnedBranches...),
 			MaxAge:  DefaultBranchesMaxAge,
 		},
-		GitClient: GitClient{Command: DefaultGitClientCommand, Enabled: true},
+		GitClient: GitClient{Command: []string{DefaultGitClientCommand}, Enabled: true},
 		UI: UI{Icons: "unicode", View: "list", Sort: "name", DetailPanel: true, DetailCommits: DefaultDetailCommits,
 			IncomingCommits: DefaultIncomingCommits,
 			OutgoingCommits: DefaultOutgoingCommits, Theme: DefaultTheme(), LightTheme: new(DefaultLightTheme())},

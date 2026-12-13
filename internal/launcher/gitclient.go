@@ -26,11 +26,11 @@ type GitClient struct {
 
 // NewGitClient resolves the configured client executable once at startup.
 func NewGitClient(cfg config.GitClient, configFile string) *GitClient {
-	name := filepath.Base(cfg.Command)
+	name := filepath.Base(cfg.Command[0])
 	if !cfg.Enabled {
 		return &GitClient{name: name, Err: errors.New("the Git client is disabled in [git_client].enabled")}
 	}
-	path, err := Resolve(cfg.Command)
+	path, err := Resolve(cfg.Command[0])
 	if err != nil {
 		where := "[git_client].command"
 		if configFile != "" {
@@ -43,14 +43,14 @@ func NewGitClient(cfg config.GitClient, configFile string) *GitClient {
 		contexts = map[string][]string{}
 	}
 	maps.Copy(contexts, cfg.ContextArgs)
-	return &GitClient{Path: path, Args: cfg.Args, contexts: contexts, name: name}
+	return &GitClient{Path: path, Args: cfg.Command[1:], contexts: contexts, name: name}
 }
 
 // gitClientPresets opens the clients that can start at the panel of a
 // context there.
 var gitClientPresets = map[string]map[string][]string{
-	"lazygit": {config.ContextFiles: {"status"}, config.ContextBranch: {"branch"}},
-	"tig":     {config.ContextFiles: {"status"}, config.ContextBranch: {"refs"}},
+	"lazygit": {config.ContextFile: {"status"}, config.ContextBranch: {"branch"}},
+	"tig":     {config.ContextFile: {"status"}, config.ContextBranch: {"refs"}},
 }
 
 // Name is the base name of the configured command, shown in the footer.
@@ -60,7 +60,7 @@ func (c *GitClient) Name() string { return c.name }
 func (c *GitClient) Available() bool { return c.Err == nil }
 
 // Command returns the child process for the worktree, with the arguments of
-// context before Args, since tig reads a subcommand such as status only as
+// context between the executable and Args, since tig reads a subcommand such as status only as
 // its first argument; context is empty for the table. The client discovers
 // the repository from its working directory.
 func (c *GitClient) Command(worktreeRoot, context string) *exec.Cmd {
