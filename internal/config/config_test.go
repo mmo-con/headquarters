@@ -802,14 +802,14 @@ func TestDefaultThemeFollowsBackground(t *testing.T) {
 
 // TestDiffRenderer checks that [diff_renderer] names the program that draws
 // diffs, resolved like the commit viewer, and the arguments for the diff of
-// one file; without it, headquarters draws diffs itself.
+// one file and for the whole terminal; without it, headquarters draws diffs itself.
 func TestDiffRenderer(t *testing.T) {
 	cfg, err := Parse([]byte("version = 1\n"), "/x", env(nil))
 	if err != nil || len(cfg.DiffRenderer.Command) != 0 || len(cfg.DiffRenderer.FileArgs) != 0 {
 		t.Fatalf("without [diff_renderer], no renderer is set: %+v %v", cfg.DiffRenderer, err)
 	}
 	cfg, err = Parse([]byte("version = 1\n[diff_renderer]\ncommand = [\"~/bin/delta\", \"--paging=never\", \"--width={width}\", \"--{background}\"]\n"+
-		"file_args = [\"--file-style=omit\"]\n"), "/x", env(map[string]string{"HOME": "/h"}))
+		"file_args = [\"--file-style=omit\"]\nfullscreen_args = [\"--side-by-side\"]\n"), "/x", env(map[string]string{"HOME": "/h"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -818,6 +818,9 @@ func TestDiffRenderer(t *testing.T) {
 	}
 	if want := []string{"--file-style=omit"}; !slices.Equal(cfg.DiffRenderer.FileArgs, want) {
 		t.Errorf("file_args = %q, want %q", cfg.DiffRenderer.FileArgs, want)
+	}
+	if want := []string{"--side-by-side"}; !slices.Equal(cfg.DiffRenderer.FullscreenArgs, want) {
+		t.Errorf("fullscreen_args = %q, want %q", cfg.DiffRenderer.FullscreenArgs, want)
 	}
 }
 
@@ -838,9 +841,10 @@ func TestDiffRendererKeepsBracesOfTheRenderer(t *testing.T) {
 // arguments for files without a renderer are configuration errors.
 func TestDiffRendererErrors(t *testing.T) {
 	for name, c := range map[string]struct{ text, want string }{
-		"empty command":   {"[diff_renderer]\ncommand = []\n", "[diff_renderer].command must be a non-empty argument array"},
-		"empty program":   {"[diff_renderer]\ncommand = [\"\"]\n", "[diff_renderer].command must be a non-empty argument array"},
-		"file_args alone": {"[diff_renderer]\nfile_args = [\"-x\"]\n", "[diff_renderer].command must be a non-empty argument array"},
+		"empty command":         {"[diff_renderer]\ncommand = []\n", "[diff_renderer].command must be a non-empty argument array"},
+		"empty program":         {"[diff_renderer]\ncommand = [\"\"]\n", "[diff_renderer].command must be a non-empty argument array"},
+		"file_args alone":       {"[diff_renderer]\nfile_args = [\"-x\"]\n", "[diff_renderer].command must be a non-empty argument array"},
+		"fullscreen_args alone": {"[diff_renderer]\nfullscreen_args = [\"-x\"]\n", "[diff_renderer].command must be a non-empty argument array"},
 	} {
 		_, err := Parse([]byte("version = 1\n"+c.text), "/x", env(nil))
 		if err == nil || !strings.Contains(err.Error(), c.want) {

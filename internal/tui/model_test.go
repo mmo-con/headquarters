@@ -8989,6 +8989,21 @@ func TestDiffRendererIsNotRunWithoutColorsOrLines(t *testing.T) {
 	}
 }
 
+// TestCommitViewerGetsTheDiffRenderer checks that Enter on a commit asks
+// for the renderer with the width of the terminal, not of the box, and
+// without colors not at all.
+func TestCommitViewerGetsTheDiffRenderer(t *testing.T) {
+	m, _ := diffRendererModel(t)
+	m.dark = true
+	if got, want := m.fullscreenRun(), (launcher.DiffRendererRun{Width: m.width, Dark: true, Fullscreen: true}); got == nil || *got != want {
+		t.Errorf("run = %+v, want %+v", got, want)
+	}
+	m.theme.noColor = true
+	if got := m.fullscreenRun(); got != nil {
+		t.Errorf("without colors, the renderer must not draw: %+v", got)
+	}
+}
+
 // TestCutsAreNamedBelowTheOutputOfTheDiffRenderer checks that a diff that
 // was cut, and output of the renderer that was cut, are named below it.
 func TestCutsAreNamedBelowTheOutputOfTheDiffRenderer(t *testing.T) {

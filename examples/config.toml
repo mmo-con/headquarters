@@ -128,33 +128,26 @@ args = []
 # branch_args = ["branch"]
 enabled = true
 
-# The program that Enter starts on a commit of the focused detail panel (c).
-# {commit} is replaced by the full commit ID when it is a complete argument.
-# Without this block, git show runs with the pager of GIT_PAGER, PAGER, or less.
-# Without LESS in the environment, the viewer gets LESS=RX, so less keeps a
-# commit that fits on one screen open.
-# A viewer that runs git show itself must keep the --no-* options, so that the
-# repository configuration cannot start programs, and set its pager with
-# pager.show, which takes precedence over core.pager. Its pager must not quit
-# on one screen, or the commit disappears at once. Examples:
-# [commit_viewer]
-# command = ["tig", "show", "{commit}"]
-#
-# delta as the pager (GIT_PAGER of the environment takes precedence):
-# command = ["git", "-c", "pager.show=delta --pager='less -+F -R'", "show", "--no-ext-diff", "--no-textconv",
-#            "--no-show-signature", "--diff-merges=first-parent", "{commit}"]
-#
-# delta side by side; the commit ID is passed to the shell as $1:
-# command = ["sh", "-c", "git show --no-ext-diff --no-textconv --no-show-signature --diff-merges=first-parent \"$1\" | delta --paging=always --side-by-side", "sh", "{commit}"]
-
-# A diff renderer draws the diffs of changed files and commits in the box in
-# place of headquarters: a program that reads a diff on its standard input
-# and writes colored text. {width} is the width of the box and {background}
-# dark or light; file_args follow for the diff of one file, whose box names
-# the file already. Only the colors of the output pass.
+# A diff renderer draws diffs in place of headquarters: a program that reads
+# a diff on its standard input and writes colored text. It draws the changed
+# files and commits in the box, and the commit that Enter shows in the whole
+# terminal. {width} is the width of the box or the terminal and {background}
+# dark or light. file_args follow for the diff of one file, whose box names
+# the file already, and fullscreen_args for Enter. In the box, only the
+# colors of the output pass.
 # [diff_renderer]
 # command = ["delta", "--paging=never", "--width={width}", "--{background}"]
 # file_args = ["--file-style=omit"]
+# fullscreen_args = ["--side-by-side"]
+
+# Another program for Enter on a commit of the focused detail panel (c).
+# {commit} is replaced by the full commit ID when it is a complete argument.
+# Without this block, git show runs, drawn by the diff renderer if there is
+# one, with the pager of PAGER, or less; without a diff renderer, GIT_PAGER
+# takes precedence. Without LESS in the environment, the viewer gets LESS=RX,
+# so less keeps a commit that fits on one screen open.
+# [commit_viewer]
+# command = ["tig", "show", "{commit}"]
 
 # Launchers are the entries of the o menu; headquarters has no built-in
 # ones. They are argument arrays; no shell is involved. Placeholders are

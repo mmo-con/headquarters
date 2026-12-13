@@ -396,7 +396,7 @@ func (m *Model) openCommitViewer(r *domain.Repository) tea.Cmd {
 		m.setError(r.Name + " is " + r.Availability.String())
 		return nil
 	}
-	cmd, err := m.app.CommitViewerCommand(*r, m.focus.commitID())
+	cmd, err := m.app.CommitViewerCommand(*r, m.focus.commitID(), m.fullscreenRun())
 	if err != nil {
 		m.setError(err.Error())
 		return nil

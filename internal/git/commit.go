@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -169,8 +170,26 @@ func parseCommitDetails(out []byte) (domain.CommitDetails, error) {
 // A merge is shown against its first parent, as CommitDetails counts it.
 // No external diff, textconv driver, or signature program runs.
 func (c *Client) ShowCommitCommand(loc domain.Location, commit, pager string) *exec.Cmd {
-	cmd := exec.Command(c.run.executable, "-C", loc.WorktreeRoot, "-c", "pager.show="+pager,
-		"show", "--stat", "--patch", "--diff-merges=first-parent", "--no-ext-diff", "--no-textconv", "--no-show-signature", commit, "--")
+	return c.showCommit(loc, commit, []string{"-c", "pager.show=" + pager})
+}
+
+// ShowPlainCommitCommand is ShowCommitCommand for a pager that draws the
+// diff itself: it gets the commit without color, and it takes precedence
+// over GIT_PAGER of the environment. It is set as pager.show too, since a
+// pager.show = false of the configuration would turn off every pager.
+func (c *Client) ShowPlainCommitCommand(loc domain.Location, commit, pager string) *exec.Cmd {
+	cmd := c.showCommit(loc, commit, []string{"-c", "pager.show=" + pager}, "--no-color")
+	cmd.Env = withOverrides(cmd.Env, map[string]string{"GIT_PAGER": pager})
+	return cmd
+}
+
+// showCommit returns git show for the terminal handover, with the options
+// global of Git itself and options of show.
+func (c *Client) showCommit(loc domain.Location, commit string, global []string, options ...string) *exec.Cmd {
+	args := slices.Concat([]string{"-C", loc.WorktreeRoot}, global,
+		[]string{"show", "--stat", "--patch", "--diff-merges=first-parent", "--no-ext-diff", "--no-textconv", "--no-show-signature"},
+		options, []string{commit, "--"})
+	cmd := exec.Command(c.run.executable, args...)
 	cmd.Dir = loc.WorktreeRoot
 	cmd.Env = SanitizedEnvironment()
 	return cmd

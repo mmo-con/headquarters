@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -18,6 +19,7 @@ import (
 	"github.com/mmo-con/headquarters/internal/domain"
 	"github.com/mmo-con/headquarters/internal/git"
 	"github.com/mmo-con/headquarters/internal/jobs"
+	"github.com/mmo-con/headquarters/internal/launcher"
 	tu "github.com/mmo-con/headquarters/internal/testutil"
 )
 
@@ -1350,7 +1352,7 @@ func TestCommitViewerKeepsShortCommitsOpen(t *testing.T) {
 	for name, a := range map[string]*Application{"default": New("", config.Default(), git.New("git")), "configured": New("", cfg, git.New("git"))} {
 		t.Setenv("LESS", "")
 		os.Unsetenv("LESS")
-		cmd, err := a.CommitViewerCommand(r, commit)
+		cmd, err := a.CommitViewerCommand(r, commit, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1358,8 +1360,116 @@ func TestCommitViewerKeepsShortCommitsOpen(t *testing.T) {
 			t.Errorf("%s viewer without LESS: environment lacks LESS=RX", name)
 		}
 		t.Setenv("LESS", "FR")
-		if cmd, _ = a.CommitViewerCommand(r, commit); slices.Contains(cmd.Env, "LESS=RX") || !slices.Contains(cmd.Env, "LESS=FR") {
+		if cmd, _ = a.CommitViewerCommand(r, commit, nil); slices.Contains(cmd.Env, "LESS=RX") || !slices.Contains(cmd.Env, "LESS=FR") {
 			t.Errorf("%s viewer must keep the LESS of the user", name)
+		}
+	}
+}
+
+// viewerOutput returns what the commit viewer cmd shows. Git starts a pager
+// only in a terminal, which script provides.
+func viewerOutput(t *testing.T, cmd *exec.Cmd) string {
+	t.Helper()
+	if _, err := exec.LookPath("script"); err != nil {
+		t.Skip("needs script for a terminal")
+	}
+	words := make([]string, len(cmd.Args))
+	for i, a := range cmd.Args {
+		words[i] = "'" + strings.ReplaceAll(a, "'", `'\''`) + "'"
+	}
+	run := filepath.Join(t.TempDir(), "run")
+	if err := os.WriteFile(run, []byte("#!/bin/sh\nexec "+strings.Join(words, " ")+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"-q", "-e", "-c", run, "/dev/null"}
+	if runtime.GOOS != "linux" {
+		args = []string{"-q", "/dev/null", run}
+	}
+	p := exec.Command("script", args...)
+	p.Dir, p.Env = cmd.Dir, cmd.Env
+	out, err := p.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%q: %v\n%s", cmd.Args, err, out)
+	}
+	return strings.ReplaceAll(string(out), "\r", "")
+}
+
+// TestCommitViewerDrawsWithTheDiffRenderer checks that the default viewer
+// passes the commit, without color, through the configured renderer to the
+// pager of PAGER, also with a GIT_PAGER in the environment and a repository
+// configuration that turns the pager off, and that the renderer starts
+// outside the repository, whose configuration it would read otherwise. In a
+// linked worktree, Git names the repository to its pager with GIT_DIR.
+func TestCommitViewerDrawsWithTheDiffRenderer(t *testing.T) {
+	tu.IsolateGit(t)
+	dir := tu.Canonical(t, t.TempDir())
+	repo := tu.InitRepo(t, filepath.Join(dir, "repo"))
+	tu.Commit(t, repo, "a.txt", "a\n", "change a")
+	tu.Git(t, repo, "config", "color.diff", "always")
+	tu.Git(t, repo, "config", "pager.show", "false")
+	worktree := filepath.Join(dir, "worktree")
+	tu.Git(t, repo, "worktree", "add", "-q", "-b", "side", worktree)
+	renderer := filepath.Join(dir, "renderer")
+	if err := os.WriteFile(renderer, []byte("#!/bin/sh\necho \"in $(pwd -P) with $*, GIT_DIR ${GIT_DIR:-unset}\"\nsed 's/^/drawn: /'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PAGER", "sed 's/^/paged: /'")
+	t.Setenv("GIT_PAGER", "echo not this one")
+	cfg := config.Default()
+	cfg.DiffRenderer = config.DiffRenderer{Command: []string{renderer, "--width={width}"}, FullscreenArgs: []string{"--side-by-side"}}
+	a := New("", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	r := domain.Repository{Location: domain.Location{WorktreeRoot: worktree}}
+	cmd, err := a.CommitViewerCommand(r, tu.Git(t, repo, "rev-parse", "HEAD"), &launcher.DiffRendererRun{Width: 120, Fullscreen: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := viewerOutput(t, cmd)
+	for _, want := range []string{"paged: in / with --width=120 --side-by-side, GIT_DIR unset\n", "paged: drawn:     change a\n", "paged: drawn: +a\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the viewer lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "\x1b") {
+		t.Errorf("the renderer must get the commit without color: %q", out)
+	}
+}
+
+// TestCommitViewerWithoutTheDiffRenderer checks when the renderer does not
+// draw the commit: when the caller does not ask for it, as without colors,
+// when it cannot start, and when another viewer is configured.
+func TestCommitViewerWithoutTheDiffRenderer(t *testing.T) {
+	r := domain.Repository{Location: domain.Location{WorktreeRoot: t.TempDir()}}
+	commit := strings.Repeat("a", 40)
+	t.Setenv("PAGER", "my-pager")
+	t.Setenv("GIT_PAGER", "")
+	os.Unsetenv("GIT_PAGER")
+	run := &launcher.DiffRendererRun{Width: 120, Fullscreen: true}
+	missing := filepath.Join(t.TempDir(), "nope")
+	for name, c := range map[string]struct {
+		renderer string
+		viewer   []string
+		run      *launcher.DiffRendererRun
+		want     string
+	}{
+		"not asked for":  {"sh", nil, nil, "pager.show=my-pager"},
+		"cannot start":   {missing, nil, run, "pager.show=my-pager"},
+		"another viewer": {"sh", []string{"true", "{commit}"}, run, "true " + commit},
+	} {
+		cfg := config.Default()
+		cfg.DiffRenderer = config.DiffRenderer{Command: []string{c.renderer}}
+		cfg.CommitViewer = c.viewer
+		a := New("", cfg, git.New("git"))
+		t.Cleanup(a.Close)
+		cmd, err := a.CommitViewerCommand(r, commit, c.run)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if args := strings.Join(cmd.Args, " "); !strings.Contains(args, c.want) || strings.Contains(args, "--color") {
+			t.Errorf("%s: arguments %q, want %q and no renderer", name, args, c.want)
+		}
+		if slices.ContainsFunc(cmd.Env, func(kv string) bool { return strings.HasPrefix(kv, "GIT_PAGER=") }) {
+			t.Errorf("%s: the renderer must not become the pager", name)
 		}
 	}
 }
