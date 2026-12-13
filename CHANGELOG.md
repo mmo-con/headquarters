@@ -16,6 +16,8 @@ not listed.
 
 ## [Unreleased]
 
+## [4.0.0] – 2026-12-13
+
 ### Upgrading from 3.x
 
 Several configuration keys are renamed or removed, so most configuration
@@ -49,6 +51,14 @@ unknown key.
   instead of starting the client, as it does without an installed client.
 - `[lazygit]`, renamed to `[git_client]` in 2.0.0, is reported like any other
   unknown block, without the hint at the new name.
+- If `command` in `[git_client]` selects a panel of lazygit, such as
+  `["lazygit", "status"]`, set `file_args` and `branch_args` to `[]`:
+  `Enter` on a focused file or branch adds a panel of its own.
+- Replace a `[commit_viewer]` that runs delta, as the documentation showed
+  it, with `[diff_renderer]`. With `sh -c` and `delta --paging=always`, the
+  repository configuration could start a program.
+- In the focused detail panel, `PgDn` / `PgUp` scroll the box of the item
+  instead of moving by a page of commits; `[` / `]` jump between the lists.
 
 ### Added
 
@@ -944,7 +954,8 @@ status overview, families, list and tree views, filters and sorting,
 concurrent fetch, safe fast-forward updates after one confirmation, and
 handover to lazygit.
 
-[Unreleased]: https://github.com/mmo-con/headquarters/compare/v3.0.1...HEAD
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/mmo-con/headquarters/compare/v3.0.1...v4.0.0
 [3.0.1]: https://github.com/mmo-con/headquarters/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/mmo-con/headquarters/compare/v2.2.0...v3.0.0
 [2.2.0]: https://github.com/mmo-con/headquarters/compare/v2.1.0...v2.2.0
