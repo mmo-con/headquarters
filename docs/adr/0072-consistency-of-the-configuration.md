@@ -61,7 +61,9 @@ follow them:
   `primary_remote` that does not exist is a mismatch like a wrong URL,
   because the primary remote then falls back to `origin`, on which the
   branch cleanup and `{web_url}` work. In the status report, the `url` of
-  `expected_remote` is `null` if no URL is expected.
+  `expected_remote` is `null` if no URL is expected. This changes the
+  meaning of a field, so `schema` is 2, as
+  [ADR 0016](0016-non-interactive-status-command.md) requires.
 - `recent_commits` replaces `detail_commits` and has the range of the other
   two lists, 0 to 50; `0` leaves the list out.
 - The theme keys `family`, `rule`, and `focus` replace `title`,

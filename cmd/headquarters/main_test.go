@@ -433,7 +433,7 @@ family = "Work"
 func TestStatusReportsEveryRepository(t *testing.T) {
 	config, _, clean := statusRepos(t)
 	doc := statusJSON(t, 0, "--config", config)
-	if doc.Schema != 1 || doc.GeneratedAt == "" {
+	if doc.Schema != 2 || doc.GeneratedAt == "" {
 		t.Fatalf("schema=%d generated_at=%q", doc.Schema, doc.GeneratedAt)
 	}
 	if got := names(doc); got != "clean dirty missing notes" {
@@ -746,7 +746,7 @@ func TestStatusNDJSON(t *testing.T) {
 	}
 	for _, line := range lines {
 		var r map[string]any
-		if err := json.Unmarshal([]byte(line), &r); err != nil || r["schema"] != 1.0 || r["name"] == nil {
+		if err := json.Unmarshal([]byte(line), &r); err != nil || r["schema"] != 2.0 || r["name"] == nil {
 			t.Errorf("line %q: %v %v", line, err, r)
 		}
 		if _, ok := r["branches"]; !ok {
