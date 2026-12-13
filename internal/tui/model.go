@@ -224,6 +224,10 @@ type Model struct {
 	// is the number of lines that the box is scrolled down, zoomed or not.
 	zoom   bool
 	boxTop int
+	// boxFile selects a file of the focused commit, counted from 1 in the
+	// list of its files: the box then shows the diff of that file alone.
+	// 0 shows the diff of the whole commit.
+	boxFile int
 
 	fatal error
 	now   func() time.Time

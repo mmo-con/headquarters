@@ -57,6 +57,7 @@ var Bindings = []BindingGroup{
 		{"[ / ]", "previous / next section"},
 		{"Tab / S-Tab", "next / previous section, then the table"},
 		{"J / K", "next / previous repository"},
+		{"l / h", "commit: next / previous file alone"},
 		{"PgDn / PgUp", "scroll the box; Ctrl+D / U half a page"},
 		{"i", "hide the panel; j/k scroll the box too"},
 		{"Enter", "commit: viewer; else Git client"},

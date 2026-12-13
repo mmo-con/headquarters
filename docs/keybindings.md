@@ -174,6 +174,13 @@ line counts need objects the clone lacks, or always with Git older than
 2.44, it shows the message and the reason instead of the changes and the diff; `Enter`
 shows them in the commit viewer, which may fetch them.
 
+`l` selects the next file of the commit and `h` the previous one: the box
+then shows the diff of that file alone, below the list of files, in which
+it is marked. `h` before the first file returns to the diff of the whole
+commit, and another commit or repository ends the selection. The diff of
+the file is a part of the diff that was read, so no Git process runs; a
+file whose diff lies behind the cut says that `Enter` shows it.
+
 The focused panel scrolls instead of dropping lines, so every listed item
 is reachable; the numbers of listed commits are those of
 [`[ui]`](configuration.md). When the lists are read again, the focus stays
@@ -190,6 +197,7 @@ returns to the table.
 | `j` / `k` | next / previous item, across lists; `↓` / `↑`, `g` / `G`, and `Home` / `End` also work |
 | `PgDn` / `PgUp` | scroll the box of the item by a page; `Ctrl+D` / `Ctrl+U` scroll half a page. The box starts at its top when the focus moves to another item or repository. A box with lines below its place ends with `… 37 more lines · PgDn scrolls`, and the footer then offers `PgDn/PgUp` |
 | `[` / `]` | previous / next section; they stop at the first and the last |
+| `l` / `h` | on a commit, show the diff of its next / previous file alone; `h` before the first file shows the diff of the whole commit again; `→` / `←` also work |
 | `Shift+Tab` / `Tab` | previous / next section; before the first and after the last, back to the table, so that `Tab` and `Shift+Tab` move in a ring through the table and the sections |
 | `i` | hide the detail panel, as `i` does in the table: the box of the item takes the whole main area, and `j` / `k` and `g` / `G` then scroll it too, since the items it would move between are hidden; `i`, `Esc`, or `q` returns. The other keys of the panel act as there, so that `Enter`, `o`, or `J` follow the reading; `J` / `K` keep the box zoomed. The title of the box of a file names its path |
 | `J` / `K` | select the next / previous repository of the table, as filtered and sorted, and keep the focus in the same list, or on the first list with items; family rows and repositories without items are skipped, and the status line says when the first or the last repository is reached. While the commit lists of the next repository are read, the focus rests on its first item and moves to the list once they are read. After `/is:dirty`, this steps through the dirty repositories |

@@ -61,7 +61,7 @@ shortcuts.
   whose state is unknown is named, such as `Changes ?`. `c` focuses these items: a file
   shows its diff against HEAD, its full path, and its state in words, a branch why it is listed,
   and a commit the full message, author, commit time, `+added −removed`,
-  changed files, and its diff, which a renderer such as delta can draw; the box appears beside the panel, and `Enter`
+  changed files, and its diff, of all files or with `h` and `l` of one, which a renderer such as delta can draw; the box appears beside the panel, and `Enter`
   opens a commit in `git show` or a configured commit viewer, and the Git
   client at the panel of a file or a branch, such as `lazygit status`. `J` and `K` step to the next or previous
   repository and keep the focus in the same list, so that after `is:dirty`

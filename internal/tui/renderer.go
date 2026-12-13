@@ -92,6 +92,9 @@ func (m *Model) focusedDiff() (k diffKey, e diffEntry, file, ok bool) {
 		return k, e, false, false
 	}
 	e, ok = m.diffs[k]
+	if path, selected := m.selectedFile(r); ok && !file && selected {
+		k, e = fileDiff(k, e, path)
+	}
 	if !ok || e.err != nil || e.diff.Unread != "" || len(e.diff.Lines) == 0 || file && e.diff.Binary {
 		return k, e, file, false
 	}
