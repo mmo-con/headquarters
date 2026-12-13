@@ -26,7 +26,8 @@ unknown key.
 - Remove `version`.
 - An argument of a launcher or of `[commit_viewer]` that looks like a
   placeholder but is unknown, such as `{brnach}`, is an error, and so is a
-  `[commit_viewer]` without `{commit}`. Both were accepted and did not work.
+  `[commit_viewer]` without `{commit}`. Write an argument of this form that
+  the program itself reads, such as `{name}` for `jq`, as `{ name }`.
 - `include = []` in `[[discovery]]` is an error instead of including
   everything; leave the key out for that.
 - In `[[repositories]]`, `expected_url` replaces `remote`, and
@@ -61,7 +62,7 @@ unknown key.
   on one of the listed hosts, such as `gh` launchers for `github.com` and
   `glab` launchers for `gitlab.com`; launchers for different hosts may
   share a key. A host with a scheme, user, port, path, or spaces is a
-  configuration error, since it would never match
+  configuration error, since it would never match, and so is an empty list
   ([#194](https://github.com/mmo-con/headquarters/issues/194)).
 - `wait = true` lets a launcher in the terminal show the result of its
   program, such as `exited with status 1`, and wait for Enter before the

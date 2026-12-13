@@ -24,7 +24,8 @@ remote or without a web address gets no launcher with `hosts`. SSH host
 aliases from `~/.ssh/config` are not resolved, as for `{web_url}`, so an
 alias such as `github-work` for a second account is listed in `hosts`
 itself. A launcher without `hosts` is offered everywhere, as before. An
-empty host name is a configuration error.
+empty host name is a configuration error, and so is an empty list
+([ADR 0072](0072-consistency-of-the-configuration.md)).
 
 Keys stay unique among the launchers that one menu can offer. Two
 launchers may share a key only if both list `hosts` and no host is in

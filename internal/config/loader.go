@@ -441,7 +441,10 @@ func (b *builder) launcher(i int, l fileLauncher) {
 		b.errorf("launchers[%d] %q: wait needs the terminal and cannot be combined with detach", i, l.Name)
 	}
 	var hosts []string
-	for _, h := range l.Hosts {
+	if l.Hosts != nil && len(*l.Hosts) == 0 {
+		b.errorf("launchers[%d] %q: hosts must not be empty; leave it out to offer the launcher for every repository", i, l.Name)
+	}
+	for _, h := range l.hosts() {
 		if strings.TrimSpace(h) == "" {
 			b.errorf("launchers[%d] %q: hosts must not contain an empty name", i, l.Name)
 			continue
@@ -476,9 +479,11 @@ func (b *builder) command(where string, argv []string) ([]string, bool) {
 	return append([]string{exe}, argv[1:]...), true
 }
 
-// placeholderForm is the form of a placeholder. Braces of programs, such as
-// {} and {1} of fzf or {{.name}} of a Go template, do not have it.
-var placeholderForm = regexp.MustCompile(`^\{[a-z_]+\}$`)
+// placeholderForm is the form of a placeholder and of a misspelled one.
+// Braces of programs, such as {} and {1} of fzf or {{.name}} of a Go
+// template, do not have it; those that do, such as {name} of jq, can be
+// written with spaces.
+var placeholderForm = regexp.MustCompile(`^\{[A-Za-z][A-Za-z0-9_-]*\}$`)
 
 // placeholders checks the arguments of a command, named by where: a known
 // placeholder must be a complete argument, since it is replaced only then,
@@ -506,13 +511,13 @@ var launcherPlaceholders = []string{"{path}", "{workspace}", "{web_url}", "{comm
 // can offer together with l, and the host they share if both have hosts.
 func keyConflict(ls []fileLauncher, indexes []int, l fileLauncher) (int, string, bool) {
 	for _, j := range indexes {
-		if len(ls[j].Hosts) == 0 || len(l.Hosts) == 0 {
+		if len(ls[j].hosts()) == 0 || len(l.hosts()) == 0 {
 			return j, "", true
 		}
 		// Hosts are compared as the menu matches them, in lower case.
-		for _, h := range l.Hosts {
+		for _, h := range l.hosts() {
 			h = strings.ToLower(h)
-			if slices.ContainsFunc(ls[j].Hosts, func(o string) bool { return strings.ToLower(o) == h }) {
+			if slices.ContainsFunc(ls[j].hosts(), func(o string) bool { return strings.ToLower(o) == h }) {
 				return j, h, true
 			}
 		}
