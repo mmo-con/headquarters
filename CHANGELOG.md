@@ -165,6 +165,9 @@ unknown key.
 
 ### Fixed
 
+- A configuration value of the wrong type is reported with its key and the
+  expected type, such as `[git_client].command must be an array of strings,
+  not a string`, instead of the Go types of the loader.
 - `headquarters --check` names a `[commit_viewer]` that cannot be started,
   like the other configured programs.
 - The documentation no longer shows delta as a `[commit_viewer]`. The
