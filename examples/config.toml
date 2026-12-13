@@ -72,6 +72,37 @@ pinned = ["main", "master"]
 ignore = ["archive/**", "dependabot/**"]
 max_age = "30d"
 
+# Enter starts this terminal Git client in the worktree root; another client
+# such as ["gitui"] or ["tig"] works as well. On a file or a branch of the
+# focused detail panel (c), the arguments of its context directly follow the
+# executable; lazygit and tig have presets, such as ["status"] on a file,
+# which a configured key replaces and an empty array turns off.
+[git_client]
+command = ["lazygit"]
+# file_args = ["status"]
+# branch_args = ["branch"]
+
+# Another program for Enter on a commit of the focused detail panel (c).
+# {commit} is replaced by the full commit ID when it is a complete argument.
+# Without this block, git show runs, drawn by the diff renderer if there is
+# one, with the pager of PAGER, or less; without a diff renderer, GIT_PAGER
+# takes precedence. Without LESS in the environment, the viewer gets LESS=RX,
+# so less keeps a commit that fits on one screen open.
+# [commit_viewer]
+# command = ["tig", "show", "{commit}"]
+
+# A diff renderer draws diffs in place of headquarters: a program that reads
+# a diff on its standard input and writes colored text. It draws the changed
+# files and commits in the box, and the commit that Enter shows in the whole
+# terminal. {width} is the width of the box or the terminal and {background}
+# dark or light. file_args follow for the diff of one file, whose box names
+# the file already, and fullscreen_args for Enter. In the box, only the
+# colors of the output pass.
+# [diff_renderer]
+# command = ["delta", "--paging=never", "--width={width}", "--{background}"]
+# file_args = ["--file-style=omit"]
+# fullscreen_args = ["--side-by-side"]
+
 [ui]
 # "unicode" (default), "nerd" for Nerd Font icons and rounded badges, or
 # "ascii".
@@ -92,7 +123,6 @@ recent_commits = 3
 # Incoming upstream commits listed as of the last fetch (0-50); 0 shows only
 # the counts.
 incoming_commits = 10
-
 # Outgoing commits, which the upstream lacks, listed for a branch that is
 # ahead (0-50); 0 lists none.
 outgoing_commits = 10
@@ -103,9 +133,10 @@ outgoing_commits = 10
 # headquarters-dark, headquarters-light, ansi, high-contrast, low-color,
 # monochrome, catppuccin-mocha, catppuccin-latte, dracula, gruvbox-dark,
 # gruvbox-light, monokai, one-dark, one-light, tokyonight-night,
-# tokyonight-moon, or tokyonight-day; headquarters, catppuccin, gruvbox, one, and
-# tokyonight choose the dark or light variant by the terminal background. The
-# keys below override single colors of the preset in both variants.
+# tokyonight-moon, or tokyonight-day; headquarters, catppuccin, gruvbox,
+# one, and tokyonight choose the dark or light variant by the terminal
+# background. The keys below override single colors of the preset in both
+# variants.
 [ui.theme]
 preset = "headquarters"
 # focus = "#7aa7ff"
@@ -116,37 +147,6 @@ preset = "headquarters"
 # surface = "#151823"
 # band = "#1d2130"
 # foreground = "#d6dae4"
-
-# Enter starts this terminal Git client in the worktree root; another client
-# such as ["gitui"] or ["tig"] works as well. On a file or a branch of the
-# focused detail panel (c), the arguments of its context directly follow the
-# executable; lazygit and tig have presets, such as ["status"] on a file,
-# which a configured key replaces and an empty array turns off.
-[git_client]
-command = ["lazygit"]
-# file_args = ["status"]
-# branch_args = ["branch"]
-
-# A diff renderer draws diffs in place of headquarters: a program that reads
-# a diff on its standard input and writes colored text. It draws the changed
-# files and commits in the box, and the commit that Enter shows in the whole
-# terminal. {width} is the width of the box or the terminal and {background}
-# dark or light. file_args follow for the diff of one file, whose box names
-# the file already, and fullscreen_args for Enter. In the box, only the
-# colors of the output pass.
-# [diff_renderer]
-# command = ["delta", "--paging=never", "--width={width}", "--{background}"]
-# file_args = ["--file-style=omit"]
-# fullscreen_args = ["--side-by-side"]
-
-# Another program for Enter on a commit of the focused detail panel (c).
-# {commit} is replaced by the full commit ID when it is a complete argument.
-# Without this block, git show runs, drawn by the diff renderer if there is
-# one, with the pager of PAGER, or less; without a diff renderer, GIT_PAGER
-# takes precedence. Without LESS in the environment, the viewer gets LESS=RX,
-# so less keeps a commit that fits on one screen open.
-# [commit_viewer]
-# command = ["tig", "show", "{commit}"]
 
 # Launchers are the entries of the o menu; headquarters has no built-in
 # ones. They are argument arrays; no shell is involved. Placeholders are
@@ -283,6 +283,7 @@ detach = true
 # [[launchers]]
 # name = "Merge requests and CI"
 # command = ["sh", "-c", "glab mr list; glab ci status"]
+# hosts = ["gitlab.com"]
 # wait = true
 
 # Clone a repository from GitHub next to the selected one: asks for an
