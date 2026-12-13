@@ -252,17 +252,17 @@ func (m *Model) commitDiffLines(r *domain.Repository, commit string, parents, iw
 }
 
 // drawDiff returns the lines of the diff e, which has lines to draw: those
-// that the configured filter wrote (ADR 0071), or those that headquarters
-// draws, also below the reason of a filter that failed. files and titles
-// are those of renderDiff; the output of a filter has no titles.
+// that the configured renderer wrote (ADR 0071), or those that headquarters
+// draws, also below the reason of a renderer that failed. files and titles
+// are those of renderDiff; the output of a renderer has no titles.
 func (m *Model) drawDiff(k diffKey, e diffEntry, iw int, files bool) (lines []string, titles []int) {
-	out, state := m.filterLines(k, e, iw, files)
+	out, state := m.rendererLines(k, e, iw, files)
 	switch state {
-	case filterLoading:
+	case rendererLoading:
 		return []string{line(seg{"loading diff…", m.theme.dim})}, nil
-	case filterReady:
+	case rendererReady:
 		return out, nil
-	case filterFailed:
+	case rendererFailed:
 		own, ownTitles := m.renderDiff(k, e, iw, files)
 		for _, i := range ownTitles {
 			titles = append(titles, len(out)+i)

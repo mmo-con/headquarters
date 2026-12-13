@@ -1,7 +1,7 @@
 # ADR 0066: Diff of a changed file
 
 Status: Accepted, amended by [ADR 0069](0069-layout-of-the-focused-detail-panel.md),
-[ADR 0070](0070-diff-of-a-commit.md), and [ADR 0071](0071-diff-filter.md)
+[ADR 0070](0070-diff-of-a-commit.md), and [ADR 0071](0071-diff-renderer.md)
 
 ## Context
 
@@ -110,7 +110,7 @@ syntax highlighting stay with the Git client and the commit viewer: the
 first does not fit the panel, and the second would need a parser of every
 language. A user who wants more than a plain diff is served by a program
 made for it, not by a second one inside headquarters; since
-[ADR 0071](0071-diff-filter.md), such a program can draw the diffs of the
+[ADR 0071](0071-diff-renderer.md), such a program can draw the diffs of the
 box as a filter.
 
 **Zoom.** `i` hides the detail panel in the focus as it does in the

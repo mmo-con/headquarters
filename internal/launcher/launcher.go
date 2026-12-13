@@ -1,7 +1,7 @@
 // Package launcher builds interactive child processes for the terminal
 // handover: the Git client, interactive fetch retries, and configured
 // launchers, which can also start detached from the terminal. It also runs
-// the diff filter, a configured program in the background.
+// the diff renderer, a configured program in the background.
 package launcher
 
 import (
