@@ -16,6 +16,13 @@ not listed.
 
 ## [Unreleased]
 
+### Fixed
+
+- Security: the inspection, also at startup and in `headquarters status`,
+  no longer runs a clean filter of the repository configuration whose name
+  is empty, as in `[filter ""]`, or not valid UTF-8. Filters with other
+  names were already disabled.
+
 ## [3.0.0] – 2026-12-12
 
 ### Upgrading from 2.x

@@ -9,9 +9,12 @@ import (
 )
 
 // inspectConfigPattern selects the configuration that the inspection reads
-// with one process: the remote URLs, the clean filters, and which changes of
-// submodules git status ignores.
-const inspectConfigPattern = `^(remote\..+\.url|filter\..+\.(clean|process)|submodule\..+\.ignore|diff\.ignoresubmodules)$`
+// with one process: the remote URLs, the filters, and which changes of
+// submodules git status ignores. It matches every key below filter, and
+// parseInspectConfig selects the clean filters: the name of a driver can be
+// empty or, in a UTF-8 locale, contain bytes that no pattern matches, and a
+// driver that is not found would run (ADR 0031).
+const inspectConfigPattern = `^(remote\..+\.url$|filter\.|submodule\..+\.ignore$|diff\.ignoresubmodules$)`
 
 // repositoryConfig is the configuration that the inspection reads.
 type repositoryConfig struct {
@@ -62,7 +65,19 @@ func parseInspectConfig(out []byte) (repositoryConfig, error) {
 		case "system", "global", "command":
 			continue
 		}
-		name := key[len("filter."):strings.LastIndexByte(key, '.')]
+		// A key without the name of a driver, such as filter.clean, has no
+		// second dot and defines no filter.
+		rest := key[len("filter."):]
+		dot := strings.LastIndexByte(rest, '.')
+		if dot < 0 {
+			continue
+		}
+		switch strings.ToLower(rest[dot+1:]) {
+		case "clean", "process":
+		default:
+			continue
+		}
+		name := rest[:dot]
 		if !slices.Contains(cfg.filters, name) {
 			cfg.filters = append(cfg.filters, name)
 		}
