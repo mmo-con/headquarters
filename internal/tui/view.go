@@ -170,7 +170,7 @@ func (m *Model) panels(h int) []string {
 // would set the panels apart.
 func (m *Model) panelSeparator() string {
 	if m.theme.surface == "" || m.theme.noColor {
-		return m.theme.inactiveBorder.Render("│")
+		return m.theme.rule.Render("│")
 	}
 	return " "
 }

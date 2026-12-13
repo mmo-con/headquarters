@@ -14,7 +14,7 @@ var ThemePresets = map[string]Theme{
 	"headquarters-light": DefaultLightTheme(),
 	"ansi":               AnsiTheme(),
 	"high-contrast": {
-		ActiveBorder: "bright-cyan", InactiveBorder: "default", Title: "bright-cyan",
+		Focus: "bright-cyan", Rule: "default", Family: "bright-cyan",
 		SelectedBackground: "bright-black", SelectedForeground: "bright-white", SelectedAccent: "bright-yellow",
 		HeaderBackground: "white", HeaderForeground: "black",
 		Key: "bright-cyan", Branch: "bright-cyan", Clean: "default", Dirty: "bright-yellow",
@@ -23,7 +23,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "default", Band: "default", Foreground: "default",
 	},
 	"low-color": {
-		ActiveBorder: "green", InactiveBorder: "default", Title: "green",
+		Focus: "green", Rule: "default", Family: "green",
 		SelectedBackground: "blue", SelectedForeground: "white", SelectedAccent: "cyan",
 		HeaderBackground: "cyan", HeaderForeground: "black",
 		Key: "cyan", Branch: "cyan", Clean: "default", Dirty: "yellow",
@@ -32,7 +32,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "default", Band: "default", Foreground: "default",
 	},
 	"monochrome": {
-		ActiveBorder: "default", InactiveBorder: "gray", Title: "default",
+		Focus: "default", Rule: "gray", Family: "default",
 		SelectedBackground: "white", SelectedForeground: "black", SelectedAccent: "black",
 		HeaderBackground: "gray", HeaderForeground: "bright-white",
 		Key: "default", Branch: "default", Clean: "gray", Dirty: "default",
@@ -41,7 +41,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "default", Band: "default", Foreground: "default",
 	},
 	"catppuccin-mocha": {
-		ActiveBorder: "#89b4fa", InactiveBorder: "#6c7086", Title: "#cba6f7",
+		Focus: "#89b4fa", Rule: "#6c7086", Family: "#cba6f7",
 		SelectedBackground: "#45475a", SelectedForeground: "#cdd6f4", SelectedAccent: "#89b4fa",
 		HeaderBackground: "#89b4fa", HeaderForeground: "#11111b",
 		Key: "#89dceb", Branch: "#74c7ec", Clean: "#a6e3a1", Dirty: "#f9e2af",
@@ -50,7 +50,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "#1e1e2e", Band: "#313244", Foreground: "#cdd6f4",
 	},
 	"catppuccin-latte": {
-		ActiveBorder: "#1d62eb", InactiveBorder: "#9ca0b0", Title: "#8538ea",
+		Focus: "#1d62eb", Rule: "#9ca0b0", Family: "#8538ea",
 		SelectedBackground: "#ccd0da", SelectedForeground: "#4c4f69", SelectedAccent: "#1d62eb",
 		HeaderBackground: "#1d62eb", HeaderForeground: "#eff1f5",
 		Key: "#0373a0", Branch: "#187686", Clean: "#327d22", Dirty: "#986114",
@@ -59,7 +59,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "#eff1f5", Band: "#e6e9ef", Foreground: "#4c4f69",
 	},
 	"dracula": {
-		ActiveBorder: "#bd93f9", InactiveBorder: "#6272a4", Title: "#ff79c6",
+		Focus: "#bd93f9", Rule: "#6272a4", Family: "#ff79c6",
 		SelectedBackground: "#44475a", SelectedForeground: "#f8f8f2", SelectedAccent: "#bd93f9",
 		HeaderBackground: "#bd93f9", HeaderForeground: "#282a36",
 		Key: "#8be9fd", Branch: "#8be9fd", Clean: "#50fa7b", Dirty: "#f1fa8c",
@@ -68,7 +68,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "#282a36", Band: "#343746", Foreground: "#f8f8f2",
 	},
 	"one-dark": {
-		ActiveBorder: "#61afef", InactiveBorder: "#5c6370", Title: "#c77bde",
+		Focus: "#61afef", Rule: "#5c6370", Family: "#c77bde",
 		SelectedBackground: "#3e4451", SelectedForeground: "#dcdfe4", SelectedAccent: "#61afef",
 		HeaderBackground: "#61afef", HeaderForeground: "#282c34",
 		Key: "#56b6c2", Branch: "#61afef", Clean: "#98c379", Dirty: "#e5c07b",
@@ -77,7 +77,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "#282c34", Band: "#2c313a", Foreground: "#abb2bf",
 	},
 	"one-light": {
-		ActiveBorder: "#3a6cda", InactiveBorder: "#a0a1a7", Title: "#a626a4",
+		Focus: "#3a6cda", Rule: "#a0a1a7", Family: "#a626a4",
 		SelectedBackground: "#e5e5e6", SelectedForeground: "#383a42", SelectedAccent: "#3a6cda",
 		HeaderBackground: "#3a6cda", HeaderForeground: "#fafafa",
 		Key: "#0179ad", Branch: "#3a6cda", Clean: "#40813f", Dirty: "#9a6a01",
@@ -86,7 +86,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "#fafafa", Band: "#f0f0f1", Foreground: "#383a42",
 	},
 	"monokai": {
-		ActiveBorder: "#66d9ef", InactiveBorder: "#75715e", Title: "#a6e22e",
+		Focus: "#66d9ef", Rule: "#75715e", Family: "#a6e22e",
 		SelectedBackground: "#49483e", SelectedForeground: "#f8f8f2", SelectedAccent: "#66d9ef",
 		HeaderBackground: "#66d9ef", HeaderForeground: "#272822",
 		Key: "#66d9ef", Branch: "#66d9ef", Clean: "#a6e22e", Dirty: "#e6db74",
@@ -95,7 +95,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "#272822", Band: "#3e3d32", Foreground: "#f8f8f2",
 	},
 	"gruvbox-dark": {
-		ActiveBorder: "#88a99c", InactiveBorder: "#665c54", Title: "#fe8019",
+		Focus: "#88a99c", Rule: "#665c54", Family: "#fe8019",
 		SelectedBackground: "#504945", SelectedForeground: "#ebdbb2", SelectedAccent: "#88a99c",
 		HeaderBackground: "#88a99c", HeaderForeground: "#282828",
 		Key: "#8ec07c", Branch: "#88a99c", Clean: "#b8bb26", Dirty: "#fabd2f",
@@ -104,7 +104,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "#282828", Band: "#3c3836", Foreground: "#ebdbb2",
 	},
 	"gruvbox-light": {
-		ActiveBorder: "#076678", InactiveBorder: "#a89984", Title: "#ac3903",
+		Focus: "#076678", Rule: "#a89984", Family: "#ac3903",
 		SelectedBackground: "#d5c4a1", SelectedForeground: "#3c3836", SelectedAccent: "#076678",
 		HeaderBackground: "#076678", HeaderForeground: "#fbf1c7",
 		Key: "#3d7151", Branch: "#076678", Clean: "#6f6b0d", Dirty: "#af3a03",
@@ -113,7 +113,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "#fbf1c7", Band: "#ebdbb2", Foreground: "#3c3836",
 	},
 	"tokyonight-night": {
-		ActiveBorder: "#7aa2f7", InactiveBorder: "#565f89", Title: "#bb9af7",
+		Focus: "#7aa2f7", Rule: "#565f89", Family: "#bb9af7",
 		SelectedBackground: "#292e42", SelectedForeground: "#c0caf5", SelectedAccent: "#7aa2f7",
 		HeaderBackground: "#7aa2f7", HeaderForeground: "#1a1b26",
 		Key: "#7dcfff", Branch: "#73daca", Clean: "#9ece6a", Dirty: "#e0af68",
@@ -122,7 +122,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "#1a1b26", Band: "#24283b", Foreground: "#c0caf5",
 	},
 	"tokyonight-moon": {
-		ActiveBorder: "#82aaff", InactiveBorder: "#636da6", Title: "#c099ff",
+		Focus: "#82aaff", Rule: "#636da6", Family: "#c099ff",
 		SelectedBackground: "#2f334d", SelectedForeground: "#c8d3f5", SelectedAccent: "#82aaff",
 		HeaderBackground: "#82aaff", HeaderForeground: "#222436",
 		Key: "#86e1fc", Branch: "#4fd6be", Clean: "#c3e88d", Dirty: "#ffc777",
@@ -131,7 +131,7 @@ var ThemePresets = map[string]Theme{
 		Surface: "#222436", Band: "#292c42", Foreground: "#c8d3f5",
 	},
 	"tokyonight-day": {
-		ActiveBorder: "#2462b6", InactiveBorder: "#848cb5", Title: "#7440b7",
+		Focus: "#2462b6", Rule: "#848cb5", Family: "#7440b7",
 		SelectedBackground: "#c4c8da", SelectedForeground: "#2e51a0", SelectedAccent: "#2462b6",
 		HeaderBackground: "#2462b6", HeaderForeground: "#e1e2e7",
 		Key: "#006c91", Branch: "#376e66", Clean: "#516c34", Dirty: "#7b5f37",

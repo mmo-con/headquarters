@@ -106,7 +106,7 @@ func (m *Model) pill(title string, active bool) string {
 	}
 	style := t.keycap.Bold(true)
 	if active {
-		style = t.badge(domain.Printable(title), tierSoft, t.activeBorder).style
+		style = t.badge(domain.Printable(title), tierSoft, t.focus).style
 	}
 	return line(t.rounded(seg{text, style})...)
 }

@@ -100,7 +100,7 @@ func TestRejectsInvalidConfiguration(t *testing.T) {
 		"many incoming":       "version = 1\n[ui]\nincoming_commits = 51\n",
 		"negative outgoing":   "version = 1\n[ui]\noutgoing_commits = -1\n",
 		"many outgoing":       "version = 1\n[ui]\noutgoing_commits = 51\n",
-		"bad color":           "version = 1\n[ui.theme]\nactive_border = \"greenish\"\n",
+		"bad color":           "version = 1\n[ui.theme]\nfocus = \"greenish\"\n",
 		"bad band color":      "version = 1\n[ui.theme]\nband = \"#12345\"\n",
 		"color out of range":  "version = 1\n[ui.theme]\ndim = \"256\"\n",
 		"unknown preset":      "version = 1\n[ui.theme]\npreset = \"solarized\"\n",
@@ -467,12 +467,12 @@ func TestRecentCommitsRange(t *testing.T) {
 }
 
 func TestUISettings(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[ui]\nicons = \"nerd\"\nview = \"tree\"\ndetail_panel = false\nrecent_commits = 5\nincoming_commits = 0\noutgoing_commits = 50\n[ui.theme]\nactive_border = \"#ff8800\"\nselected_background = \"236\"\nselected_accent = \"#ff8800\"\nbranch = \"bright-blue\"\nheader_background = \"magenta\"\nheader_foreground = \"black\"\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("version = 1\n[ui]\nicons = \"nerd\"\nview = \"tree\"\ndetail_panel = false\nrecent_commits = 5\nincoming_commits = 0\noutgoing_commits = 50\n[ui.theme]\nfocus = \"#ff8800\"\nselected_background = \"236\"\nselected_accent = \"#ff8800\"\nbranch = \"bright-blue\"\nheader_background = \"magenta\"\nheader_foreground = \"black\"\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
 	th := cfg.UI.Theme
-	if cfg.UI.Icons != "nerd" || cfg.UI.View != "tree" || cfg.UI.DetailPanel || cfg.UI.RecentCommits != 5 || cfg.UI.IncomingCommits != 0 || cfg.UI.OutgoingCommits != 50 || th.ActiveBorder != "#ff8800" || th.SelectedBackground != "236" || th.SelectedAccent != "#ff8800" || th.Branch != "bright-blue" ||
+	if cfg.UI.Icons != "nerd" || cfg.UI.View != "tree" || cfg.UI.DetailPanel || cfg.UI.RecentCommits != 5 || cfg.UI.IncomingCommits != 0 || cfg.UI.OutgoingCommits != 50 || th.Focus != "#ff8800" || th.SelectedBackground != "236" || th.SelectedAccent != "#ff8800" || th.Branch != "bright-blue" ||
 		th.HeaderBackground != "magenta" || th.HeaderForeground != "black" {
 		t.Fatalf("%+v", cfg.UI)
 	}
@@ -611,12 +611,12 @@ func TestFixedPresetsAreReadable(t *testing.T) {
 		check("header foreground", p.HeaderForeground, p.HeaderBackground, 4.5)
 		check("dim", p.Dim, p.Surface, 3.5)
 		check("dim", p.Dim, p.Band, 3)
-		check("title", p.Title, p.Band, 4.5)
+		check("family", p.Family, p.Band, 4.5)
 		for _, s := range []struct{ what, color string }{
 			{"clean", p.Clean}, {"dirty", p.Dirty}, {"ahead", p.Ahead}, {"behind", p.Behind},
 			{"success", p.Success}, {"error", p.Error}, {"warning", p.Warning}, {"key", p.Key},
-			{"branch", p.Branch}, {"title", p.Title}, {"selected accent", p.SelectedAccent},
-			{"active border", p.ActiveBorder},
+			{"branch", p.Branch}, {"family", p.Family}, {"selected accent", p.SelectedAccent},
+			{"focus", p.Focus},
 		} {
 			check(s.what, s.color, p.Surface, 4.5)
 			check(s.what+" in a soft badge", s.color, tint(t, s.color, p.Band), 3)
@@ -630,9 +630,9 @@ func TestFixedPresetsAreReadable(t *testing.T) {
 // headquarters theme.
 func TestFixedPresetsShareTheAccent(t *testing.T) {
 	for name, p := range fixedPresets() {
-		if p.ActiveBorder != p.SelectedAccent || p.HeaderBackground != p.SelectedAccent {
+		if p.Focus != p.SelectedAccent || p.HeaderBackground != p.SelectedAccent {
 			t.Errorf("preset %s: selected accent %s, active border %s, and header background %s must be one color",
-				name, p.SelectedAccent, p.ActiveBorder, p.HeaderBackground)
+				name, p.SelectedAccent, p.Focus, p.HeaderBackground)
 		}
 	}
 }
@@ -677,7 +677,7 @@ func TestThemePresets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if th := cfg.UI.Theme; th.ActiveBorder != ThemePresets["dracula"].ActiveBorder || th.Error != "red" {
+	if th := cfg.UI.Theme; th.Focus != ThemePresets["dracula"].Focus || th.Error != "red" {
 		t.Fatalf("a preset must apply and single colors must override it: %+v", th)
 	}
 	for name, p := range ThemePresets {
@@ -842,7 +842,7 @@ func TestDefaultThemeFollowsBackground(t *testing.T) {
 	if DefaultTheme() != ThemePresets["headquarters-dark"] {
 		t.Error("DefaultTheme must be the dark headquarters theme")
 	}
-	if th := ThemePresets["ansi"]; th.ActiveBorder != "green" || th.SelectedBackground != "237" {
+	if th := ThemePresets["ansi"]; th.Focus != "green" || th.SelectedBackground != "237" {
 		t.Errorf("the ansi preset keeps the previous colors: %+v", th)
 	}
 }

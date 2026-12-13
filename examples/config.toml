@@ -110,7 +110,7 @@ outgoing_commits = 10
 # keys below override single colors of the preset in both variants.
 [ui.theme]
 preset = "default"
-# active_border = "#7aa7ff"
+# focus = "#7aa7ff"
 # selected_background = "#262c3f"
 # Background of the panels ("default" keeps the terminal background), of
 # the header, footer, family rows, and section titles, and the color of text

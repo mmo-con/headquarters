@@ -55,7 +55,7 @@ func Default() *Config {
 // terminal backgrounds, the default.
 func DefaultTheme() Theme {
 	return Theme{
-		ActiveBorder: "#7aa7ff", InactiveBorder: "#d6dae4", Title: "#c0a6ff",
+		Focus: "#7aa7ff", Rule: "#d6dae4", Family: "#c0a6ff",
 		SelectedBackground: "#262c3f", SelectedForeground: "#f2f4f8", SelectedAccent: "#7aa7ff",
 		HeaderBackground: "#7aa7ff", HeaderForeground: "#101219",
 		Key: "#7aa7ff", Branch: "#8fb8ff", Clean: "#79d28f", Dirty: "#e6b65c",
@@ -69,7 +69,7 @@ func DefaultTheme() Theme {
 // terminal backgrounds.
 func DefaultLightTheme() Theme {
 	return Theme{
-		ActiveBorder: "#2f5fd0", InactiveBorder: "#1d2130", Title: "#6b3fc4",
+		Focus: "#2f5fd0", Rule: "#1d2130", Family: "#6b3fc4",
 		SelectedBackground: "#dde3f3", SelectedForeground: "#1d2130", SelectedAccent: "#2f5fd0",
 		HeaderBackground: "#2f5fd0", HeaderForeground: "#ffffff",
 		Key: "#2f5fd0", Branch: "#2f5fd0", Clean: "#1f6b35", Dirty: "#8a5d00",
@@ -83,9 +83,9 @@ func DefaultLightTheme() Theme {
 // terminal's palette; they were the defaults before 2.0.
 func AnsiTheme() Theme {
 	return Theme{
-		ActiveBorder:       "green",
-		InactiveBorder:     "gray",
-		Title:              "green",
+		Focus:              "green",
+		Rule:               "gray",
+		Family:             "green",
 		SelectedBackground: "237",
 		SelectedForeground: "bright-white",
 		SelectedAccent:     "cyan",

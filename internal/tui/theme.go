@@ -16,27 +16,27 @@ import (
 
 // theme holds the styles derived from the configured colors.
 type theme struct {
-	activeBorder   lipgloss.Style
-	inactiveBorder lipgloss.Style
-	title          lipgloss.Style
-	selected       lipgloss.Style
-	accent         lipgloss.Style
-	key            lipgloss.Style
-	branch         lipgloss.Style
-	clean          lipgloss.Style
-	dirty          lipgloss.Style
-	ahead          lipgloss.Style
-	behind         lipgloss.Style
-	err            lipgloss.Style
-	warn           lipgloss.Style
-	success        lipgloss.Style
-	dim            lipgloss.Style
-	bold           lipgloss.Style
-	plain          lipgloss.Style
-	backdrop       lipgloss.Style
-	appName        lipgloss.Style
-	keycap         lipgloss.Style
-	heading        lipgloss.Style
+	focus    lipgloss.Style
+	rule     lipgloss.Style
+	family   lipgloss.Style
+	selected lipgloss.Style
+	accent   lipgloss.Style
+	key      lipgloss.Style
+	branch   lipgloss.Style
+	clean    lipgloss.Style
+	dirty    lipgloss.Style
+	ahead    lipgloss.Style
+	behind   lipgloss.Style
+	err      lipgloss.Style
+	warn     lipgloss.Style
+	success  lipgloss.Style
+	dim      lipgloss.Style
+	bold     lipgloss.Style
+	plain    lipgloss.Style
+	backdrop lipgloss.Style
+	appName  lipgloss.Style
+	keycap   lipgloss.Style
+	heading  lipgloss.Style
 	// faint is a weaker dim for known zeros, which recede behind counts.
 	faint lipgloss.Style
 	// glow is the light that runs over the running rows of a progress bar.
@@ -75,42 +75,42 @@ func newTheme(t config.Theme) theme {
 	added, removed, addedWord, removedWord, tinted := diffStyles(t)
 	noColor := lipgloss.ColorProfile() == termenv.Ascii
 	return theme{
-		id:             themeIDs.Add(1),
-		added:          added,
-		removed:        removed,
-		tinted:         tinted && !noColor,
-		addedWord:      addedWord,
-		removedWord:    removedWord,
-		activeBorder:   fg(t.ActiveBorder),
-		inactiveBorder: fg(t.InactiveBorder),
-		title:          fg(t.Title).Bold(true),
-		selected:       lipgloss.NewStyle().Background(c(t.SelectedBackground)).Foreground(c(t.SelectedForeground)).Bold(true),
-		accent:         fg(t.SelectedAccent).Bold(true),
-		key:            fg(t.Key).Bold(true),
-		branch:         fg(t.Branch),
-		clean:          fg(t.Clean),
-		dirty:          fg(t.Dirty),
-		ahead:          fg(t.Ahead),
-		behind:         fg(t.Behind),
-		err:            fg(t.Error),
-		warn:           fg(t.Warning),
-		success:        fg(t.Success),
-		dim:            fg(t.Dim),
-		bold:           lipgloss.NewStyle().Bold(true),
-		plain:          lipgloss.NewStyle(),
-		backdrop:       fg(t.Dim).Faint(true),
-		appName:        lipgloss.NewStyle().Background(c(t.HeaderBackground)).Foreground(c(t.HeaderForeground)).Bold(true),
-		keycap:         lipgloss.NewStyle().Background(c(t.SelectedBackground)).Foreground(c(t.SelectedForeground)),
-		heading:        fg(heading).Bold(true),
-		faint:          fg(faint(t)),
-		glow:           fg(glow(t)),
-		dimColor:       c(t.Dim),
-		selectedFg:     c(t.SelectedForeground),
-		selectedBg:     c(t.SelectedBackground),
-		surface:        c(t.Surface),
-		band:           c(t.Band),
-		foreground:     c(t.Foreground),
-		noColor:        noColor,
+		id:          themeIDs.Add(1),
+		added:       added,
+		removed:     removed,
+		tinted:      tinted && !noColor,
+		addedWord:   addedWord,
+		removedWord: removedWord,
+		focus:       fg(t.Focus),
+		rule:        fg(t.Rule),
+		family:      fg(t.Family).Bold(true),
+		selected:    lipgloss.NewStyle().Background(c(t.SelectedBackground)).Foreground(c(t.SelectedForeground)).Bold(true),
+		accent:      fg(t.SelectedAccent).Bold(true),
+		key:         fg(t.Key).Bold(true),
+		branch:      fg(t.Branch),
+		clean:       fg(t.Clean),
+		dirty:       fg(t.Dirty),
+		ahead:       fg(t.Ahead),
+		behind:      fg(t.Behind),
+		err:         fg(t.Error),
+		warn:        fg(t.Warning),
+		success:     fg(t.Success),
+		dim:         fg(t.Dim),
+		bold:        lipgloss.NewStyle().Bold(true),
+		plain:       lipgloss.NewStyle(),
+		backdrop:    fg(t.Dim).Faint(true),
+		appName:     lipgloss.NewStyle().Background(c(t.HeaderBackground)).Foreground(c(t.HeaderForeground)).Bold(true),
+		keycap:      lipgloss.NewStyle().Background(c(t.SelectedBackground)).Foreground(c(t.SelectedForeground)),
+		heading:     fg(heading).Bold(true),
+		faint:       fg(faint(t)),
+		glow:        fg(glow(t)),
+		dimColor:    c(t.Dim),
+		selectedFg:  c(t.SelectedForeground),
+		selectedBg:  c(t.SelectedBackground),
+		surface:     c(t.Surface),
+		band:        c(t.Band),
+		foreground:  c(t.Foreground),
+		noColor:     noColor,
 	}
 }
 
@@ -258,7 +258,7 @@ func (t theme) section(title string, style lipgloss.Style, w int) string {
 			lipgloss.NewStyle().Background(t.band).Render(strings.Repeat(" ", rest))
 	}
 	rest := max(w-runewidth.StringWidth(title)-4, 0)
-	return t.inactiveBorder.Render("── ") + style.Render(title) + t.inactiveBorder.Render(" "+strings.Repeat("─", rest))
+	return t.rule.Render("── ") + style.Render(title) + t.rule.Render(" "+strings.Repeat("─", rest))
 }
 
 // badgeTier is the intensity of a badge, which follows the urgency of its

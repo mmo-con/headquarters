@@ -30,6 +30,8 @@ not listed.
   `headquarters-record` in [docs/status.md](docs/status.md) skips such an
   entry if it is missing; update a copy of it.
 - In `[ui]`, `recent_commits` replaces `detail_commits`.
+- In `[ui.theme]`, `focus` replaces `active_border`, `rule` replaces
+  `inactive_border`, and `family` replaces `title`. The colors are unchanged.
 - `[git_client].command` is an argument array like every other `command`,
   and `args` is gone: `command = "tig"` with `args = ["--all"]` becomes
   `command = ["tig", "--all"]`.

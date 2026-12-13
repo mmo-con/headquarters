@@ -2,8 +2,9 @@
 
 Status: Accepted, amended by [ADR 0049](0049-consistency-of-the-user-interface.md),
 [ADR 0050](0050-structure-of-the-detail-panel.md),
-[ADR 0054](0054-theme-colors-and-presets.md), and
-[ADR 0059](0059-long-lists-in-confirmations.md)
+[ADR 0054](0054-theme-colors-and-presets.md),
+[ADR 0059](0059-long-lists-in-confirmations.md), and
+[ADR 0072](0072-consistency-of-the-configuration.md)
 
 ## Context
 
@@ -45,7 +46,7 @@ The repository panel, the detail panel, and the commit box that replaces
 the table have no border. A panel is a title line followed by its content,
 with one cell of padding on the left and right, so a panel needs the same
 width as before. The title is a pill: the active panel's title in the
-active-border color on a tint of it, an inactive title on the selection
+`focus` color on a tint of it, an inactive title on the selection
 background, in the selected foreground since
 [ADR 0054](0054-theme-colors-and-presets.md). Dim information follows the title: in the repository panel the
 view, the sort order, the family, the position in the list or, in the tree,
@@ -97,7 +98,10 @@ backgrounds; without a band, section titles are rules. Existing theme keys keep 
 `active_border` colors the active panel title, `inactive_border` the rules
 drawn without color, and `header_background` and `header_foreground` the
 application name. Since [ADR 0054](0054-theme-colors-and-presets.md),
-`inactive_border` no longer colors inactive titles.
+`inactive_border` no longer colors inactive titles. Since
+[ADR 0072](0072-consistency-of-the-configuration.md), the keys are named after
+what they color: `focus` is the former `active_border`, `rule` the former
+`inactive_border`, and `family` the former `title`.
 
 The default colors are the palette of the design review, the theme family
 `headquarters` with a dark and a light variant; `preset = "default"` selects
@@ -188,7 +192,7 @@ dim color into the panel background, so that counts stand out.
 
 A family row is a band across the whole panel, its padding included, like a
 section title, with its toggle, its name in
-the title color, and its count. The summary of a collapsed family starts
+the `family` color, and its count. The summary of a collapsed family starts
 in the State column as before; only its symbols and counts have their state
 colors, the words are dim, and nothing is bold, so that the summary stays
 calm next to the states of the repositories. With a family row selected, the detail panel

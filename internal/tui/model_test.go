@@ -1808,7 +1808,7 @@ func TestFamilyRowsStandOutFromRepositories(t *testing.T) {
 	for i, row := range m.rows {
 		if row.count > 0 {
 			name := tbl.family[i][1]
-			if name.text != "Personal" || name.style.GetForeground() != m.theme.title.GetForeground() {
+			if name.text != "Personal" || name.style.GetForeground() != m.theme.family.GetForeground() {
 				t.Errorf("the family name must use the title color: %+v", name)
 			}
 			break
@@ -6646,7 +6646,7 @@ func TestInactivePanelTitleIsInTheSelectedForeground(t *testing.T) {
 	withColors(t)
 	m := newModel(t)
 	th := config.ThemePresets["ansi"]
-	th.InactiveBorder, th.SelectedForeground, th.SelectedBackground = "#111111", "#abcdef", "#222222"
+	th.Rule, th.SelectedForeground, th.SelectedBackground = "#111111", "#abcdef", "#222222"
 	m.theme = newTheme(th)
 	p := m.pill("Details", false)
 	if !strings.Contains(p, "38;2;171;205;239") || !strings.Contains(p, "48;2;34;34;34") || strings.Contains(p, "38;2;17;17;17") {
