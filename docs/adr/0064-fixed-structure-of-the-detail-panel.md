@@ -1,6 +1,6 @@
 # ADR 0064: Fixed structure of the detail panel
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0072](0072-consistency-of-the-configuration.md)
 
 ## Context
 
@@ -38,7 +38,8 @@ the whole structure of the panel of a repository.
    update, and recent commits are information.
 
 The list titles are short. A list that the configuration turns off,
-`incoming_commits = 0`, `outgoing_commits = 0`, or other branches that are
+`incoming_commits = 0`, `outgoing_commits = 0`, `recent_commits = 0`
+([ADR 0072](0072-consistency-of-the-configuration.md)), or other branches that are
 not read, is left out for every repository. Recent is left out when all
 its commits are listed as outgoing.
 

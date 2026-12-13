@@ -1,6 +1,6 @@
 # ADR 0037: Commit lists of the selection
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0072](0072-consistency-of-the-configuration.md)
 
 ## Context
 
@@ -29,8 +29,9 @@ All lists are read from local objects with commit IDs, never with
 `@{upstream}`, so they match the shown or planned state. Listing them never
 fetches.
 
-**Recent commits** are read when `[ui].detail_commits` exceeds 1; otherwise
-the detail panel shows the latest commit from the inspection:
+**Recent commits** are read when `[ui].recent_commits` exceeds 1; with 1,
+the detail panel shows the latest commit from the inspection, and with 0,
+none ([ADR 0072](0072-consistency-of-the-configuration.md)):
 
 ```text
 git log --max-count=<n> --no-color --no-show-signature --format=%H%x00%h%x00%an%x00%ct%x00%s HEAD --

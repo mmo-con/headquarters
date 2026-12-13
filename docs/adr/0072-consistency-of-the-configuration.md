@@ -20,7 +20,7 @@ everything, and a misspelled placeholder reached the program as text.
 ## Decision
 
 This record amends ADR 0002, ADR 0024, ADR 0037, ADR 0045, ADR 0054,
-ADR 0056, and ADR 0067.
+ADR 0056, ADR 0064, and ADR 0067.
 
 ### Rules
 

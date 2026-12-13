@@ -356,26 +356,23 @@ func (b *builder) ui(u fileUI) {
 	if u.DetailPanel != nil {
 		cfg.DetailPanel = *u.DetailPanel
 	}
-	if n := u.DetailCommits; n != nil {
-		if *n < 1 || *n > MaxDetailCommits {
-			b.errorf("[ui].detail_commits must be between 1 and %d, not %d", MaxDetailCommits, *n)
-		} else {
-			cfg.DetailCommits = *n
+	for _, l := range []struct {
+		key   string
+		value *int
+		field *int
+	}{
+		{"recent_commits", u.RecentCommits, &cfg.RecentCommits},
+		{"incoming_commits", u.IncomingCommits, &cfg.IncomingCommits},
+		{"outgoing_commits", u.OutgoingCommits, &cfg.OutgoingCommits},
+	} {
+		if l.value == nil {
+			continue
 		}
-	}
-	if n := u.IncomingCommits; n != nil {
-		if *n < 0 || *n > MaxIncomingCommits {
-			b.errorf("[ui].incoming_commits must be between 0 and %d, not %d", MaxIncomingCommits, *n)
-		} else {
-			cfg.IncomingCommits = *n
+		if *l.value < 0 || *l.value > MaxListedCommits {
+			b.errorf("[ui].%s must be between 0 and %d, not %d", l.key, MaxListedCommits, *l.value)
+			continue
 		}
-	}
-	if n := u.OutgoingCommits; n != nil {
-		if *n < 0 || *n > MaxOutgoingCommits {
-			b.errorf("[ui].outgoing_commits must be between 0 and %d, not %d", MaxOutgoingCommits, *n)
-		} else {
-			cfg.OutgoingCommits = *n
-		}
+		*l.field = *l.value
 	}
 	b.theme(u.Theme)
 }

@@ -117,8 +117,8 @@ type UI struct {
 	ExpandedFamilies []string
 	// DetailPanel shows the detail panel at startup.
 	DetailPanel bool
-	// DetailCommits is the number of recent commits in the detail panel.
-	DetailCommits int
+	// RecentCommits is the number of recent commits in the detail panel.
+	RecentCommits int
 	// IncomingCommits is the number of incoming upstream commits listed in
 	// the detail panel, the update confirmation, and the operations view.
 	IncomingCommits int
@@ -248,7 +248,7 @@ type fileUI struct {
 	View             string    `toml:"view"`
 	Sort             string    `toml:"sort"`
 	DetailPanel      *bool     `toml:"detail_panel"`
-	DetailCommits    *int      `toml:"detail_commits"`
+	RecentCommits    *int      `toml:"recent_commits"`
 	IncomingCommits  *int      `toml:"incoming_commits"`
 	OutgoingCommits  *int      `toml:"outgoing_commits"`
 	ExpandedFamilies []string  `toml:"expanded_families"`
