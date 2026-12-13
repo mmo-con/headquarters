@@ -228,6 +228,9 @@ type Model struct {
 	// list of its files: the box then shows the diff of that file alone.
 	// 0 shows the diff of the whole commit.
 	boxFile int
+	// boxAnchored keeps the box at the list of the files of the commit
+	// while a file is selected, see stepFile.
+	boxAnchored bool
 
 	fatal error
 	now   func() time.Time

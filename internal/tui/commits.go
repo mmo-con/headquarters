@@ -114,7 +114,7 @@ func (m *Model) focusable() (*domain.Repository, []panelItem) {
 
 func (m *Model) setFocus(r *domain.Repository, it panelItem) {
 	if m.focus == nil || m.focus.key != it.key() || m.focus.repo != r.ID {
-		m.boxTop, m.boxFile = 0, 0
+		m.boxTop, m.boxFile, m.boxAnchored = 0, 0, false
 	}
 	m.focus = &detailFocus{repo: r.ID, key: it.key(), section: it.section, item: it}
 }
@@ -158,7 +158,7 @@ func (m *Model) focusableRow(start, step int) int {
 // the focused panel or from the quit dialog opened there.
 func (m *Model) leaveFocus() {
 	m.focus = nil
-	m.zoom, m.boxTop, m.boxFile = false, 0, 0
+	m.zoom, m.boxTop, m.boxFile, m.boxAnchored = false, 0, 0, false
 	if m.mode == modeDetail || m.mode == modeCopy || m.mode == modeLaunchers || m.mode == modeHelp {
 		m.mode = modeNormal
 	}
@@ -452,9 +452,15 @@ func emailSeg(email string, style lipgloss.Style) []seg {
 
 // stepFile selects the next (1) or the previous (-1) file of the focused
 // commit of r, whose diff the box then shows alone; before the first file,
-// the box shows the diff of the whole commit again. The box moves to the
-// list of the files, so that the selected file and its diff are read
-// together.
+// the box shows the diff of the whole commit again.
+//
+// The box of a commit that does not fit its place moves to the list of the
+// files, so that the selected file and its diff are read together, and
+// stays there whatever the length of the diff of a file: a box that moved
+// up for every short diff would move the list at every step. The box of a
+// commit that fits is not scrolled. Whether it fits is judged by the lines
+// of the diff as Git wrote them, which do not depend on the selected file
+// or on a renderer.
 func (m *Model) stepFile(r *domain.Repository, step int) {
 	files := m.commitFiles(r)
 	next := min(max(m.boxFile+step, 0), len(files))
@@ -462,11 +468,29 @@ func (m *Model) stepFile(r *domain.Repository, step int) {
 		return
 	}
 	m.boxFile = next
-	w, _ := m.boxSize()
-	if _, titles := m.commitBoxLines(r, w-2); len(titles) > 1 {
-		m.boxTop = titles[1]
+	w, rows := m.boxSize()
+	_, titles := m.commitBoxLines(r, w-2)
+	m.boxTop, m.boxAnchored = 0, false
+	if len(titles) > 1 {
+		// Above the diff stand the lines up to the title of the list, the
+		// statistic, the files, and a blank line.
+		head := titles[1] + 2 + len(files) + 1
+		if m.boxAnchored = head+len(m.diffs[commitDiffKey(r, m.focus.commitID())].diff.Lines) > rows; m.boxAnchored {
+			m.boxTop = titles[1]
+		}
 	}
 	m.clampBox()
+}
+
+// boxLimit is the most lines that the box of the focused item, which has
+// lines with titles, is scrolled down in rows lines: to its end, and to
+// the list of the files of a commit while stepFile keeps the box there.
+func (m *Model) boxLimit(lines []string, titles []int, rows int) int {
+	limit := max(len(lines)-rows, 0)
+	if m.boxAnchored && m.boxFile > 0 && len(titles) > 1 {
+		limit = max(limit, titles[1])
+	}
+	return limit
 }
 
 // commitFiles returns the files of the focused commit of r as its box
@@ -543,7 +567,8 @@ func (m *Model) scrollBox(key string) {
 // clampBox keeps the scroll position within the lines of the box.
 func (m *Model) clampBox() {
 	w, rows := m.boxSize()
-	m.boxTop = min(max(m.boxTop, 0), max(len(m.boxLines(w-2))-rows, 0))
+	lines, titles := m.itemLines(w - 2)
+	m.boxTop = min(max(m.boxTop, 0), m.boxLimit(lines, titles, rows))
 }
 
 // boxSize is the width of the box of the focused item and the number of
@@ -579,7 +604,7 @@ func (m *Model) itemBox(w, h int) []string {
 	// The position is kept within the lines by the keys that scroll; a
 	// box that became shorter since, such as after a refresh, is limited
 	// here.
-	top := min(m.boxTop, max(len(lines)-rows, 0))
+	top := min(m.boxTop, m.boxLimit(lines, titles, rows))
 	lines = lines[top:]
 	var shifted []int
 	for _, i := range titles {
