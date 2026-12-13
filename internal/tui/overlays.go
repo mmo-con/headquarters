@@ -255,7 +255,9 @@ func (c helpColumn) render(m *Model, w int) []string {
 		}
 		out = append(out, "")
 	}
-	return out
+	// The blank line separates groups; after the last one it would only
+	// make the page a line longer than its content.
+	return out[:max(len(out)-1, 0)]
 }
 
 // helpPage is a page of the help view: left beside right in the wide help,
@@ -265,27 +267,44 @@ type helpPage struct {
 	left, right, single helpColumn
 }
 
-func newHelpPage(name string, left, right []BindingGroup) helpPage {
-	return helpPage{name, newHelpColumn(left), newHelpColumn(right), newHelpColumn(append(slices.Clone(left), right...))}
+// newHelpPage shares groups between two columns of about the same height:
+// the left column takes groups, in their order, while the middle of a
+// group lies in the first half of the lines.
+func newHelpPage(name string, groups []BindingGroup) helpPage {
+	height := func(g BindingGroup) int { return len(g.Bindings) + 2 }
+	total := 0
+	for _, g := range groups {
+		total += height(g)
+	}
+	n, left := 0, 0
+	for ; n < len(groups) && 2*left+height(groups[n]) <= total; n++ {
+		left += height(groups[n])
+	}
+	return helpPage{name, newHelpColumn(groups[:n]), newHelpColumn(groups[n:]), newHelpColumn(groups)}
 }
 
 // helpPages returns the pages of the help view in the order of Tab. The
-// symbols have a page of their own: they answer another question than the
-// keys, and with them the keys took twice the room.
+// first lists the keys of the part of the main view that has the focus, so
+// that the keys that act now are read without scrolling. The symbols have
+// a page of their own: they answer another question than the keys.
 func (m *Model) helpPages() []helpPage {
-	var lg, rg []BindingGroup
+	context, name := contextTable, "table"
+	if m.focusReturn() == modeDetail {
+		context, name = contextDetail, "detail panel"
+	}
+	var here []BindingGroup
 	for _, g := range Bindings {
-		if g.Right {
-			rg = append(rg, g)
-		} else {
-			lg = append(lg, g)
+		if g.Context == context {
+			here = append(here, g)
 		}
 	}
-	health := BindingGroup{Title: "Health column (most important state only)", Legend: true, Bindings: m.icons.healthLegend()}
-	symbols := BindingGroup{Title: "Symbols", Legend: true, Bindings: m.icons.legend()}
 	return []helpPage{
-		newHelpPage("all keys", lg, rg),
-		newHelpPage("symbols", []BindingGroup{health}, []BindingGroup{symbols}),
+		newHelpPage(name, here),
+		newHelpPage("all keys", Bindings),
+		newHelpPage("symbols", []BindingGroup{
+			{Title: "Health column (most important state only)", Legend: true, Bindings: m.icons.healthLegend()},
+			{Title: "Symbols", Legend: true, Bindings: m.icons.legend()},
+		}),
 	}
 }
 

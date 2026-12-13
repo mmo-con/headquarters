@@ -1,7 +1,8 @@
 # Key bindings
 
-The help view (`?`) shows these bindings in short form and, on a page of
-its own, a legend of the health column and the status symbols. The help view
+The help view (`?`) shows these bindings in short form, first those that
+act where it was opened, and, on a page of its own, a legend of the health
+column and the status symbols. The help view
 and the footer show keys as keycaps; without colors they are bracketed, such
 as `[Enter]`.
 
@@ -47,7 +48,7 @@ cursor moves within the current view before the list scrolls again.
 | `R` | reload configuration, rebuild inventory, refresh all; a new Git executable, parallelism limits, the Git client, and launchers take effect at once. When started with a path, the same path is scanned again |
 | `e` | show error details and warnings |
 | `b` | show the operations view |
-| `?` | help |
+| `?` | help: the keys of the table, then all keys and the symbols; see [Help view](#help-view) |
 | `q` / `Ctrl+C` | quit; while a fetch, update, or branch cleanup batch runs, asks first, because quitting cancels it; a fast-forward or branch deletion that has started finishes first |
 
 The header shows the quick filters `1` to `8` in key order, each with its
@@ -467,9 +468,13 @@ longer than the screen, its bottom border names the lines shown.
 
 ## Help view
 
-The help view has two pages: the keys and the symbols. Its title names the
-page shown and the footer the page that `Tab` shows. A page starts at its
-top, and the help opens on the keys.
+The help view has three pages. The first lists the keys that act where the
+help was opened: those of the table (navigation, view, repository, and
+batch) or, from the focused detail panel, those of its items. The second
+lists all keys, including those of the dialogs, and the third explains the
+symbols. The title names the page shown and the footer the page that `Tab`
+shows. A page starts at its top, and the help always opens on the first
+page.
 
 The bottom border of the help view shows the version of headquarters and,
 when the page is longer than the screen, the lines shown.
