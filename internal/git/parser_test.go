@@ -1,6 +1,7 @@
 package git
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -196,14 +197,21 @@ func TestParseInspectConfig(t *testing.T) {
 	}
 }
 
-// TestParseInspectConfigSelectsFilterDrivers checks that only a clean
-// command or a process makes a driver: the configuration is read with all
-// keys below filter.
-func TestParseInspectConfigSelectsFilterDrivers(t *testing.T) {
+// TestParseInspectConfigSelectsItsKeys checks that the whole configuration
+// can be read: only a clean command or a process makes a filter driver, and
+// keys that resemble the others are skipped.
+func TestParseInspectConfigSelectsItsKeys(t *testing.T) {
 	out := "local\x00filter..clean\nprogram\x00" +
 		"local\x00filter.smudge-only.smudge\nprogram\x00" +
 		"local\x00filter.clean\nno driver\x00" +
-		"local\x00filter.\xff.process\nprogram\x00"
+		"local\x00filter.\xff.process\nprogram\x00" +
+		"local\x00core.bare\nfalse\x00" +
+		"local\x00core.novalue\x00" +
+		"local\x00submodule.recurse\ntrue\x00" +
+		"local\x00submodule.lib.url\n../lib\x00" +
+		"local\x00submodule.lib.ignore\nall\x00" +
+		"local\x00remote.pushdefault\norigin\x00" +
+		"local\x00diff.ignoresubmodules\ndirty\x00"
 	cfg, err := parseInspectConfig([]byte(out))
 	if err != nil {
 		t.Fatal(err)
@@ -213,6 +221,9 @@ func TestParseInspectConfigSelectsFilterDrivers(t *testing.T) {
 	}
 	if len(cfg.remotes) != 0 {
 		t.Errorf("remotes = %+v, want none", cfg.remotes)
+	}
+	if want := map[string]string{"lib": "all"}; !maps.Equal(cfg.ignore, want) || cfg.ignoreDefault != "dirty" {
+		t.Errorf("ignore = %q, default %q; want %q and dirty", cfg.ignore, cfg.ignoreDefault, want)
 	}
 }
 
