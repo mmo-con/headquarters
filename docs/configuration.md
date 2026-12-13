@@ -119,7 +119,7 @@ Bounded discovery below a root directory.
 | `max_depth` | integer | `3` | number of directory levels below `root` that are scanned |
 | `family` | string | `Ungrouped` | family of every discovered repository |
 | `workspace` | string | the repository | `{workspace}` directory of every discovered repository; a relative path is resolved against each repository |
-| `include` | array of strings | `["**"]` | a repository must match at least one pattern |
+| `include` | array of strings | `["**"]` | a repository must match at least one pattern; an empty array is an error, since nothing would match |
 | `exclude` | array of strings | `[]` | matching directories are skipped and not traversed |
 | `follow_symlinks` | boolean | `false` | follow symbolic links; loops are detected |
 

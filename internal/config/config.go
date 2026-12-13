@@ -299,13 +299,14 @@ type fileBranches struct {
 }
 
 type fileDiscovery struct {
-	Root           string   `toml:"root"`
-	MaxDepth       *int     `toml:"max_depth"`
-	Family         string   `toml:"family"`
-	Workspace      string   `toml:"workspace"`
-	Include        []string `toml:"include"`
-	Exclude        []string `toml:"exclude"`
-	FollowSymlinks bool     `toml:"follow_symlinks"`
+	Root      string `toml:"root"`
+	MaxDepth  *int   `toml:"max_depth"`
+	Family    string `toml:"family"`
+	Workspace string `toml:"workspace"`
+	// A pointer distinguishes an absent list from an empty one.
+	Include        *[]string `toml:"include"`
+	Exclude        []string  `toml:"exclude"`
+	FollowSymlinks bool      `toml:"follow_symlinks"`
 }
 
 type fileGit struct {
