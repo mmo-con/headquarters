@@ -48,7 +48,6 @@ func generate(t *testing.T, opts initconfig.Options) (initconfig.Result, file) {
 		t.Fatalf("Generate: %v", err)
 	}
 	var f file
-	// Anything else than entries would be a key that has a default.
 	if err := toml.NewDecoder(bytes.NewReader(res.Config)).DisallowUnknownFields().Decode(&f); err != nil {
 		t.Fatalf("generated configuration must parse and contain only entries: %v\n%s", err, res.Config)
 	}

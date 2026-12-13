@@ -342,5 +342,14 @@ type fileLauncher struct {
 	Key     *string  `toml:"key"`
 	Detach  bool     `toml:"detach"`
 	Wait    bool     `toml:"wait"`
-	Hosts   []string `toml:"hosts"`
+	// A pointer distinguishes an absent list from an empty one.
+	Hosts *[]string `toml:"hosts"`
+}
+
+// hosts returns the configured hosts; none means every repository.
+func (l fileLauncher) hosts() []string {
+	if l.Hosts == nil {
+		return nil
+	}
+	return *l.Hosts
 }

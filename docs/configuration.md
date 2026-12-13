@@ -433,11 +433,12 @@ no built-in entries.
 | `key` | string | none | a letter `a` to `z` or a digit `0` to `9` that starts the launcher in the open menu |
 | `detach` | boolean | `false` | `true` starts the program without the terminal |
 | `wait` | boolean | `false` | `true` shows the result after the program exits and waits for Enter; not together with `detach` |
-| `hosts` | array of strings | `[]` | offers the launcher only for repositories whose primary remote is on one of these hosts; without any, for every repository |
+| `hosts` | array of strings | every host | offers the launcher only for repositories whose primary remote is on one of these hosts; an empty array is an error |
 
 No shell is involved. Placeholders must be complete arguments, and an
 argument that looks like one but is unknown, such as `{brnach}`, is an
-error:
+error. If a program itself reads such an argument, write it differently,
+such as `{ name }` instead of `{name}` for `jq`:
 
 - `{path}` is replaced by the worktree root.
 - `{workspace}` is replaced by the repository's `workspace`, or the worktree

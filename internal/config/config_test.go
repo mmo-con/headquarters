@@ -210,6 +210,7 @@ func TestRejectsInvalidLauncherHosts(t *testing.T) {
 		return l
 	}
 	tests := []struct{ name, data, want string }{
+		{"no host", launcher("PR", `[]`), `launchers[0] "PR": hosts must not be empty; leave it out to offer the launcher for every repository`},
 		{"empty host", launcher("PR", `[""]`), `launchers[0] "PR": hosts must not contain an empty name`},
 		// The host of a web address is compared, so these never match.
 		{"scheme", launcher("PR", `["https://github.com"]`), `launchers[0] "PR": hosts must be host names such as "github.com", not "https://github.com"`},
@@ -331,6 +332,8 @@ func TestGitClientErrorNamesTheBlock(t *testing.T) {
 func TestRejectsUnknownPlaceholders(t *testing.T) {
 	tests := map[string]struct{ data, want string }{
 		"launcher":               {"[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{brnach}\"]\n", "{brnach}"},
+		"hyphen":                 {"[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{web-url}\"]\n", "{web-url}"},
+		"upper case":             {"[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{Branch}\"]\n", "{Branch}"},
 		"viewer":                 {"[commit_viewer]\ncommand = [\"x\", \"{commit}\", \"{comit}\"]\n", "{comit}"},
 		"viewer, for a launcher": {"[commit_viewer]\ncommand = [\"x\", \"{commit}\", \"{path}\"]\n", "{path}"},
 	}
@@ -347,7 +350,7 @@ func TestRejectsUnknownPlaceholders(t *testing.T) {
 // TestKeepsBracesOfPrograms checks that braces that cannot be a misspelled
 // placeholder reach the program, such as those of fzf, awk, and Go templates.
 func TestKeepsBracesOfPrograms(t *testing.T) {
-	want := []string{"x", "{}", "{1}", "{print $1}", "{{.name}}", "--format={nm}"}
+	want := []string{"x", "{}", "{1}", "{print $1}", "{{.name}}", "{ name }", "{name: .name}", "--format={nm}"}
 	cfg, err := Parse([]byte("[[launchers]]\nname = \"x\"\ncommand = [\""+strings.Join(want, "\", \"")+"\"]\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)

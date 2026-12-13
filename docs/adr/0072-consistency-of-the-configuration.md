@@ -34,8 +34,8 @@ follow them:
 - **One concept, one name.** The configuration uses the word that the
   interface, the placeholders, and the status report use.
 - **A missing key means the default, an empty array means none.** Where none
-  makes no sense, as for `command` and `include`, the empty array is an
-  error.
+  makes no sense, as for `command`, `include`, and `hosts`, the empty array
+  is an error.
 - **What cannot work is an error**, not a silent no-op: an unknown key, an
   unknown placeholder, a commit viewer without `{commit}`. Only what depends
   on the machine, such as a program that is not installed, is a warning,
@@ -103,4 +103,5 @@ for `[lazygit]` is removed for the same reason.
   release; the error at startup names a value of the wrong type, and then
   every unknown key.
 - Reviews of new options have rules to check against.
-- `headquarters init` writes only the keys that have no default.
+- `headquarters init` writes only `[[discovery]]` and `[[repositories]]`
+  entries.
