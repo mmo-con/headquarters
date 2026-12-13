@@ -42,7 +42,9 @@ background Git process:
 
 - gets `GIT_TERMINAL_PROMPT=0`, `GIT_PAGER=cat`, `PAGER=cat`, `--no-pager`,
   `GIT_EDITOR=true`, and `GIT_SEQUENCE_EDITOR=true`; read-only commands also
-  get `GIT_OPTIONAL_LOCKS=0`;
+  get `GIT_OPTIONAL_LOCKS=0`, and `GIT_NO_LAZY_FETCH=1` with an empty
+  `GIT_ALLOW_PROTOCOL`, so that they never contact a server
+  ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md));
 - reads `/dev/null`, with stdout and stderr captured;
 - starts in a new session without a controlling terminal. SSH and credential
   helpers cannot open `/dev/tty`; ssh-agent, credential helpers, and
@@ -53,8 +55,8 @@ background Git process:
 - runs without `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`,
   `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY`, and `GIT_NAMESPACE`. Everything
   else, including locale, is inherited. Only the containment check of the
-  branch cleanup sets `GIT_OBJECT_DIRECTORY`,
-  `GIT_ALTERNATE_OBJECT_DIRECTORIES`, and `GIT_NO_LAZY_FETCH` itself
+  branch cleanup sets `GIT_OBJECT_DIRECTORY` and
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES` itself
   ([ADR 0039](0039-branch-cleanup.md));
 - gets `-c core.fsmonitor=`, and `git log` gets `--no-show-signature`, so
   that no program named by the configuration of a repository runs
@@ -107,7 +109,9 @@ git --no-pager -C <root> for-each-ref --format=<branch format> refs/heads [<upst
 
 A repository with `.gitmodules` needs one more process to read it and one
 `status` per checked-out submodule, plus the configuration of a submodule
-that can define a filter.
+that can define a filter. If `status` fails in a partial clone, it runs once
+more with `--no-renames`
+([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)).
 
 The branch format is:
 

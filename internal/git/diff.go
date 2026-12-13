@@ -64,7 +64,7 @@ func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Ch
 	default:
 		args = append(args, "HEAD", "--", ch.Path)
 	}
-	res, err := c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv, maxStdout: domain.MaxDiffBytes}, args...)
+	res, err := c.run.runWith(ctx, dir, true, runOptions{maxStdout: domain.MaxDiffBytes}, args...)
 	// With --no-index, exit status 1 means that the files differ, or an
 	// error, after which nothing was written.
 	if err != nil && !(noIndex && res.exitCode == 1 && len(res.stdout) > 0) {
@@ -100,7 +100,7 @@ func (c *Client) CommitDiff(ctx context.Context, loc domain.Location, commit str
 			return domain.Diff{Unread: "diff not read in a partial clone; needs Git 2.44"}, nil
 		}
 	}
-	res, err := c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv, maxStdout: domain.MaxDiffBytes},
+	res, err := c.run.runWith(ctx, dir, true, runOptions{maxStdout: domain.MaxDiffBytes},
 		"-c", "diff.suppressBlankEmpty=false", "-c", "core.quotePath=false", "diff-tree", "-p", "-r", "--root", "-M",
 		"--no-commit-id", "--diff-merges=first-parent", "--no-color", "--no-ext-diff", "--no-textconv", commit, "--")
 	if err != nil {
