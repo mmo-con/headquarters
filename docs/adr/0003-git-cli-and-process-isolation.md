@@ -100,7 +100,7 @@ repository configuration defines
 ([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)):
 
 ```text
-git --no-pager -C <root> config -z --show-scope --get-regexp '^(remote\..+\.url|filter\..+\.(clean|process)|submodule\..+\.ignore|diff\.ignoresubmodules)$'
+git --no-pager -C <root> config -z --show-scope --get-regexp '^(remote\..+\.url$|filter\.|submodule\..+\.ignore$|diff\.ignoresubmodules$)'
 git --no-pager -C <root> [-c filter.<driver>.clean= -c filter.<driver>.process= -c filter.<driver>.required=false]... status --porcelain=v2 --branch --show-stash -z --untracked-files=<normal|no> --ignore-submodules=dirty
 git --no-pager -C <root> for-each-ref --format=<branch format> refs/heads [<upstream patterns>]
 ```

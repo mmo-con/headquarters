@@ -23,8 +23,15 @@ The inspection reads the remotes and the clean filters with one process
 before `git status`:
 
 ```text
-git config -z --show-scope --get-regexp '^(remote\..+\.url|filter\..+\.(clean|process)|submodule\..+\.ignore|diff\.ignoresubmodules)$'
+git config -z --show-scope --get-regexp '^(remote\..+\.url$|filter\.|submodule\..+\.ignore$|diff\.ignoresubmodules$)'
 ```
+
+The pattern matches every key below `filter`, and the drivers with a
+`clean` command or a `process` are selected from the output: the name of a
+driver can be empty, as in `[filter ""]`, or contain bytes that are not
+valid UTF-8, which no regular expression matches in a UTF-8 locale. A
+pattern for the name would miss such a driver, and `git status` would run
+it.
 
 For every driver defined in a scope other than `system`, `global`, or
 `command`, that is, in the configuration of the repository or its
@@ -91,7 +98,8 @@ up to a depth of eight.
   ([ADR 0021](0021-untrusted-repository-configuration.md)).
 - An integration test defines a required clean filter in the repository
   configuration and one in the global configuration, and checks that
-  inspection runs only the global one. Others check that the filter of a
+  inspection runs only the global one. Others check that a filter with an
+  empty name or one that is not valid UTF-8 does not run, that the filter of a
   submodule, listed in `.gitmodules` or not, does not run, that a changed
   submodule counts as `git status` counts it, and the process budget of a
   submodule.

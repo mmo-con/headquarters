@@ -293,6 +293,26 @@ func TestParseInspectConfig(t *testing.T) {
 	}
 }
 
+// TestParseInspectConfigSelectsFilterDrivers checks that only a clean
+// command or a process makes a driver: the configuration is read with all
+// keys below filter.
+func TestParseInspectConfigSelectsFilterDrivers(t *testing.T) {
+	out := "local\x00filter..clean\nprogram\x00" +
+		"local\x00filter.smudge-only.smudge\nprogram\x00" +
+		"local\x00filter.clean\nno driver\x00" +
+		"local\x00filter.\xff.process\nprogram\x00"
+	cfg, err := parseInspectConfig([]byte(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"", "\xff"}; !slices.Equal(cfg.filters, want) {
+		t.Errorf("filters = %q, want %q", cfg.filters, want)
+	}
+	if len(cfg.remotes) != 0 {
+		t.Errorf("remotes = %+v, want none", cfg.remotes)
+	}
+}
+
 func TestEnvironmentSanitization(t *testing.T) {
 	env := sanitize([]string{"GIT_DIR=/x", "GIT_WORK_TREE=/y", "GIT_INDEX_FILE=i", "GIT_COMMON_DIR=c",
 		"GIT_OBJECT_DIRECTORY=o", "GIT_NAMESPACE=n", "GIT_DIRECTORY=keep", "SSH_AUTH_SOCK=s", "HOME=/h"})

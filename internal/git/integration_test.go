@@ -870,6 +870,37 @@ func TestInspectionIgnoresRepositoryFilters(t *testing.T) {
 	}
 }
 
+// TestInspectionIgnoresFiltersWithUnusualNames checks that the inspection
+// finds a filter of the repository configuration whatever its name is, also
+// in a submodule: Git accepts an empty name and a name that is not valid
+// UTF-8, which no regular expression matches in a UTF-8 locale.
+func TestInspectionIgnoresFiltersWithUnusualNames(t *testing.T) {
+	for _, tc := range []struct{ title, name string }{{"empty", ""}, {"invalid UTF-8", "\xff"}} {
+		for _, inSubmodule := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/submodule=%v", tc.title, inSubmodule), func(t *testing.T) {
+				repo, sub := submoduleFixture(t)
+				t.Setenv("LC_ALL", "C.UTF-8")
+				dir, file := repo, "README"
+				if inSubmodule {
+					dir, file = sub, "l.txt"
+				}
+				filter, ran := filterProgram(t)
+				tu.Git(t, dir, "config", "filter."+tc.name+".clean", filter)
+				tu.WriteFile(t, filepath.Join(tu.Git(t, dir, "rev-parse", "--absolute-git-dir"), "info", "attributes"),
+					"* filter="+tc.name+"\n")
+				touchOld(t, filepath.Join(dir, file))
+				c := git.New("git")
+
+				in := inspect(t, c, validate(t, c, repo))
+				assertNotRun(t, ran, "the inspection")
+				if !in.Worktree.Value.Clean() {
+					t.Errorf("worktree = %+v, want clean", in.Worktree.Value)
+				}
+			})
+		}
+	}
+}
+
 func TestDetachedInspectionIgnoresShowSignature(t *testing.T) {
 	tu.IsolateGit(t)
 	c := git.New("git")

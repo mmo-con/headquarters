@@ -165,6 +165,10 @@ unknown key.
 
 ### Fixed
 
+- Security: the inspection, also at startup and in `headquarters status`,
+  no longer runs a clean filter of the repository configuration whose name
+  is empty, as in `[filter ""]`, or not valid UTF-8. Filters with other
+  names were already disabled.
 - A configuration value of the wrong type is reported with its key and the
   expected type, such as `[git_client].command must be an array of strings,
   not a string`, instead of the Go types of the loader.
