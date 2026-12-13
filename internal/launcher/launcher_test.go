@@ -148,7 +148,7 @@ func TestGitClientHandoverCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("GIT_DIR", "/elsewhere/.git")
-	lg := NewGitClient(config.GitClient{Command: exe, Args: []string{"--debug"}, Enabled: true}, "")
+	lg := NewGitClient(config.GitClient{Command: []string{exe, "--debug"}, Enabled: true}, "")
 	if !lg.Available() {
 		t.Fatal(lg.Err)
 	}
@@ -178,18 +178,18 @@ func TestGitClientContexts(t *testing.T) {
 		context string
 		want    []string
 	}{
-		{"lazygit files", config.GitClient{Command: "lazygit", Args: []string{"-sm", "half"}}, config.ContextFiles, []string{"status", "-sm", "half"}},
-		{"lazygit by path", config.GitClient{Command: filepath.Join(dir, "lazygit"), Args: []string{}}, config.ContextBranch, []string{"branch"}},
-		{"lazygit branch", config.GitClient{Command: "lazygit"}, config.ContextBranch, []string{"branch"}},
-		{"tig files", config.GitClient{Command: "tig"}, config.ContextFiles, []string{"status"}},
-		{"tig branch", config.GitClient{Command: "tig", Args: []string{"--all"}}, config.ContextBranch, []string{"refs", "--all"}},
-		{"table", config.GitClient{Command: "tig", Args: []string{"--all"}}, "", []string{"--all"}},
-		{"other client", config.GitClient{Command: "gitui"}, config.ContextBranch, []string{}},
-		{"wrapper of lazygit", config.GitClient{Command: "lazygit-wrapper"}, config.ContextFiles, []string{}},
-		{"configured", config.GitClient{Command: "gitui", ContextArgs: map[string][]string{config.ContextFiles: {"-x"}}}, config.ContextFiles, []string{"-x"}},
-		{"configured replaces the preset", config.GitClient{Command: "lazygit", ContextArgs: map[string][]string{config.ContextFiles: {"log"}}}, config.ContextFiles, []string{"log"}},
-		{"empty turns the preset off", config.GitClient{Command: "lazygit", ContextArgs: map[string][]string{config.ContextBranch: {}}}, config.ContextBranch, []string{}},
-		{"other contexts keep the preset", config.GitClient{Command: "lazygit", ContextArgs: map[string][]string{config.ContextBranch: {}}}, config.ContextFiles, []string{"status"}},
+		{"lazygit files", config.GitClient{Command: []string{"lazygit", "-sm", "half"}}, config.ContextFile, []string{"status", "-sm", "half"}},
+		{"lazygit by path", config.GitClient{Command: []string{filepath.Join(dir, "lazygit")}}, config.ContextBranch, []string{"branch"}},
+		{"lazygit branch", config.GitClient{Command: []string{"lazygit"}}, config.ContextBranch, []string{"branch"}},
+		{"tig files", config.GitClient{Command: []string{"tig"}}, config.ContextFile, []string{"status"}},
+		{"tig branch", config.GitClient{Command: []string{"tig", "--all"}}, config.ContextBranch, []string{"refs", "--all"}},
+		{"table", config.GitClient{Command: []string{"tig", "--all"}}, "", []string{"--all"}},
+		{"other client", config.GitClient{Command: []string{"gitui"}}, config.ContextBranch, []string{}},
+		{"wrapper of lazygit", config.GitClient{Command: []string{"lazygit-wrapper"}}, config.ContextFile, []string{}},
+		{"configured", config.GitClient{Command: []string{"gitui"}, ContextArgs: map[string][]string{config.ContextFile: {"-x"}}}, config.ContextFile, []string{"-x"}},
+		{"configured replaces the preset", config.GitClient{Command: []string{"lazygit"}, ContextArgs: map[string][]string{config.ContextFile: {"log"}}}, config.ContextFile, []string{"log"}},
+		{"empty turns the preset off", config.GitClient{Command: []string{"lazygit"}, ContextArgs: map[string][]string{config.ContextBranch: {}}}, config.ContextBranch, []string{}},
+		{"other contexts keep the preset", config.GitClient{Command: []string{"lazygit"}, ContextArgs: map[string][]string{config.ContextBranch: {}}}, config.ContextFile, []string{"status"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -206,7 +206,7 @@ func TestGitClientContexts(t *testing.T) {
 }
 
 func TestGitClientUnavailable(t *testing.T) {
-	c := NewGitClient(config.GitClient{Command: "definitely-not-installed-xyz", Enabled: true}, "/cfg/config.toml")
+	c := NewGitClient(config.GitClient{Command: []string{"definitely-not-installed-xyz"}, Enabled: true}, "/cfg/config.toml")
 	if c.Available() || !strings.Contains(c.Err.Error(), "definitely-not-installed-xyz") ||
 		!strings.Contains(c.Err.Error(), "[git_client].command in /cfg/config.toml") {
 		t.Fatalf("err = %v", c.Err)
@@ -214,7 +214,7 @@ func TestGitClientUnavailable(t *testing.T) {
 	if strings.Contains(c.Err.Error(), "lazygit") {
 		t.Errorf("a missing client must not be called lazygit: %v", c.Err)
 	}
-	disabled := NewGitClient(config.GitClient{Command: "sh", Enabled: false}, "")
+	disabled := NewGitClient(config.GitClient{Command: []string{"sh"}, Enabled: false}, "")
 	if disabled.Available() || !strings.Contains(disabled.Err.Error(), "[git_client].enabled") ||
 		strings.Contains(disabled.Err.Error(), "lazygit") {
 		t.Fatalf("disabled client: %v", disabled.Err)

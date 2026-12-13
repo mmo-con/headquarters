@@ -23,6 +23,9 @@ not listed.
   `[commit_viewer]` without `{commit}`. Both were accepted and did not work.
 - `include = []` in `[[discovery]]` is an error instead of including
   everything; leave the key out for that.
+- `[git_client].command` is an argument array like every other `command`,
+  and `args` is gone: `command = "tig"` with `args = ["--all"]` becomes
+  `command = ["tig", "--all"]`.
 
 ### Added
 
@@ -111,10 +114,10 @@ not listed.
   message instead of shortening them.
 - `Enter` on a file or a branch of the focused detail panel opens the Git
   client at its panel: lazygit with `status` or `branch`, tig with
-  `status` or `refs`. `files_args` and `branch_args` in `[git_client]`
+  `status` or `refs`. `file_args` and `branch_args` in `[git_client]`
   replace these presets or set arguments for other clients. A
-  configuration whose `args` selects a lazygit panel already, such as
-  `args = ["status"]`, sets both to `[]`
+  configuration whose `command` selects a lazygit panel already, such as
+  `["lazygit", "status"]`, sets both to `[]`
   ([#200](https://github.com/mmo-con/headquarters/issues/200)).
 - The footer hint `c commits` reads `c inspect`, and the help names the
   keys of the focused panel "Items of the detail panel"

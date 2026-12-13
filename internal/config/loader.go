@@ -199,19 +199,16 @@ func (b *builder) gitClient(c *fileGitClient, removed any) {
 		return
 	}
 	cfg := &b.cfg.GitClient
-	if c.Command != "" {
-		p, err := expandCommand(c.Command, b.baseDir, b.getenv)
-		if err != nil {
-			b.errorf("[git_client].command: %v", err)
+	if c.Command != nil {
+		if cmd, ok := b.command("[git_client].command", *c.Command); ok {
+			cfg.Command = cmd
 		}
-		cfg.Command = p
 	}
-	cfg.Args = c.Args
 	for _, ctx := range []struct {
 		name string
 		args *[]string
 	}{
-		{ContextFiles, c.FilesArgs},
+		{ContextFile, c.FileArgs},
 		{ContextBranch, c.BranchArgs},
 	} {
 		if ctx.args == nil {
@@ -233,19 +230,15 @@ func (b *builder) commitViewer(v *fileCommitViewer) {
 	if v == nil {
 		return
 	}
-	if len(v.Command) == 0 || v.Command[0] == "" {
-		b.errorf("[commit_viewer].command must be a non-empty argument array")
+	cmd, ok := b.command("[commit_viewer].command", v.Command)
+	if !ok {
 		return
 	}
-	exe, err := expandCommand(v.Command[0], b.baseDir, b.getenv)
-	if err != nil {
-		b.errorf("[commit_viewer].command: %v", err)
-	}
-	b.placeholders("[commit_viewer].command", v.Command[1:], []string{"{commit}"})
-	if !slices.ContainsFunc(v.Command[1:], func(a string) bool { return strings.Contains(a, "{commit}") }) {
+	b.placeholders("[commit_viewer].command", cmd[1:], []string{"{commit}"})
+	if !slices.ContainsFunc(cmd[1:], func(a string) bool { return strings.Contains(a, "{commit}") }) {
 		b.errorf("[commit_viewer].command must contain {commit}, the commit to show")
 	}
-	b.cfg.CommitViewer = append([]string{exe}, v.Command[1:]...)
+	b.cfg.CommitViewer = cmd
 }
 
 // diffRenderer reads [diff_renderer]; without it, DiffRenderer stays empty and
@@ -254,17 +247,13 @@ func (b *builder) diffRenderer(v *fileDiffRenderer) {
 	if v == nil {
 		return
 	}
-	if len(v.Command) == 0 || v.Command[0] == "" {
-		b.errorf("[diff_renderer].command must be a non-empty argument array")
+	cmd, ok := b.command("[diff_renderer].command", v.Command)
+	if !ok {
 		return
-	}
-	exe, err := expandCommand(v.Command[0], b.baseDir, b.getenv)
-	if err != nil {
-		b.errorf("[diff_renderer].command: %v", err)
 	}
 	// Braces other than {width} and {background} are not checked: renderers
 	// have formats of their own, such as {nm} of delta.
-	b.cfg.DiffRenderer = DiffRenderer{Command: append([]string{exe}, v.Command[1:]...), FileArgs: slices.Clone(v.FileArgs),
+	b.cfg.DiffRenderer = DiffRenderer{Command: cmd, FileArgs: slices.Clone(v.FileArgs),
 		FullscreenArgs: slices.Clone(v.FullscreenArgs)}
 }
 
@@ -462,16 +451,12 @@ func (b *builder) launcher(i int, l fileLauncher) {
 	if l.Name == "" {
 		b.errorf("launchers[%d]: name is required", i)
 	}
-	if len(l.Command) == 0 || l.Command[0] == "" {
-		b.errorf("launchers[%d]: command must be a non-empty argument array", i)
+	where := fmt.Sprintf("launchers[%d].command", i)
+	cmd, ok := b.command(where, l.Command)
+	if !ok {
 		return
 	}
-	exe, err := expandCommand(l.Command[0], b.baseDir, b.getenv)
-	if err != nil {
-		b.errorf("launchers[%d].command: %v", i, err)
-	}
-	cmd := append([]string{exe}, l.Command[1:]...)
-	b.placeholders(fmt.Sprintf("launchers[%d].command", i), cmd[1:], launcherPlaceholders)
+	b.placeholders(where, cmd[1:], launcherPlaceholders)
 	if slices.Contains(cmd[1:], "{file}") && (slices.Contains(cmd[1:], "{commit}") || slices.Contains(cmd[1:], "{commit_url}")) {
 		b.errorf("launchers[%d] %q: {file} and a commit placeholder are never offered together", i, l.Name)
 	}
@@ -498,6 +483,20 @@ func (b *builder) launcher(i int, l fileLauncher) {
 	}
 	b.cfg.Launchers = append(b.cfg.Launchers, Launcher{Name: l.Name, Command: cmd, Key: key, Detach: l.Detach, Wait: l.Wait,
 		Hosts: hosts})
+}
+
+// command checks the argument array of the key named by where and expands its
+// executable. It reports false if there is no executable to use.
+func (b *builder) command(where string, argv []string) ([]string, bool) {
+	if len(argv) == 0 || argv[0] == "" {
+		b.errorf("%s must be a non-empty argument array", where)
+		return nil, false
+	}
+	exe, err := expandCommand(argv[0], b.baseDir, b.getenv)
+	if err != nil {
+		b.errorf("%s: %v", where, err)
+	}
+	return append([]string{exe}, argv[1:]...), true
 }
 
 // placeholderForm is the form of a placeholder. Braces of programs, such as

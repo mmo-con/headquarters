@@ -74,10 +74,8 @@ errors such as a missing directory.
 
 ## Paths
 
-All path values (`path`, `root`, `[git].executable`, `[git_client].command`, and
-the first element of `[commit_viewer].command`, of `[diff_renderer].command`,
-and of a launcher command)
-support:
+All path values (`path`, `root`, `[git].executable`, and the first element
+of every `command`) support:
 
 - `~` and `~/` at the beginning;
 - environment variables in the form `${NAME}`; an undefined variable is an
@@ -198,10 +196,9 @@ Ages are a number of days such as `"30d"`, a Go duration such as `"36h"`, or
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `command` | string | `lazygit` | executable name or path |
-| `args` | array of strings | `[]` | additional arguments; no placeholders |
-| `files_args` | array of strings | preset | arguments before `args` on a focused changed file |
-| `branch_args` | array of strings | preset | arguments before `args` on a focused branch |
+| `command` | array of strings | `["lazygit"]` | executable and arguments; no placeholders |
+| `file_args` | array of strings | preset | arguments directly after the executable on a focused changed file |
+| `branch_args` | array of strings | preset | arguments directly after the executable on a focused branch |
 | `enabled` | boolean | `true` | `false` disables `Enter` |
 
 `Enter` starts the terminal Git client in the worktree root of the selected
@@ -211,25 +208,27 @@ lazygit, gitui, or tig:
 
 ```toml
 [git_client]
-command = "tig"
+command = ["tig"]
 ```
 
 `Enter` on a file or a branch of the focused detail panel (`c`) adds the
 arguments of its context, so that the client starts at the matching panel;
 on a commit, `Enter` starts the commit viewer. lazygit and
-tig, recognized by the base name of `command`, have presets; other
+tig, recognized by the base name of the executable, have presets; other
 clients, and wrapper scripts with another name, have none:
 
 | Context | lazygit | tig |
 |---|---|---|
-| `files_args` | `["status"]` | `["status"]` |
+| `file_args` | `["status"]` | `["status"]` |
 | `branch_args` | `["branch"]` | `["refs"]` |
 
-They come before `args`, since tig reads a subcommand such as `status`
-only as its first argument. A configured key replaces the preset of its
+They come before the other arguments of `command`, since tig reads a
+subcommand such as `status` only as its first argument; those of
+`[diff_renderer]` come last instead, so that they can override an option.
+A configured key replaces the preset of its
 context, and an empty array turns it off. lazygit selects only the panel,
-not the file or the branch. If `args` selects a panel already, such as
-`args = ["status"]` for lazygit, set `files_args = []` and
+not the file or the branch. If `command` selects a panel already, such as
+`command = ["lazygit", "status"]`, set `file_args = []` and
 `branch_args = []`: lazygit takes one panel only and shows its help when
 given two.
 

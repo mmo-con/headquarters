@@ -139,7 +139,7 @@ family = "Work"
 path = "`+missing+`"
 
 [git_client]
-command = "/nonexistent/lazygit"
+command = ["/nonexistent/lazygit"]
 
 [[launchers]]
 name = "Broken"

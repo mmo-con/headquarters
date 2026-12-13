@@ -986,7 +986,7 @@ func (m *Model) gitClientCommand(r *domain.Repository) *exec.Cmd {
 	if f := m.focus; f != nil && m.mode == modeDetail {
 		switch {
 		case f.item.change != nil:
-			context = config.ContextFiles
+			context = config.ContextFile
 		case f.item.branch != nil:
 			context = config.ContextBranch
 		}
