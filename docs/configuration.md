@@ -74,14 +74,15 @@ errors such as a missing directory.
 
 ## Paths
 
-All path values (`path`, `root`, `[git].executable`, and the first element
-of every `command`) support:
+All path values (`path`, `root`, `workspace`, `[git].executable`, and the
+first element of every `command`) support:
 
 - `~` and `~/` at the beginning;
 - environment variables in the form `${NAME}`; an undefined variable is an
   error. `$NAME` without braces is rejected.
 
-Relative paths are resolved against the directory of the configuration file.
+Relative paths are resolved against the directory of the configuration file,
+except that of `workspace`, which is resolved against the repository.
 A command without a slash, such as `lazygit`, is looked up in `PATH`.
 
 ## `[[repositories]]`
@@ -232,16 +233,15 @@ configures the Git executable that headquarters itself runs.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `command` | array of strings | none | executable and arguments; `{commit}` is replaced by the full commit ID |
+| `command` | array of strings | required | executable and arguments; `{commit}` is replaced by the full commit ID |
 
 `Enter` on a commit of the focused detail panel (`c`) starts the commit
 viewer in the worktree root, like the Git client. This block replaces it
 with another program, such as [tig](https://jonas.github.io/tig/); for
 other colors or a side-by-side view of the diff,
-[`[diff_renderer]`](#diff_renderer) is enough.
-`headquarters --check` names a viewer that cannot be started. The command
-must contain `{commit}`, the only placeholder, as a complete argument; no
-shell is involved:
+[`[diff_renderer]`](#diff_renderer) is enough. `headquarters --check` names
+a viewer that cannot be started. The command must contain `{commit}`, the
+only placeholder, as a complete argument; no shell is involved:
 
 ```toml
 [commit_viewer]
@@ -273,7 +273,7 @@ program that `delta.pager` names there, unless `--pager` is given.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `command` | array of strings | none | executable and arguments of a program that reads a diff on its standard input and writes it as colored text |
+| `command` | array of strings | required | executable and arguments of a program that reads a diff on its standard input and writes it as colored text |
 | `file_args` | array of strings | `[]` | arguments that follow those of `command` for the diff of one file in the box |
 | `fullscreen_args` | array of strings | `[]` | arguments that follow those of `command` when `Enter` shows a commit in the whole terminal |
 
@@ -292,8 +292,8 @@ fullscreen_args = ["--side-by-side"]
 ```
 
 The arguments reach the program as they are written; no shell interprets
-them. Two placeholders are replaced, also within an argument; other braces, such as a format of delta with `{nm}`, are passed
-on as they are:
+them. Two placeholders are replaced, also within an argument; other braces,
+such as a format of delta with `{nm}`, are passed on as they are:
 
 - `{width}` is the width of the box, or of the terminal for `Enter`, in
   cells. A renderer that ignores it has its lines cut at the edge of the
@@ -313,16 +313,17 @@ and end: an interactive pager does not work, and delta needs
 A program that expects the colored diff of Git as its input, such as
 diff-so-fancy, has little to color.
 
-Of the output for the box, headquarters keeps the text and the colors; every other
-escape sequence, such as a hyperlink, is dropped. The renderer starts in the
+Of the output for the box, headquarters keeps the text and the colors; every
+other escape sequence, such as a hyperlink, is dropped. The renderer starts in the
 root directory, so that it reads your Git configuration but not that of
 the repository, runs with the timeout of an inspection, and has up to
 8 MiB of its output kept. If it cannot be started, fails, or writes
 nothing, headquarters draws the diff itself, below a line with the reason;
 `headquarters --check` names a program that cannot be started. For `Enter`,
 a renderer that cannot be started is left out, and the message of one that
-fails is shown in the pager. Without colors, such as with `NO_COLOR`, the renderer is not run. With a renderer, the
-line numbers, tints, and marked words are those that the renderer draws.
+fails is shown in the pager. Without colors, such as with `NO_COLOR`, the
+renderer is not run. With a renderer, the line numbers, tints, and marked
+words are those that the renderer draws.
 
 ## `[ui]`
 
@@ -425,14 +426,14 @@ own colors are.
 Launchers are the entries of the menu opened with `o`; headquarters has
 no built-in entries.
 
-| Key | Type | Description |
-|---|---|---|
-| `name` | string | label in the menu |
-| `command` | array of strings | executable and arguments |
-| `key` | string | optional; a letter `a` to `z` or a digit `0` to `9` that starts the launcher in the open menu |
-| `detach` | boolean | `true` starts the program without the terminal; default `false` |
-| `wait` | boolean | `true` shows the result after the program exits and waits for Enter; default `false`; not together with `detach` |
-| `hosts` | array of strings | optional; offers the launcher only for repositories whose primary remote is on one of these hosts |
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `name` | string | required | label in the menu |
+| `command` | array of strings | required | executable and arguments |
+| `key` | string | none | a letter `a` to `z` or a digit `0` to `9` that starts the launcher in the open menu |
+| `detach` | boolean | `false` | `true` starts the program without the terminal |
+| `wait` | boolean | `false` | `true` shows the result after the program exits and waits for Enter; not together with `detach` |
+| `hosts` | array of strings | `[]` | offers the launcher only for repositories whose primary remote is on one of these hosts; without any, for every repository |
 
 No shell is involved. Placeholders must be complete arguments, and an
 argument that looks like one but is unknown, such as `{brnach}`, is an
@@ -599,10 +600,13 @@ detect the repository and the checked-out branch in the worktree root, where
 launchers start, and use their own credentials:
 
 ```toml
-# Pull request of the current branch in the browser (GitHub CLI).
+# Pull request of the branch in the browser (GitHub CLI): the checked-out
+# branch, or the focused branch of the detail panel.
 [[launchers]]
 name = "Pull request in browser"
-command = ["gh", "pr", "view", "--web"]
+key = "p"
+command = ["gh", "pr", "view", "--web", "{branch}"]
+hosts = ["github.com"]
 
 # Create a pull request for the current branch in the browser.
 [[launchers]]
@@ -633,18 +637,14 @@ With `hosts`, launchers for GitHub and GitLab can share a key; each is
 offered only for repositories on its host:
 
 ```toml
-[[launchers]]
-name = "Pull request in browser"
-key = "p"
-command = ["gh", "pr", "view", "--web"]
-hosts = ["github.com"]
-
+# Merge request of the branch in the browser (GitLab CLI).
 [[launchers]]
 name = "Merge request in browser"
 key = "p"
-command = ["glab", "mr", "view", "--web"]
+command = ["glab", "mr", "view", "--web", "{branch}"]
 hosts = ["gitlab.com"]
 
+# Merge requests and the pipeline of the current branch (GitLab CLI).
 [[launchers]]
 name = "Merge requests and CI"
 command = ["sh", "-c", "glab mr list; glab ci status"]

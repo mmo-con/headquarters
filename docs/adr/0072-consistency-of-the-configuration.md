@@ -49,9 +49,12 @@ follow them:
   context stay directly after the executable, because tig reads a subcommand
   only there, while those of `[diff_renderer]` come last, where they can
   override an option.
-- `[git_client].enabled` is removed. `false` only replaced the error that
-  `Enter` reports without a client by another one; the footer named the
-  client all the same.
+- `[git_client].enabled` is removed. With `false`, `Enter` reported an error
+  instead of starting the client, as it does where no client is installed,
+  while the footer still offered it and `--check` warned. The Git client is
+  where work on a repository is done
+  ([ADR 0060](0060-reading-in-headquarters-acting-in-the-git-client.md)), so
+  an installed one needs no switch.
 - `primary_remote` names the primary remote of a repository, and
   `expected_url` the URL that it must have, or that `origin` must have
   without `primary_remote`. Either works without the other. A
