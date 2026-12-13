@@ -258,11 +258,21 @@ func (c helpColumn) render(m *Model, w int) []string {
 	return out
 }
 
-// helpColumns returns the left and right column of the wide help view and
-// the single column of the narrow one.
-func (m *Model) helpColumns() (left, right, single helpColumn) {
-	health := BindingGroup{Title: "Health column (most important state only)", Legend: true, Bindings: m.icons.healthLegend()}
-	symbols := BindingGroup{Title: "Symbols", Legend: true, Bindings: m.icons.legend()}
+// helpPage is a page of the help view: left beside right in the wide help,
+// single in the narrow one.
+type helpPage struct {
+	name                string
+	left, right, single helpColumn
+}
+
+func newHelpPage(name string, left, right []BindingGroup) helpPage {
+	return helpPage{name, newHelpColumn(left), newHelpColumn(right), newHelpColumn(append(slices.Clone(left), right...))}
+}
+
+// helpPages returns the pages of the help view in the order of Tab. The
+// symbols have a page of their own: they answer another question than the
+// keys, and with them the keys took twice the room.
+func (m *Model) helpPages() []helpPage {
 	var lg, rg []BindingGroup
 	for _, g := range Bindings {
 		if g.Right {
@@ -271,20 +281,43 @@ func (m *Model) helpColumns() (left, right, single helpColumn) {
 			lg = append(lg, g)
 		}
 	}
-	all := append(append([]BindingGroup{}, Bindings...), health, symbols)
-	return newHelpColumn(append(lg, health)), newHelpColumn(append(rg, symbols)), newHelpColumn(all)
+	health := BindingGroup{Title: "Health column (most important state only)", Legend: true, Bindings: m.icons.healthLegend()}
+	symbols := BindingGroup{Title: "Symbols", Legend: true, Bindings: m.icons.legend()}
+	return []helpPage{
+		newHelpPage("all keys", lg, rg),
+		newHelpPage("symbols", []BindingGroup{health}, []BindingGroup{symbols}),
+	}
 }
 
-// helpWidth is the width of the help dialog that shows every entry on one line.
+// openHelp opens the help view on its first page.
+func (m *Model) openHelp() {
+	m.mode, m.overlayIdx, m.helpPage = modeHelp, 0, 0
+}
+
+// turnHelpPage shows the page that is by pages after the current one, in a
+// circle, from its top.
+func (m *Model) turnHelpPage(by int) {
+	n := len(m.helpPages())
+	m.helpPage, m.overlayIdx = ((m.helpPage+by)%n+n)%n, 0
+}
+
+// helpWidth is the width of the help dialog that shows every entry of every
+// page on one line, so that the frame keeps its place between the pages.
 func (m *Model) helpWidth() int {
-	left, right, _ := m.helpColumns()
-	return left.natural + 2 + right.natural + 4
+	w := 0
+	for _, p := range m.helpPages() {
+		w = max(w, p.left.natural+2+p.right.natural+4)
+	}
+	return w
 }
 
 func (m *Model) viewHelp(iw, _ int) (string, []string) {
-	left, right, single := m.helpColumns()
+	pages := m.helpPages()
+	p := pages[min(m.helpPage, len(pages)-1)]
+	title := "Help ─ " + p.name
+	left, right := p.left, p.right
 	if iw < left.indent()+minHelpAction+2+right.indent()+minHelpAction {
-		return "Help", single.render(m, iw)
+		return title, p.single.render(m, iw)
 	}
 	// Share the width in proportion to the natural widths.
 	lw := left.natural
@@ -304,7 +337,7 @@ func (m *Model) viewHelp(iw, _ int) (string, []string) {
 		}
 		out[i] = fitANSI(a, lw) + "  " + b
 	}
-	return "Help", out
+	return title, out
 }
 
 // renderLines splits external multi-line text, such as Git error output, into

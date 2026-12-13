@@ -1,8 +1,9 @@
 # Key bindings
 
-The help view (`?`) shows these bindings in short form together with a legend
-of the health column and the status symbols. The help view and the footer
-show keys as keycaps; without colors they are bracketed, such as `[Enter]`.
+The help view (`?`) shows these bindings in short form and, on a page of
+its own, a legend of the health column and the status symbols. The help view
+and the footer show keys as keycaps; without colors they are bracketed, such
+as `[Enter]`.
 
 The footer shows the keys that apply to the current view, row, and marks:
 `e` on a row with an error and `c` when the detail panel lists commits.
@@ -466,14 +467,19 @@ longer than the screen, its bottom border names the lines shown.
 
 ## Help view
 
+The help view has two pages: the keys and the symbols. Its title names the
+page shown and the footer the page that `Tab` shows. A page starts at its
+top, and the help opens on the keys.
+
 The bottom border of the help view shows the version of headquarters and,
-when the help is longer than the screen, the lines shown.
+when the page is longer than the screen, the lines shown.
 
 | Key | Action |
 |---|---|
 | `j` / `k` | scroll one line; `↓` / `↑` also work |
 | `PgDn` / `PgUp` | scroll one page; `Space` also scrolls down |
 | `g` / `G` | top / end; `Home` / `End` also work |
+| `Tab` / `Shift+Tab` | next / previous page, in a circle |
 | `?` / `q` / `Esc` | close |
 
 ## Table columns

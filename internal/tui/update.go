@@ -276,7 +276,13 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		m.keyFamily(msg)
 		return nil
 	case modeHelp:
-		if !m.scrollDialog(key) && (key == "?" || key == "q" || key == "esc") {
+		switch {
+		case key == "tab":
+			m.turnHelpPage(1)
+		case key == "shift+tab":
+			m.turnHelpPage(-1)
+		case m.scrollDialog(key):
+		case key == "?" || key == "q" || key == "esc":
 			m.mode = m.focusReturn()
 		}
 		return nil
@@ -361,7 +367,7 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 			m.setMessage("no operations yet")
 		}
 	case "?":
-		m.mode, m.overlayIdx = modeHelp, 0
+		m.openHelp()
 	case "1", "2", "3", "4", "5", "6", "7", "8":
 		q := m.quickFilters()[key[0]-'1']
 		if strings.TrimSpace(m.filter.Text) == q.token {

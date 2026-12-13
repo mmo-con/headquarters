@@ -369,7 +369,7 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 	case "o":
 		m.openLaunchers()
 	case "?":
-		m.mode, m.overlayIdx = modeHelp, 0
+		m.openHelp()
 	}
 	return nil
 }

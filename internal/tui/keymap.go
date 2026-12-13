@@ -96,6 +96,9 @@ var Bindings = []BindingGroup{
 	}},
 	{Title: "Help view", Right: true, Bindings: []Binding{
 		{"j / k", "scroll; also PgUp / PgDn, g / G"},
+		// Both keys as the key would widen the column, and the help would
+		// no longer fit a terminal of 120 columns without wrapping.
+		{"Tab", "next page; S-Tab the previous"},
 		{"q / Esc", "close; ? too"},
 	}},
 }

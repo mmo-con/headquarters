@@ -451,7 +451,8 @@ func (m *Model) footerLine() string {
 		if m.dialogScrolls() {
 			pairs = append(pairs, "j/k", "scroll", "PgDn/PgUp", "page")
 		}
-		pairs = append(pairs, "Esc", "close")
+		pages := m.helpPages()
+		pairs = append(pairs, "Tab", pages[(m.helpPage+1)%len(pages)].name, "Esc", "close")
 	case modeDetail:
 		if m.zoom {
 			pairs = []string{"j/k", "scroll", "PgDn/PgUp", "page", "J/K", "repository", "Enter", m.enterName(), "i/Esc/q", "back"}
