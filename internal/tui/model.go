@@ -758,7 +758,7 @@ func (m *Model) targets(visible bool) (list []domain.Repository, hidden int) {
 }
 
 // historyCount returns the configured number of recent commits.
-func (m *Model) historyCount() int { return m.app.Config.UI.DetailCommits }
+func (m *Model) historyCount() int { return m.app.Config.UI.RecentCommits }
 
 // requestHistory reads the recent commits of the selected repository in the
 // background unless they are cached for its current HEAD. A request for

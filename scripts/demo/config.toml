@@ -63,6 +63,6 @@ command = ["lazygit"]
 
 [ui]
 icons = "nerd"
-detail_commits = 20
+recent_commits = 20
 view = "tree"
 expanded_families = ["Commerce", "Customer Experience", "Logistics", "Payments", "Security"]

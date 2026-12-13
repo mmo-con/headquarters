@@ -308,7 +308,7 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 	}
 	keys(m, "i")
 
-	m.app.Config.UI.DetailCommits = 1
+	m.app.Config.UI.RecentCommits = 1
 	m.history = map[domain.RepositoryID]historyEntry{}
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	if m.historyPending != nil {
@@ -316,6 +316,20 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 	}
 	if v := strings.Join(m.detailLines(r, 80).fit(100), "\n"); !strings.Contains(v, "── Recent") || !strings.Contains(v, "commit fourth") {
 		t.Fatalf("one commit is the latest commit:\n%s", v)
+	}
+
+	m.app.Config.UI.RecentCommits = 0
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	if m.historyPending != nil {
+		t.Fatal("a list that is turned off needs no Git process")
+	}
+	if v := strings.Join(m.detailLines(r, 80).fit(100), "\n"); strings.Contains(v, "── Recent") || strings.Contains(v, "commit fourth") {
+		t.Fatalf("with 0, the recent commits are left out:\n%s", v)
+	}
+	unknown := *r
+	unknown.LastCommit = domain.Known[*domain.CommitSummary]{}
+	if v := strings.Join(m.detailLines(&unknown, 80).fit(100), "\n"); strings.Contains(v, "Recent ?") {
+		t.Fatalf("a list that is turned off is not unknown:\n%s", v)
 	}
 }
 
@@ -507,7 +521,7 @@ func TestOutgoingCommitsWithRealRepositories(t *testing.T) {
 	tu.Git(t, path["diverged"], "fetch", "-q")
 
 	cfg := config.Default()
-	cfg.UI.IncomingCommits, cfg.UI.OutgoingCommits, cfg.UI.DetailCommits = 3, 3, 6
+	cfg.UI.IncomingCommits, cfg.UI.OutgoingCommits, cfg.UI.RecentCommits = 3, 3, 6
 	for _, name := range append(names, "standalone") {
 		cfg.Repositories = append(cfg.Repositories, config.Repository{Path: path[name], Enabled: true})
 	}
@@ -544,11 +558,11 @@ func TestOutgoingCommitsWithRealRepositories(t *testing.T) {
 		strings.Contains(r, "local only") || !strings.Contains(r, "base two") {
 		t.Fatalf("a commit is listed once, as outgoing:\n%s", panel(100))
 	}
-	m.app.Config.UI.DetailCommits = 1
+	m.app.Config.UI.RecentCommits = 1
 	if v := panel(100); strings.Contains(v, "Recent") || !strings.Contains(v, "local only") {
 		t.Fatalf("without remaining recent commits, the section is omitted:\n%s", v)
 	}
-	m.app.Config.UI.DetailCommits = 6
+	m.app.Config.UI.RecentCommits = 6
 
 	selectRepo(t, m, ids["diverged"])
 	v := panel(100)

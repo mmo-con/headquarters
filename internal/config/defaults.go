@@ -13,18 +13,13 @@ const (
 	DefaultGitClientCommand      = "lazygit"
 	DefaultUntracked             = "normal"
 	DefaultBranchesMaxAge        = 30 * 24 * time.Hour
-	DefaultDetailCommits         = 3
-	// MaxDetailCommits bounds [ui].detail_commits; the detail panel is not a
-	// history browser, the Git client is.
-	MaxDetailCommits       = 20
-	DefaultIncomingCommits = 10
-	// MaxIncomingCommits bounds [ui].incoming_commits; reviewing longer
-	// lists is left to the Git client.
-	MaxIncomingCommits     = 50
-	DefaultOutgoingCommits = 10
-	// MaxOutgoingCommits bounds [ui].outgoing_commits, like
-	// MaxIncomingCommits.
-	MaxOutgoingCommits = 50
+	DefaultRecentCommits         = 3
+	DefaultIncomingCommits       = 10
+	DefaultOutgoingCommits       = 10
+	// MaxListedCommits bounds the commit lists of [ui], such as
+	// recent_commits; the detail panel is not a history browser, and
+	// reviewing longer lists is left to the Git client.
+	MaxListedCommits = 50
 )
 
 // DefaultPinnedBranches are evaluated in every repository, regardless of age
@@ -50,7 +45,7 @@ func Default() *Config {
 			MaxAge:  DefaultBranchesMaxAge,
 		},
 		GitClient: GitClient{Command: []string{DefaultGitClientCommand}},
-		UI: UI{Icons: "unicode", View: "list", Sort: "name", DetailPanel: true, DetailCommits: DefaultDetailCommits,
+		UI: UI{Icons: "unicode", View: "list", Sort: "name", DetailPanel: true, RecentCommits: DefaultRecentCommits,
 			IncomingCommits: DefaultIncomingCommits,
 			OutgoingCommits: DefaultOutgoingCommits, Theme: DefaultTheme(), LightTheme: new(DefaultLightTheme())},
 	}

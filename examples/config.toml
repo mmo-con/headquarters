@@ -88,8 +88,9 @@ expanded_families = ["Work"]
 sort = "name"
 # Show the detail panel at startup (default true); i hides and shows it.
 detail_panel = true
-# Recent commits of the selected repository in the detail panel (1-20).
-detail_commits = 3
+# Recent commits of the selected repository in the detail panel (0-50); 0
+# lists none.
+recent_commits = 3
 # Incoming upstream commits listed as of the last fetch (0-50); 0 shows only
 # the counts.
 incoming_commits = 10

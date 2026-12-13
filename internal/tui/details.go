@@ -572,6 +572,9 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 	rec := cs.recent
 	switch {
 	case !rec.shown:
+		flush()
+		return
+	case rec.unknown:
 		unknown = append(unknown, "recent")
 		flush()
 		return
@@ -735,8 +738,11 @@ type commitList struct {
 
 // recentList is the section of recent commits of the detail panel.
 type recentList struct {
-	// shown reports whether the latest commit is known.
+	// shown reports whether the panel has the section: not if the
+	// configuration turns it off.
 	shown bool
+	// unknown reports that the latest commit could not be determined.
+	unknown bool
 	// none reports a branch without commits.
 	none    bool
 	commits []domain.CommitSummary
@@ -787,7 +793,11 @@ func (m *Model) commitSections(r *domain.Repository) commitSections {
 			}
 		}
 	}
-	if r.LastCommit.Valid {
+	switch {
+	case m.historyCount() == 0:
+	case !r.LastCommit.Valid:
+		cs.recent = recentList{shown: true, unknown: true}
+	default:
 		cs.recent.shown = true
 		last := r.LastCommit.Value
 		if last == nil {

@@ -29,6 +29,7 @@ not listed.
   an entry with `primary_remote` but without `expected_url`. The recipe
   `headquarters-record` in [docs/status.md](docs/status.md) skips such an
   entry if it is missing; update a copy of it.
+- In `[ui]`, `recent_commits` replaces `detail_commits`.
 - `[git_client].command` is an argument array like every other `command`,
   and `args` is gone: `command = "tig"` with `args = ["--all"]` becomes
   `command = ["tig", "--all"]`.
@@ -109,6 +110,9 @@ not listed.
 
 ### Changed
 
+- `[ui].recent_commits` accepts 0 to 50 like `incoming_commits` and
+  `outgoing_commits`, instead of 1 to 20; `0` leaves the list out of the
+  detail panel.
 - `primary_remote` chooses the primary remote of a repository on its own;
   `remote_name` had no effect without `remote`. If the named remote does not
   exist, the repository shows a remote mismatch, because the primary remote
