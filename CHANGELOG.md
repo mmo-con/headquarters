@@ -16,23 +16,28 @@ not listed.
 
 ## [Unreleased]
 
+## [3.0.1] – 2026-12-13
+
 ### Fixed
 
-- Security: the inspection, also at startup and in `headquarters status`,
-  no longer runs a clean filter of the repository configuration whose name
-  is empty, as in `[filter ""]`, or not valid UTF-8. Filters with other
-  names were already disabled.
-- Security: the inspection, also at startup and in `headquarters status`,
-  no longer contacts the server for an object that a partial clone lacks,
-  which started the transport of the repository configuration, such as
-  `core.sshCommand`. A renamed and edited file whose old content is missing
-  counts as an added and a deleted file.
 - The branch cleanup keeps a branch that is a symbolic ref to another
   branch with the reason `alias of …`. It deleted the branch that the alias
   points to, which the preview did not name.
 - The safe update no longer fast-forwards a pinned branch that is such an
   alias. It moved the branch that the alias points to, even while it was
   checked out, so that the incoming changes showed as staged reversals.
+
+### Security
+
+- The inspection, also at startup and in `headquarters status`,
+  no longer runs a clean filter of the repository configuration whose name
+  is empty, as in `[filter ""]`, or not valid UTF-8. Filters with other
+  names were already disabled.
+- The inspection, also at startup and in `headquarters status`,
+  no longer contacts the server for an object that a partial clone lacks,
+  which started the transport of the repository configuration, such as
+  `core.sshCommand`. A renamed and edited file whose old content is missing
+  counts as an added and a deleted file.
 
 ## [3.0.0] – 2026-12-12
 
@@ -779,7 +784,8 @@ status overview, families, list and tree views, filters and sorting,
 concurrent fetch, safe fast-forward updates after one confirmation, and
 handover to lazygit.
 
-[Unreleased]: https://github.com/mmo-con/headquarters/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v3.0.1...HEAD
+[3.0.1]: https://github.com/mmo-con/headquarters/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/mmo-con/headquarters/compare/v2.2.0...v3.0.0
 [2.2.0]: https://github.com/mmo-con/headquarters/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/mmo-con/headquarters/compare/v2.0.0...v2.1.0
