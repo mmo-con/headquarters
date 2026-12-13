@@ -22,6 +22,11 @@ not listed.
   no longer runs a clean filter of the repository configuration whose name
   is empty, as in `[filter ""]`, or not valid UTF-8. Filters with other
   names were already disabled.
+- Security: the inspection, also at startup and in `headquarters status`,
+  no longer contacts the server for an object that a partial clone lacks,
+  which started the transport of the repository configuration, such as
+  `core.sshCommand`. A renamed and edited file whose old content is missing
+  counts as an added and a deleted file.
 
 ## [3.0.0] – 2026-12-12
 

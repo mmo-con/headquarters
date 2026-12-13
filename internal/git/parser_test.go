@@ -242,6 +242,26 @@ func TestEnvironmentSanitization(t *testing.T) {
 	}
 }
 
+// TestReadOnlyCommandsCannotContactAServer checks that a read-only command
+// can neither fetch missing objects nor use any transport, while a fetch and
+// a local change keep the setting of the user.
+func TestReadOnlyCommandsCannotContactAServer(t *testing.T) {
+	t.Setenv("GIT_ALLOW_PROTOCOL", "ssh")
+	t.Setenv("GIT_NO_LAZY_FETCH", "0")
+	ro := envMap(backgroundEnvironment(true))
+	if v, ok := ro["GIT_ALLOW_PROTOCOL"]; !ok || v != "" {
+		t.Errorf("read-only: GIT_ALLOW_PROTOCOL = %q, set %v; want it set and empty", v, ok)
+	}
+	if v := ro["GIT_NO_LAZY_FETCH"]; v != "1" {
+		t.Errorf("read-only: GIT_NO_LAZY_FETCH = %q, want 1", v)
+	}
+	rw := envMap(backgroundEnvironment(false))
+	if rw["GIT_ALLOW_PROTOCOL"] != "ssh" || rw["GIT_NO_LAZY_FETCH"] != "0" {
+		t.Errorf("other commands: GIT_ALLOW_PROTOCOL = %q, GIT_NO_LAZY_FETCH = %q; want them inherited",
+			rw["GIT_ALLOW_PROTOCOL"], rw["GIT_NO_LAZY_FETCH"])
+	}
+}
+
 func envMap(env []string) map[string]string {
 	m := map[string]string{}
 	for _, kv := range env {

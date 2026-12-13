@@ -40,6 +40,20 @@ inspected only:
 - for the branches of the target stores when the branch cleanup preview
   opens on `d` or `D` ([ADR 0039](0039-branch-cleanup.md)).
 
+Git itself can contact a server without a fetch: in a partial clone, it
+fetches a missing object from the promisor remote when a command needs it,
+with the transport of the repository configuration. Every read-only Git
+command therefore runs with an empty `GIT_ALLOW_PROTOCOL`, which forbids
+every transport, and with `GIT_NO_LAZY_FETCH=1`, which Git 2.44 honors and
+which skips the attempt. `git status` needs the content of files of HEAD
+only to recognize a rename with changes. If it fails in a partial clone,
+the inspection therefore runs it once more with `--no-renames`: the rename
+counts as an added and a deleted file. If it fails again,
+for example without the tree of HEAD, the state is unknown
+([ADR 0006](0006-domain-state-and-errors.md)). Reporting the first failure
+was rejected, because it would leave an ordinary blobless clone without
+state until its user fetched the object.
+
 The configuration is read at startup and on `R`; it is not watched. A
 periodic tick only redraws relative times such as fetch ages; it starts no
 process.

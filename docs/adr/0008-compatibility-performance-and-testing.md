@@ -32,7 +32,9 @@ ends in 2027.
 The process budget is three Git processes per entry and refresh, four for
 detached HEAD, and one additional process with Git 2.34. A repository with
 submodules needs more
-([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)). Validation uses
+([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)), and so
+does a partial clone that lacks an object that `git status` needs
+([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)). Validation uses
 one process per candidate on startup and rebuild. Selecting a repository
 starts up to three read-only processes for its recent, incoming, and
 outgoing commits, each only when its cache does not match

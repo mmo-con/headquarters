@@ -186,15 +186,16 @@ entry, would make the check fail for every older branch.
   `GIT_OBJECT_DIRECTORY`, that reads the objects of the store through
   `GIT_ALTERNATE_OBJECT_DIRECTORIES`; it is deleted after the read, so the
   preview leaves the store unchanged.
-- **Partial clones.** Every merge runs with `GIT_NO_LAZY_FETCH=1`, so that a
+- **Partial clones.** Every merge, like every read-only command, runs without
+  transports ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)), so that a
   missing blob is an error instead of a fetch from the promisor remote,
   which would start the transport and credential helpers of the repository
   and could stall the preview until its timeout. With
   Git 2.44 or newer, a check that fails in a partial clone keeps the branch;
   whether the store is a partial clone, that is, has
   `extensions.partialClone` or a promisor remote, is read only after a
-  check failed, and elsewhere the failure is an error. Older Git ignores the
-  variable, so the preview reads whether the store is a partial clone
+  check failed, and elsewhere the failure is an error. Older Git ignores
+  `GIT_NO_LAZY_FETCH`, so the preview reads whether the store is a partial clone
   before the first check; if it is, no check runs and gone branches that are
   not merged by ancestry are kept.
 - **Reuse.** The result of a check depends only on the objects of the

@@ -376,9 +376,6 @@ func newScratchObjects(commonDir string) (*scratchObjects, error) {
 	return &scratchObjects{dir: dir, env: map[string]string{
 		"GIT_OBJECT_DIRECTORY":             dir,
 		"GIT_ALTERNATE_OBJECT_DIRECTORIES": quoteAlternate(filepath.Join(commonDir, "objects")),
-		// The preview never fetches; a merge that needs an object that a
-		// partial clone lacks fails instead.
-		"GIT_NO_LAZY_FETCH": "1",
 	}}, nil
 }
 

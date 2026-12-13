@@ -40,8 +40,10 @@ external programs. Use trusted repositories, configuration files, and tools.
 Inspecting a repository runs no program that the repository's configuration
 names: background Git processes disable `core.fsmonitor` and signature
 verification, and `git status` disables the clean filters that the
-configuration of the repository and of its submodules defines. Fetching, the safe update, the branch cleanup, the Git
-client, and launchers still use the repository's configuration, for example
+configuration of the repository and of its submodules defines. Reading
+never contacts a server, also not for objects that a partial clone lacks.
+Fetching, the safe update, the branch cleanup, the Git client, and
+launchers still use the repository's configuration, for example
 `core.sshCommand`, merge drivers, filters, or hooks; see
 [ADR 0021](docs/adr/0021-untrusted-repository-configuration.md).
 
