@@ -16,13 +16,15 @@ not listed.
 
 ## [Unreleased]
 
+## [4.1.0] – 2026-12-13
+
 ### Added
 
 - `l` and `h` in the focused detail panel select the next and the previous
   file of a commit, whose diff the box then shows alone, below the list of
   files; `h` before the first file shows the diff of the whole commit
-  again. A commit of many files is read file by file without the commit
-  viewer.
+  again. `→` and `←` act like `l` and `h`. A commit of many files is read
+  file by file without the commit viewer.
 
 ### Changed
 
@@ -31,7 +33,8 @@ not listed.
   120×30 without scrolling. All keys and the legend of the symbols, which
   took a third of its length, are pages of their own. `Tab` and
   `Shift+Tab` turn the pages; the title names the page shown and the footer
-  the next one.
+  the next one. The footer of the main view names the key `? keys` instead
+  of `? all keys`.
 
 ### Fixed
 
@@ -978,7 +981,8 @@ status overview, families, list and tree views, filters and sorting,
 concurrent fetch, safe fast-forward updates after one confirmation, and
 handover to lazygit.
 
-[Unreleased]: https://github.com/mmo-con/headquarters/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v4.1.0...HEAD
+[4.1.0]: https://github.com/mmo-con/headquarters/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/mmo-con/headquarters/compare/v3.0.1...v4.0.0
 [3.0.1]: https://github.com/mmo-con/headquarters/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/mmo-con/headquarters/compare/v2.2.0...v3.0.0
