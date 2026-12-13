@@ -104,6 +104,7 @@ func TestRejectsInvalidConfiguration(t *testing.T) {
 		"bad band color":      "version = 1\n[ui.theme]\nband = \"#12345\"\n",
 		"color out of range":  "version = 1\n[ui.theme]\ndim = \"256\"\n",
 		"unknown preset":      "version = 1\n[ui.theme]\npreset = \"solarized\"\n",
+		"preset default":      "version = 1\n[ui.theme]\npreset = \"default\"\n",
 		"bad branch age":      "version = 1\n[branches]\nmax_age = \"a month\"\n",
 		"negative age":        "version = 1\n[branches]\nmax_age = \"-3d\"\n",
 		"bad branch ignore":   "version = 1\n[branches]\nignore = [\"[\"]\n",
@@ -827,10 +828,10 @@ func TestWorkspace(t *testing.T) {
 }
 
 // TestDefaultThemeFollowsBackground checks that the default theme is the
-// headquarters family, with or without preset = "default", and that the
-// previous ANSI colors remain available as the preset ansi.
+// headquarters family, with or without naming it, and that the previous ANSI
+// colors remain available as the preset ansi.
 func TestDefaultThemeFollowsBackground(t *testing.T) {
-	for _, data := range []string{"version = 1\n", "version = 1\n[ui.theme]\npreset = \"default\"\n", "version = 1\n[ui.theme]\npreset = \"headquarters\"\n"} {
+	for _, data := range []string{"version = 1\n", "version = 1\n[ui.theme]\npreset = \"headquarters\"\n"} {
 		cfg, err := Parse([]byte(data), "/x", env(nil))
 		if err != nil {
 			t.Fatal(err)

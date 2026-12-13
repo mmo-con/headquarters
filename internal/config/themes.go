@@ -149,7 +149,6 @@ type ThemeVariants struct{ Dark, Light string }
 // background.
 var ThemeFamilies = map[string]ThemeVariants{
 	"catppuccin":   {Dark: "catppuccin-mocha", Light: "catppuccin-latte"},
-	"default":      {Dark: "headquarters-dark", Light: "headquarters-light"},
 	"headquarters": {Dark: "headquarters-dark", Light: "headquarters-light"},
 	"gruvbox":      {Dark: "gruvbox-dark", Light: "gruvbox-light"},
 	"one":          {Dark: "one-dark", Light: "one-light"},

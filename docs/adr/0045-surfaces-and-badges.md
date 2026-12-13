@@ -104,8 +104,8 @@ what they color: `focus` is the former `active_border`, `rule` the former
 `inactive_border`, and `family` the former `title`.
 
 The default colors are the palette of the design review, the theme family
-`headquarters` with a dark and a light variant; `preset = "default"` selects
-it. The previous ANSI defaults remain available as the preset `ansi`.
+`headquarters` with a dark and a light variant; it applies without
+`preset`. The previous ANSI defaults remain available as the preset `ansi`.
 
 ### Badges
 
