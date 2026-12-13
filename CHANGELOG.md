@@ -32,7 +32,8 @@ unknown key.
 - In `[[repositories]]`, `expected_url` replaces `remote`, and
   `primary_remote` replaces `remote_name`.
 - `expected_remote.url` in the report of `headquarters status` is `null` for
-  an entry with `primary_remote` but without `expected_url`. The recipe
+  an entry with `primary_remote` but without `expected_url`, so `schema` is
+  2; no other field changed. The recipe
   `headquarters-record` in [docs/status.md](docs/status.md) skips such an
   entry if it is missing; update a copy of it.
 - In `[ui]`, `recent_commits` replaces `detail_commits`.

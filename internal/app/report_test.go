@@ -222,6 +222,7 @@ func goldenStatus() *Status {
 	hq.Stashes = domain.KnownValue(1)
 	hq.Remotes = remotes("https://user:token@github.com/mmo-con/headquarters.git")
 	hq.PrimaryRemote = &hq.Remotes.Value[0]
+	hq.ExpectedRemote = &domain.ExpectedRemote{Name: "origin"}
 	hq.LastFetch = domain.KnownValue(ptr(at("2026-10-01T08:12:00Z")))
 	hq.LastCommit = domain.KnownValue(&domain.CommitSummary{ID: "3077302d4c1e0b6f1a2b3c4d5e6f708192a3b4c5",
 		ShortID: "3077302", Author: "Jane Doe", Subject: "docs: streamline README", Time: at("2026-11-22T20:41:00Z")})
@@ -355,6 +356,9 @@ var nullExplanations = map[string]func(up []map[string]any) bool{
 	"branches":        func([]map[string]any) bool { return true },
 	"remote":          func(up []map[string]any) bool { r, ok := up[0]["remotes"].([]any); return ok && len(r) == 0 },
 	"expected_remote": func([]map[string]any) bool { return true },
+	// The entry names a remote without a URL, which only the configuration
+	// tells.
+	"expected_remote.url": func([]map[string]any) bool { return true },
 	// With known true, never fetched.
 	"last_fetch":         func([]map[string]any) bool { return true },
 	"fetch_result":       func([]map[string]any) bool { return true },
