@@ -70,7 +70,7 @@ func Parse(data []byte, baseDir string, getenv func(string) string) (*Config, er
 		var de *toml.DecodeError
 		if errors.As(err, &de) {
 			row, col := de.Position()
-			return nil, fmt.Errorf("line %d, column %d: %s", row, col, de.Error())
+			return nil, fmt.Errorf("line %d, column %d: %s", row, col, decodeMessage(de))
 		}
 		return nil, err
 	}

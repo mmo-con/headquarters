@@ -396,6 +396,32 @@ func TestUISort(t *testing.T) {
 	}
 }
 
+// TestTypeErrorsNameTheKey checks that a value of the wrong type is reported
+// with its key and the expected type as the documentation names them, not
+// with the Go types of the loader.
+func TestTypeErrorsNameTheKey(t *testing.T) {
+	tests := map[string]struct{ data, want string }{
+		"array":           {"[git_client]\ncommand = \"lazygit\"\n", "line 2, column 11: [git_client].command must be an array of strings, not a string"},
+		"element":         {"[ui]\nexpanded_families = [1]\n", "[ui].expanded_families must be an array of strings, not an integer"},
+		"integer":         {"[git]\nfetch_parallelism = \"four\"\n", "[git].fetch_parallelism must be an integer, not a string"},
+		"boolean":         {"[git]\nfetch_prune = \"yes\"\n", "[git].fetch_prune must be a boolean, not a string"},
+		"string":          {"[ui.theme]\ndim = 8\n", "[ui.theme].dim must be a string, not an integer"},
+		"duration":        {"[git]\nfetch_timeout = [1]\n", "[git].fetch_timeout must be a string, not an array"},
+		"array of tables": {"[[launchers]]\nname = \"x\"\ncommand = \"vi\"\n", "[[launchers]].command must be an array of strings, not a string"},
+		"table":           {"git = \"x\"\n", "git must be a table, not a string"},
+		"tables":          {"launchers = \"x\"\n", "launchers must be an array of tables, not a string"},
+		"inline table":    {"git_client = {command = \"x\"}\n", "[git_client].command must be an array of strings, not a string"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := Parse([]byte(tt.data), "/x", env(nil))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v; want %s", err, tt.want)
+			}
+		})
+	}
+}
+
 func TestUnknownFieldIsNamed(t *testing.T) {
 	_, err := Parse([]byte("[git]\nexecutabel = \"git\"\n"), "/x", env(nil))
 	if err == nil || !strings.Contains(err.Error(), "executabel") {
