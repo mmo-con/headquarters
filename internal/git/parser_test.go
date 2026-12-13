@@ -370,6 +370,28 @@ func TestReadOnlyCommandsCannotContactAServer(t *testing.T) {
 	}
 }
 
+// TestEnvironmentIn checks that a child process that starts in a directory
+// gets it as PWD: Go updates PWD only for a child that inherits the whole
+// environment, and a program that trusts PWD, such as yazi, would otherwise
+// start in the directory headquarters was started in.
+func TestEnvironmentIn(t *testing.T) {
+	t.Setenv("PWD", "/started/here")
+	t.Setenv("GIT_DIR", "/x")
+	env := SanitizedEnvironmentIn("/repo")
+	var pwd []string
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "PWD=") {
+			pwd = append(pwd, kv)
+		}
+	}
+	if !slices.Equal(pwd, []string{"PWD=/repo"}) {
+		t.Errorf("PWD entries = %q, want only the directory of the child", pwd)
+	}
+	if _, ok := envMap(env)["GIT_DIR"]; ok {
+		t.Error("the environment must still lack GIT_DIR")
+	}
+}
+
 func envMap(env []string) map[string]string {
 	m := map[string]string{}
 	for _, kv := range env {

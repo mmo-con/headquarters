@@ -27,6 +27,6 @@ func (c *Client) Fetch(ctx context.Context, loc domain.Location, opts FetchOptio
 func (c *Client) InteractiveFetchCommand(loc domain.Location, opts FetchOptions) *exec.Cmd {
 	cmd := exec.Command(c.run.executable, append([]string{"-C", loc.WorktreeRoot}, fetchArgs(opts)...)...)
 	cmd.Dir = loc.WorktreeRoot
-	cmd.Env = SanitizedEnvironment()
+	cmd.Env = SanitizedEnvironmentIn(loc.WorktreeRoot)
 	return cmd
 }
