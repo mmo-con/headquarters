@@ -1921,6 +1921,27 @@ func TestFileDiffIgnoresRepositoryPrograms(t *testing.T) {
 	assertNotRun(t, marker, "reading the diff of a file")
 }
 
+// TestFileDiffOfASubmoduleNamesItsCommits checks that the diff of a
+// submodule names its commits whatever diff.submodule says: with the value
+// diff, Git would run git diff in the submodule, with the external diff of
+// its configuration.
+func TestFileDiffOfASubmoduleNamesItsCommits(t *testing.T) {
+	repo, sub := submoduleFixture(t)
+	before := tu.Git(t, sub, "rev-parse", "HEAD")
+	tu.Commit(t, sub, "l.txt", "changed\n", "change lib")
+	program, marker := markerProgram(t)
+	tu.Git(t, repo, "config", "diff.submodule", "diff")
+	tu.Git(t, sub, "config", "diff.external", program)
+
+	d := diffText(t, git.New("git"), repo, "lib")
+	assertNotRun(t, marker, "reading the diff of a submodule")
+	for _, want := range []string{"-Subproject commit " + before, "+Subproject commit " + tu.Git(t, sub, "rev-parse", "HEAD")} {
+		if !slices.Contains(d.Lines, want) {
+			t.Errorf("diff = %q, want the line %q", d.Lines, want)
+		}
+	}
+}
+
 // TestFileDiffFetchesNothingInAPartialClone checks that the diff never
 // fetches objects from the promisor remote: with Git 2.44 it reads what the
 // clone has, and older Git does not read the diff of a partial clone.
