@@ -52,9 +52,14 @@ Check, and stop with the reason if one fails:
   the daily scheduled run only scans for vulnerabilities and does not count
 - `## [Unreleased]` in `CHANGELOG.md` has entries
 
-Collect the previous tag (`git describe --tags --abbrev=0`), the commits
-since it (`git log --format='%h %s' PREV..HEAD`), and the pull requests
-merged since it.
+Collect the previous tag, which is the highest version
+(`git tag --list 'v*' --sort=-v:refname | head -n 1`), the commits since it
+(`git log --cherry-pick --right-only --format='%h %s' PREV...HEAD`), and the
+pull requests merged since it. `git describe` would miss a patch release
+from a maintenance branch such as `release/3.0`, whose tag `main` does not
+contain. Of its commits, `--cherry-pick` leaves out those that `main` holds
+unchanged; the section of the patch release in `CHANGELOG.md` names the
+others, which are no news for the new release.
 
 ## Phase 1: interview
 
