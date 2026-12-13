@@ -365,7 +365,7 @@ func panelSection(m *Model, title string) string {
 		case strings.HasPrefix(l, "── "):
 			in = strings.HasPrefix(l, "── "+title+" ")
 		case strings.TrimSpace(l) == "":
-			// A blank line ends a section; the line of empty sections
+			// A blank line ends a section; the line of unknown sections
 			// after it belongs to none.
 			in = false
 		}

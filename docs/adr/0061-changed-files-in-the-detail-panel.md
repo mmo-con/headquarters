@@ -40,7 +40,7 @@ counts stay exact, and a last line `+N more` names the entries not listed.
 **Section.** A **Changes** section stands after the repository section and
 before the incoming commits; since
 [ADR 0064](0064-fixed-structure-of-the-detail-panel.md), it is the first
-of the lists, and a clean worktree shows `Changes –`. Each line shows the two status letters of
+of the lists, and a clean worktree has none. Each line shows the two status letters of
 `git status --short`, with a blank for an unchanged side, then the path
 with its directory dimmed; a rename shows `old → new`, and a submodule is
 marked as such. A path too long for the line loses leading directories,
