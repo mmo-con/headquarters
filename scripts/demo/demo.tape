@@ -5,9 +5,11 @@
 #
 # The size of the GIF depends on the number of scenes, not on its length: a
 # dialog that opens or closes changes the whole picture and costs 20 to 60
-# kB, waiting costs nothing. The terminal is just wide enough for the detail
-# panel beside the table, and the demo ends in a dialog. compress.sh, which
-# makes the GIF from the frames, has the size limit.
+# kB, waiting costs nothing. Every row under the cursor changes the detail
+# panel too, so the way from one scene to the next is hidden. The terminal is
+# just wide enough for the detail panel beside the table, and the demo ends
+# in a dialog. compress.sh, which makes the GIF from the frames, has the size
+# limit.
 
 Output frames/
 
@@ -36,31 +38,37 @@ Type "u"
 Sleep 2.2s
 Enter
 Sleep 3.6s
-Escape
-Sleep 600ms
 
 # The changed files of wishlist-service, the last row of Commerce: Tab
 # focuses them, and the box shows the diff of the fourth, drawn by
 # headquarters itself, since the demo configures no diff renderer. The
 # launcher menu then offers what fits the file. Nothing is launched: a
 # program would take the whole terminal and change the picture twice.
-Down@60ms 11
-Sleep 800ms
+Hide
+Escape
+Down@20ms 11
+Sleep 500ms
+Show
+Sleep 1.2s
+Hide
 Tab
-Sleep 600ms
-Down@200ms 3
-Sleep 2.4s
+Down@20ms 3
+Sleep 500ms
+Show
+Sleep 2.6s
 Type "o"
 Sleep 2.2s
-Escape
-Sleep 400ms
-Escape
-Sleep 400ms
 
 # Branch cleanup of loyalty-service: merged branches go, the others are kept
 # with a reason.
-Up@60ms 5
-Sleep 400ms
+Hide
+Escape
+Sleep 100ms
+Escape
+Up@20ms 5
+Sleep 500ms
+Show
+Sleep 1s
 Type "d"
 Sleep 2.6s
 Enter
