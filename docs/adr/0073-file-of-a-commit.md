@@ -41,8 +41,14 @@ it. It is kept through the zoom, where the keys act as well, and through a
 new inspection.
 
 **The box moves to the list of files** when a file is selected or the
-selection ends, if the box does not show all its lines: the marked file and
+selection ends, if the commit does not fit the box: the marked file and
 the start of its diff are then read together, also below a long message.
+The box stays there for every file, with empty lines below a diff that is
+shorter than the box. A box that moved up for a short diff, as a scrolled
+box does at its end, moved the list of files at every step, by the length
+of the message. The box of a commit that fits is not scrolled. Whether a
+commit fits is judged by the lines of its diff as Git wrote them, which
+depend neither on the selected file nor on a renderer.
 
 **The diff is a part of the diff that was read.** No Git process runs: the
 lines of the diff of the commit are divided where a file starts, and the

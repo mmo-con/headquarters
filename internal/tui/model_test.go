@@ -9306,3 +9306,45 @@ func TestDiffRendererDrawsTheSelectedFile(t *testing.T) {
 		t.Errorf("another file must request the renderer again: %+v", second)
 	}
 }
+
+// changesRow returns the row of the view that holds the title of the list
+// of files of the commit box, or -1.
+func changesRow(m *Model) int {
+	return slices.IndexFunc(strings.Split(ansi.Strip(m.View()), "\n"), func(l string) bool { return strings.Contains(l, "── Changes") })
+}
+
+// TestListOfFilesStaysInPlaceBetweenFiles checks that the list of files of
+// a commit that does not fit its box stays at the top of the box while the
+// files are stepped through, also when the diff of a file is shorter than
+// the box, and that the box of a commit that fits is not scrolled at all.
+func TestListOfFilesStaysInPlaceBetweenFiles(t *testing.T) {
+	long := []string{"diff --git a/a.txt b/a.txt", "index 1111111..2222222 100644", "--- a/a.txt", "+++ b/a.txt", "@@ -1 +1,121 @@", " a"}
+	for i := 0; i < 120; i++ {
+		long = append(long, fmt.Sprintf("+added %d", i))
+	}
+	long = append(long, twoFileDiff[7:]...)
+	m, r := fileSelectionModel(t, twoFiles, domain.Diff{Lines: long})
+	e := m.commits[commitKey{r.StoreID, out1.ID}]
+	e.details.Message = "subject\n" + strings.Repeat("body\n", 80) + "message end"
+	m.commits[commitKey{r.StoreID, out1.ID}] = e
+	keys(m, "l")
+	first := changesRow(m)
+	if v := ansi.Strip(m.View()); first < 0 || strings.Contains(v, "message end") || !strings.Contains(v, "+added 0") {
+		t.Fatalf("the box must start at the list of files, above the diff of a.txt:\n%s", v)
+	}
+	keys(m, "l")
+	if v := ansi.Strip(m.View()); changesRow(m) != first || strings.Contains(v, "message end") || !strings.Contains(v, "first of b") {
+		t.Errorf("the list of files must stay in row %d above the short diff of b.txt, is in %d:\n%s", first, changesRow(m), v)
+	}
+	keys(m, "h")
+	if changesRow(m) != first {
+		t.Errorf("the list of files must stay in row %d on the way back, is in %d", first, changesRow(m))
+	}
+
+	m, _ = fileSelectionModel(t, twoFiles, domain.Diff{Lines: twoFileDiff})
+	whole := changesRow(m)
+	keys(m, "l")
+	if v := ansi.Strip(m.View()); changesRow(m) != whole || !strings.Contains(v, "outgoing work") {
+		t.Errorf("the box of a commit that fits must not be scrolled, the list is in row %d, was in %d:\n%s", changesRow(m), whole, v)
+	}
+}
