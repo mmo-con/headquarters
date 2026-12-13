@@ -46,9 +46,11 @@ func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Ch
 	}
 	// A file name such as :(top)x would otherwise be read as pathspec magic.
 	// diff.suppressBlankEmpty of the repository would drop the space of a
-	// blank context line, which the line numbers count.
+	// blank context line, which the line numbers count. With diff.submodule
+	// set to diff, Git would run git diff in a submodule without
+	// --no-ext-diff.
 	args := []string{"-c", "diff.suppressBlankEmpty=false", "--literal-pathspecs", "diff", "--no-color", "--no-ext-diff",
-		"--no-textconv"}
+		"--no-textconv", "--submodule=short"}
 	switch {
 	case unborn && !noIndex:
 		// Without HEAD, --cached compares the index with the empty tree.

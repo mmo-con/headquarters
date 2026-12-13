@@ -180,6 +180,9 @@ unknown key.
 - The safe update no longer fast-forwards a pinned branch that is such an
   alias. It moved the branch that the alias points to, even while it was
   checked out, so that the incoming changes showed as staged reversals.
+- The diff of a changed submodule always names its old and new commit. With
+  `diff.submodule = diff` in the repository, Git ran the external diff that
+  the configuration of the submodule names.
 - A configuration value of the wrong type is reported with its key and the
   expected type, such as `[git_client].command must be an array of strings,
   not a string`, instead of the Go types of the loader.

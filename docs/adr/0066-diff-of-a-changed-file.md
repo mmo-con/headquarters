@@ -30,7 +30,7 @@ since linked worktrees have changes of their own:
 
 | Entry | Command |
 |---|---|
-| tracked, including conflicts | `diff --no-color --no-ext-diff --no-textconv HEAD -- <path>` |
+| tracked, including conflicts | `diff --no-color --no-ext-diff --no-textconv --submodule=short HEAD -- <path>` |
 | rename or copy | the same with `-M` and both paths |
 | untracked, or a file of an unborn HEAD | the same with `--no-index -- /dev/null <path>`; exit status 1 with output means "differs", without output an error; a file named `-` is passed as `./-`, which `--no-index` would read as standard input |
 | untracked symbolic link to a directory | no diff, which `--no-index` cannot read; the box names the target |
@@ -47,7 +47,9 @@ read, and older Git does not read the diff of a partial clone, as for the
 commit box.
 
 **Programs of the repository.** No external diff, textconv driver, or
-pager of the repository configuration runs. Clean filters, such as Git
+pager of the repository configuration runs. `--submodule=short` overrides
+`diff.submodule`, whose value `diff` runs `git diff` in a submodule
+without these options. Clean filters, such as Git
 LFS, do run: entering the panel of a repository with `c` or `Tab` is an
 explicit choice of that repository, the same trust model as the safe
 update, and disabling the filters would show files tracked by a filter as
