@@ -21,6 +21,8 @@ not listed.
 - An argument of a launcher or of `[commit_viewer]` that looks like a
   placeholder but is unknown, such as `{brnach}`, is an error, and so is a
   `[commit_viewer]` without `{commit}`. Both were accepted and did not work.
+- `include = []` in `[[discovery]]` is an error instead of including
+  everything; leave the key out for that.
 
 ### Added
 

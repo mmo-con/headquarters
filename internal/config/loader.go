@@ -322,9 +322,12 @@ func (b *builder) discovery(i int, d fileDiscovery) {
 			b.errorf("discovery[%d].max_depth must be at least 1", i)
 		}
 	}
-	include := d.Include
-	if len(include) == 0 {
-		include = []string{"**"}
+	include := []string{"**"}
+	if d.Include != nil {
+		include = *d.Include
+		if len(include) == 0 {
+			b.errorf("discovery[%d].include must not be empty; leave it out to include everything", i)
+		}
 	}
 	for _, p := range append(append([]string{}, include...), d.Exclude...) {
 		if err := validatePattern(p); err != nil {

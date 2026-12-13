@@ -373,6 +373,19 @@ func TestRejectsCommitViewerWithoutCommit(t *testing.T) {
 	}
 }
 
+// TestDiscoveryInclude checks that an empty list is not read as "everything",
+// which only a missing key means.
+func TestDiscoveryInclude(t *testing.T) {
+	cfg, err := Parse([]byte("version = 1\n[[discovery]]\nroot = \"/r\"\n"), "/x", env(nil))
+	if err != nil || !slices.Equal(cfg.Discovery[0].Include, []string{"**"}) {
+		t.Fatalf("without include, everything is included: %+v, %v", cfg, err)
+	}
+	_, err = Parse([]byte("version = 1\n[[discovery]]\nroot = \"/r\"\ninclude = []\n"), "/x", env(nil))
+	if err == nil || !strings.Contains(err.Error(), "discovery[0].include must not be empty") {
+		t.Fatalf("error = %v; want one that rejects the empty list", err)
+	}
+}
+
 func TestUISort(t *testing.T) {
 	if cfg, err := Parse([]byte("version = 1\n"), "/x", env(nil)); err != nil || cfg.UI.Sort != "name" {
 		t.Fatalf("default sort = %q, %v; want name", cfg.UI.Sort, err)
