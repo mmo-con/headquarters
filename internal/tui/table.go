@@ -181,7 +181,7 @@ func (m *Model) measureTable() repoTable {
 				toggle = m.icons.expanded
 			}
 			t.family[i] = []seg{
-				{" " + toggle + " ", m.theme.dim}, {string(row.family), m.theme.title},
+				{" " + toggle + " ", m.theme.dim}, {string(row.family), m.theme.family},
 				{fmt.Sprintf(" (%d)", row.count), m.theme.dim},
 			}
 			if !expanded {

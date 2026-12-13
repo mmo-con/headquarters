@@ -147,9 +147,9 @@ var SortOrders = []string{"name", "family", "commit", "worktree", "upstream", "h
 
 // Theme holds colors: ANSI names, numbers 0-255, or #rrggbb.
 type Theme struct {
-	ActiveBorder       string
-	InactiveBorder     string
-	Title              string
+	Focus              string
+	Rule               string
+	Family             string
 	SelectedBackground string
 	SelectedForeground string
 	SelectedAccent     string
@@ -257,9 +257,9 @@ type fileUI struct {
 
 type fileTheme struct {
 	Preset             string `toml:"preset"`
-	ActiveBorder       string `toml:"active_border"`
-	InactiveBorder     string `toml:"inactive_border"`
-	Title              string `toml:"title"`
+	Focus              string `toml:"focus"`
+	Rule               string `toml:"rule"`
+	Family             string `toml:"family"`
 	SelectedBackground string `toml:"selected_background"`
 	SelectedForeground string `toml:"selected_foreground"`
 	SelectedAccent     string `toml:"selected_accent"`

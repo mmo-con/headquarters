@@ -398,9 +398,9 @@ func (b *builder) theme(t fileTheme) {
 		val   string
 		field func(*Theme) *string
 	}{
-		{"active_border", t.ActiveBorder, func(t *Theme) *string { return &t.ActiveBorder }},
-		{"inactive_border", t.InactiveBorder, func(t *Theme) *string { return &t.InactiveBorder }},
-		{"title", t.Title, func(t *Theme) *string { return &t.Title }},
+		{"focus", t.Focus, func(t *Theme) *string { return &t.Focus }},
+		{"rule", t.Rule, func(t *Theme) *string { return &t.Rule }},
+		{"family", t.Family, func(t *Theme) *string { return &t.Family }},
 		{"selected_background", t.SelectedBackground, func(t *Theme) *string { return &t.SelectedBackground }},
 		{"selected_foreground", t.SelectedForeground, func(t *Theme) *string { return &t.SelectedForeground }},
 		{"selected_accent", t.SelectedAccent, func(t *Theme) *string { return &t.SelectedAccent }},

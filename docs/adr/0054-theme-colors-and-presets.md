@@ -1,6 +1,6 @@
 # ADR 0054: Theme colors and presets
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0072](0072-consistency-of-the-configuration.md)
 
 ## Context
 
@@ -34,7 +34,8 @@ model for the roles of the other presets.
 ### Panel titles
 
 An inactive panel title has the selected foreground on the selection
-background, like a keycap. `inactive_border` colors only the rules: section
+background, like a keycap. `rule`, named `inactive_border` before
+[ADR 0072](0072-consistency-of-the-configuration.md), colors only the rules: section
 titles drawn without a band, and the rule between panels side by side
 without a surface.
 
@@ -47,7 +48,7 @@ headquarters theme, taken from its own palette:
   `behind` its cyan; `dirty` its yellow, `warning` its orange, `error` its
   red. Where two of these are too alike in a palette, such as the yellow
   and green of Gruvbox Light, the next color of the palette takes one role.
-- `selected_accent`, `active_border`, and `header_background` are one
+- `selected_accent`, `focus`, and `header_background` are one
   color that is none of `clean`, `dirty`, `error`, and `warning`, so that
   the cursor, the marks, and the filter badge are not taken for a state.
 - `dim` is the grey of comments; it is not the color of a state.
@@ -65,10 +66,10 @@ step that meets it. The ratios follow WCAG 2:
 | `foreground` | `surface`, `band` | 4.5 |
 | `selected_foreground` | `selected_background`, `band` | 4.5 |
 | `header_foreground` | `header_background` | 4.5 |
-| state colors, `key`, `branch`, `title`, accent, active border | `surface`, which also covers solid badges | 4.5 |
+| state colors, `key`, `branch`, `family`, `selected_accent`, `focus` | `surface`, which also covers solid badges | 4.5 |
 | the same colors | the tint of a soft badge | 3 |
 | the same colors | `selected_background` | 3 |
-| `title` | `band` | 4.5 |
+| `family` | `band` | 4.5 |
 | `dim` | `surface` / `band` | 3.5 / 3 |
 
 Tests check these ratios and the separate roles for every preset with
@@ -79,7 +80,7 @@ are not known; they are checked by eye in light and dark palettes.
 
 - An inactive title is as readable as the selected row and the keycaps in
   every theme whose selected colors suit each other.
-- `inactive_border` can be the grey of a rule without making a title
+- `rule` can be the grey of a rule without making a title
   unreadable.
 - Clean and up-to-date states, ahead, and behind have the same hue in every
   preset, so that switching a preset changes the look but not the meaning

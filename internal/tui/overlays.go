@@ -122,7 +122,7 @@ func (m *Model) dialogFrame(title, footer string, lines []string, w, h int) []st
 	if w < 4 || h < 2 {
 		return nil
 	}
-	border := m.theme.activeBorder
+	border := m.theme.focus
 	titleStyle := border.Bold(true)
 	inner := w - 2
 	out := make([]string, 0, h)

@@ -742,7 +742,7 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw int) (lines []string, ti
 		head = append(head, line(refs...))
 	}
 	if d.Parents > 1 {
-		merge := t.rounded(t.badge(fmt.Sprintf("merge · %d parents", d.Parents), tierSoft, t.title))
+		merge := t.rounded(t.badge(fmt.Sprintf("merge · %d parents", d.Parents), tierSoft, t.family))
 		head = append(head, line(append(append([]seg{m.label("merge")}, merge...), seg{"  changes against the first parent", t.dim})...))
 	}
 	head = append(head, "", message)
