@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -240,10 +241,9 @@ func (b *builder) commitViewer(v *fileCommitViewer) {
 	if err != nil {
 		b.errorf("[commit_viewer].command: %v", err)
 	}
-	for _, a := range v.Command[1:] {
-		if strings.Contains(a, "{commit}") && a != "{commit}" {
-			b.errorf("[commit_viewer]: {commit} must be a complete argument, not part of %q", a)
-		}
+	b.placeholders("[commit_viewer].command", v.Command[1:], []string{"{commit}"})
+	if !slices.ContainsFunc(v.Command[1:], func(a string) bool { return strings.Contains(a, "{commit}") }) {
+		b.errorf("[commit_viewer].command must contain {commit}, the commit to show")
 	}
 	b.cfg.CommitViewer = append([]string{exe}, v.Command[1:]...)
 }
@@ -468,13 +468,7 @@ func (b *builder) launcher(i int, l fileLauncher) {
 		b.errorf("launchers[%d].command: %v", i, err)
 	}
 	cmd := append([]string{exe}, l.Command[1:]...)
-	for _, a := range cmd[1:] {
-		for _, ph := range launcherPlaceholders {
-			if strings.Contains(a, ph) && a != ph {
-				b.errorf("launchers[%d]: %s must be a complete argument, not part of %q", i, ph, a)
-			}
-		}
-	}
+	b.placeholders(fmt.Sprintf("launchers[%d].command", i), cmd[1:], launcherPlaceholders)
 	if slices.Contains(cmd[1:], "{file}") && (slices.Contains(cmd[1:], "{commit}") || slices.Contains(cmd[1:], "{commit_url}")) {
 		b.errorf("launchers[%d] %q: {file} and a commit placeholder are never offered together", i, l.Name)
 	}
@@ -501,6 +495,27 @@ func (b *builder) launcher(i int, l fileLauncher) {
 	}
 	b.cfg.Launchers = append(b.cfg.Launchers, Launcher{Name: l.Name, Command: cmd, Key: key, Detach: l.Detach, Wait: l.Wait,
 		Hosts: hosts})
+}
+
+// placeholderForm is the form of a placeholder. Braces of programs, such as
+// {} and {1} of fzf or {{.name}} of a Go template, do not have it.
+var placeholderForm = regexp.MustCompile(`^\{[a-z_]+\}$`)
+
+// placeholders checks the arguments of a command, named by where: a known
+// placeholder must be a complete argument, since it is replaced only then,
+// and an argument that looks like a placeholder must be a known one, or the
+// program would get a misspelled one as text.
+func (b *builder) placeholders(where string, args, known []string) {
+	for _, a := range args {
+		for _, ph := range known {
+			if strings.Contains(a, ph) && a != ph {
+				b.errorf("%s: %s must be a complete argument, not part of %q", where, ph, a)
+			}
+		}
+		if placeholderForm.MatchString(a) && !slices.Contains(known, a) {
+			b.errorf("%s: unknown placeholder %q; known are %s", where, a, strings.Join(known, ", "))
+		}
+	}
 }
 
 // launcherPlaceholders are replaced in the arguments of a launcher only when
