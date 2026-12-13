@@ -350,7 +350,7 @@ single colors of the preset.
 
 | Preset | Description |
 |---|---|
-| `default`, `headquarters` | `headquarters-dark` or `headquarters-light`, by the terminal background; the defaults listed below |
+| `headquarters` | the default: `headquarters-dark` or `headquarters-light`, by the terminal background, with the colors listed below |
 | `headquarters-dark` / `headquarters-light` | the colors of headquarters, dark / light background |
 | `ansi` | the ANSI colors that were the default before 2.0, on the terminal's background |
 | `high-contrast` | bright ANSI colors and the terminal's default foreground for secondary text |
@@ -375,7 +375,7 @@ a terminal with true color support; others get the nearest of 256 colors.
 They give the states the roles of the headquarters colors, such as green for
 clean and up-to-date states, and adjust the colors of their palette where
 these are too faint for the view.
-`default`, `catppuccin`, `gruvbox`, `one`, and `tokyonight` choose the dark
+`headquarters`, `catppuccin`, `gruvbox`, `one`, and `tokyonight` choose the dark
 or light variant themselves: headquarters asks the terminal
 for its background color once at startup and keeps the answer for reloads
 with `R`. A terminal that does not answer, such as tmux without

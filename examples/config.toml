@@ -101,15 +101,15 @@ outgoing_commits = 10
 
 # Colors: ANSI names (green, bright-blue, gray, …), numbers 0-255, or #rrggbb.
 # Unset keys keep their defaults. NO_COLOR disables all colors.
-# preset selects a built-in scheme: default (the headquarters colors),
+# preset selects a built-in scheme: headquarters (the default),
 # headquarters-dark, headquarters-light, ansi, high-contrast, low-color,
 # monochrome, catppuccin-mocha, catppuccin-latte, dracula, gruvbox-dark,
 # gruvbox-light, monokai, one-dark, one-light, tokyonight-night,
-# tokyonight-moon, or tokyonight-day; default, catppuccin, gruvbox, one, and
+# tokyonight-moon, or tokyonight-day; headquarters, catppuccin, gruvbox, one, and
 # tokyonight choose the dark or light variant by the terminal background. The
 # keys below override single colors of the preset in both variants.
 [ui.theme]
-preset = "default"
+preset = "headquarters"
 # focus = "#7aa7ff"
 # selected_background = "#262c3f"
 # Background of the panels ("default" keeps the terminal background), of

@@ -32,6 +32,8 @@ not listed.
 - In `[ui]`, `recent_commits` replaces `detail_commits`.
 - In `[ui.theme]`, `focus` replaces `active_border`, `rule` replaces
   `inactive_border`, and `family` replaces `title`. The colors are unchanged.
+- The preset `default` in `[ui.theme]` is called `headquarters`, its other
+  name until now. It remains the one that applies without `preset`.
 - `[git_client].command` is an argument array like every other `command`,
   and `args` is gone: `command = "tig"` with `args = ["--all"]` becomes
   `command = ["tig", "--all"]`.
