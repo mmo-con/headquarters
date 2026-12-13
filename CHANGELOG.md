@@ -177,6 +177,9 @@ unknown key.
 - The branch cleanup keeps a branch that is a symbolic ref to another
   branch with the reason `alias of …`. It deleted the branch that the alias
   points to, which the preview did not name.
+- The safe update no longer fast-forwards a pinned branch that is such an
+  alias. It moved the branch that the alias points to, even while it was
+  checked out, so that the incoming changes showed as staged reversals.
 - A configuration value of the wrong type is reported with its key and the
   expected type, such as `[git_client].command must be an array of strings,
   not a string`, instead of the Go types of the loader.

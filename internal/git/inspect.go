@@ -146,7 +146,7 @@ func parseCommit(out []byte) (*domain.CommitSummary, error) {
 // refname, the upstream in short and full form, and the latest commit.
 // Refnames, author names, and subjects cannot contain a newline.
 const branchFormat = "%(HEAD)%00%(refname)%00%(upstream:short)%00%(upstream)%00%(upstream:track,nobracket)%00" +
-	"%(worktreepath)%00%(objectname)%00%(objectname:short)%00%(authorname)%00%(committerdate:unix)%00%(subject)"
+	"%(worktreepath)%00%(objectname)%00%(objectname:short)%00%(authorname)%00%(committerdate:unix)%00%(subject)%00%(symref)"
 
 // upstreamPatterns returns for-each-ref patterns that select the upstream ref
 // named by status in short form, so that the same process reports its commit.
@@ -188,7 +188,7 @@ func parseBranches(out []byte) (branchRefs, error) {
 			continue
 		}
 		f := strings.Split(line, "\x00")
-		if len(f) != 11 {
+		if len(f) != 12 {
 			return branchRefs{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
 		}
 		commits[f[1]] = f[6]
@@ -202,7 +202,7 @@ func parseBranches(out []byte) (branchRefs, error) {
 		}
 		b := domain.BranchState{
 			Name: name, CommitID: f[6], Upstream: f[2], UpstreamRef: f[3], CommitTime: time.Unix(ts, 0),
-			ShortID: f[7], Author: f[8], Subject: f[10],
+			ShortID: f[7], Author: f[8], Subject: f[10], AliasOf: f[11],
 			Current: f[0] == "*", Worktree: f[5],
 		}
 		if b.Current {

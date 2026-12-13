@@ -50,6 +50,7 @@ const (
 	labelCheckedOut      = "checked out"
 	labelBranchMoved     = "branch moved"
 	labelNotFastForward  = "not fast-forward"
+	labelAlias           = "alias"
 )
 
 // labels lists the vocabulary, so that a test can check every label.
@@ -57,7 +58,7 @@ var labels = []string{labelUnavailable, labelStateUnknown, labelSubmodules, labe
 	labelNoCommits, labelNoUpstream, labelUpstreamGone, labelDiverged, labelAhead, labelUpToDate,
 	labelUpstreamUnknown, labelStoreBusy, labelFetchFailed, labelLocalUpstream, labelBranchChanged,
 	labelHeadMoved, labelUpstreamChanged, labelUpstreamMoved, labelBranchDeleted, labelCheckedOut,
-	labelBranchMoved, labelNotFastForward}
+	labelBranchMoved, labelNotFastForward, labelAlias}
 
 // SkipError is the error of an update row that is not run or that its job
 // skipped, with the reason and its label. It unwraps to a jobs.SkipError,
@@ -350,6 +351,8 @@ func PlanBranches(all, targets []domain.Repository, activity func(domain.StoreID
 			u := BranchUpdate{Repository: r, Branch: b.Name, CommitID: b.CommitID, Upstream: b.Upstream,
 				UpstreamRef: b.UpstreamRef, Ahead: b.Ahead, Behind: b.Behind}
 			switch {
+			case b.AliasOf != "":
+				u.Reason = aliasReason(b.AliasOf)
 			case !strings.HasPrefix(b.UpstreamRef, "refs/remotes/"):
 				u.Reason = Reason{labelLocalUpstream, "upstream " + b.Upstream +
 					" is not a remote-tracking branch; only branches that track a remote branch are updated"}
@@ -366,9 +369,16 @@ func PlanBranches(all, targets []domain.Repository, activity func(domain.StoreID
 	return out
 }
 
+// aliasReason keeps a symbolic branch that points to ref: the fast-forward
+// would move ref, also if a worktree has it checked out.
+func aliasReason(ref string) Reason {
+	return Reason{labelAlias, "alias of " + aliasTarget(ref) + "; update that branch instead"}
+}
+
 // BranchUpdateJobs creates one fast-forward job per eligible branch. Each
 // job reads the branch again while holding the store lock and skips it if
-// it is checked out, used by a rebase or bisect, or differs from the plan.
+// it is checked out, an alias, used by a rebase or bisect, or differs from
+// the plan.
 func BranchUpdateJobs(client git.Interface, all []domain.Repository, eligible []BranchUpdate, timeout time.Duration) []jobs.Job {
 	var out []jobs.Job
 	for _, b := range eligible {
@@ -392,6 +402,8 @@ func BranchUpdateJobs(client git.Interface, all []domain.Repository, eligible []
 				switch {
 				case tip.CommitID == "":
 					return nil, skip(labelBranchDeleted, "branch no longer exists")
+				case tip.AliasOf != "":
+					return nil, &SkipError{aliasReason(tip.AliasOf)}
 				case tip.Worktree != "":
 					return nil, skip(labelCheckedOut, "checked out in "+tip.Worktree)
 				case tip.InProgress != domain.NoOperation:
