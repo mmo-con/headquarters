@@ -222,6 +222,8 @@ func cleanupKeepLabel(k app.CleanupKeep) string {
 		return "partial clone"
 	case app.KeepNotMerged:
 		return "not merged"
+	case app.KeepAlias:
+		return "alias"
 	}
 	return ""
 }
