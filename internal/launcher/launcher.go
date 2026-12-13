@@ -41,6 +41,6 @@ func Resolve(command string) (string, error) {
 func command(exe string, args []string, dir string) *exec.Cmd {
 	cmd := exec.Command(exe, args...)
 	cmd.Dir = dir
-	cmd.Env = git.SanitizedEnvironment()
+	cmd.Env = git.SanitizedEnvironmentIn(dir)
 	return cmd
 }

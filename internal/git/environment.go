@@ -24,10 +24,23 @@ var redirectingVars = []string{
 func RedirectingVariables() []string { return slices.Clone(redirectingVars) }
 
 // SanitizedEnvironment returns the process environment without
-// repository-redirecting GIT_* variables. It is used for every child process,
-// including interactive ones.
+// repository-redirecting GIT_* variables. It is the environment of every
+// child process; one that starts in a directory of its own gets
+// SanitizedEnvironmentIn.
 func SanitizedEnvironment() []string {
 	return sanitize(os.Environ())
+}
+
+// SanitizedEnvironmentIn returns SanitizedEnvironment for a child process
+// that starts in dir, with PWD naming dir. os/exec updates PWD only for a
+// child that inherits the whole environment, so the inherited PWD would
+// name the directory headquarters was started in, and a program that trusts
+// PWD, such as yazi, would start there.
+func SanitizedEnvironmentIn(dir string) []string {
+	env := slices.DeleteFunc(SanitizedEnvironment(), func(kv string) bool {
+		return strings.HasPrefix(kv, "PWD=")
+	})
+	return append(env, "PWD="+dir)
 }
 
 func sanitize(env []string) []string {

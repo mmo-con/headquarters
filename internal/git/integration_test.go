@@ -476,6 +476,33 @@ func TestShowCommitCommand(t *testing.T) {
 	}
 }
 
+// TestHandoverCommandsGetTheirDirectoryAsPWD checks that git show and the
+// interactive fetch, which start in the worktree root, get it as PWD rather
+// than the directory headquarters was started in, which a pager or
+// credential helper that trusts PWD would take for its own.
+func TestHandoverCommandsGetTheirDirectoryAsPWD(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "a.txt", "a\n", "change a")
+	loc := validate(t, c, repo)
+	t.Setenv("PWD", t.TempDir())
+	for name, cmd := range map[string]*exec.Cmd{
+		"git show": c.ShowCommitCommand(loc, "HEAD", "cat"),
+		"fetch":    c.InteractiveFetchCommand(loc, git.FetchOptions{}),
+	} {
+		var pwd []string
+		for _, kv := range cmd.Env {
+			if strings.HasPrefix(kv, "PWD=") {
+				pwd = append(pwd, kv)
+			}
+		}
+		if want := []string{"PWD=" + loc.WorktreeRoot}; !slices.Equal(pwd, want) {
+			t.Errorf("%s: PWD entries = %q, want %q", name, pwd, want)
+		}
+	}
+}
+
 func TestInspectStashes(t *testing.T) {
 	tu.IsolateGit(t)
 	base := tu.Canonical(t, t.TempDir())

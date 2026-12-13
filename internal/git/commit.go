@@ -187,6 +187,6 @@ func (c *Client) showCommit(loc domain.Location, commit string, global []string,
 		options, []string{commit, "--"})
 	cmd := exec.Command(c.run.executable, args...)
 	cmd.Dir = loc.WorktreeRoot
-	cmd.Env = SanitizedEnvironment()
+	cmd.Env = SanitizedEnvironmentIn(loc.WorktreeRoot)
 	return cmd
 }

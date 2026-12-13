@@ -235,6 +235,27 @@ func TestCustomLauncher(t *testing.T) {
 	}
 }
 
+// TestHandoverCommandsGetTheirDirectoryAsPWD checks that the programs that
+// take over the terminal get the worktree root as PWD: a program that
+// trusts PWD, such as yazi, would otherwise start in the directory
+// headquarters was started in. A shell corrects PWD itself, so the
+// environment of the command is checked instead of what the helper sees.
+func TestHandoverCommandsGetTheirDirectoryAsPWD(t *testing.T) {
+	exe, _ := helper(t)
+	repo := t.TempDir()
+	t.Setenv("PWD", t.TempDir())
+	cmds := map[string]*exec.Cmd{
+		"launcher":      NewCustom([]config.Launcher{{Name: "x", Command: []string{exe}}})[0].Command(Values{Path: repo}),
+		"git client":    NewGitClient(config.GitClient{Command: []string{exe}}, "").Command(repo, ""),
+		"commit viewer": NewCommitViewer([]string{exe, "{commit}"}).Command(repo, "abc123"),
+	}
+	for name, cmd := range cmds {
+		if got, want := pwdEntries(cmd.Env), []string{"PWD=" + repo}; !slices.Equal(got, want) {
+			t.Errorf("%s: PWD entries = %q, want %q", name, got, want)
+		}
+	}
+}
+
 func TestCommitViewer(t *testing.T) {
 	exe, out := helper(t)
 	repo, _ := filepath.EvalSymlinks(t.TempDir())
@@ -432,6 +453,37 @@ func TestDiffRendererRunsOutsideTheRepository(t *testing.T) {
 	if env != "GIT_DIR=unset" {
 		t.Errorf("the renderer must not inherit GIT_DIR: %q", env)
 	}
+}
+
+// TestDiffRendererGetsTheRootDirectoryAsPWD checks that the renderer, which
+// starts in the root directory so that it reads no repository
+// configuration, gets it as PWD too, not the directory headquarters was
+// started in, which may be a repository. env prints PWD as it gets it,
+// where a shell would correct it.
+func TestDiffRendererGetsTheRootDirectoryAsPWD(t *testing.T) {
+	t.Setenv("PWD", t.TempDir())
+	f := NewDiffRenderer(config.DiffRenderer{Command: []string{"env"}})
+	if f.Err != nil {
+		t.Fatal(f.Err)
+	}
+	out, _, err := f.Run(t.Context(), nil, DiffRendererRun{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := pwdEntries(strings.Split(string(out), "\n")), []string{"PWD=" + string(filepath.Separator)}; !slices.Equal(got, want) {
+		t.Errorf("PWD entries = %q, want %q", got, want)
+	}
+}
+
+// pwdEntries returns the PWD entries of an environment.
+func pwdEntries(env []string) []string {
+	var out []string
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "PWD=") {
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 // TestDiffRendererFailures checks that a renderer that exits with an error

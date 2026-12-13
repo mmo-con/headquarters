@@ -145,7 +145,7 @@ func (d *DiffRenderer) Run(ctx context.Context, diff []byte, r DiffRendererRun) 
 	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, d.Path, d.arguments(r)...)
 	cmd.Dir = string(filepath.Separator)
-	cmd.Env = git.SanitizedEnvironment()
+	cmd.Env = git.SanitizedEnvironmentIn(cmd.Dir)
 	cmd.Stdin = bytes.NewReader(diff)
 	cmd.Stdout = stdout
 	cmd.Stderr = &headWriter{limit: 4096, buf: &stderr}

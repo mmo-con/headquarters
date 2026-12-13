@@ -16,6 +16,13 @@ not listed.
 
 ## [Unreleased]
 
+### Fixed
+
+- Launchers, the Git client, the commit viewer, and the interactive fetch
+  get the worktree root as `PWD`, and the diff renderer the root directory.
+  They inherited the `PWD` of the directory headquarters was started in, so
+  that a program that trusts `PWD`, such as yazi, started there.
+
 ## [4.0.0] – 2026-12-13
 
 ### Upgrading from 3.x
