@@ -3664,21 +3664,25 @@ func TestOtherDialogsShowNoVersion(t *testing.T) {
 }
 
 // helpBox opens the help view in a terminal of the given width and returns
-// its plain lines without the border.
+// the plain lines of all its pages without the border.
 func helpBox(t *testing.T, m *Model, width int) []string {
 	t.Helper()
 	m.Update(tea.WindowSizeMsg{Width: width, Height: 30})
 	keys(m, "?")
 	defer keys(m, "esc")
-	box := m.modal(200)
-	if len(box) < 3 {
-		t.Fatalf("width %d: no help box", width)
-	}
 	var out []string
-	for _, l := range box[1 : len(box)-1] {
-		out = append(out, strings.Trim(ansi.Strip(l), "│"))
+	for first := helpTitle(m); ; {
+		box := m.modal(200)
+		if len(box) < 3 {
+			t.Fatalf("width %d: no help box", width)
+		}
+		for _, l := range box[1 : len(box)-1] {
+			out = append(out, strings.Trim(ansi.Strip(l), "│"))
+		}
+		if keys(m, "tab"); helpTitle(m) == first {
+			return out
+		}
 	}
-	return out
 }
 
 // helpEntries lists every key binding and legend entry of the help view.
@@ -3803,19 +3807,131 @@ func TestHelpIsNoWiderThanItsContent(t *testing.T) {
 	}
 }
 
-func TestHelpExplainsHealthColumn(t *testing.T) {
+// helpTitle returns the top border of the open help, which names its page.
+func helpTitle(m *Model) string {
+	return ansi.Strip(m.modal(m.mainHeight())[0])
+}
+
+// TestHelpOpensWithTheKeysAlone checks that the help opens with the keys
+// and leaves the legends to their own page.
+func TestHelpOpensWithTheKeysAlone(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 80})
+	keys(m, "?")
+	v := ansi.Strip(m.View())
+	if !strings.Contains(v, "Navigation") || !strings.Contains(v, "Operations view") {
+		t.Errorf("the help must open with the keys:\n%s", v)
+	}
+	if strings.Contains(v, "Health column") || strings.Contains(v, "── Symbols") {
+		t.Errorf("the page of the keys must not have a legend:\n%s", v)
+	}
+}
+
+// TestHelpExplainsTheSymbolsOnAPageOfTheirOwn checks that Tab shows the
+// legends of the health column and of the other symbols without the keys.
+func TestHelpExplainsTheSymbolsOnAPageOfTheirOwn(t *testing.T) {
 	m := newModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 80})
 	for _, set := range []string{"unicode", "nerd", "ascii"} {
 		m.icons = iconSet(set)
-		keys(m, "?")
+		keys(m, "?", "tab")
 		v := ansi.Strip(m.View())
 		if !strings.Contains(v, "Health column") {
 			t.Fatalf("%s: the help must have a health legend:\n%s", set, v)
 		}
-		for _, b := range m.icons.healthLegend() {
-			if !strings.Contains(v, b.Keys) || !strings.Contains(v, b.Action) {
-				t.Errorf("%s: the help must explain %q (%s)", set, b.Keys, b.Action)
+		for _, legend := range [][]Binding{m.icons.healthLegend(), m.icons.legend()} {
+			for _, b := range legend {
+				if !strings.Contains(v, b.Keys) || !strings.Contains(v, b.Action) {
+					t.Errorf("%s: the help must explain %q (%s)", set, b.Keys, b.Action)
+				}
+			}
+		}
+		if strings.Contains(v, "Navigation") || strings.Contains(v, "previous row") {
+			t.Errorf("%s: the page of the symbols must not list keys:\n%s", set, v)
+		}
+		keys(m, "esc")
+	}
+}
+
+// TestHelpTurnsItsPagesInACircle checks that Tab reaches the first page
+// after the last one and Shift+Tab the last one before the first.
+func TestHelpTurnsItsPagesInACircle(t *testing.T) {
+	m := newModel(t)
+	keys(m, "?")
+	first := helpTitle(m)
+	seen := map[string]bool{first: true}
+	for keys(m, "tab"); helpTitle(m) != first; keys(m, "tab") {
+		if seen[helpTitle(m)] {
+			t.Fatalf("Tab must show every page once before the first: %q twice", helpTitle(m))
+		}
+		seen[helpTitle(m)] = true
+	}
+	if len(seen) < 2 {
+		t.Fatalf("the help must have more than one page: %v", seen)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	last := helpTitle(m)
+	if last == first || m.mode != modeHelp {
+		t.Fatalf("Shift+Tab must show the last page: %q, mode %v", last, m.mode)
+	}
+	keys(m, "tab")
+	if got := helpTitle(m); got != first {
+		t.Errorf("Tab on the last page must show the first: %q", got)
+	}
+}
+
+// TestHelpStartsAPageAtItsTop checks that a page does not inherit the
+// scroll position of the page before.
+func TestHelpStartsAPageAtItsTop(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	keys(m, "?", "pgdown")
+	if p := helpPosition(m); p == "" || strings.HasPrefix(p, "lines 1–") {
+		t.Fatalf("the help must have scrolled: %q", p)
+	}
+	keys(m, "tab")
+	if p := helpPosition(m); !strings.HasPrefix(p, "lines 1–") {
+		t.Errorf("the next page must start at its top: %q", p)
+	}
+}
+
+// TestHelpNamesItsPageAndTheNext checks that the title names the page shown
+// and the footer the page that Tab shows.
+func TestHelpNamesItsPageAndTheNext(t *testing.T) {
+	m := newModel(t)
+	keys(m, "?")
+	if title, footer := helpTitle(m), ansi.Strip(m.footerLine()); !strings.Contains(title, "Help ─ all keys") || !strings.Contains(footer, "[Tab] symbols") {
+		t.Errorf("first page: title %q, footer %q", title, footer)
+	}
+	keys(m, "tab")
+	if title, footer := helpTitle(m), ansi.Strip(m.footerLine()); !strings.Contains(title, "Help ─ symbols") || !strings.Contains(footer, "[Tab] all keys") {
+		t.Errorf("second page: title %q, footer %q", title, footer)
+	}
+}
+
+// TestHelpOpensOnItsFirstPageAgain checks that the page is not kept after
+// the help was closed.
+func TestHelpOpensOnItsFirstPageAgain(t *testing.T) {
+	m := newModel(t)
+	keys(m, "?")
+	first := helpTitle(m)
+	keys(m, "tab", "esc", "?")
+	if got := helpTitle(m); got != first {
+		t.Errorf("the help must open on its first page: %q, want %q", got, first)
+	}
+}
+
+// TestHelpKeepsItsWidthBetweenPages checks that the frame does not jump
+// while paging, in a wide and in a narrow terminal.
+func TestHelpKeepsItsWidthBetweenPages(t *testing.T) {
+	m := newModel(t)
+	for _, width := range []int{200, 90} {
+		m.Update(tea.WindowSizeMsg{Width: width, Height: 30})
+		keys(m, "?")
+		first := helpTitle(m)
+		for keys(m, "tab"); helpTitle(m) != first; keys(m, "tab") {
+			if w, want := ansi.StringWidth(helpTitle(m)), ansi.StringWidth(first); w != want {
+				t.Errorf("width %d: %q is %d columns wide, the first page %d", width, helpTitle(m), w, want)
 			}
 		}
 		keys(m, "esc")

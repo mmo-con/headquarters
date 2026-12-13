@@ -146,6 +146,8 @@ type Model struct {
 	// overlayIdx is the selected line of the open list overlay or the scroll
 	// position of the help.
 	overlayIdx int
+	// helpPage is the page of the help view that is shown.
+	helpPage int
 	// opSelected is the batch row selected in the operations view; it stays
 	// on its repository when the row moves to another status group.
 	opSelected int

@@ -24,6 +24,13 @@ not listed.
   again. A commit of many files is read file by file without the commit
   viewer.
 
+### Changed
+
+- The help view shows the legend of the symbols on a page of its own
+  instead of below the keys, which took half of its length. `Tab` and
+  `Shift+Tab` turn the pages; the title names the page shown and the footer
+  the next one.
+
 ### Fixed
 
 - Launchers, the Git client, the commit viewer, and the interactive fetch
