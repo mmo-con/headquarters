@@ -20,17 +20,17 @@ type Config struct {
 	// CommitViewer is the command that shows one commit; {commit} is a
 	// complete argument. Without it, headquarters runs git show.
 	CommitViewer []string
-	// DiffFilter is the program that draws diffs in place of headquarters.
-	DiffFilter DiffFilter
-	Launchers  []Launcher
-	UI         UI
-	Warnings   []string
+	// DiffRenderer is the program that draws diffs in place of headquarters.
+	DiffRenderer DiffRenderer
+	Launchers    []Launcher
+	UI           UI
+	Warnings     []string
 }
 
-// DiffFilter is the configured [diff_filter]: a program that reads a diff
+// DiffRenderer is the configured [diff_renderer]: a program that reads a diff
 // on its standard input and writes colored text. Command is empty without
 // one. FileArgs follow the arguments of Command for the diff of one file.
-type DiffFilter struct {
+type DiffRenderer struct {
 	Command  []string
 	FileArgs []string
 }
@@ -234,7 +234,7 @@ type file struct {
 	GitClient    *fileGitClient    `toml:"git_client"`
 	Lazygit      any               `toml:"lazygit"` // removed in 2.0.0; read only to name [git_client]
 	CommitViewer *fileCommitViewer `toml:"commit_viewer"`
-	DiffFilter   *fileDiffFilter   `toml:"diff_filter"`
+	DiffRenderer *fileDiffRenderer `toml:"diff_renderer"`
 	Launchers    []fileLauncher    `toml:"launchers"`
 	UI           fileUI            `toml:"ui"`
 }
@@ -328,7 +328,7 @@ type fileCommitViewer struct {
 	Command []string `toml:"command"`
 }
 
-type fileDiffFilter struct {
+type fileDiffRenderer struct {
 	Command  []string `toml:"command"`
 	FileArgs []string `toml:"file_args"`
 }

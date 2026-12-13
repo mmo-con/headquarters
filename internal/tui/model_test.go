@@ -8740,25 +8740,25 @@ func TestWordChangesJoinNeighboringWords(t *testing.T) {
 	}
 }
 
-// TestFilterLineKeepsColors checks that the color sequences of a filter
+// TestRendererLineKeepsColors checks that the color sequences of a renderer
 // pass, with 256 colors, true colors, and attributes, and its text.
-func TestFilterLineKeepsColors(t *testing.T) {
+func TestRendererLineKeepsColors(t *testing.T) {
 	in := "\x1b[38;5;81mfoo\x1b[48;2;1;2;3mbar\x1b[1;4mbaz\x1b[38:2::9:8:7mqux"
-	if got, want := sanitizeFilterLine(in, 80, "", ""), in+"\x1b[0m"; got != want {
+	if got, want := sanitizeRendererLine(in, 80, "", ""), in+"\x1b[0m"; got != want {
 		t.Errorf("line %q, want %q", got, want)
 	}
-	if got := sanitizeFilterLine("plain text", 80, "", ""); got != "plain text" {
+	if got := sanitizeRendererLine("plain text", 80, "", ""); got != "plain text" {
 		t.Errorf("a line without sequences must stay as it is: %q", got)
 	}
 }
 
-// TestFilterLineDropsEverythingButColors checks that no other sequence
-// and no control character of a filter reaches the terminal: hyperlinks,
+// TestRendererLineDropsEverythingButColors checks that no other sequence
+// and no control character of a renderer reaches the terminal: hyperlinks,
 // cursor movement, private modes, character sets, device control strings,
 // C1 controls, and a sequence that the end of the line cuts off.
-func TestFilterLineDropsEverythingButColors(t *testing.T) {
+func TestRendererLineDropsEverythingButColors(t *testing.T) {
 	in := "\x1b]8;;http://example.com\x1b\\link\x1b]8;;\x07 \x1b[2J\x1b[10;10Ha\x1b[?25lb\x1b[>4;2mc\x1b(Bd\x1bPq#0\x1b\\e\x07f\u009b31mg\x1b[31mh\x1b[38;5"
-	got := sanitizeFilterLine(in, 80, "", "")
+	got := sanitizeRendererLine(in, 80, "", "")
 	if strings.ContainsAny(ansi.Strip(got), "\x1b\x07\u009b") {
 		t.Errorf("the line passes control characters on: %q", got)
 	}
@@ -8778,61 +8778,61 @@ func TestFilterLineDropsEverythingButColors(t *testing.T) {
 	}
 }
 
-// TestFilterLineKeepsThePanelBehindIt checks that a reset stands alone, so
+// TestRendererLineKeepsThePanelBehindIt checks that a reset stands alone, so
 // that the panel can put its surface behind what follows, and that the
 // default background and foreground become the colors of the panel.
-func TestFilterLineKeepsThePanelBehindIt(t *testing.T) {
-	if got, want := sanitizeFilterLine("\x1b[0;31mred\x1b[mplain\x1b[1;0;4mx", 80, "", ""),
+func TestRendererLineKeepsThePanelBehindIt(t *testing.T) {
+	if got, want := sanitizeRendererLine("\x1b[0;31mred\x1b[mplain\x1b[1;0;4mx", 80, "", ""),
 		"\x1b[0m\x1b[31mred\x1b[0mplain\x1b[1m\x1b[0m\x1b[4mx\x1b[0m"; got != want {
 		t.Errorf("line %q, want %q", got, want)
 	}
-	if got, want := sanitizeFilterLine("\x1b[49;39;1mx", 80, "48;5;235", "38;5;250"), "\x1b[48;5;235;38;5;250;1mx\x1b[0m"; got != want {
+	if got, want := sanitizeRendererLine("\x1b[49;39;1mx", 80, "48;5;235", "38;5;250"), "\x1b[48;5;235;38;5;250;1mx\x1b[0m"; got != want {
 		t.Errorf("line %q, want %q", got, want)
 	}
-	if got, want := sanitizeFilterLine("\x1b[49mx", 80, "", ""), "\x1b[49mx\x1b[0m"; got != want {
+	if got, want := sanitizeRendererLine("\x1b[49mx", 80, "", ""), "\x1b[49mx\x1b[0m"; got != want {
 		t.Errorf("without a panel color, the default stays: %q, want %q", got, want)
 	}
 }
 
-// TestFilterLineFillsToTheEdge checks that "erase to the end of the line",
-// with which a filter gives a line its background up to the edge, becomes
+// TestRendererLineFillsToTheEdge checks that "erase to the end of the line",
+// with which a renderer gives a line its background up to the edge, becomes
 // blanks, and that the other erase sequences are dropped.
-func TestFilterLineFillsToTheEdge(t *testing.T) {
+func TestRendererLineFillsToTheEdge(t *testing.T) {
 	for _, erase := range []string{"\x1b[K", "\x1b[0K"} {
-		if got, want := sanitizeFilterLine("\x1b[42mab"+erase, 6, "", ""), "\x1b[42mab    \x1b[0m"; got != want {
+		if got, want := sanitizeRendererLine("\x1b[42mab"+erase, 6, "", ""), "\x1b[42mab    \x1b[0m"; got != want {
 			t.Errorf("%q: line %q, want %q", erase, got, want)
 		}
 	}
-	if got, want := sanitizeFilterLine("\x1b[42mab\x1b[1K\x1b[2K", 6, "", ""), "\x1b[42mab\x1b[0m"; got != want {
+	if got, want := sanitizeRendererLine("\x1b[42mab\x1b[1K\x1b[2K", 6, "", ""), "\x1b[42mab\x1b[0m"; got != want {
 		t.Errorf("line %q, want %q", got, want)
 	}
 }
 
-// TestFilterLineExpandsTabsAndEndsAtTheEdge checks that tabs become blanks
+// TestRendererLineExpandsTabsAndEndsAtTheEdge checks that tabs become blanks
 // up to the next stop, and that the line is cut at the width, before a
 // wide character that does not fit.
-func TestFilterLineExpandsTabsAndEndsAtTheEdge(t *testing.T) {
-	if got := sanitizeFilterLine("a\tb\x1b[31m\tc", 80, "", ""); ansi.Strip(got) != "a   b   c" {
+func TestRendererLineExpandsTabsAndEndsAtTheEdge(t *testing.T) {
+	if got := sanitizeRendererLine("a\tb\x1b[31m\tc", 80, "", ""); ansi.Strip(got) != "a   b   c" {
 		t.Errorf("tabs must reach the stops of four cells: %q", ansi.Strip(got))
 	}
 	for in, want := range map[string]string{"abcdefgh": "abcde", "日本語x": "日本", "ab\x1b[31mcdefgh": "abcde"} {
-		got := sanitizeFilterLine(in, 5, "", "")
+		got := sanitizeRendererLine(in, 5, "", "")
 		if p := ansi.Strip(got); p != want || ansi.StringWidth(got) > 5 {
 			t.Errorf("%q: line %q, want %q in at most 5 cells", in, p, want)
 		}
 	}
 }
 
-// diffFilterModel returns the model of itemsModel with colors and a diff
-// filter configured, the focus on the changed file src/app.go, and its
+// diffRendererModel returns the model of itemsModel with colors and a diff
+// renderer configured, the focus on the changed file src/app.go, and its
 // diff read: one hunk that adds "plain b".
-func diffFilterModel(t *testing.T) (*Model, *domain.Repository) {
+func diffRendererModel(t *testing.T) (*Model, *domain.Repository) {
 	t.Helper()
 	withColors(t)
 	m, r := itemsModel(t)
-	m.app.DiffFilter = launcher.NewDiffFilter(config.DiffFilter{Command: []string{"sh"}})
-	if m.app.DiffFilter.Err != nil {
-		t.Fatal(m.app.DiffFilter.Err)
+	m.app.DiffRenderer = launcher.NewDiffRenderer(config.DiffRenderer{Command: []string{"sh"}})
+	if m.app.DiffRenderer.Err != nil {
+		t.Fatal(m.app.DiffRenderer.Err)
 	}
 	keys(m, "c")
 	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1,2 @@", " a", "+plain b"}}})
@@ -8841,192 +8841,192 @@ func diffFilterModel(t *testing.T) (*Model, *domain.Repository) {
 	return m, r
 }
 
-// filtered stores lines as the output of the pending filter request.
-func filtered(t *testing.T, m *Model, lines ...string) {
+// rendered stores lines as the output of the pending renderer request.
+func rendered(t *testing.T, m *Model, lines ...string) {
 	t.Helper()
-	p := m.filterPending
+	p := m.rendererPending
 	if p == nil {
-		t.Fatal("no filter request is pending")
+		t.Fatal("no renderer request is pending")
 	}
 	m.forget(p.batch)
-	m.filterPending = nil
-	m.storeFiltered(filterOutput{key: p.key, lines: lines})
+	m.rendererPending = nil
+	m.storeRendered(rendererOutput{key: p.key, lines: lines})
 }
 
-// TestDiffFilterIsRequestedForTheBox checks that a configured filter is
+// TestDiffRendererIsRequestedForTheBox checks that a configured renderer is
 // requested once the diff of a file or a commit is read, for the content
 // width of the box, and that it is told whether the diff is that of one
 // file.
-func TestDiffFilterIsRequestedForTheBox(t *testing.T) {
-	m, r := diffFilterModel(t)
-	p := m.filterPending
+func TestDiffRendererIsRequestedForTheBox(t *testing.T) {
+	m, r := diffRendererModel(t)
+	p := m.rendererPending
 	w, _ := m.boxSize()
 	if p == nil || p.key.width != w-2 || !p.file || p.key.diff.item != "change:src/app.go" {
-		t.Fatalf("the filter must be requested for the file and the width %d of the box: %+v", w-2, p)
+		t.Fatalf("the renderer must be requested for the file and the width %d of the box: %+v", w-2, p)
 	}
 	keys(m, "]")
-	if m.filterPending != nil {
-		t.Fatalf("a commit whose diff is not read yet must not request the filter: %+v", m.filterPending)
+	if m.rendererPending != nil {
+		t.Fatalf("a commit whose diff is not read yet must not request the renderer: %+v", m.rendererPending)
 	}
 	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann", Message: "outgoing work",
 		Parents: 1, Files: []domain.FileChange{{Path: "a.txt", Status: "M", Added: 1}}}}
 	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: twoFileDiff}})
 	m.diffPending = nil
 	m.Update(tickMsg{})
-	if p := m.filterPending; p == nil || p.file || p.key.diff.item != "commit:"+out1.ID {
-		t.Errorf("the filter must be requested for the diff of the commit, not as one file: %+v", p)
+	if p := m.rendererPending; p == nil || p.file || p.key.diff.item != "commit:"+out1.ID {
+		t.Errorf("the renderer must be requested for the diff of the commit, not as one file: %+v", p)
 	}
 }
 
-// TestBoxShowsTheOutputOfTheDiffFilter checks that the box waits for the
-// filter and then shows its lines in place of the diff that headquarters
+// TestBoxShowsTheOutputOfTheDiffRenderer checks that the box waits for the
+// renderer and then shows its lines in place of the diff that headquarters
 // draws, without the sequences that are no colors.
-func TestBoxShowsTheOutputOfTheDiffFilter(t *testing.T) {
-	m, _ := diffFilterModel(t)
+func TestBoxShowsTheOutputOfTheDiffRenderer(t *testing.T) {
+	m, _ := diffRendererModel(t)
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "loading diff…") || strings.Contains(v, "plain b") {
-		t.Errorf("the box must wait for the filter:\n%s", v)
+		t.Errorf("the box must wait for the renderer:\n%s", v)
 	}
-	filtered(t, m, "\x1b[32mFILTERED one\x1b[0m", "\x1b]0;pwned\x07FILTERED two")
+	rendered(t, m, "\x1b[32mRENDERED one\x1b[0m", "\x1b]0;pwned\x07RENDERED two")
 	v := m.View()
-	if p := ansi.Strip(v); !strings.Contains(p, "FILTERED one") || !strings.Contains(p, "FILTERED two") || strings.Contains(p, "plain b") ||
+	if p := ansi.Strip(v); !strings.Contains(p, "RENDERED one") || !strings.Contains(p, "RENDERED two") || strings.Contains(p, "plain b") ||
 		strings.Contains(p, "loading diff") {
-		t.Errorf("the box must show the lines of the filter alone:\n%s", p)
+		t.Errorf("the box must show the lines of the renderer alone:\n%s", p)
 	}
 	if strings.Contains(v, "\x07") || strings.Contains(v, "\x1b]") {
-		t.Errorf("the box passes a sequence of the filter on that is no color")
+		t.Errorf("the box passes a sequence of the renderer on that is no color")
 	}
 	m.Update(tickMsg{})
-	if m.filterPending != nil {
-		t.Errorf("output that is there must not be requested again: %+v", m.filterPending)
+	if m.rendererPending != nil {
+		t.Errorf("output that is there must not be requested again: %+v", m.rendererPending)
 	}
 }
 
-// TestDiffFilterFollowsTheWidth checks that another width of the box, as
-// in the zoom, requests the filter again and shows the output of the old
+// TestDiffRendererFollowsTheWidth checks that another width of the box, as
+// in the zoom, requests the renderer again and shows the output of the old
 // width until then.
-func TestDiffFilterFollowsTheWidth(t *testing.T) {
-	m, _ := diffFilterModel(t)
-	narrow := m.filterPending.key.width
-	filtered(t, m, "FILTERED narrow")
+func TestDiffRendererFollowsTheWidth(t *testing.T) {
+	m, _ := diffRendererModel(t)
+	narrow := m.rendererPending.key.width
+	rendered(t, m, "RENDERED narrow")
 	keys(m, "i")
-	p := m.filterPending
+	p := m.rendererPending
 	if p == nil || p.key.width <= narrow {
-		t.Fatalf("the zoom must request the filter for its width: %+v, was %d", p, narrow)
+		t.Fatalf("the zoom must request the renderer for its width: %+v, was %d", p, narrow)
 	}
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "FILTERED narrow") || strings.Contains(v, "loading diff") {
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "RENDERED narrow") || strings.Contains(v, "loading diff") {
 		t.Errorf("the output of the old width must stay until the new one is there:\n%s", v)
 	}
-	filtered(t, m, "FILTERED wide")
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "FILTERED wide") || strings.Contains(v, "FILTERED narrow") {
+	rendered(t, m, "RENDERED wide")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "RENDERED wide") || strings.Contains(v, "RENDERED narrow") {
 		t.Errorf("the box must show the output of the new width:\n%s", v)
 	}
 }
 
-// TestAnotherItemEndsTheFilterRequest checks that the request of an item
+// TestAnotherItemEndsTheRendererRequest checks that the request of an item
 // ends when the focus moves on.
-func TestAnotherItemEndsTheFilterRequest(t *testing.T) {
-	m, _ := diffFilterModel(t)
-	first := m.filterPending.key
+func TestAnotherItemEndsTheRendererRequest(t *testing.T) {
+	m, _ := diffRendererModel(t)
+	first := m.rendererPending.key
 	keys(m, "j")
-	if p := m.filterPending; p != nil && p.key == first {
+	if p := m.rendererPending; p != nil && p.key == first {
 		t.Errorf("the request of the file must end with its focus: %+v", p)
 	}
 }
 
-// TestFailedDiffFilterFallsBack checks that headquarters draws the diff
-// itself, below a line with the reason, when the filter fails or its
+// TestFailedDiffRendererFallsBack checks that headquarters draws the diff
+// itself, below a line with the reason, when the renderer fails or its
 // program cannot start.
-func TestFailedDiffFilterFallsBack(t *testing.T) {
-	m, _ := diffFilterModel(t)
-	p := m.filterPending
+func TestFailedDiffRendererFallsBack(t *testing.T) {
+	m, _ := diffRendererModel(t)
+	p := m.rendererPending
 	m.forget(p.batch)
-	m.filterPending = nil
-	m.storeFiltered(filterOutput{key: p.key, err: errors.New("delta: bad option\nmore")})
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "diff filter failed: delta: bad option") || strings.Contains(v, "more\n") || !strings.Contains(v, "plain b") {
-		t.Errorf("a failed filter must name the reason above the plain diff:\n%s", v)
+	m.rendererPending = nil
+	m.storeRendered(rendererOutput{key: p.key, err: errors.New("delta: bad option\nmore")})
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "diff renderer failed: delta: bad option") || strings.Contains(v, "more\n") || !strings.Contains(v, "plain b") {
+		t.Errorf("a failed renderer must name the reason above the plain diff:\n%s", v)
 	}
 	m.Update(tickMsg{})
-	if m.filterPending != nil {
-		t.Errorf("a failed filter must not be requested again for the same diff: %+v", m.filterPending)
+	if m.rendererPending != nil {
+		t.Errorf("a failed renderer must not be requested again for the same diff: %+v", m.rendererPending)
 	}
 
-	m, _ = diffFilterModel(t)
-	m.forget(m.filterPending.batch)
-	m.filterPending = nil
-	m.app.DiffFilter = launcher.NewDiffFilter(config.DiffFilter{Command: []string{filepath.Join(t.TempDir(), "nope")}})
+	m, _ = diffRendererModel(t)
+	m.forget(m.rendererPending.batch)
+	m.rendererPending = nil
+	m.app.DiffRenderer = launcher.NewDiffRenderer(config.DiffRenderer{Command: []string{filepath.Join(t.TempDir(), "nope")}})
 	m.Update(tickMsg{})
-	if v := ansi.Strip(m.View()); m.filterPending != nil || !strings.Contains(v, "cannot start the diff filter") || !strings.Contains(v, "plain b") {
-		t.Errorf("a filter that cannot start must name the reason above the plain diff: request %+v\n%s", m.filterPending, v)
+	if v := ansi.Strip(m.View()); m.rendererPending != nil || !strings.Contains(v, "cannot start the diff renderer") || !strings.Contains(v, "plain b") {
+		t.Errorf("a renderer that cannot start must name the reason above the plain diff: request %+v\n%s", m.rendererPending, v)
 	}
 }
 
-// TestDiffFilterIsNotRunWithoutColorsOrLines checks that the filter is not
+// TestDiffRendererIsNotRunWithoutColorsOrLines checks that the renderer is not
 // started without colors, where nothing of its output but text would
 // pass, and for a diff without lines to draw.
-func TestDiffFilterIsNotRunWithoutColorsOrLines(t *testing.T) {
+func TestDiffRendererIsNotRunWithoutColorsOrLines(t *testing.T) {
 	m, _ := itemsModel(t)
-	m.app.DiffFilter = launcher.NewDiffFilter(config.DiffFilter{Command: []string{"sh"}})
+	m.app.DiffRenderer = launcher.NewDiffRenderer(config.DiffRenderer{Command: []string{"sh"}})
 	keys(m, "c")
 	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1,2 @@", " a", "+plain b"}}})
 	m.diffPending = nil
 	m.Update(tickMsg{})
-	if v := ansi.Strip(m.View()); m.filterPending != nil || !strings.Contains(v, "plain b") {
-		t.Errorf("without colors, headquarters must draw the diff: request %+v\n%s", m.filterPending, v)
+	if v := ansi.Strip(m.View()); m.rendererPending != nil || !strings.Contains(v, "plain b") {
+		t.Errorf("without colors, headquarters must draw the diff: request %+v\n%s", m.rendererPending, v)
 	}
 	for name, d := range map[string]domain.Diff{"binary": {Binary: true, Lines: []string{"Binary files a/x and b/x differ"}}, "empty": {},
 		"unread": {Unread: "untracked directory; the Git client lists its files"}} {
-		m, r := diffFilterModel(t)
-		m.forget(m.filterPending.batch)
-		m.filterPending = nil
+		m, r := diffRendererModel(t)
+		m.forget(m.rendererPending.batch)
+		m.rendererPending = nil
 		setDiff(m, diffKeyOf(r, r.Changes.Value.Entries[0]), diffEntry{diff: d})
 		m.Update(tickMsg{})
-		if m.filterPending != nil {
-			t.Errorf("%s: the filter must not run for a diff without lines to draw: %+v", name, m.filterPending)
+		if m.rendererPending != nil {
+			t.Errorf("%s: the renderer must not run for a diff without lines to draw: %+v", name, m.rendererPending)
 		}
 		if v := ansi.Strip(m.View()); strings.Contains(v, "loading diff") {
-			t.Errorf("%s: the box must not wait for a filter:\n%s", name, v)
+			t.Errorf("%s: the box must not wait for a renderer:\n%s", name, v)
 		}
 	}
 }
 
-// TestCutsAreNamedBelowTheOutputOfTheDiffFilter checks that a diff that
-// was cut, and output of the filter that was cut, are named below it.
-func TestCutsAreNamedBelowTheOutputOfTheDiffFilter(t *testing.T) {
-	m, r := diffFilterModel(t)
-	m.forget(m.filterPending.batch)
-	m.filterPending = nil
+// TestCutsAreNamedBelowTheOutputOfTheDiffRenderer checks that a diff that
+// was cut, and output of the renderer that was cut, are named below it.
+func TestCutsAreNamedBelowTheOutputOfTheDiffRenderer(t *testing.T) {
+	m, r := diffRendererModel(t)
+	m.forget(m.rendererPending.batch)
+	m.rendererPending = nil
 	setDiff(m, diffKeyOf(r, r.Changes.Value.Entries[0]), diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1 @@", "+plain b"}, Truncated: true}})
 	m.Update(tickMsg{})
-	p := m.filterPending
+	p := m.rendererPending
 	m.forget(p.batch)
-	m.filterPending = nil
-	m.storeFiltered(filterOutput{key: p.key, lines: []string{"FILTERED"}, cut: true})
+	m.rendererPending = nil
+	m.storeRendered(rendererOutput{key: p.key, lines: []string{"RENDERED"}, cut: true})
 	v := ansi.Strip(m.View())
-	for _, want := range []string{"FILTERED", "diff cut at 2000 lines or 1 MiB", "output of the diff filter cut at 8 MiB"} {
+	for _, want := range []string{"RENDERED", "diff cut at 2000 lines or 1 MiB", "output of the diff renderer cut at 8 MiB"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("the box lacks %q:\n%s", want, v)
 		}
 	}
 }
 
-// TestFilterLineDropsCarriageReturns checks that the carriage return of a
-// line with Windows line ends is not shown, also where the filter closes
+// TestRendererLineDropsCarriageReturns checks that the carriage return of a
+// line with Windows line ends is not shown, also where the renderer closes
 // its colors after it.
-func TestFilterLineDropsCarriageReturns(t *testing.T) {
-	if got := ansi.Strip(sanitizeFilterLine("\x1b[32m+foo\r\x1b[0m", 80, "", "")); got != "+foo" {
+func TestRendererLineDropsCarriageReturns(t *testing.T) {
+	if got := ansi.Strip(sanitizeRendererLine("\x1b[32m+foo\r\x1b[0m", 80, "", "")); got != "+foo" {
 		t.Errorf("line %q, want +foo", got)
 	}
 }
 
-// TestFilterLineKnowsEveryResetAndTheEndOfAString checks that a reset
+// TestRendererLineKnowsEveryResetAndTheEndOfAString checks that a reset
 // written with several zeros stands alone as the reset that the panel
 // looks for, and that a string sequence without its end does not swallow
 // the escape character of the sequence after it.
-func TestFilterLineKnowsEveryResetAndTheEndOfAString(t *testing.T) {
-	if got, want := sanitizeFilterLine("\x1b[01;32m+a\x1b[00m rest", 80, "", ""), "\x1b[01;32m+a\x1b[0m rest\x1b[0m"; got != want {
+func TestRendererLineKnowsEveryResetAndTheEndOfAString(t *testing.T) {
+	if got, want := sanitizeRendererLine("\x1b[01;32m+a\x1b[00m rest", 80, "", ""), "\x1b[01;32m+a\x1b[0m rest\x1b[0m"; got != want {
 		t.Errorf("line %q, want %q", got, want)
 	}
-	if got, want := sanitizeFilterLine("\x1b]8;;http://x\x1b[31mred", 80, "", ""), "\x1b[31mred\x1b[0m"; got != want {
+	if got, want := sanitizeRendererLine("\x1b]8;;http://x\x1b[31mred", 80, "", ""), "\x1b[31mred\x1b[0m"; got != want {
 		t.Errorf("line %q, want %q", got, want)
 	}
 }

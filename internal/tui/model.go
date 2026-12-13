@@ -214,12 +214,12 @@ type Model struct {
 	diffSeq   uint64
 	diffView  renderedDiff
 	diffWords wordMarksCache
-	// filterOut is the output of the diff filter for the diff shown last,
-	// filterView its sanitized lines, and filterPending its request.
-	filterOut     filterOutput
-	filterView    renderedDiff
-	filterPending *filterRequest
-	diffPending   *diffRequest
+	// rendererOut is the output of the diff renderer for the diff shown last,
+	// rendererView its sanitized lines, and rendererPending its request.
+	rendererOut     rendererOutput
+	rendererView    renderedDiff
+	rendererPending *rendererRequest
+	diffPending     *diffRequest
 	// zoom gives the box of the focused item the whole main area. boxTop
 	// is the number of lines that the box is scrolled down, zoomed or not.
 	zoom   bool

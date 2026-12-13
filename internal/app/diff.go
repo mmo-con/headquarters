@@ -51,32 +51,32 @@ func CommitDiffJob(client git.Interface, r domain.Repository, commit string, tim
 	}
 }
 
-// FilterPayload is attached to the event of a filter job: the lines that
-// the diff filter wrote, and whether its output was cut.
-type FilterPayload struct {
+// RendererPayload is attached to the event of a renderer job: the lines that
+// the diff renderer wrote, and whether its output was cut.
+type RendererPayload struct {
 	Lines []string
 	Cut   bool
 }
 
-// FilterJob creates a job that draws the lines of a diff of r with the
-// configured diff filter. It runs in the detail pool and takes no lock; it
+// RendererJob creates a job that draws the lines of a diff of r with the
+// configured diff renderer. It runs in the detail pool and takes no lock; it
 // starts no Git process.
-func FilterJob(filter *launcher.DiffFilter, r domain.Repository, diff []string, run launcher.DiffFilterRun, timeout time.Duration) jobs.Job {
+func RendererJob(renderer *launcher.DiffRenderer, r domain.Repository, diff []string, run launcher.DiffRendererRun, timeout time.Duration) jobs.Job {
 	return jobs.Job{
 		Kind:         jobs.KindDetail,
 		RepositoryID: r.ID,
 		StoreID:      r.StoreID,
 		Timeout:      timeout,
 		Run: func(ctx context.Context) (any, error) {
-			out, cut, err := filter.Run(ctx, []byte(strings.Join(diff, "\n")+"\n"), run)
+			out, cut, err := renderer.Run(ctx, []byte(strings.Join(diff, "\n")+"\n"), run)
 			if err != nil {
-				return FilterPayload{}, err
+				return RendererPayload{}, err
 			}
 			text := strings.TrimRight(string(out), "\n")
 			if text == "" {
-				return FilterPayload{}, errors.New(filter.Name() + " wrote nothing")
+				return RendererPayload{}, errors.New(renderer.Name() + " wrote nothing")
 			}
-			return FilterPayload{Lines: strings.Split(text, "\n"), Cut: cut}, nil
+			return RendererPayload{Lines: strings.Split(text, "\n"), Cut: cut}, nil
 		},
 	}
 }

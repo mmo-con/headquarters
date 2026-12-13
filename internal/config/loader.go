@@ -101,7 +101,7 @@ func build(f *file, baseDir string, getenv func(string) string) (*Config, error)
 	b.branches(f.Branches)
 	b.gitClient(f.GitClient, f.Lazygit)
 	b.commitViewer(f.CommitViewer)
-	b.diffFilter(f.DiffFilter)
+	b.diffRenderer(f.DiffRenderer)
 	for i, r := range f.Repositories {
 		b.repository(i, r)
 	}
@@ -248,23 +248,23 @@ func (b *builder) commitViewer(v *fileCommitViewer) {
 	b.cfg.CommitViewer = append([]string{exe}, v.Command[1:]...)
 }
 
-// diffFilter reads [diff_filter]; without it, DiffFilter stays empty and
+// diffRenderer reads [diff_renderer]; without it, DiffRenderer stays empty and
 // headquarters draws diffs itself.
-func (b *builder) diffFilter(v *fileDiffFilter) {
+func (b *builder) diffRenderer(v *fileDiffRenderer) {
 	if v == nil {
 		return
 	}
 	if len(v.Command) == 0 || v.Command[0] == "" {
-		b.errorf("[diff_filter].command must be a non-empty argument array")
+		b.errorf("[diff_renderer].command must be a non-empty argument array")
 		return
 	}
 	exe, err := expandCommand(v.Command[0], b.baseDir, b.getenv)
 	if err != nil {
-		b.errorf("[diff_filter].command: %v", err)
+		b.errorf("[diff_renderer].command: %v", err)
 	}
-	// Braces other than {width} and {background} are not checked: filters
+	// Braces other than {width} and {background} are not checked: renderers
 	// have formats of their own, such as {nm} of delta.
-	b.cfg.DiffFilter = DiffFilter{Command: append([]string{exe}, v.Command[1:]...), FileArgs: slices.Clone(v.FileArgs)}
+	b.cfg.DiffRenderer = DiffRenderer{Command: append([]string{exe}, v.Command[1:]...), FileArgs: slices.Clone(v.FileArgs)}
 }
 
 func (b *builder) repository(i int, r fileRepository) {

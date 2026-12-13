@@ -75,7 +75,7 @@ errors such as a missing directory.
 ## Paths
 
 All path values (`path`, `root`, `[git].executable`, `[git_client].command`, and
-the first element of `[commit_viewer].command`, of `[diff_filter].command`,
+the first element of `[commit_viewer].command`, of `[diff_renderer].command`,
 and of a launcher command)
 support:
 
@@ -291,7 +291,7 @@ options to delta, such as `--side-by-side`, or to use delta regardless of
 command = ["sh", "-c", "git show --no-ext-diff --no-textconv --no-show-signature --diff-merges=first-parent \"$1\" | delta --paging=always --side-by-side", "sh", "{commit}"]
 ```
 
-## `[diff_filter]`
+## `[diff_renderer]`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
@@ -299,12 +299,12 @@ command = ["sh", "-c", "git show --no-ext-diff --no-textconv --no-show-signature
 | `file_args` | array of strings | `[]` | arguments that follow those of `command` for the diff of one file |
 
 Without this block, headquarters draws the diffs of changed files and of
-commits itself. With it, the filter draws them, in the same box, which
+commits itself. With it, the renderer draws them, in the same box, which
 scrolls and zooms as before. For example, with
 [delta](https://github.com/dandavison/delta):
 
 ```toml
-[diff_filter]
+[diff_renderer]
 command = ["delta", "--paging=never", "--width={width}", "--{background}"]
 file_args = ["--file-style=omit"]
 ```
@@ -313,16 +313,16 @@ No shell is involved. Two placeholders are replaced, also within an
 argument; other braces, such as a format of delta with `{nm}`, are passed
 on as they are:
 
-- `{width}` is the width of the box in cells. A filter that ignores it
+- `{width}` is the width of the box in cells. A renderer that ignores it
   has its lines cut at the edge.
 - `{background}` is `dark` or `light`, the background of the terminal as
   headquarters determined it at startup.
 
-`file_args` are for what a filter draws to name the file: the box of a
+`file_args` are for what a renderer draws to name the file: the box of a
 changed file names it already, while the diff of a commit needs these
 headers between its files.
 
-The filter gets the diff as Git writes it without color and must write
+The renderer gets the diff as Git writes it without color and must write
 and end: an interactive pager does not work, and delta needs
 `--paging=never`. Other programs of this kind work as well, such as
 `["bat", "-l", "diff", "--color=always", "--style=plain", "--paging=never", "--terminal-width={width}"]`.
@@ -330,14 +330,14 @@ A program that expects the colored diff of Git as its input, such as
 diff-so-fancy, has little to color.
 
 Of the output, headquarters keeps the text and the colors; every other
-escape sequence, such as a hyperlink, is dropped. The filter starts in the
+escape sequence, such as a hyperlink, is dropped. The renderer starts in the
 root directory, so that it reads your Git configuration but not that of
 the repository, runs with the timeout of an inspection, and has up to
 8 MiB of its output kept. If it cannot be started, fails, or writes
 nothing, headquarters draws the diff itself, below a line with the reason;
 `headquarters --check` names a program that cannot be started. Without
-colors, such as with `NO_COLOR`, the filter is not run. With a filter, the
-line numbers, tints, and marked words are those that the filter draws.
+colors, such as with `NO_COLOR`, the renderer is not run. With a renderer, the
+line numbers, tints, and marked words are those that the renderer draws.
 
 ## `[ui]`
 

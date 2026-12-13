@@ -144,7 +144,7 @@ that the terminal tells apart, added and removed lines are tinted across
 the box instead of marked with `+` and `-`. Where a removed line and the added
 line that replaces it share at least half of their words, the words that
 differ stand out: on a stronger tint, or in reverse video in a theme
-without tints. With a [`[diff_filter]`](configuration.md#diff_filter), a
+without tints. With a [`[diff_renderer]`](configuration.md#diff_renderer), a
 program such as delta draws the diff of a file or a commit in its place. A changed line end alone, such
 as from CRLF to LF, is marked with `␍`. It also shows its full path, the original path of a
 rename, the state of the index (`staged`) and of the worktree in words, a

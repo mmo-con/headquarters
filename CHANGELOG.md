@@ -61,7 +61,7 @@ not listed.
   detail panel there too, so that the box of a file or a commit takes the
   whole main area
   ([#199](https://github.com/mmo-con/headquarters/issues/199)).
-- `[diff_filter]` lets a program such as delta draw the diffs of files and
+- `[diff_renderer]` lets a program such as delta draw the diffs of files and
   commits in the box: `command` reads the diff on its standard input and
   writes colored text, with `{width}` and `{background}` in its arguments,
   and `file_args` follow for the diff of one file. Only its colors pass;
