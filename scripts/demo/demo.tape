@@ -39,18 +39,28 @@ Sleep 3.6s
 Escape
 Sleep 600ms
 
-# The detail panel of loyalty-service; Tab focuses its commits, and the
-# commit box replaces the table. The box shows the email addresses of the
-# commit: those of loyalty-service are examples, those of other repositories
-# in the fixtures may be real.
-Down@100ms 6
+# The changed files of wishlist-service, the last row of Commerce: Tab
+# focuses them, and the box shows the diff of the fourth, drawn by
+# headquarters itself, since the demo configures no diff renderer. The
+# launcher menu then offers what fits the file. Nothing is launched: a
+# program would take the whole terminal and change the picture twice.
+Down@60ms 11
 Sleep 800ms
 Tab
-Sleep 2s
+Sleep 600ms
+Down@200ms 3
+Sleep 2.4s
+Type "o"
+Sleep 2.2s
+Escape
+Sleep 400ms
 Escape
 Sleep 400ms
 
-# Branch cleanup: merged branches go, the others are kept with a reason.
+# Branch cleanup of loyalty-service: merged branches go, the others are kept
+# with a reason.
+Up@60ms 5
+Sleep 400ms
 Type "d"
 Sleep 2.6s
 Enter

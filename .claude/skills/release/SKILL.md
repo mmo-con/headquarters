@@ -112,9 +112,9 @@ reasons with each proposal.
    with a temporary directory: no local paths and no email addresses other
    than `example` ones, readable text, the colors of the states, current
    symbols and footer hints, the update with its progress bar and skipped
-   rows, the commit box, and the branch cleanup. If the content of the demo
-   changed, adjust its description in `README.md`. Commit `docs: update the
-   screenshot and the demo`.
+   rows, the diff of a changed file, the launcher menu, and the branch
+   cleanup. If the content of the demo changed, adjust its description in
+   `README.md`. Commit `docs: update the screenshot and the demo`.
 3. Edit `CHANGELOG.md`: apply the agreed corrections, turn `## [Unreleased]`
    into `## [X.Y.Z] – YYYY-MM-DD` (an en dash, today's date), add an empty
    `## [Unreleased]` above it, point the `[Unreleased]` link reference at

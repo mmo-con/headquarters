@@ -64,3 +64,40 @@ icons = "nerd"
 recent_commits = 20
 view = "tree"
 expanded_families = ["Commerce", "Customer Experience", "Logistics", "Payments", "Security"]
+
+# The menu o in the demo. An entry whose program is not installed on the
+# recording machine shows that as its reason.
+[[launchers]]
+name = "Editor"
+key = "e"
+command = ["nvim", "."]
+
+[[launchers]]
+name = "VS Code"
+key = "v"
+command = ["code", "--new-window", "{path}"]
+detach = true
+
+[[launchers]]
+name = "Commit"
+key = "m"
+command = ["sh", "-c", "if git diff --cached --quiet; then git commit -a -v; else git commit -v; fi"]
+wait = true
+
+[[launchers]]
+name = "Open in browser"
+key = "b"
+command = ["xdg-open", "{web_url}"]
+detach = true
+
+[[launchers]]
+name = "Pull request in browser"
+key = "p"
+command = ["gh", "pr", "view", "--web", "{branch}"]
+hosts = ["github.com"]
+
+[[launchers]]
+name = "File in VS Code"
+key = "f"
+command = ["code", "--goto", "{file}"]
+detach = true
