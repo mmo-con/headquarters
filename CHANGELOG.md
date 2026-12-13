@@ -174,6 +174,9 @@ unknown key.
   which started the transport of the repository configuration, such as
   `core.sshCommand`. A renamed and edited file whose old content is missing
   counts as an added and a deleted file.
+- The branch cleanup keeps a branch that is a symbolic ref to another
+  branch with the reason `alias of …`. It deleted the branch that the alias
+  points to, which the preview did not name.
 - A configuration value of the wrong type is reported with its key and the
   expected type, such as `[git_client].command must be an array of strings,
   not a string`, instead of the Go types of the loader.
