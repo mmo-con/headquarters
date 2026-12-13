@@ -217,7 +217,6 @@ func render(opts Options, plans []rootPlan, warnings []string) []byte {
 	for _, w := range warnings {
 		fmt.Fprintf(&buf, "# warning: %s\n", w)
 	}
-	buf.WriteString("\nversion = 1\n")
 	ungrouped := string(domain.UngroupedFamily)
 	short := func(path string) string { return shorten(path, opts.Home) }
 	for _, p := range plans {

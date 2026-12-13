@@ -3071,7 +3071,7 @@ func TestMonochromeSelectionKeepsDefaultColorsReadable(t *testing.T) {
 }
 
 func TestLightBackgroundUsesLightThemeVariant(t *testing.T) {
-	cfg, err := config.Parse([]byte("version = 1\n[ui.theme]\npreset = \"gruvbox\"\n"), "/x", func(string) string { return "" })
+	cfg, err := config.Parse([]byte("[ui.theme]\npreset = \"gruvbox\"\n"), "/x", func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
 	}

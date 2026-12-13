@@ -53,9 +53,12 @@ func TestParseExample(t *testing.T) {
 }
 
 func TestDefaultsWhenEmpty(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n"), "/x", env(nil))
+	cfg, err := Parse(nil, "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(cfg.Warnings) != 0 {
+		t.Errorf("an empty file needs no warning: %q", cfg.Warnings)
 	}
 	if cfg.Git.Executable != "git" || cfg.Git.InspectionParallelism != 8 || cfg.Git.FetchParallelism != 4 ||
 		!cfg.Git.FetchPrune || !slices.Equal(cfg.GitClient.Command, []string{"lazygit"}) || cfg.Git.Untracked != "normal" {
@@ -65,50 +68,50 @@ func TestDefaultsWhenEmpty(t *testing.T) {
 
 func TestRejectsInvalidConfiguration(t *testing.T) {
 	tests := map[string]string{
-		"unknown field":       "version = 1\n[[repositories]]\npath = \"/a\"\nfamliy = \"x\"\n",
-		"wrong type":          "version = 1\n[git]\nfetch_parallelism = \"four\"\n",
-		"bad version":         "version = 2\n",
-		"missing path":        "version = 1\n[[repositories]]\nfamily = \"x\"\n",
-		"bad untracked":       "version = 1\n[git]\nuntracked = \"all\"\n",
-		"bad duration":        "version = 1\n[git]\nfetch_timeout = \"soon\"\n",
-		"bad parallelism":     "version = 1\n[git]\ninspection_parallelism = 0\n",
-		"undefined variable":  "version = 1\n[[repositories]]\npath = \"${NOPE}/x\"\n",
-		"plain variable":      "version = 1\n[[repositories]]\npath = \"$HOME/x\"\n",
-		"partial {path}":      "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={path}\"]\n",
-		"partial {workspace}": "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={workspace}\"]\n",
-		"empty launcher":      "version = 1\n[[launchers]]\nname = \"x\"\ncommand = []\n",
-		"partial {web_url}":   "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--url={web_url}\"]\n",
-		"launcher {commit}":   "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"tig\", \"show\", \"{commit}^!\"]\n",
-		"partial commit URL":  "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--url={commit_url}\"]\n",
-		"partial {branch}":    "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--head={branch}\"]\n",
-		"partial {remote}":    "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{remote}/main\"]\n",
-		"partial {upstream}":  "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{upstream}..\"]\n",
-		"partial {file}":      "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--goto={file}\"]\n",
-		"file and commit":     "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{file}\", \"{commit}\"]\n",
-		"file and commit URL": "version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{commit_url}\", \"{file}\"]\n",
-		"partial {commit}":    "version = 1\n[commit_viewer]\ncommand = [\"tig\", \"show\", \"{commit}^!\"]\n",
-		"empty client":        "version = 1\n[git_client]\ncommand = []\n",
-		"empty viewer":        "version = 1\n[commit_viewer]\ncommand = []\n",
-		"bad pattern":         "version = 1\n[[discovery]]\nroot = \"/r\"\nexclude = [\"[\"]\n",
-		"bad depth":           "version = 1\n[[discovery]]\nroot = \"/r\"\nmax_depth = 0\n",
-		"bad icons":           "version = 1\n[ui]\nicons = \"emoji\"\n",
-		"bad view":            "version = 1\n[ui]\nview = \"grid\"\n",
-		"empty family":        "version = 1\n[ui]\nexpanded_families = [\"Work\", \"\"]\n",
-		"negative recent":     "version = 1\n[ui]\nrecent_commits = -1\n",
-		"many recent":         "version = 1\n[ui]\nrecent_commits = 51\n",
-		"negative incoming":   "version = 1\n[ui]\nincoming_commits = -1\n",
-		"many incoming":       "version = 1\n[ui]\nincoming_commits = 51\n",
-		"negative outgoing":   "version = 1\n[ui]\noutgoing_commits = -1\n",
-		"many outgoing":       "version = 1\n[ui]\noutgoing_commits = 51\n",
-		"bad color":           "version = 1\n[ui.theme]\nfocus = \"greenish\"\n",
-		"bad band color":      "version = 1\n[ui.theme]\nband = \"#12345\"\n",
-		"color out of range":  "version = 1\n[ui.theme]\ndim = \"256\"\n",
-		"unknown preset":      "version = 1\n[ui.theme]\npreset = \"solarized\"\n",
-		"preset default":      "version = 1\n[ui.theme]\npreset = \"default\"\n",
-		"bad branch age":      "version = 1\n[branches]\nmax_age = \"a month\"\n",
-		"negative age":        "version = 1\n[branches]\nmax_age = \"-3d\"\n",
-		"bad branch ignore":   "version = 1\n[branches]\nignore = [\"[\"]\n",
-		"full ref pinned":     "version = 1\n[[repositories]]\npath = \"/a\"\npinned_branches = [\"refs/heads/main\"]\n",
+		"unknown field":       "[[repositories]]\npath = \"/a\"\nfamliy = \"x\"\n",
+		"wrong type":          "[git]\nfetch_parallelism = \"four\"\n",
+		"format version":      "version = 1\n",
+		"missing path":        "[[repositories]]\nfamily = \"x\"\n",
+		"bad untracked":       "[git]\nuntracked = \"all\"\n",
+		"bad duration":        "[git]\nfetch_timeout = \"soon\"\n",
+		"bad parallelism":     "[git]\ninspection_parallelism = 0\n",
+		"undefined variable":  "[[repositories]]\npath = \"${NOPE}/x\"\n",
+		"plain variable":      "[[repositories]]\npath = \"$HOME/x\"\n",
+		"partial {path}":      "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={path}\"]\n",
+		"partial {workspace}": "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={workspace}\"]\n",
+		"empty launcher":      "[[launchers]]\nname = \"x\"\ncommand = []\n",
+		"partial {web_url}":   "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--url={web_url}\"]\n",
+		"launcher {commit}":   "[[launchers]]\nname = \"x\"\ncommand = [\"tig\", \"show\", \"{commit}^!\"]\n",
+		"partial commit URL":  "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--url={commit_url}\"]\n",
+		"partial {branch}":    "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--head={branch}\"]\n",
+		"partial {remote}":    "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{remote}/main\"]\n",
+		"partial {upstream}":  "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{upstream}..\"]\n",
+		"partial {file}":      "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--goto={file}\"]\n",
+		"file and commit":     "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{file}\", \"{commit}\"]\n",
+		"file and commit URL": "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{commit_url}\", \"{file}\"]\n",
+		"partial {commit}":    "[commit_viewer]\ncommand = [\"tig\", \"show\", \"{commit}^!\"]\n",
+		"empty client":        "[git_client]\ncommand = []\n",
+		"empty viewer":        "[commit_viewer]\ncommand = []\n",
+		"bad pattern":         "[[discovery]]\nroot = \"/r\"\nexclude = [\"[\"]\n",
+		"bad depth":           "[[discovery]]\nroot = \"/r\"\nmax_depth = 0\n",
+		"bad icons":           "[ui]\nicons = \"emoji\"\n",
+		"bad view":            "[ui]\nview = \"grid\"\n",
+		"empty family":        "[ui]\nexpanded_families = [\"Work\", \"\"]\n",
+		"negative recent":     "[ui]\nrecent_commits = -1\n",
+		"many recent":         "[ui]\nrecent_commits = 51\n",
+		"negative incoming":   "[ui]\nincoming_commits = -1\n",
+		"many incoming":       "[ui]\nincoming_commits = 51\n",
+		"negative outgoing":   "[ui]\noutgoing_commits = -1\n",
+		"many outgoing":       "[ui]\noutgoing_commits = 51\n",
+		"bad color":           "[ui.theme]\nfocus = \"greenish\"\n",
+		"bad band color":      "[ui.theme]\nband = \"#12345\"\n",
+		"color out of range":  "[ui.theme]\ndim = \"256\"\n",
+		"unknown preset":      "[ui.theme]\npreset = \"solarized\"\n",
+		"preset default":      "[ui.theme]\npreset = \"default\"\n",
+		"bad branch age":      "[branches]\nmax_age = \"a month\"\n",
+		"negative age":        "[branches]\nmax_age = \"-3d\"\n",
+		"bad branch ignore":   "[branches]\nignore = [\"[\"]\n",
+		"full ref pinned":     "[[repositories]]\npath = \"/a\"\npinned_branches = [\"refs/heads/main\"]\n",
 	}
 	for name, data := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -120,7 +123,7 @@ func TestRejectsInvalidConfiguration(t *testing.T) {
 }
 
 func TestLauncherKeyAndDetach(t *testing.T) {
-	cfg, err := Parse([]byte(`version = 1
+	cfg, err := Parse([]byte(`
 [[launchers]]
 name = "Browser"
 key = "b"
@@ -158,14 +161,14 @@ command = ["bash"]
 // TestLauncherWait checks that wait is read, and that it cannot be
 // combined with detach, which starts the program without the terminal.
 func TestLauncherWait(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[[launchers]]\nname = \"Checks\"\ncommand = [\"gh\"]\nwait = true\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("[[launchers]]\nname = \"Checks\"\ncommand = [\"gh\"]\nwait = true\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !cfg.Launchers[0].Wait {
 		t.Errorf("launcher = %+v; want wait", cfg.Launchers[0])
 	}
-	_, err = Parse([]byte("version = 1\n[[launchers]]\nname = \"Browser\"\ncommand = [\"xdg-open\"]\nwait = true\ndetach = true\n"), "/x", env(nil))
+	_, err = Parse([]byte("[[launchers]]\nname = \"Browser\"\ncommand = [\"xdg-open\"]\nwait = true\ndetach = true\n"), "/x", env(nil))
 	if want := `launchers[0] "Browser": wait needs the terminal and cannot be combined with detach`; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("error = %v; want it to contain %q", err, want)
 	}
@@ -174,7 +177,7 @@ func TestLauncherWait(t *testing.T) {
 // TestLauncherHosts checks that hosts are read in lower case and that
 // launchers for different hosts may share a key.
 func TestLauncherHosts(t *testing.T) {
-	cfg, err := Parse([]byte(`version = 1
+	cfg, err := Parse([]byte(`
 [[launchers]]
 name = "Pull request"
 key = "p"
@@ -224,7 +227,7 @@ func TestRejectsInvalidLauncherHosts(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := Parse([]byte("version = 1\n"+tt.data), "/x", env(nil))
+			_, err := Parse([]byte(tt.data), "/x", env(nil))
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v; want it to contain %q", err, tt.want)
 			}
@@ -256,7 +259,7 @@ func TestRejectsInvalidLauncherKeys(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := Parse([]byte("version = 1\n"+tt.data), "/x", env(nil))
+			_, err := Parse([]byte(tt.data), "/x", env(nil))
 			if err == nil {
 				t.Fatal("expected error")
 			}
@@ -270,7 +273,7 @@ func TestRejectsInvalidLauncherKeys(t *testing.T) {
 }
 
 func TestGitClient(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[git_client]\ncommand = [\"~/bin/tig\", \"--all\"]\n"), "/x", env(map[string]string{"HOME": "/h"}))
+	cfg, err := Parse([]byte("[git_client]\ncommand = [\"~/bin/tig\", \"--all\"]\n"), "/x", env(map[string]string{"HOME": "/h"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +288,7 @@ func TestGitClient(t *testing.T) {
 // TestGitClientContextArgs checks that a missing context key keeps the
 // preset of the client, while an empty array turns it off.
 func TestGitClientContextArgs(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[git_client]\nfile_args = [\"status\"]\nbranch_args = []\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("[git_client]\nfile_args = [\"status\"]\nbranch_args = []\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +296,7 @@ func TestGitClientContextArgs(t *testing.T) {
 	if !reflect.DeepEqual(cfg.GitClient.ContextArgs, want) {
 		t.Errorf("context args = %q; want %q", cfg.GitClient.ContextArgs, want)
 	}
-	cfg, err = Parse([]byte("version = 1\n[git_client]\nbranch_args = [\"log\"]\n"), "/x", env(nil))
+	cfg, err = Parse([]byte("[git_client]\nbranch_args = [\"log\"]\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,11 +306,11 @@ func TestGitClientContextArgs(t *testing.T) {
 }
 
 func TestCommitViewer(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n"), "/x", env(nil))
+	cfg, err := Parse([]byte(""), "/x", env(nil))
 	if err != nil || cfg.CommitViewer != nil {
 		t.Fatalf("without [commit_viewer], the default viewer applies: %q %v", cfg.CommitViewer, err)
 	}
-	cfg, err = Parse([]byte("version = 1\n[commit_viewer]\ncommand = [\"~/bin/viewer\", \"show\", \"{commit}\"]\n"), "/x", env(map[string]string{"HOME": "/h"}))
+	cfg, err = Parse([]byte("[commit_viewer]\ncommand = [\"~/bin/viewer\", \"show\", \"{commit}\"]\n"), "/x", env(map[string]string{"HOME": "/h"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +320,7 @@ func TestCommitViewer(t *testing.T) {
 }
 
 func TestGitClientErrorNamesTheBlock(t *testing.T) {
-	_, err := Parse([]byte("version = 1\n[git_client]\ncommand = [\"${NOPE}/tig\"]\n"), "/x", env(nil))
+	_, err := Parse([]byte("[git_client]\ncommand = [\"${NOPE}/tig\"]\n"), "/x", env(nil))
 	if err == nil || !strings.Contains(err.Error(), "[git_client].command") {
 		t.Errorf("error for [git_client] must name the block: %v", err)
 	}
@@ -333,7 +336,7 @@ func TestRejectsUnknownPlaceholders(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			_, err := Parse([]byte("version = 1\n"+tt.data), "/x", env(nil))
+			_, err := Parse([]byte(tt.data), "/x", env(nil))
 			if err == nil || !strings.Contains(err.Error(), "unknown placeholder \""+tt.want+"\"") {
 				t.Fatalf("error = %v; want one that names %s", err, tt.want)
 			}
@@ -345,7 +348,7 @@ func TestRejectsUnknownPlaceholders(t *testing.T) {
 // placeholder reach the program, such as those of fzf, awk, and Go templates.
 func TestKeepsBracesOfPrograms(t *testing.T) {
 	want := []string{"x", "{}", "{1}", "{print $1}", "{{.name}}", "--format={nm}"}
-	cfg, err := Parse([]byte("version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\""+strings.Join(want, "\", \"")+"\"]\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("[[launchers]]\nname = \"x\"\ncommand = [\""+strings.Join(want, "\", \"")+"\"]\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -355,7 +358,7 @@ func TestKeepsBracesOfPrograms(t *testing.T) {
 }
 
 func TestRejectsCommitViewerWithoutCommit(t *testing.T) {
-	_, err := Parse([]byte("version = 1\n[commit_viewer]\ncommand = [\"tig\", \"show\"]\n"), "/x", env(nil))
+	_, err := Parse([]byte("[commit_viewer]\ncommand = [\"tig\", \"show\"]\n"), "/x", env(nil))
 	if err == nil || !strings.Contains(err.Error(), "[commit_viewer].command must contain {commit}") {
 		t.Fatalf("error = %v; want one that asks for {commit}", err)
 	}
@@ -364,34 +367,34 @@ func TestRejectsCommitViewerWithoutCommit(t *testing.T) {
 // TestDiscoveryInclude checks that an empty list is not read as "everything",
 // which only a missing key means.
 func TestDiscoveryInclude(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[[discovery]]\nroot = \"/r\"\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("[[discovery]]\nroot = \"/r\"\n"), "/x", env(nil))
 	if err != nil || !slices.Equal(cfg.Discovery[0].Include, []string{"**"}) {
 		t.Fatalf("without include, everything is included: %+v, %v", cfg, err)
 	}
-	_, err = Parse([]byte("version = 1\n[[discovery]]\nroot = \"/r\"\ninclude = []\n"), "/x", env(nil))
+	_, err = Parse([]byte("[[discovery]]\nroot = \"/r\"\ninclude = []\n"), "/x", env(nil))
 	if err == nil || !strings.Contains(err.Error(), "discovery[0].include must not be empty") {
 		t.Fatalf("error = %v; want one that rejects the empty list", err)
 	}
 }
 
 func TestUISort(t *testing.T) {
-	if cfg, err := Parse([]byte("version = 1\n"), "/x", env(nil)); err != nil || cfg.UI.Sort != "name" {
+	if cfg, err := Parse([]byte(""), "/x", env(nil)); err != nil || cfg.UI.Sort != "name" {
 		t.Fatalf("default sort = %q, %v; want name", cfg.UI.Sort, err)
 	}
 	for _, name := range SortOrders {
-		cfg, err := Parse([]byte("version = 1\n[ui]\nsort = \""+name+"\"\n"), "/x", env(nil))
+		cfg, err := Parse([]byte("[ui]\nsort = \""+name+"\"\n"), "/x", env(nil))
 		if err != nil || cfg.UI.Sort != name {
 			t.Errorf("sort = %q: got %q, %v", name, cfg.UI.Sort, err)
 		}
 	}
-	_, err := Parse([]byte("version = 1\n[ui]\nsort = \"size\"\n"), "/x", env(nil))
+	_, err := Parse([]byte("[ui]\nsort = \"size\"\n"), "/x", env(nil))
 	if err == nil || !strings.Contains(err.Error(), "[ui].sort") || !strings.Contains(err.Error(), "size") {
 		t.Fatalf("an unknown sort order must name the key and value: %v", err)
 	}
 }
 
 func TestUnknownFieldIsNamed(t *testing.T) {
-	_, err := Parse([]byte("version = 1\n[git]\nexecutabel = \"git\"\n"), "/x", env(nil))
+	_, err := Parse([]byte("[git]\nexecutabel = \"git\"\n"), "/x", env(nil))
 	if err == nil || !strings.Contains(err.Error(), "executabel") {
 		t.Fatalf("error must name the field: %v", err)
 	}
@@ -441,11 +444,11 @@ func TestLocate(t *testing.T) {
 }
 
 func TestExpandedFamilies(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n"), "/x", env(nil))
+	cfg, err := Parse([]byte(""), "/x", env(nil))
 	if err != nil || len(cfg.UI.ExpandedFamilies) != 0 {
 		t.Fatalf("default expanded families = %q, %v; want none", cfg.UI.ExpandedFamilies, err)
 	}
-	cfg, err = Parse([]byte("version = 1\n[ui]\nexpanded_families = [\"Work\", \"Ungrouped\"]\n"), "/x", env(nil))
+	cfg, err = Parse([]byte("[ui]\nexpanded_families = [\"Work\", \"Ungrouped\"]\n"), "/x", env(nil))
 	if err != nil || !slices.Equal(cfg.UI.ExpandedFamilies, []string{"Work", "Ungrouped"}) {
 		t.Fatalf("expanded families = %q, %v", cfg.UI.ExpandedFamilies, err)
 	}
@@ -460,7 +463,7 @@ func TestLoadMissingFile(t *testing.T) {
 
 func TestRecentCommitsRange(t *testing.T) {
 	for _, n := range []int{0, 50} {
-		cfg, err := Parse(fmt.Appendf(nil, "version = 1\n[ui]\nrecent_commits = %d\n", n), "/x", env(nil))
+		cfg, err := Parse(fmt.Appendf(nil, "[ui]\nrecent_commits = %d\n", n), "/x", env(nil))
 		if err != nil || cfg.UI.RecentCommits != n {
 			t.Errorf("recent_commits = %d: got %+v, %v", n, cfg, err)
 		}
@@ -468,7 +471,7 @@ func TestRecentCommitsRange(t *testing.T) {
 }
 
 func TestUISettings(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[ui]\nicons = \"nerd\"\nview = \"tree\"\ndetail_panel = false\nrecent_commits = 5\nincoming_commits = 0\noutgoing_commits = 50\n[ui.theme]\nfocus = \"#ff8800\"\nselected_background = \"236\"\nselected_accent = \"#ff8800\"\nbranch = \"bright-blue\"\nheader_background = \"magenta\"\nheader_foreground = \"black\"\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("[ui]\nicons = \"nerd\"\nview = \"tree\"\ndetail_panel = false\nrecent_commits = 5\nincoming_commits = 0\noutgoing_commits = 50\n[ui.theme]\nfocus = \"#ff8800\"\nselected_background = \"236\"\nselected_accent = \"#ff8800\"\nbranch = \"bright-blue\"\nheader_background = \"magenta\"\nheader_foreground = \"black\"\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -494,7 +497,7 @@ func TestUISettings(t *testing.T) {
 // TestSurfaceColors checks that the surface, band, and foreground colors
 // come from the preset and can be overridden like the other colors.
 func TestSurfaceColors(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[ui.theme]\npreset = \"dracula\"\nsurface = \"#101010\"\nband = \"236\"\nforeground = \"#eeeeee\"\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("[ui.theme]\npreset = \"dracula\"\nsurface = \"#101010\"\nband = \"236\"\nforeground = \"#eeeeee\"\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -674,7 +677,7 @@ func TestFixedPresetsTellStatesApart(t *testing.T) {
 }
 
 func TestThemePresets(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[ui.theme]\npreset = \"dracula\"\nerror = \"red\"\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("[ui.theme]\npreset = \"dracula\"\nerror = \"red\"\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -693,7 +696,7 @@ func TestThemePresets(t *testing.T) {
 
 func TestOneAndMonokaiPresets(t *testing.T) {
 	for _, name := range []string{"one", "one-dark", "one-light", "monokai"} {
-		cfg, err := Parse([]byte("version = 1\n[ui.theme]\npreset = \""+name+"\"\n"), "/x", env(nil))
+		cfg, err := Parse([]byte("[ui.theme]\npreset = \""+name+"\"\n"), "/x", env(nil))
 		if err != nil {
 			t.Errorf("preset %s: %v", name, err)
 			continue
@@ -706,7 +709,7 @@ func TestOneAndMonokaiPresets(t *testing.T) {
 
 func TestTokyoNightPresets(t *testing.T) {
 	for _, name := range []string{"tokyonight", "tokyonight-night", "tokyonight-moon", "tokyonight-day"} {
-		cfg, err := Parse([]byte("version = 1\n[ui.theme]\npreset = \""+name+"\"\n"), "/x", env(nil))
+		cfg, err := Parse([]byte("[ui.theme]\npreset = \""+name+"\"\n"), "/x", env(nil))
 		if err != nil {
 			t.Errorf("preset %s: %v", name, err)
 			continue
@@ -719,7 +722,7 @@ func TestTokyoNightPresets(t *testing.T) {
 
 func TestThemeFamilyFollowsBackground(t *testing.T) {
 	for family, v := range ThemeFamilies {
-		cfg, err := Parse([]byte("version = 1\n[ui.theme]\npreset = \""+family+"\"\n"), "/x", env(nil))
+		cfg, err := Parse([]byte("[ui.theme]\npreset = \""+family+"\"\n"), "/x", env(nil))
 		if err != nil {
 			t.Errorf("family %s: %v", family, err)
 			continue
@@ -747,7 +750,7 @@ func TestThemeFamilyVariantsArePresets(t *testing.T) {
 }
 
 func TestThemeFamilyOverridesApplyToBothVariants(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[ui.theme]\npreset = \"gruvbox\"\nerror = \"red\"\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("[ui.theme]\npreset = \"gruvbox\"\nerror = \"red\"\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -765,7 +768,7 @@ func TestThemeFamilyOverridesApplyToBothVariants(t *testing.T) {
 }
 
 func TestFixedThemeIgnoresBackground(t *testing.T) {
-	for _, data := range []string{"version = 1\n[ui.theme]\npreset = \"ansi\"\n", "version = 1\n[ui.theme]\npreset = \"dracula\"\n"} {
+	for _, data := range []string{"[ui.theme]\npreset = \"ansi\"\n", "[ui.theme]\npreset = \"dracula\"\n"} {
 		cfg, err := Parse([]byte(data), "/x", env(nil))
 		if err != nil {
 			t.Fatal(err)
@@ -777,14 +780,14 @@ func TestFixedThemeIgnoresBackground(t *testing.T) {
 }
 
 func TestUnknownPresetNamesFamilies(t *testing.T) {
-	_, err := Parse([]byte("version = 1\n[ui.theme]\npreset = \"solarized\"\n"), "/x", env(nil))
+	_, err := Parse([]byte("[ui.theme]\npreset = \"solarized\"\n"), "/x", env(nil))
 	if err == nil || !strings.Contains(err.Error(), "catppuccin,") || !strings.Contains(err.Error(), "gruvbox,") {
 		t.Fatalf("the error must list the families: %v", err)
 	}
 }
 
 func TestBranchesSettings(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[[repositories]]\npath = \"/a\"\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("[[repositories]]\npath = \"/a\"\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -794,7 +797,7 @@ func TestBranchesSettings(t *testing.T) {
 		t.Fatalf("defaults: %+v %+v", b, cfg.Repositories[0])
 	}
 
-	data := "version = 1\n[branches]\nenabled = false\npinned = []\nignore = [\"archive/**\"]\nmax_age = \"0\"\n" +
+	data := "[branches]\nenabled = false\npinned = []\nignore = [\"archive/**\"]\nmax_age = \"0\"\n" +
 		"[[repositories]]\npath = \"/a\"\npinned_branches = [\"main\", \"develop\"]\n" +
 		"[[repositories]]\npath = \"/b\"\npinned_branches = []\n"
 	cfg, err = Parse([]byte(data), "/x", env(nil))
@@ -809,14 +812,14 @@ func TestBranchesSettings(t *testing.T) {
 		t.Fatalf("per-repository pinned branches: %+v", r)
 	}
 
-	cfg, err = Parse([]byte("version = 1\n[branches]\nmax_age = \"36h\"\n"), "/x", env(nil))
+	cfg, err = Parse([]byte("[branches]\nmax_age = \"36h\"\n"), "/x", env(nil))
 	if err != nil || cfg.Branches.MaxAge != 36*time.Hour {
 		t.Fatalf("duration age: %+v %v", cfg, err)
 	}
 }
 
 func TestWorkspace(t *testing.T) {
-	data := "version = 1\n[[repositories]]\npath = \"/a\"\nworkspace = \"~/ws\"\n" +
+	data := "[[repositories]]\npath = \"/a\"\nworkspace = \"~/ws\"\n" +
 		"[[discovery]]\nroot = \"/r\"\nworkspace = \"../\"\n"
 	cfg, err := Parse([]byte(data), "/x", env(map[string]string{"HOME": "/h"}))
 	if err != nil {
@@ -831,7 +834,7 @@ func TestWorkspace(t *testing.T) {
 // headquarters family, with or without naming it, and that the previous ANSI
 // colors remain available as the preset ansi.
 func TestDefaultThemeFollowsBackground(t *testing.T) {
-	for _, data := range []string{"version = 1\n", "version = 1\n[ui.theme]\npreset = \"headquarters\"\n"} {
+	for _, data := range []string{"", "[ui.theme]\npreset = \"headquarters\"\n"} {
 		cfg, err := Parse([]byte(data), "/x", env(nil))
 		if err != nil {
 			t.Fatal(err)
@@ -852,11 +855,11 @@ func TestDefaultThemeFollowsBackground(t *testing.T) {
 // diffs, resolved like the commit viewer, and the arguments for the diff of
 // one file and for the whole terminal; without it, headquarters draws diffs itself.
 func TestDiffRenderer(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n"), "/x", env(nil))
+	cfg, err := Parse([]byte(""), "/x", env(nil))
 	if err != nil || len(cfg.DiffRenderer.Command) != 0 || len(cfg.DiffRenderer.FileArgs) != 0 {
 		t.Fatalf("without [diff_renderer], no renderer is set: %+v %v", cfg.DiffRenderer, err)
 	}
-	cfg, err = Parse([]byte("version = 1\n[diff_renderer]\ncommand = [\"~/bin/delta\", \"--paging=never\", \"--width={width}\", \"--{background}\"]\n"+
+	cfg, err = Parse([]byte("[diff_renderer]\ncommand = [\"~/bin/delta\", \"--paging=never\", \"--width={width}\", \"--{background}\"]\n"+
 		"file_args = [\"--file-style=omit\"]\nfullscreen_args = [\"--side-by-side\"]\n"), "/x", env(map[string]string{"HOME": "/h"}))
 	if err != nil {
 		t.Fatal(err)
@@ -876,7 +879,7 @@ func TestDiffRenderer(t *testing.T) {
 // placeholder of headquarters are no error: renderers have formats of their
 // own, such as {nm} of delta.
 func TestDiffRendererKeepsBracesOfTheRenderer(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[diff_renderer]\ncommand = [\"delta\", \"--line-numbers-left-format={nm}:\"]\nfile_args = [\"{np}\"]\n"), "/x", env(nil))
+	cfg, err := Parse([]byte("[diff_renderer]\ncommand = [\"delta\", \"--line-numbers-left-format={nm}:\"]\nfile_args = [\"{np}\"]\n"), "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -894,7 +897,7 @@ func TestDiffRendererErrors(t *testing.T) {
 		"file_args alone":       {"[diff_renderer]\nfile_args = [\"-x\"]\n", "[diff_renderer].command must be a non-empty argument array"},
 		"fullscreen_args alone": {"[diff_renderer]\nfullscreen_args = [\"-x\"]\n", "[diff_renderer].command must be a non-empty argument array"},
 	} {
-		_, err := Parse([]byte("version = 1\n"+c.text), "/x", env(nil))
+		_, err := Parse([]byte(c.text), "/x", env(nil))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: error %v, want %q", name, err, c.want)
 		}

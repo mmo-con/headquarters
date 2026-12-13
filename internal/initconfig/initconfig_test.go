@@ -34,7 +34,6 @@ type repository struct {
 }
 
 type file struct {
-	Version      int          `toml:"version"`
 	Discovery    []discovery  `toml:"discovery"`
 	Repositories []repository `toml:"repositories"`
 }
@@ -49,8 +48,9 @@ func generate(t *testing.T, opts initconfig.Options) (initconfig.Result, file) {
 		t.Fatalf("Generate: %v", err)
 	}
 	var f file
-	if err := toml.Unmarshal(res.Config, &f); err != nil {
-		t.Fatalf("generated configuration does not parse: %v\n%s", err, res.Config)
+	// Anything else than entries would be a key that has a default.
+	if err := toml.NewDecoder(bytes.NewReader(res.Config)).DisallowUnknownFields().Decode(&f); err != nil {
+		t.Fatalf("generated configuration must parse and contain only entries: %v\n%s", err, res.Config)
 	}
 	return res, f
 }
@@ -69,7 +69,7 @@ func TestRepositoriesDirectlyBelowRootYieldOneUngroupedEntry(t *testing.T) {
 	res, f := generate(t, initconfig.Options{Roots: []string{root}})
 
 	want := []discovery{{Root: root, MaxDepth: 3, Family: "Ungrouped"}}
-	if f.Version != 1 || !reflect.DeepEqual(f.Discovery, want) || len(f.Repositories) != 0 {
+	if !reflect.DeepEqual(f.Discovery, want) || len(f.Repositories) != 0 {
 		t.Fatalf("unexpected configuration:\n%s", res.Config)
 	}
 	if res.Repositories != 2 {

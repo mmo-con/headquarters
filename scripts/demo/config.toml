@@ -2,8 +2,6 @@
 # families whose roots are listed here, so that the scenarios of the fixtures
 # that the demo does not show leave the recording unchanged.
 
-version = 1
-
 [[discovery]]
 root = 'worktrees/commerce'
 max_depth = 1

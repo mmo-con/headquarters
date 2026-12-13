@@ -3,8 +3,6 @@
 # Copy this file to ~/.config/headquarters/config.toml and adjust the paths.
 # See docs/configuration.md for every option.
 
-version = 1
-
 # Explicit repositories are always included, even below excluded directories.
 [[repositories]]
 path = "~/devrepos/dotfiles"
