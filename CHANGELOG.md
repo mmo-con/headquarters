@@ -124,6 +124,8 @@ not listed.
 
 ### Fixed
 
+- `headquarters --check` names a `[commit_viewer]` that cannot be started,
+  like the other configured programs.
 - The documentation no longer shows delta as a `[commit_viewer]`. The
   example with `sh -c` and `delta --paging=always` let the repository
   configuration start a program: delta runs the `delta.pager` that it
