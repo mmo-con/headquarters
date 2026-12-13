@@ -97,7 +97,6 @@ func (b *builder) warnf(format string, args ...any) {
 
 func build(f *file, baseDir string, getenv func(string) string) (*Config, error) {
 	b := &builder{cfg: Default(), baseDir: baseDir, getenv: getenv}
-	b.version(f.Version)
 	b.git(f.Git)
 	b.branches(f.Branches)
 	b.gitClient(f.GitClient)
@@ -118,14 +117,6 @@ func build(f *file, baseDir string, getenv func(string) string) (*Config, error)
 		return nil, errors.Join(b.errs...)
 	}
 	return b.cfg, nil
-}
-
-func (b *builder) version(v int) {
-	if v == 0 {
-		b.warnf("configuration has no version; assuming version 1")
-	} else if v != CurrentVersion {
-		b.errorf("unsupported configuration version %d (supported: %d)", v, CurrentVersion)
-	}
 }
 
 func (b *builder) git(g fileGit) {

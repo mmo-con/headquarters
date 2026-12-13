@@ -95,6 +95,7 @@ for `[lazygit]` is removed for the same reason.
 ## Consequences
 
 - Existing configurations have to be adapted once, at the next major
-  release; the first unknown keys are named at startup.
+  release; the error at startup names a value of the wrong type, and then
+  every unknown key.
 - Reviews of new options have rules to check against.
 - `headquarters init` writes only the keys that have no default.

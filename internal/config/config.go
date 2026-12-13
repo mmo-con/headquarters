@@ -10,7 +10,6 @@ import (
 
 // Config is the validated configuration with all paths expanded.
 type Config struct {
-	Version      int
 	File         string // absolute path of the loaded file, empty if none exists
 	Repositories []Repository
 	Discovery    []Discovery
@@ -231,7 +230,6 @@ func (a *Age) UnmarshalText(b []byte) error {
 
 // file mirrors the TOML layout. Pointers distinguish absent values.
 type file struct {
-	Version      int               `toml:"version"`
 	Repositories []fileRepository  `toml:"repositories"`
 	Discovery    []fileDiscovery   `toml:"discovery"`
 	Git          fileGit           `toml:"git"`

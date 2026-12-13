@@ -34,8 +34,8 @@ headquarters init [--max-depth N] [-o FILE] [--force] DIR...
 ```
 
 `init` scans the directories once with the discovery rules below and prints
-a commented configuration that contains `version = 1` and only
-`[[discovery]]` and `[[repositories]]` entries. Review it before use; all
+a commented configuration that contains only `[[discovery]]` and
+`[[repositories]]` entries. Review it before use; all
 other sections keep their defaults. `init` does not read a configuration
 file, uses `git` from `PATH`, and never changes repositories.
 
@@ -83,12 +83,6 @@ of every `command`) support:
 
 Relative paths are resolved against the directory of the configuration file.
 A command without a slash, such as `lazygit`, is looked up in `PATH`.
-
-## Top level
-
-| Key | Type | Default | Description |
-|---|---|---|---|
-| `version` | integer | `1` | configuration format version; only `1` is supported |
 
 ## `[[repositories]]`
 

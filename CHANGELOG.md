@@ -18,6 +18,12 @@ not listed.
 
 ### Upgrading from 3.x
 
+Several configuration keys are renamed or removed, so most configuration
+files have to be adapted. The error at startup names the line of a value of
+the wrong type, such as the `command` of `[git_client]`, and then every
+unknown key.
+
+- Remove `version`.
 - An argument of a launcher or of `[commit_viewer]` that looks like a
   placeholder but is unknown, such as `{brnach}`, is an error, and so is a
   `[commit_viewer]` without `{commit}`. Both were accepted and did not work.

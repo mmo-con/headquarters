@@ -173,7 +173,7 @@ command = ["/nonexistent/editor"]
 // TestCheckReportsAMissingCommitViewer checks that a viewer that cannot start
 // is named by --check, not only once Enter is pressed on a commit.
 func TestCheckReportsAMissingCommitViewer(t *testing.T) {
-	path := writeConfig(t, "version = 1\n[commit_viewer]\ncommand = [\"nope-viewer\", \"{commit}\"]\n")
+	path := writeConfig(t, "[commit_viewer]\ncommand = [\"nope-viewer\", \"{commit}\"]\n")
 	code, out, errOut := runCLI(t, nil, "--config", path, "--check")
 	if code != 0 || !strings.Contains(out, "warning: cannot start the commit viewer: nope-viewer") {
 		t.Fatalf("code=%d stderr=%q\n%s", code, errOut, out)

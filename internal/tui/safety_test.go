@@ -22,7 +22,7 @@ import (
 func writeConfig(t *testing.T, m *Model, body string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "config.toml")
-	if err := os.WriteFile(p, []byte("version = 1\n"+body), 0o644); err != nil {
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	m.app.ConfigPath = p
