@@ -30,6 +30,10 @@ var ErrNotFastForward = errors.New("not a fast-forward")
 type BranchTip struct {
 	// CommitID is the commit of the branch, or "" if it does not exist.
 	CommitID string
+	// AliasOf is the full name of the ref that a symbolic branch points to,
+	// or "" for an ordinary branch. A fast-forward would move that ref,
+	// which can be checked out although Worktree is empty.
+	AliasOf string
 	// Upstream is the full name of the upstream ref, or "" if none is
 	// configured; UpstreamID is its commit, or "" if the ref does not exist,
 	// is not a remote-tracking ref, or is not the upstream that was asked
@@ -52,7 +56,7 @@ func (c *Client) ReadBranchTip(ctx context.Context, loc domain.Location, name, u
 		return BranchTip{}, fmt.Errorf("invalid branch name %q", name)
 	}
 	ref := "refs/heads/" + name
-	args := []string{"for-each-ref", "--format=%(refname)%00%(objectname)%00%(upstream)%00%(worktreepath)", ref}
+	args := []string{"for-each-ref", "--format=%(refname)%00%(objectname)%00%(upstream)%00%(worktreepath)%00%(symref)", ref}
 	// Refnames contain no glob characters, so the pattern matches the ref
 	// itself; a ref below it cannot exist next to it.
 	if strings.HasPrefix(upstream, "refs/remotes/") {
@@ -69,12 +73,12 @@ func (c *Client) ReadBranchTip(ctx context.Context, loc domain.Location, name, u
 			continue
 		}
 		f := strings.Split(line, "\x00")
-		if len(f) != 4 {
+		if len(f) != 5 {
 			return BranchTip{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
 		}
 		switch f[0] {
 		case ref:
-			tip.CommitID, tip.Upstream, tip.Worktree = f[1], f[2], f[3]
+			tip.CommitID, tip.Upstream, tip.Worktree, tip.AliasOf = f[1], f[2], f[3], f[4]
 		case upstream:
 			upstreamID = f[1]
 		}
@@ -96,7 +100,8 @@ func (c *Client) ReadBranchTip(ctx context.Context, loc domain.Location, name, u
 // FastForwardBranch moves the branch name from commit from to commit to if
 // from is an ancestor of to and the branch still points to from. It never
 // touches a worktree, the index, or HEAD; the caller must have checked that
-// no worktree uses the branch.
+// no worktree uses the branch and that it is no alias: Git would move the
+// branch that the alias points to.
 func (c *Client) FastForwardBranch(ctx context.Context, loc domain.Location, name, from, to string) error {
 	if name == "" || strings.HasPrefix(name, "-") {
 		return fmt.Errorf("invalid branch name %q", name)

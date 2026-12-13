@@ -116,7 +116,7 @@ more with `--no-renames`
 The branch format is:
 
 ```text
-%(HEAD)%00%(refname)%00%(upstream:short)%00%(upstream)%00%(upstream:track,nobracket)%00%(worktreepath)%00%(objectname)%00%(objectname:short)%00%(authorname)%00%(committerdate:unix)%00%(subject)
+%(HEAD)%00%(refname)%00%(upstream:short)%00%(upstream)%00%(upstream:track,nobracket)%00%(worktreepath)%00%(objectname)%00%(objectname:short)%00%(authorname)%00%(committerdate:unix)%00%(subject)%00%(symref)
 ```
 
 `status` supplies branch, HEAD, upstream, ahead/behind, entries, and, since

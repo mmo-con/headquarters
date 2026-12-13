@@ -47,7 +47,7 @@ the rules of ADR 0039, and all of these hold:
   `origin/main`, exists, is merged into the default branch, that is, has
   no commits of its own, and is not checked out in any worktree; it is no
   alias of another branch
-  ([ADR 0039](0039-branch-cleanup.md#targets-and-preview)), which the
+  ([ADR 0039](0039-branch-cleanup.md#candidates)), which the
   fast-forward would move;
 - the store is not a partial clone (see [Partial clones](#partial-clones)).
 

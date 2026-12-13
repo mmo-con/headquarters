@@ -12,6 +12,9 @@ import (
 type BranchState struct {
 	Name     string
 	CommitID string
+	// AliasOf is the full name of the ref that a symbolic branch points to,
+	// such as refs/heads/main, or "" for an ordinary branch.
+	AliasOf  string
 	Upstream string // short name, empty if no upstream is configured
 	// UpstreamRef is the full name of the upstream, such as
 	// refs/remotes/origin/main.
