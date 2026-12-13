@@ -102,8 +102,8 @@ a discovery rule excludes.
 | `family` | string | discovery family or `Ungrouped` | family shown in the dashboard |
 | `workspace` | string | discovery workspace or the repository | directory for the launcher placeholder `{workspace}`; a relative path is resolved against the repository, for example `".."` |
 | `enabled` | boolean | `true` | `false` removes the repository, even if discovery finds it |
-| `remote` | string | none | expected remote URL; a mismatch is shown as `≠remote` |
-| `remote_name` | string | `origin` | remote that `remote` refers to; also selects the primary remote |
+| `primary_remote` | string | `origin`, else the alphabetically first remote | name of the primary remote, which `{web_url}`, `{remote}`, `hosts`, the clipboard, and the branch cleanup use; a remote of this name that does not exist is shown as a mismatch (`≠`), and the default applies |
+| `expected_url` | string | none | URL that `primary_remote`, or `origin` if it is not set, must have; another URL or a missing remote is shown as a mismatch (`≠`) |
 | `untracked` | `"normal"` or `"no"` | `[git].untracked` | `no` skips untracked-file detection for large repositories |
 | `pinned_branches` | array of strings | `[branches].pinned` | replaces the global pinned branches; listed branches that do not exist are reported as `missing` |
 

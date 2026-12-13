@@ -38,14 +38,18 @@ type DiffRenderer struct {
 }
 
 type Repository struct {
-	Path       string
-	Name       string // empty means derived from the path
-	Family     string
-	Workspace  string // empty, absolute, or relative to the repository
-	Enabled    bool
-	Remote     string
-	RemoteName string
-	Untracked  string // empty means the [git] default
+	Path      string
+	Name      string // empty means derived from the path
+	Family    string
+	Workspace string // empty, absolute, or relative to the repository
+	Enabled   bool
+	// PrimaryRemote names the primary remote; empty means origin, else the
+	// alphabetically first one.
+	PrimaryRemote string
+	// ExpectedURL is the URL that PrimaryRemote, or else origin, must have;
+	// empty means any.
+	ExpectedURL string
+	Untracked   string // empty means the [git] default
 	// PinnedBranches replaces [branches].pinned if not nil; configured but
 	// missing branches are then reported.
 	PinnedBranches []string
@@ -277,14 +281,14 @@ type fileTheme struct {
 }
 
 type fileRepository struct {
-	Path       string `toml:"path"`
-	Name       string `toml:"name"`
-	Family     string `toml:"family"`
-	Workspace  string `toml:"workspace"`
-	Enabled    *bool  `toml:"enabled"`
-	Remote     string `toml:"remote"`
-	RemoteName string `toml:"remote_name"`
-	Untracked  string `toml:"untracked"`
+	Path          string `toml:"path"`
+	Name          string `toml:"name"`
+	Family        string `toml:"family"`
+	Workspace     string `toml:"workspace"`
+	Enabled       *bool  `toml:"enabled"`
+	PrimaryRemote string `toml:"primary_remote"`
+	ExpectedURL   string `toml:"expected_url"`
+	Untracked     string `toml:"untracked"`
 	// A pointer distinguishes an absent list from an empty one.
 	PinnedBranches *[]string `toml:"pinned_branches"`
 }

@@ -122,18 +122,20 @@ func TestReportRemotes(t *testing.T) {
 }
 
 func TestReportExpectedRemote(t *testing.T) {
+	url := func(s string) *string { return &s }
 	for _, tc := range []struct {
 		expected *domain.ExpectedRemote
-		want     *RemoteReport
+		want     *ExpectedRemoteReport
 	}{
-		{&domain.ExpectedRemote{URL: "https://u:t@host/r.git"}, &RemoteReport{Name: "origin", URL: "https://host/r.git"}},
-		{&domain.ExpectedRemote{Name: "upstream", URL: "git@host:o/r.git"}, &RemoteReport{Name: "upstream", URL: "git@host:o/r.git"}},
+		{&domain.ExpectedRemote{URL: "https://u:t@host/r.git"}, &ExpectedRemoteReport{Name: "origin", URL: url("https://host/r.git")}},
+		{&domain.ExpectedRemote{Name: "upstream", URL: "git@host:o/r.git"}, &ExpectedRemoteReport{Name: "upstream", URL: url("git@host:o/r.git")}},
+		{&domain.ExpectedRemote{Name: "upstream"}, &ExpectedRemoteReport{Name: "upstream"}},
 		{nil, nil},
 	} {
 		// A missing entry still reports the remote that it should have.
 		r := domain.Repository{Name: "r", Availability: domain.Missing, ExpectedRemote: tc.expected}
 		rr := repositoryReport(reportStatus(r), &r)
-		if (rr.ExpectedRemote == nil) != (tc.want == nil) || (tc.want != nil && *rr.ExpectedRemote != *tc.want) {
+		if !reflect.DeepEqual(rr.ExpectedRemote, tc.want) {
 			t.Errorf("%+v: expected_remote = %+v, want %+v", tc.expected, rr.ExpectedRemote, tc.want)
 		}
 	}

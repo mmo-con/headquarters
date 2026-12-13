@@ -109,7 +109,7 @@ copied without credentials: HTTPS URLs without user information such as
 `user:token@`, other URLs without a password, keeping an SSH user name such
 as `git@`. Values that contain
 control characters are never copied. The primary remote is the configured
-`remote_name`, else `origin`, else the alphabetically first remote. The web
+`primary_remote`, else `origin`, else the alphabetically first remote. The web
 URL is the HTTPS address that launchers get as `{web_url}`, also for SSH
 remotes; see [configuration](configuration.md) for how it is derived.
 
@@ -566,7 +566,7 @@ create. State tokens:
 | `is:noremote` | the repository has no remote |
 | `is:error` | configuration, inspection, or validation errors, or a failed fetch or update |
 | `is:unavailable` | missing, invalid, or unsupported entries |
-| `is:mismatch` | expected remote differs |
+| `is:mismatch` | the expected remote differs or does not exist |
 | `is:marked` | marked repositories |
 | `is:branches` | other local branches need attention |
 | `is:unpublished` | another local branch has no upstream, a gone upstream, unpushed commits, or is missing |

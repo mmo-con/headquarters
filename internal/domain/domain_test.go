@@ -72,6 +72,9 @@ func TestRemoteMismatch(t *testing.T) {
 		{"other URL", &ExpectedRemote{URL: "https://host/x/r"}, remotes, true},
 		{"named remote", &ExpectedRemote{Name: "upstream", URL: "git@host:u/r"}, remotes, false},
 		{"remote missing", &ExpectedRemote{Name: "fork", URL: "git@host:u/r"}, remotes, true},
+		{"any URL", &ExpectedRemote{Name: "upstream"}, remotes, false},
+		{"any URL, remote missing", &ExpectedRemote{Name: "fork"}, remotes, true},
+		{"any URL, state unknown", &ExpectedRemote{Name: "fork"}, Known[[]Remote]{}, false},
 		{"state unknown", &ExpectedRemote{URL: "x"}, Known[[]Remote]{}, false},
 	}
 	for _, tc := range cases {

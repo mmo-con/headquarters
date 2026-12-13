@@ -32,6 +32,9 @@ func TestParseExample(t *testing.T) {
 	if cfg.Repositories[0].Path != "/home/u/devrepos/dotfiles" || !cfg.Repositories[0].Enabled {
 		t.Errorf("repository 0: %+v", cfg.Repositories[0])
 	}
+	if r := cfg.Repositories[1]; r.PrimaryRemote != "origin" || r.ExpectedURL != "git@github.com:example/api.git" {
+		t.Errorf("repository 1: %+v", r)
+	}
 	if cfg.Repositories[2].Enabled {
 		t.Error("repository 2 must be disabled")
 	}

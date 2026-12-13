@@ -452,8 +452,12 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		d.text(m.stashSegs(r)...)
 		d.text(append([]seg{m.label("fetched")}, m.fetchSegs(now, r)...)...)
 		if r.RemoteMismatch() {
-			d.text(m.label("remote"), seg{m.icons.mismatch + " expected " + remoteName(r.ExpectedRemote) + ": " +
-				domain.RedactURL(r.ExpectedRemote.URL), t.warn})
+			name := r.ExpectedRemote.RemoteName()
+			s := " " + name + " does not exist"
+			if url := r.ExpectedRemote.URL; url != "" {
+				s = " expected " + name + ": " + domain.RedactURL(url)
+			}
+			d.text(m.label("remote"), seg{m.icons.mismatch + s, t.warn})
 		}
 	}
 
@@ -841,13 +845,6 @@ func (m *Model) worktreeSegs(w domain.WorktreeState) []seg {
 		out = append(out, seg{"   untracked not checked", t.dim})
 	}
 	return out
-}
-
-func remoteName(e *domain.ExpectedRemote) string {
-	if e.Name == "" {
-		return "origin"
-	}
-	return e.Name
 }
 
 func (m *Model) worktreeSiblings(r *domain.Repository) []string {

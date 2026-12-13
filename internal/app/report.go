@@ -64,8 +64,8 @@ type RepositoryReport struct {
 	Remotes []RemoteReport `json:"remotes"`
 	// ExpectedRemote is the remote that the configuration asserts, null if
 	// it asserts none.
-	ExpectedRemote *RemoteReport `json:"expected_remote"`
-	LastFetch      *time.Time    `json:"last_fetch"`
+	ExpectedRemote *ExpectedRemoteReport `json:"expected_remote"`
+	LastFetch      *time.Time            `json:"last_fetch"`
 	// FetchResult is the result of the fetch of this run, null if the
 	// repository was not fetched.
 	FetchResult *FetchReport `json:"fetch_result"`
@@ -151,6 +151,13 @@ func branchReport(b domain.BranchState) BranchReport {
 type RemoteReport struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
+}
+
+// ExpectedRemoteReport is the remote that the configuration asserts. URL is
+// null if the remote only has to exist.
+type ExpectedRemoteReport struct {
+	Name string  `json:"name"`
+	URL  *string `json:"url"`
 }
 
 // remoteReport is the report of rem. Its URL loses the user information of
@@ -278,7 +285,11 @@ func repositoryReport(s *Status, r *domain.Repository) RepositoryReport {
 		rr.Remote = remoteReport(*p)
 	}
 	if e := r.ExpectedRemote; e != nil {
-		rr.ExpectedRemote = remoteReport(domain.Remote{Name: e.RemoteName(), URL: e.URL})
+		rem := remoteReport(domain.Remote{Name: e.RemoteName(), URL: e.URL})
+		rr.ExpectedRemote = &ExpectedRemoteReport{Name: rem.Name}
+		if e.URL != "" {
+			rr.ExpectedRemote.URL = &rem.URL
+		}
 	}
 	if r.Remotes.Valid {
 		rr.Remotes = make([]RemoteReport, 0, len(r.Remotes.Value))

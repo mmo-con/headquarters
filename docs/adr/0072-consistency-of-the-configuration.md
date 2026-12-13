@@ -19,8 +19,8 @@ everything, and a misspelled placeholder reached the program as text.
 
 ## Decision
 
-This record amends ADR 0002, ADR 0024, ADR 0037, ADR 0045, ADR 0054, and
-ADR 0067.
+This record amends ADR 0002, ADR 0024, ADR 0037, ADR 0045, ADR 0054,
+ADR 0056, and ADR 0067.
 
 ### Rules
 
@@ -57,7 +57,8 @@ follow them:
   without `primary_remote`. Either works without the other. A
   `primary_remote` that does not exist is a mismatch like a wrong URL,
   because the primary remote then falls back to `origin`, on which the
-  branch cleanup and `{web_url}` work.
+  branch cleanup and `{web_url}` work. In the status report, the `url` of
+  `expected_remote` is `null` if no URL is expected.
 - `recent_commits` replaces `detail_commits` and has the range of the other
   two lists, 0 to 50; `0` leaves the list out.
 - The theme keys `family`, `rule`, and `focus` replace `title`,

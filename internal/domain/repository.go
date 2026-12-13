@@ -95,6 +95,8 @@ type Markers struct {
 	FetchHead      string
 }
 
+// ExpectedRemote is the remote that the configuration asserts. An empty Name
+// means origin; an empty URL means that the remote only has to exist.
 type ExpectedRemote struct {
 	Name string
 	URL  string
@@ -416,16 +418,17 @@ func (r *Repository) HasRemote() bool { return r.Remotes.Valid && len(r.Remotes.
 // are neither.
 func (r *Repository) NoRemote() bool { return r.Remotes.Valid && len(r.Remotes.Value) == 0 }
 
-// RemoteMismatch reports whether the expected remote differs from the actual
-// one. It returns false if no assertion is configured or the state is unknown.
+// RemoteMismatch reports whether the expected remote does not exist or has
+// another URL than the expected one. It returns false if no assertion is configured or the state is unknown.
 func (r *Repository) RemoteMismatch() bool {
-	if r.ExpectedRemote == nil || r.ExpectedRemote.URL == "" || !r.Remotes.Valid {
+	if r.ExpectedRemote == nil || !r.Remotes.Valid {
 		return false
 	}
 	name := r.ExpectedRemote.RemoteName()
 	for _, rem := range r.Remotes.Value {
 		if rem.Name == name {
-			return NormalizeRemoteURL(rem.URL) != NormalizeRemoteURL(r.ExpectedRemote.URL)
+			url := r.ExpectedRemote.URL
+			return url != "" && NormalizeRemoteURL(rem.URL) != NormalizeRemoteURL(url)
 		}
 	}
 	return true

@@ -1,6 +1,6 @@
 # ADR 0002: Inventory and repository identity
 
-Status: Accepted
+Status: Accepted, amended by [ADR 0072](0072-consistency-of-the-configuration.md)
 
 ## Context
 
@@ -40,7 +40,8 @@ remote is an assertion: report a mismatch, never fix it. Repositories can
 have several remotes, different URLs can name the same repository, and host
 aliases depend on the environment. Where one remote has to be chosen, as
 for the web address, the clipboard, and the default branch of the branch
-cleanup, the **primary remote** is the configured `remote_name`, else
+cleanup, the **primary remote** is the configured `primary_remote`
+([ADR 0072](0072-consistency-of-the-configuration.md)), else
 `origin`, else the alphabetically first remote. Automatic cloning is not implemented; a
 future clone would require an explicit user action through the Git CLI.
 
