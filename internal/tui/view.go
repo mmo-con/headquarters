@@ -459,6 +459,9 @@ func (m *Model) footerLine() string {
 			break
 		}
 		pairs = []string{"j/k", "move", "[/]", "section", "J/K", "repository", "Enter", m.enterName()}
+		if m.focus != nil && m.focus.commitID() != "" {
+			pairs = append(pairs, "h/l", "file")
+		}
 		if m.boxCut() {
 			pairs = append(pairs, "PgDn/PgUp", "scroll")
 		}

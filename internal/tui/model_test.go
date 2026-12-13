@@ -9058,3 +9058,251 @@ func TestRendererLineKnowsEveryResetAndTheEndOfAString(t *testing.T) {
 		t.Errorf("line %q, want %q", got, want)
 	}
 }
+
+// fileSelectionModel returns the model of commitDiffModel with the diff of
+// the focused commit read: lines, of the files listed.
+func fileSelectionModel(t *testing.T, files []domain.FileChange, diff domain.Diff) (*Model, *domain.Repository) {
+	t.Helper()
+	m, r := commitDiffModel(t)
+	e := m.commits[commitKey{r.StoreID, out1.ID}]
+	e.details.Files = files
+	m.commits[commitKey{r.StoreID, out1.ID}] = e
+	setDiff(m, m.diffPending.key, diffEntry{diff: diff})
+	m.diffPending = nil
+	return m, r
+}
+
+// twoFiles are the files of twoFileDiff as the details of a commit list
+// them.
+var twoFiles = []domain.FileChange{{Path: "a.txt", Status: "M", Added: 1}, {Path: "b.txt", Status: "A", Added: 1}}
+
+// shownFiles reports which of the sections a.txt and b.txt of twoFileDiff
+// the view shows.
+func shownFiles(m *Model) (a, b bool) {
+	v := ansi.Strip(m.View())
+	return strings.Contains(v, "── a.txt ─"), strings.Contains(v, "── b.txt ─")
+}
+
+// TestFileOfACommitIsSelected checks that l shows the diff of the next file
+// of the focused commit alone and stops at the last, and that h returns,
+// before the first file to the diff of the whole commit.
+func TestFileOfACommitIsSelected(t *testing.T) {
+	m, _ := fileSelectionModel(t, twoFiles, domain.Diff{Lines: twoFileDiff})
+	for _, c := range []struct {
+		key  string
+		a, b bool
+	}{{"l", true, false}, {"l", false, true}, {"l", false, true}, {"h", true, false}, {"h", true, true}, {"h", true, true},
+		{"right", true, false}, {"left", true, true}} {
+		keys(m, c.key)
+		if a, b := shownFiles(m); a != c.a || b != c.b {
+			t.Fatalf("after %s the box shows a.txt: %v, b.txt: %v, want %v, %v:\n%s", c.key, a, b, c.a, c.b, ansi.Strip(m.View()))
+		}
+	}
+	keys(m, "l")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "2 +b") || strings.Contains(v, "first of b") {
+		t.Errorf("the box must show the lines of a.txt alone:\n%s", v)
+	}
+}
+
+// TestSelectedFileIsMarked checks that the list of files marks the file
+// whose diff the box shows, and no file while it shows the whole diff.
+func TestSelectedFileIsMarked(t *testing.T) {
+	withColors(t)
+	m, _ := fileSelectionModel(t, twoFiles, domain.Diff{Lines: twoFileDiff})
+	a, b := m.theme.selected.Render("a.txt"), m.theme.selected.Render("b.txt")
+	if v := m.View(); strings.Contains(v, a) || strings.Contains(v, b) {
+		t.Fatalf("without a selected file, none must be marked")
+	}
+	keys(m, "l", "l")
+	if v := m.View(); strings.Contains(v, a) || !strings.Contains(v, b) {
+		t.Errorf("b.txt alone must be marked:\n%s", ansi.Strip(v))
+	}
+}
+
+// TestAnotherItemEndsTheFileSelection checks that the selection of a file
+// belongs to its commit: another commit or repository shows its whole
+// diff, and so does the commit on the way back.
+func TestAnotherItemEndsTheFileSelection(t *testing.T) {
+	m, r := fileSelectionModel(t, twoFiles, domain.Diff{Lines: twoFileDiff})
+	keys(m, "l", "j", "k")
+	if a, b := shownFiles(m); !a || !b {
+		t.Errorf("another commit must end the selection:\n%s", ansi.Strip(m.View()))
+	}
+	other := m.repo("/r/dotfiles")
+	other.Availability, other.Head = domain.Available, domain.KnownValue(domain.HeadState{Branch: "main"})
+	addItems(other)
+	keys(m, "l", "J")
+	if m.current().ID == r.ID {
+		t.Fatal("J must select another repository")
+	}
+	keys(m, "K")
+	if a, b := shownFiles(m); m.current().ID != r.ID || !a || !b {
+		t.Errorf("another repository must end the selection:\n%s", ansi.Strip(m.View()))
+	}
+}
+
+// TestSelectedRenameIsFoundByItsNewPath checks that a renamed file, which
+// the list of files names by its new path, shows its diff with both paths
+// in the title.
+func TestSelectedRenameIsFoundByItsNewPath(t *testing.T) {
+	lines := append([]string{"diff --git a/old name.txt b/new name.txt", "similarity index 90%", "rename from old name.txt",
+		"rename to new name.txt", "--- a/old name.txt\t", "+++ b/new name.txt\t", "@@ -1 +1 @@", "-x", "+renamed line"}, twoFileDiff...)
+	m, _ := fileSelectionModel(t, append([]domain.FileChange{{Path: "new name.txt", Status: "R", Added: 1, Deleted: 1}}, twoFiles...),
+		domain.Diff{Lines: lines})
+	keys(m, "l")
+	v := ansi.Strip(m.View())
+	if a, b := shownFiles(m); a || b || !strings.Contains(v, "── old name.txt → new name.txt ─") || !strings.Contains(v, "renamed line") {
+		t.Errorf("the box must show the diff of the rename alone:\n%s", v)
+	}
+}
+
+// TestSelectedFileShowsBothDiffsOfAChangeOfTheType checks that a change of
+// the type, which is two file diffs for one entry of the list of files,
+// shows both.
+func TestSelectedFileShowsBothDiffsOfAChangeOfTheType(t *testing.T) {
+	lines := append(slices.Clone(twoFileDiff), "diff --git a/link b/link", "deleted file mode 100644", "index 1111111..0000000",
+		"--- a/link", "+++ /dev/null", "@@ -1 +0,0 @@", "-was a file",
+		"diff --git a/link b/link", "new file mode 120000", "index 0000000..2222222", "--- /dev/null", "+++ b/link",
+		"@@ -0,0 +1 @@", "+is a link")
+	m, _ := fileSelectionModel(t, append(slices.Clone(twoFiles), domain.FileChange{Path: "link", Status: "T", Added: 1, Deleted: 1}),
+		domain.Diff{Lines: lines})
+	keys(m, "l", "l", "l")
+	v := ansi.Strip(m.View())
+	if a, b := shownFiles(m); a || b || !strings.Contains(v, "was a file") || !strings.Contains(v, "is a link") {
+		t.Errorf("the box must show both diffs of link alone:\n%s", v)
+	}
+}
+
+// TestSelectedFileOfACutDiff checks that only the file whose lines were cut
+// off says so, and that a file behind the cut says that the commit viewer
+// shows it.
+func TestSelectedFileOfACutDiff(t *testing.T) {
+	lines := append(slices.Clone(twoFileDiff), "diff --git a/c.txt b/c.txt", "index 1111111..2222222 100644", "--- a/c.txt", "+++ b/c.txt",
+		"@@ -1 +1,2 @@", " c")
+	files := append(slices.Clone(twoFiles), domain.FileChange{Path: "c.txt", Status: "M", Added: 1}, domain.FileChange{Path: "d.txt", Status: "M", Added: 1})
+	m, _ := fileSelectionModel(t, files, domain.Diff{Lines: lines, Truncated: true})
+	for _, c := range []struct {
+		file         string
+		cut, behind  bool
+		shown, other string
+	}{{"a.txt", false, false, "2 +b", "first of b"}, {"b.txt", false, false, "first of b", "2 +b"},
+		{"c.txt", true, false, "── c.txt ─", "first of b"}, {"d.txt", false, true, "", "── c.txt ─"}} {
+		keys(m, "l")
+		v := ansi.Strip(m.View())
+		if strings.Contains(v, "diff cut at") != c.cut || strings.Contains(v, "the diff was cut before this file; Enter shows all of it") != c.behind ||
+			!strings.Contains(v, c.shown) || strings.Contains(v, c.other) {
+			t.Errorf("%s: cut named: %v, want %v; behind the cut: %v:\n%s", c.file, strings.Contains(v, "diff cut at"), c.cut, c.behind, v)
+		}
+	}
+}
+
+// TestSelectedFileWithAQuotedPath checks that a file is found whose path
+// Git quotes in the diff, with escapes, while the list of files has its
+// bytes.
+func TestSelectedFileWithAQuotedPath(t *testing.T) {
+	lines := append(slices.Clone(twoFileDiff), `diff --git "a/we\tird \"q\" \\ \303\244" "b/we\tird \"q\" \\ \303\244"`,
+		"index 1111111..2222222 100644", `--- "a/we\tird \"q\" \\ \303\244"`, `+++ "b/we\tird \"q\" \\ \303\244"`, "@@ -1 +1,2 @@", " w", "+weird line")
+	m, _ := fileSelectionModel(t, append(slices.Clone(twoFiles), domain.FileChange{Path: "we\tird \"q\" \\ ä", Status: "M", Added: 1}),
+		domain.Diff{Lines: lines})
+	keys(m, "l", "l", "l")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "weird line") || strings.Contains(v, "first of b") {
+		t.Errorf("the box must show the diff of the quoted path alone:\n%s", v)
+	}
+}
+
+// TestStepToAFileShowsTheListOfFiles checks that selecting a file moves a
+// scrolled box to the list of the files, where the selected file is
+// marked above its diff.
+func TestStepToAFileShowsTheListOfFiles(t *testing.T) {
+	m, r := fileSelectionModel(t, twoFiles, domain.Diff{Lines: twoFileDiff})
+	e := m.commits[commitKey{r.StoreID, out1.ID}]
+	e.details.Message = "subject\n" + strings.Repeat("body\n", 80) + "message end"
+	m.commits[commitKey{r.StoreID, out1.ID}] = e
+	if v := ansi.Strip(m.View()); strings.Contains(v, "── Changes") {
+		t.Fatalf("the list of files must start below the box:\n%s", v)
+	}
+	keys(m, "l")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "── Changes") || !strings.Contains(v, "── a.txt ─") || strings.Contains(v, "subject") {
+		t.Errorf("the box must start at the list of files:\n%s", v)
+	}
+}
+
+// TestFileSelectionNeedsACommitWithFiles checks that h and l do nothing on
+// a changed file and on a commit whose details are not read.
+func TestFileSelectionNeedsACommitWithFiles(t *testing.T) {
+	m, _ := itemsModel(t)
+	keys(m, "c")
+	before := m.View()
+	keys(m, "l", "h")
+	if m.View() != before {
+		t.Errorf("l and h must not change the box of a file:\n%s", ansi.Strip(m.View()))
+	}
+	m, r := fileSelectionModel(t, twoFiles, domain.Diff{Lines: twoFileDiff})
+	k := commitKey{r.StoreID, out1.ID}
+	e := m.commits[k]
+	delete(m.commits, k)
+	keys(m, "l")
+	m.commits[k] = e
+	if a, b := shownFiles(m); !a || !b {
+		t.Errorf("l must not select a file of a commit whose files are not read:\n%s", ansi.Strip(m.View()))
+	}
+}
+
+// TestFileIsSelectedInTheZoom checks that h and l select a file in the
+// zoomed box too.
+func TestFileIsSelectedInTheZoom(t *testing.T) {
+	m, _ := fileSelectionModel(t, twoFiles, domain.Diff{Lines: twoFileDiff})
+	keys(m, "i", "l", "l")
+	if a, b := shownFiles(m); a || !b || !m.zoom {
+		t.Errorf("the zoomed box must show b.txt alone:\n%s", ansi.Strip(m.View()))
+	}
+	keys(m, "h", "h")
+	if a, b := shownFiles(m); !a || !b || !m.zoom {
+		t.Errorf("the zoomed box must show the whole diff again:\n%s", ansi.Strip(m.View()))
+	}
+}
+
+// TestFooterOffersTheFilesOfACommit checks that the footer names h and l
+// on a commit and not on a changed file.
+func TestFooterOffersTheFilesOfACommit(t *testing.T) {
+	m, _ := fileSelectionModel(t, twoFiles, domain.Diff{Lines: twoFileDiff})
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "[h/l] file") {
+		t.Errorf("the footer must offer the files of the commit:\n%s", v)
+	}
+	m, _ = itemsModel(t)
+	keys(m, "c")
+	if v := ansi.Strip(m.View()); strings.Contains(v, "[h/l]") {
+		t.Errorf("the footer must not offer files on a changed file:\n%s", v)
+	}
+}
+
+// TestDiffRendererDrawsTheSelectedFile checks that the renderer is
+// requested for the diff of the selected file of a commit, again for
+// another file, and that the box shows its output for that file alone.
+func TestDiffRendererDrawsTheSelectedFile(t *testing.T) {
+	withColors(t)
+	m, _ := fileSelectionModel(t, twoFiles, domain.Diff{Lines: twoFileDiff})
+	m.app.DiffRenderer = launcher.NewDiffRenderer(config.DiffRenderer{Command: []string{"sh"}})
+	m.Update(tickMsg{})
+	whole := m.rendererPending
+	if whole == nil {
+		t.Fatal("the renderer must be requested for the commit")
+	}
+	rendered(t, m, "RENDERED whole")
+	keys(m, "l")
+	first := m.rendererPending
+	if first == nil || first.key.diff == whole.key.diff || first.file {
+		t.Fatalf("a selected file must request the renderer for its diff: %+v", first)
+	}
+	if v := ansi.Strip(m.View()); strings.Contains(v, "RENDERED whole") || !strings.Contains(v, "loading diff…") {
+		t.Errorf("the box must wait for the diff of the file:\n%s", v)
+	}
+	rendered(t, m, "RENDERED a")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "RENDERED a") {
+		t.Errorf("the box must show the output for the file:\n%s", v)
+	}
+	keys(m, "l")
+	if second := m.rendererPending; second == nil || second.key.diff == first.key.diff {
+		t.Errorf("another file must request the renderer again: %+v", second)
+	}
+}

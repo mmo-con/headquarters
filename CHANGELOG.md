@@ -16,6 +16,14 @@ not listed.
 
 ## [Unreleased]
 
+### Added
+
+- `l` and `h` in the focused detail panel select the next and the previous
+  file of a commit, whose diff the box then shows alone, below the list of
+  files; `h` before the first file shows the diff of the whole commit
+  again. A commit of many files is read file by file without the commit
+  viewer.
+
 ### Fixed
 
 - Launchers, the Git client, the commit viewer, and the interactive fetch

@@ -248,7 +248,43 @@ func (m *Model) commitDiffLines(r *domain.Repository, commit string, parents, iw
 	case len(e.diff.Lines) == 0:
 		return []string{line(seg{"no changes", t.dim})}, nil
 	}
+	if path, ok := m.selectedFile(r); ok {
+		k, e = fileDiff(k, e, path)
+		switch {
+		case len(e.diff.Lines) == 0 && e.diff.Truncated:
+			return []string{line(seg{"the diff was cut before this file; Enter shows all of it", t.dim})}, nil
+		case len(e.diff.Lines) == 0:
+			return []string{line(seg{"no diff of this file", t.dim})}, nil
+		}
+	}
 	return m.drawDiff(k, e, iw, true)
+}
+
+// fileDiff returns the part of the diff e of a commit, cached as k, that
+// belongs to the file at path, under a key of its own, so that what is
+// kept per diff is kept per file. A change of the type is two file diffs
+// with one path, and both are returned. Without a diff of the file, the
+// result has no lines, and it is marked as truncated if the diff was cut,
+// since the file may lie behind the cut.
+func fileDiff(k diffKey, e diffEntry, path string) (diffKey, diffEntry) {
+	k.item += "\x00" + path
+	all := e.diff.Lines
+	var lines []string
+	last := false
+	for i := 0; i < len(all); {
+		j := i + 1
+		for j < len(all) && !strings.HasPrefix(all[j], "diff --git ") {
+			j++
+		}
+		if strings.HasPrefix(all[i], "diff --git ") && unquotePath(readDiffFile(all[i:j]).title) == path {
+			lines = append(lines, all[i:j]...)
+			last = j == len(all)
+		}
+		i = j
+	}
+	e.diff.Truncated = e.diff.Truncated && (last || len(lines) == 0)
+	e.diff.Lines = lines
+	return k, e
 }
 
 // drawDiff returns the lines of the diff e, which has lines to draw: those
@@ -346,6 +382,35 @@ func diffPath(s, prefix string) string {
 		s = s[1 : len(s)-1]
 	}
 	return strings.TrimPrefix(s, prefix)
+}
+
+// unquotePath returns the bytes of a path as a diff names it. Git quotes a
+// path with a control character, a quote, or a backslash and writes these
+// with a backslash, which only a quoted path contains; diffPath has
+// removed the quotes.
+func unquotePath(s string) string {
+	if !strings.Contains(s, `\`) {
+		return s
+	}
+	escapes := map[byte]byte{'a': '\a', 'b': '\b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t', 'v': '\v', '"': '"', '\\': '\\'}
+	out := make([]byte, 0, len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] != '\\' || i+1 == len(s) {
+			out = append(out, s[i])
+			continue
+		}
+		i++
+		if c, ok := escapes[s[i]]; ok {
+			out = append(out, c)
+		} else if n, err := strconv.ParseUint(s[i:min(i+3, len(s))], 8, 8); err == nil && i+3 <= len(s) {
+			// A byte as three octal digits.
+			out = append(out, byte(n))
+			i += 2
+		} else {
+			out = append(out, '\\', s[i])
+		}
+	}
+	return string(out)
 }
 
 // renderDiff renders the diff e, cached as k, for a content width of iw

@@ -114,7 +114,7 @@ func (m *Model) focusable() (*domain.Repository, []panelItem) {
 
 func (m *Model) setFocus(r *domain.Repository, it panelItem) {
 	if m.focus == nil || m.focus.key != it.key() || m.focus.repo != r.ID {
-		m.boxTop = 0
+		m.boxTop, m.boxFile = 0, 0
 	}
 	m.focus = &detailFocus{repo: r.ID, key: it.key(), section: it.section, item: it}
 }
@@ -158,7 +158,7 @@ func (m *Model) focusableRow(start, step int) int {
 // the focused panel or from the quit dialog opened there.
 func (m *Model) leaveFocus() {
 	m.focus = nil
-	m.zoom, m.boxTop = false, 0
+	m.zoom, m.boxTop, m.boxFile = false, 0, 0
 	if m.mode == modeDetail || m.mode == modeCopy || m.mode == modeLaunchers || m.mode == modeHelp {
 		m.mode = modeNormal
 	}
@@ -346,6 +346,10 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 		// between are hidden. The box stays at the place being read.
 		m.zoom = true
 		m.clampBox()
+	case "l", "right":
+		m.stepFile(r, 1)
+	case "h", "left":
+		m.stepFile(r, -1)
 	case "J":
 		m.stepRepository(1)
 	case "K":
@@ -444,6 +448,49 @@ func emailSeg(email string, style lipgloss.Style) []seg {
 		return nil
 	}
 	return []seg{{" <" + email + ">", style}}
+}
+
+// stepFile selects the next (1) or the previous (-1) file of the focused
+// commit of r, whose diff the box then shows alone; before the first file,
+// the box shows the diff of the whole commit again. The box moves to the
+// list of the files, so that the selected file and its diff are read
+// together.
+func (m *Model) stepFile(r *domain.Repository, step int) {
+	files := m.commitFiles(r)
+	next := min(max(m.boxFile+step, 0), len(files))
+	if next == m.boxFile {
+		return
+	}
+	m.boxFile = next
+	w, _ := m.boxSize()
+	if _, titles := m.commitBoxLines(r, w-2); len(titles) > 1 {
+		m.boxTop = titles[1]
+	}
+	m.clampBox()
+}
+
+// commitFiles returns the files of the focused commit of r as its box
+// lists them, or none while its changes are not read.
+func (m *Model) commitFiles(r *domain.Repository) []domain.FileChange {
+	f := m.focus
+	if f == nil || f.commitID() == "" {
+		return nil
+	}
+	e, ok := m.commits[commitKey{store: r.StoreID, commit: f.commitID()}]
+	if !ok || e.err != nil || e.details.Unread != "" {
+		return nil
+	}
+	return e.details.Files
+}
+
+// selectedFile returns the path of the file of the focused commit of r
+// that stepFile selected.
+func (m *Model) selectedFile(r *domain.Repository) (string, bool) {
+	files := m.commitFiles(r)
+	if m.boxFile < 1 || m.boxFile > len(files) {
+		return "", false
+	}
+	return files[m.boxFile-1].Path, true
 }
 
 // keyZoom scrolls the zoomed box; i, Esc, and q return to the panel. It
@@ -764,7 +811,7 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw int) (lines []string, ti
 	}
 	stat := line(seg{fmt.Sprintf("+%d", d.Added), t.success}, seg{" ", t.plain}, seg{fmt.Sprintf("−%d", d.Deleted), t.err},
 		seg{fmt.Sprintf(" · %d %s  ", len(d.Files), noun), t.dim}) + m.changeBar(d.Added, d.Deleted, d.Added+d.Deleted, 12)
-	files := m.fileLines(d.Files)
+	files := m.fileLines(d.Files, m.boxFile-1)
 	if d.Unread != "" {
 		stat, files = line(seg{d.Unread, t.dim}), nil
 	}
@@ -805,8 +852,9 @@ func (m *Model) changeBar(added, deleted, most, w int) string {
 }
 
 // fileLines lists changed files with their line counts aligned, a bar
-// scaled to the largest change, and the directory dimmed.
-func (m *Model) fileLines(files []domain.FileChange) []string {
+// scaled to the largest change, and the directory dimmed. The file at
+// selected, if any, is marked as the one whose diff is shown.
+func (m *Model) fileLines(files []domain.FileChange, selected int) []string {
 	t := m.theme
 	added, deleted := make([]string, len(files)), make([]string, len(files))
 	aw, dw, most := 0, 0, 0
@@ -824,6 +872,9 @@ func (m *Model) fileLines(files []domain.FileChange) []string {
 			dir, name = f.Path[:j+1], f.Path[j+1:]
 		}
 		path := line(seg{"  " + dir, t.dim}, seg{name, t.plain})
+		if i == selected {
+			path = line(seg{"  ", t.plain}, seg{f.Path, t.selected})
+		}
 		status := m.fileStatus(f.Status)
 		if f.Binary {
 			out[i] = status + line(seg{runewidth.FillRight("bin", aw+dw+1+2+fileBarWidth), t.dim}) + path
