@@ -23,15 +23,15 @@ The inspection reads the remotes and the clean filters with one process
 before `git status`:
 
 ```text
-git config -z --show-scope --get-regexp '^(remote\..+\.url$|filter\.|submodule\..+\.ignore$|diff\.ignoresubmodules$)'
+git config -z --show-scope --list
 ```
 
-The pattern matches every key below `filter`, and the drivers with a
-`clean` command or a `process` are selected from the output: the name of a
-driver can be empty, as in `[filter ""]`, or contain bytes that are not
-valid UTF-8, which no regular expression matches in a UTF-8 locale. A
-pattern for the name would miss such a driver, and `git status` would run
-it.
+The keys are selected from the complete list, not with `--get-regexp`: the
+name of a driver can be empty, as in `[filter ""]`, or contain bytes that
+are not valid UTF-8, which a regular expression does not match in a UTF-8
+locale, depending on the C library. A pattern that misses a driver would let
+`git status` run it. The list can contain credentials, so an error never
+quotes it.
 
 For every driver defined in a scope other than `system`, `global`, or
 `command`, that is, in the configuration of the repository or its

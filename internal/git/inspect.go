@@ -114,17 +114,16 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 }
 
 // readInspectConfig reads the remotes and the clean filters of the
-// repository configuration.
+// repository configuration. It lists the whole configuration instead of
+// selecting keys with --get-regexp: how a regular expression treats bytes
+// that are invalid in the locale depends on the C library, and a filter that
+// is not found would run (ADR 0031).
 func (c *Client) readInspectConfig(ctx context.Context, root string) (repositoryConfig, error) {
-	res, err := c.run.run(ctx, root, true, "config", "-z", "--show-scope", "--get-regexp", inspectConfigPattern)
-	switch {
-	case err == nil:
-		return parseInspectConfig(res.stdout)
-	case res.exitCode == 1:
-		// No key matches.
-		return repositoryConfig{}, nil
+	res, err := c.run.run(ctx, root, true, "config", "-z", "--show-scope", "--list")
+	if err != nil {
+		return repositoryConfig{}, fmt.Errorf("reading the configuration failed: %w", err)
 	}
-	return repositoryConfig{}, fmt.Errorf("reading the configuration failed: %w", err)
+	return parseInspectConfig(res.stdout)
 }
 
 func parseCommit(out []byte) (*domain.CommitSummary, error) {

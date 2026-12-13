@@ -102,7 +102,7 @@ repository configuration defines
 ([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)):
 
 ```text
-git --no-pager -C <root> config -z --show-scope --get-regexp '^(remote\..+\.url$|filter\.|submodule\..+\.ignore$|diff\.ignoresubmodules$)'
+git --no-pager -C <root> config -z --show-scope --list
 git --no-pager -C <root> [-c filter.<driver>.clean= -c filter.<driver>.process= -c filter.<driver>.required=false]... status --porcelain=v2 --branch --show-stash -z --untracked-files=<normal|no> --ignore-submodules=dirty
 git --no-pager -C <root> for-each-ref --format=<branch format> refs/heads [<upstream patterns>]
 ```
@@ -143,8 +143,7 @@ git log -1 --no-color --no-show-signature --format=%H%x00%h%x00%an%x00%ct%x00%s
 Git 2.34 lacks the porcelain stash header and needs one additional process:
 `git rev-list --walk-reflogs --count --ignore-missing refs/stash`. Stashes
 belong to the store; all its worktrees report the same count. The dashboard
-only reports them; applying or dropping them stays with the Git client. `config`
-exits with 1 when no remote exists.
+only reports them; applying or dropping them stays with the Git client.
 
 Operation markers and last fetch time come from `stat` on cached paths. An
 entry's last fetch time is the newest `FETCH_HEAD` among its store's
