@@ -955,6 +955,42 @@ func TestReadBranchCleanupConcurrently(t *testing.T) {
 	}
 }
 
+// TestReadBranchCleanupReportsAliases checks that a symbolic branch is read
+// with the ref it points to, since its worktree is empty even if that branch
+// is checked out.
+func TestReadBranchCleanupReportsAliases(t *testing.T) {
+	clone, _ := mergedBranchFixture(t)
+	tu.Git(t, clone, "symbolic-ref", "refs/heads/alias", "refs/heads/main")
+	c := git.New("git")
+	st, err := c.ReadBranchCleanup(context.Background(), validate(t, c, clone), "origin", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, b := range st.Branches {
+		got[b.Name] = b.AliasOf
+	}
+	if alias, ok := got["alias"]; !ok || alias != "refs/heads/main" || got["main"] != "" {
+		t.Errorf("aliases = %q, want alias to point to refs/heads/main", got)
+	}
+}
+
+// TestDeleteBranchRefKeepsTheTargetOfAnAlias checks the backstop of the
+// deletion: a branch that became an alias after it was checked is deleted
+// without the branch it points to.
+func TestDeleteBranchRefKeepsTheTargetOfAnAlias(t *testing.T) {
+	clone := serverMergedFixture(t)
+	tu.Git(t, clone, "symbolic-ref", "refs/heads/alias", "refs/heads/squashed")
+	c := git.New("git")
+	tip := tu.Git(t, clone, "rev-parse", "squashed")
+	if err := c.DeleteBranchRef(context.Background(), validate(t, c, clone), "alias", tip); err != nil {
+		t.Fatal(err)
+	}
+	if got := tu.Git(t, clone, "for-each-ref", "--format=%(refname:short)", "refs/heads/alias", "refs/heads/squashed"); got != "squashed" {
+		t.Errorf("branches = %q, want only squashed", got)
+	}
+}
+
 func TestDeleteBranchRefChecksTheCommit(t *testing.T) {
 	clone := serverMergedFixture(t)
 	c := git.New("git")

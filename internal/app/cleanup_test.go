@@ -185,6 +185,9 @@ func TestPlanCleanupFinishesCheckedOutBranch(t *testing.T) {
 		{name: "local main checked out elsewhere", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.Branches[0].Worktree = "/w/other"
 		}, keep: "main is checked out in /w/other", kind: KeepCheckedOut},
+		{name: "local main is an alias", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
+			st.Branches[0].AliasOf = "refs/heads/trunk"
+		}, keep: "checked out; main is an alias of trunk", kind: KeepCheckedOut},
 		{name: "partial clone", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.PartialClone = true
 		}, keep: "checked out in a partial clone; switch in the Git client", kind: KeepCheckedOut},
@@ -218,6 +221,23 @@ func TestPlanCleanupFinishesCheckedOutBranch(t *testing.T) {
 					c.Deletable(), c.Switch, c.RefDelete, tc.want, tc.ref)
 			}
 		})
+	}
+}
+
+// TestPlanCleanupKeepsAnAlias checks that a symbolic branch is never
+// deleted: Git would delete the branch it points to, which the preview does
+// not name.
+func TestPlanCleanupKeepsAnAlias(t *testing.T) {
+	rows := PlanCleanup(cleanupRepo(), cleanupState(
+		git.CleanupBranch{Name: "merged", CommitID: "x", AliasOf: "refs/heads/main", MergedDefault: true, MergedHead: true},
+		git.CleanupBranch{Name: "gone", CommitID: "x", AliasOf: "refs/heads/team/a", Upstream: "origin/gone", Gone: true, MergedDefault: true},
+		git.CleanupBranch{Name: "squashed", CommitID: "x", AliasOf: "refs/remotes/origin/x", Upstream: "origin/squashed", Gone: true, ContainedIn: "m1"},
+	))
+	got := planned(rows)
+	for name, want := range map[string]string{"merged": "alias of main", "gone": "alias of team/a", "squashed": "alias of refs/remotes/origin/x"} {
+		if got[name] != want {
+			t.Errorf("%s = %q, want %q", name, got[name], want)
+		}
 	}
 }
 
@@ -378,6 +398,7 @@ func TestPlanCleanupNamesTheKindOfReason(t *testing.T) {
 		{with(merged("server"), func(b *git.CleanupBranch) { b.Upstream = "origin/server" }), KeepOnServer},
 		{with(merged("fresh"), func(b *git.CleanupBranch) { b.CommitID = "d0" }), KeepNoOwnCommits},
 		{with(merged("behind"), func(b *git.CleanupBranch) { b.MergedHead = false }), KeepUpdateFirst},
+		{with(merged("alias"), func(b *git.CleanupBranch) { b.AliasOf = "refs/heads/main" }), KeepAlias},
 	}
 	for _, tc := range tests {
 		rows := PlanCleanup(cleanupRepo(), cleanupState(tc.branch))

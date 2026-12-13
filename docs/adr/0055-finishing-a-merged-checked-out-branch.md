@@ -45,7 +45,10 @@ the rules of ADR 0039, and all of these hold:
   worktree, and no rebase or bisect in any worktree of the store;
 - the local branch named like the default branch, such as `main` for
   `origin/main`, exists, is merged into the default branch, that is, has
-  no commits of its own, and is not checked out in any worktree;
+  no commits of its own, and is not checked out in any worktree; it is no
+  alias of another branch
+  ([ADR 0039](0039-branch-cleanup.md#targets-and-preview)), which the
+  fast-forward would move;
 - the store is not a partial clone (see [Partial clones](#partial-clones)).
 
 Finishing is part of `d` and `D`; it has no key or option of its own. The

@@ -51,6 +51,11 @@ type BranchCleanup struct {
 type CleanupBranch struct {
 	Name     string
 	CommitID string
+	// AliasOf is the full name of the ref that a symbolic branch points to,
+	// such as refs/heads/main, or "" for an ordinary branch. An operation on
+	// a symbolic branch would change that ref, which can be checked out
+	// although Worktree is empty.
+	AliasOf  string
 	Upstream string // short name, empty if no upstream is configured
 	Gone     bool
 	Ahead    int
@@ -135,7 +140,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			continue
 		}
 		f := strings.Split(line, "\x00")
-		if len(f) != 9 {
+		if len(f) != 10 {
 			return BranchCleanup{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
 		}
 		name, local := strings.CutPrefix(f[1], "refs/heads/")
@@ -150,7 +155,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			return BranchCleanup{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
 		}
 		b := CleanupBranch{Name: name, CommitID: f[2], Upstream: f[3], Worktree: f[5],
-			CommitTime: time.Unix(committed, 0), Subject: f[8]}
+			CommitTime: time.Unix(committed, 0), Subject: f[8], AliasOf: f[9]}
 		if b.Upstream != "" {
 			var track domain.BranchState
 			if err := parseTrack(f[4], &track); err != nil {
@@ -547,7 +552,7 @@ func firstContainedMerge(out []byte, points []mergePoint) (string, error) {
 }
 
 // cleanupFormat lists one ref per line with NUL-separated fields.
-const cleanupFormat = "%(HEAD)%00%(refname)%00%(objectname)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(worktreepath)%00%(tree)%00%(committerdate:unix)%00%(contents:subject)"
+const cleanupFormat = "%(HEAD)%00%(refname)%00%(objectname)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(worktreepath)%00%(tree)%00%(committerdate:unix)%00%(contents:subject)%00%(symref)"
 
 // storeOperation returns a rebase or bisect in progress in any worktree of
 // the store with the common Git directory commonDir, through the file system
@@ -655,7 +660,8 @@ func (c *Client) markMerged(ctx context.Context, dir, rev string, branches []Cle
 // caller must have verified that. Like git branch -d, it then removes the
 // section branch.<name> of the repository configuration, so that a branch
 // of the same name created later does not inherit the upstream; a missing
-// section is no error.
+// section is no error. The caller keeps symbolic branches; with --no-deref,
+// one created since its check is deleted itself, not the branch it points to.
 func (c *Client) DeleteBranchRef(ctx context.Context, loc domain.Location, name, commit string) error {
 	if name == "" || strings.HasPrefix(name, "-") {
 		return fmt.Errorf("invalid branch name %q", name)
@@ -663,7 +669,7 @@ func (c *Client) DeleteBranchRef(ctx context.Context, loc domain.Location, name,
 	if !isObjectID(commit) {
 		return fmt.Errorf("invalid commit %q", commit)
 	}
-	_, err := c.run.change(ctx, loc.WorktreeRoot, "update-ref", "-d", "refs/heads/"+name, commit)
+	_, err := c.run.change(ctx, loc.WorktreeRoot, "update-ref", "--no-deref", "-d", "refs/heads/"+name, commit)
 	if err != nil {
 		return err
 	}

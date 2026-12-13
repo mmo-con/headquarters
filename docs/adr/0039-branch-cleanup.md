@@ -107,6 +107,7 @@ detail panel reports (amended by [ADR 0042](0042-reported-branches-in-the-cleanu
 | Reason | Condition |
 |---|---|
 | checked out | in another worktree of the store, or in this worktree and it cannot be finished ([ADR 0055](0055-finishing-a-merged-checked-out-branch.md)) |
+| alias | a symbolic ref to another branch |
 | pinned | named in the pinned branches of any entry of the store |
 | upstream still exists | merged, upstream exists |
 | unpushed commits | ahead of its existing upstream |
@@ -123,6 +124,14 @@ branches that are not merged, whose upstream is not gone, and that the
 detail panel does not report; [ADR 0042](0042-reported-branches-in-the-cleanup-preview.md) gives the reasons of the reported
 ones. The full wording of each reason is in
 [the key binding reference](../keybindings.md).
+
+**Aliases.** A local branch can be a symbolic ref, for example after
+`git symbolic-ref refs/heads/master refs/heads/main`. `git update-ref`
+follows it, so deleting `master` would delete `main`, which the preview
+does not name, and `%(worktreepath)` is empty for `master` even while a
+worktree has `main` checked out. The read therefore includes `%(symref)`,
+and an alias is always kept. The compare-and-delete runs with `--no-deref`
+as a backstop for a branch that becomes an alias after the recheck.
 
 **Only created.** Ancestry cannot tell a branch whose commits were merged
 with a fast-forward from one that was created on `main` before `main` moved
@@ -252,7 +261,7 @@ the preview, or if a rule no longer holds.
   `git branch -d` checks HEAD or the ancestry only and would refuse it:
 
   ```text
-  git update-ref -d refs/heads/<branch> <checked commit>
+  git update-ref --no-deref -d refs/heads/<branch> <checked commit>
   ```
 
   Git deletes the ref only if it still points to the checked commit. For a

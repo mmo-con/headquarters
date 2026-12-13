@@ -65,6 +65,7 @@ const (
 	KeepSearchLimit
 	KeepPartialClone
 	KeepNotMerged
+	KeepAlias
 )
 
 // CleanupServer is the state of the upstream of a branch on the server, as
@@ -190,6 +191,9 @@ func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 func planBranch(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, b git.CleanupBranch, def, head string) {
 	gone := b.Upstream != "" && b.Gone
 	switch {
+	case b.AliasOf != "":
+		// Deleting it would delete the branch it points to.
+		c.Reason, c.Keep = "alias of "+aliasTarget(b.AliasOf), KeepAlias
 	case slices.Contains(r.BranchPolicy.Pinned, b.Name):
 		c.Reason, c.Keep = "pinned", KeepPinned
 	case !b.MergedDefault && !gone:
@@ -265,6 +269,10 @@ func planFinish(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 		keep("checked out with changes to tracked files; commit or stash them first")
 	case i < 0:
 		keep("checked out; there is no local branch " + local + " to switch to")
+	case st.Branches[i].AliasOf != "":
+		// The fast-forward would move the branch it points to, which another
+		// worktree may have checked out.
+		keep("checked out; " + local + " is an alias of " + aliasTarget(st.Branches[i].AliasOf))
 	case !st.Branches[i].MergedDefault:
 		keep("checked out; " + local + " has commits that " + def + " lacks")
 	case st.Branches[i].Worktree != "":
@@ -298,6 +306,10 @@ func reportedBranches(r domain.Repository, st git.BranchCleanup) map[string]bool
 	}
 	return out
 }
+
+// aliasTarget is the name of the branch that a symbolic branch points to, or
+// the full name of a ref that is no local branch.
+func aliasTarget(ref string) string { return strings.TrimPrefix(ref, "refs/heads/") }
 
 func cleanupServer(b git.CleanupBranch) CleanupServer {
 	switch {
