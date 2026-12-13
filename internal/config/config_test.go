@@ -55,7 +55,7 @@ func TestDefaultsWhenEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.Git.Executable != "git" || cfg.Git.InspectionParallelism != 8 || cfg.Git.FetchParallelism != 4 ||
-		!cfg.Git.FetchPrune || !slices.Equal(cfg.GitClient.Command, []string{"lazygit"}) || !cfg.GitClient.Enabled || cfg.Git.Untracked != "normal" {
+		!cfg.Git.FetchPrune || !slices.Equal(cfg.GitClient.Command, []string{"lazygit"}) || cfg.Git.Untracked != "normal" {
 		t.Fatalf("%+v", cfg)
 	}
 }
@@ -266,11 +266,11 @@ func TestRejectsInvalidLauncherKeys(t *testing.T) {
 }
 
 func TestGitClient(t *testing.T) {
-	cfg, err := Parse([]byte("version = 1\n[git_client]\ncommand = [\"~/bin/tig\", \"--all\"]\nenabled = false\n"), "/x", env(map[string]string{"HOME": "/h"}))
+	cfg, err := Parse([]byte("version = 1\n[git_client]\ncommand = [\"~/bin/tig\", \"--all\"]\n"), "/x", env(map[string]string{"HOME": "/h"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (GitClient{Command: []string{"/h/bin/tig", "--all"}, Enabled: false}); !reflect.DeepEqual(cfg.GitClient, want) {
+	if want := (GitClient{Command: []string{"/h/bin/tig", "--all"}}); !reflect.DeepEqual(cfg.GitClient, want) {
 		t.Errorf("git client = %+v; want %+v", cfg.GitClient, want)
 	}
 	if len(cfg.Warnings) != 0 {
@@ -295,23 +295,6 @@ func TestGitClientContextArgs(t *testing.T) {
 	}
 	if want := map[string][]string{ContextBranch: {"log"}}; !reflect.DeepEqual(cfg.GitClient.ContextArgs, want) {
 		t.Errorf("context args = %q; want only the configured %q", cfg.GitClient.ContextArgs, want)
-	}
-}
-
-// TestRemovedLazygitBlock checks that the block removed in 2.0.0 fails with
-// an error that names its replacement, also next to [git_client].
-func TestRemovedLazygitBlock(t *testing.T) {
-	tests := map[string]string{
-		"only [lazygit]": "[lazygit]\ncommand = \"gitui\"\nargs = [\"-l\"]\nenabled = false\n",
-		"both blocks":    "[git_client]\ncommand = [\"tig\"]\n[lazygit]\ncommand = \"gitui\"\n",
-	}
-	for name, data := range tests {
-		t.Run(name, func(t *testing.T) {
-			_, err := Parse([]byte("version = 1\n"+data), "/x", env(nil))
-			if err == nil || !strings.Contains(err.Error(), "[lazygit]") || !strings.Contains(err.Error(), "[git_client]") {
-				t.Fatalf("error = %v; want one that names [lazygit] and [git_client]", err)
-			}
-		})
 	}
 }
 

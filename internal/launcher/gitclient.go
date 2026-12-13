@@ -20,16 +20,13 @@ type GitClient struct {
 	// configured ones, else the preset of the client.
 	contexts map[string][]string
 	name     string
-	// Err is set if the client is disabled or unavailable.
+	// Err is set if the client is unavailable.
 	Err error
 }
 
 // NewGitClient resolves the configured client executable once at startup.
 func NewGitClient(cfg config.GitClient, configFile string) *GitClient {
 	name := filepath.Base(cfg.Command[0])
-	if !cfg.Enabled {
-		return &GitClient{name: name, Err: errors.New("the Git client is disabled in [git_client].enabled")}
-	}
 	path, err := Resolve(cfg.Command[0])
 	if err != nil {
 		where := "[git_client].command"
@@ -60,9 +57,9 @@ func (c *GitClient) Name() string { return c.name }
 func (c *GitClient) Available() bool { return c.Err == nil }
 
 // Command returns the child process for the worktree, with the arguments of
-// context between the executable and Args, since tig reads a subcommand such as status only as
-// its first argument; context is empty for the table. The client discovers
-// the repository from its working directory.
+// context between the executable and Args, since tig reads a subcommand such
+// as status only as its first argument; context is empty for the table. The
+// client discovers the repository from its working directory.
 func (c *GitClient) Command(worktreeRoot, context string) *exec.Cmd {
 	args := slices.Clone(c.contexts[context])
 	return command(c.Path, append(args, c.Args...), worktreeRoot)

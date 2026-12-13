@@ -148,7 +148,7 @@ func TestGitClientHandoverCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("GIT_DIR", "/elsewhere/.git")
-	lg := NewGitClient(config.GitClient{Command: []string{exe, "--debug"}, Enabled: true}, "")
+	lg := NewGitClient(config.GitClient{Command: []string{exe, "--debug"}}, "")
 	if !lg.Available() {
 		t.Fatal(lg.Err)
 	}
@@ -193,7 +193,6 @@ func TestGitClientContexts(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tt.cfg.Enabled = true
 			c := NewGitClient(tt.cfg, "")
 			if !c.Available() {
 				t.Fatal(c.Err)
@@ -206,18 +205,13 @@ func TestGitClientContexts(t *testing.T) {
 }
 
 func TestGitClientUnavailable(t *testing.T) {
-	c := NewGitClient(config.GitClient{Command: []string{"definitely-not-installed-xyz"}, Enabled: true}, "/cfg/config.toml")
+	c := NewGitClient(config.GitClient{Command: []string{"definitely-not-installed-xyz"}}, "/cfg/config.toml")
 	if c.Available() || !strings.Contains(c.Err.Error(), "definitely-not-installed-xyz") ||
 		!strings.Contains(c.Err.Error(), "[git_client].command in /cfg/config.toml") {
 		t.Fatalf("err = %v", c.Err)
 	}
 	if strings.Contains(c.Err.Error(), "lazygit") {
 		t.Errorf("a missing client must not be called lazygit: %v", c.Err)
-	}
-	disabled := NewGitClient(config.GitClient{Command: []string{"sh"}, Enabled: false}, "")
-	if disabled.Available() || !strings.Contains(disabled.Err.Error(), "[git_client].enabled") ||
-		strings.Contains(disabled.Err.Error(), "lazygit") {
-		t.Fatalf("disabled client: %v", disabled.Err)
 	}
 	if _, err := Resolve(t.TempDir()); err == nil {
 		t.Fatal("a directory is not an executable")
