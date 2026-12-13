@@ -26,6 +26,10 @@ not listed.
 - `[git_client].command` is an argument array like every other `command`,
   and `args` is gone: `command = "tig"` with `args = ["--all"]` becomes
   `command = ["tig", "--all"]`.
+- `[git_client].enabled` is removed; `false` only changed the message of
+  `Enter` on a system without the client.
+- `[lazygit]`, renamed to `[git_client]` in 2.0.0, is reported like any other
+  unknown block, without the hint at the new name.
 
 ### Added
 

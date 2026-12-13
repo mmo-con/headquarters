@@ -95,7 +95,6 @@ type GitClient struct {
 	// arguments of Command; a context without an entry uses the preset of
 	// the client.
 	ContextArgs map[string][]string
-	Enabled     bool
 }
 
 // Contexts of the Git client: the kind of the focused item of the detail
@@ -234,7 +233,6 @@ type file struct {
 	Git          fileGit           `toml:"git"`
 	Branches     fileBranches      `toml:"branches"`
 	GitClient    *fileGitClient    `toml:"git_client"`
-	Lazygit      any               `toml:"lazygit"` // removed in 2.0.0; read only to name [git_client]
 	CommitViewer *fileCommitViewer `toml:"commit_viewer"`
 	DiffRenderer *fileDiffRenderer `toml:"diff_renderer"`
 	Launchers    []fileLauncher    `toml:"launchers"`
@@ -324,7 +322,6 @@ type fileGitClient struct {
 	Command    *[]string `toml:"command"`
 	FileArgs   *[]string `toml:"file_args"`
 	BranchArgs *[]string `toml:"branch_args"`
-	Enabled    *bool     `toml:"enabled"`
 }
 
 type fileCommitViewer struct {

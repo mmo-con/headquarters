@@ -125,7 +125,6 @@ preset = "default"
 command = ["lazygit"]
 # file_args = ["status"]
 # branch_args = ["branch"]
-enabled = true
 
 # A diff renderer draws diffs in place of headquarters: a program that reads
 # a diff on its standard input and writes colored text. It draws the changed

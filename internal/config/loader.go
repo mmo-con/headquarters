@@ -100,7 +100,7 @@ func build(f *file, baseDir string, getenv func(string) string) (*Config, error)
 	b.version(f.Version)
 	b.git(f.Git)
 	b.branches(f.Branches)
-	b.gitClient(f.GitClient, f.Lazygit)
+	b.gitClient(f.GitClient)
 	b.commitViewer(f.CommitViewer)
 	b.diffRenderer(f.DiffRenderer)
 	for i, r := range f.Repositories {
@@ -188,13 +188,8 @@ func (b *builder) branches(fb fileBranches) {
 	}
 }
 
-// gitClient reads [git_client]. Its former name [lazygit] was removed in
-// 2.0.0; it is rejected with an error that names the new block, instead of
-// the generic error for unknown fields.
-func (b *builder) gitClient(c *fileGitClient, removed any) {
-	if removed != nil {
-		b.errorf("[lazygit] was removed in 2.0.0; rename it to [git_client]")
-	}
+// gitClient reads [git_client]; without it, the default client applies.
+func (b *builder) gitClient(c *fileGitClient) {
 	if c == nil {
 		return
 	}
@@ -218,9 +213,6 @@ func (b *builder) gitClient(c *fileGitClient, removed any) {
 			cfg.ContextArgs = map[string][]string{}
 		}
 		cfg.ContextArgs[ctx.name] = append([]string{}, *ctx.args...)
-	}
-	if c.Enabled != nil {
-		cfg.Enabled = *c.Enabled
 	}
 }
 

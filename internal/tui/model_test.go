@@ -1214,7 +1214,7 @@ func TestFooterHintsFollowContext(t *testing.T) {
 func TestFooterHintsNameTheGitClient(t *testing.T) {
 	m := newModel(t)
 	// The name comes from the configuration, so the client need not exist.
-	m.app.GitClient = launcher.NewGitClient(config.GitClient{Command: []string{"/opt/tools/tig"}, Enabled: true}, "")
+	m.app.GitClient = launcher.NewGitClient(config.GitClient{Command: []string{"/opt/tools/tig"}}, "")
 	if h := strings.Join(m.normalHints(), " "); !strings.Contains(h, "Enter tig") || strings.Contains(h, "lazygit") {
 		t.Errorf("main view hints = %q", h)
 	}
@@ -4642,7 +4642,7 @@ func TestFocusedBranchBox(t *testing.T) {
 // repository.
 func TestFocusedItemActions(t *testing.T) {
 	m, r := itemsModel(t)
-	m.app.GitClient = launcher.NewGitClient(config.GitClient{Command: []string{"true"}, Enabled: true}, "")
+	m.app.GitClient = launcher.NewGitClient(config.GitClient{Command: []string{"true"}}, "")
 	m.app.Launchers = launcher.NewCustom([]config.Launcher{shellLauncher, commitPageLauncher})
 	r.Location.WorktreeRoot = "/w/api"
 	keys(m, "c")
@@ -4835,7 +4835,7 @@ func TestFocusMovesOnWhenItsRepositoryLeavesTheList(t *testing.T) {
 func TestKeysOfThePanelActInTheZoom(t *testing.T) {
 	m := stepModel(t)
 	m.repo("/r/dotfiles").Availability = domain.NotARepository
-	m.app.GitClient = launcher.NewGitClient(config.GitClient{Command: []string{"true"}, Enabled: true}, "")
+	m.app.GitClient = launcher.NewGitClient(config.GitClient{Command: []string{"true"}}, "")
 	keys(m, "c", "i", "?")
 	if m.mode != modeHelp {
 		t.Fatalf("? must open the help from the zoom: mode %v", m.mode)
@@ -5616,7 +5616,7 @@ func TestEnterOpensTheGitClientAtTheFocusedItem(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "tig"), []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	m.app.GitClient = launcher.NewGitClient(config.GitClient{Command: []string{filepath.Join(dir, "tig")}, Enabled: true}, "")
+	m.app.GitClient = launcher.NewGitClient(config.GitClient{Command: []string{filepath.Join(dir, "tig")}}, "")
 	keys(m, "c")
 	for _, step := range []struct {
 		keys []string

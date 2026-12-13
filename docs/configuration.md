@@ -199,7 +199,6 @@ Ages are a number of days such as `"30d"`, a Go duration such as `"36h"`, or
 | `command` | array of strings | `["lazygit"]` | executable and arguments; no placeholders |
 | `file_args` | array of strings | preset | arguments directly after the executable on a focused changed file |
 | `branch_args` | array of strings | preset | arguments directly after the executable on a focused branch |
-| `enabled` | boolean | `true` | `false` disables `Enter` |
 
 `Enter` starts the terminal Git client in the worktree root of the selected
 repository; headquarters takes the terminal back when it exits. Any client
@@ -234,9 +233,6 @@ given two.
 
 `[git_client]` configures the program for single-repository work; `[git]`
 configures the Git executable that headquarters itself runs.
-
-`[lazygit]`, the name of this block before 2.0.0, is rejected with an error
-that asks to rename it to `[git_client]`.
 
 ## `[commit_viewer]`
 

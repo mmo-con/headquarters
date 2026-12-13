@@ -43,7 +43,7 @@ func TestUserInterfaceDoesNotImportGit(t *testing.T) {
 
 func TestReloadActivatesConfigurationInUpdateLoop(t *testing.T) {
 	m := newModel(t)
-	p := writeConfig(t, m, "[git]\nfetch_parallelism = 1\n[git_client]\nenabled = false\n")
+	p := writeConfig(t, m, "[git]\nfetch_parallelism = 1\n[git_client]\ncommand = [\"/nonexistent/client\"]\n")
 	keys(m, "R")
 	if !m.loadingInventory {
 		t.Fatal("R must start reloading")

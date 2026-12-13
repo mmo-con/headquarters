@@ -60,7 +60,6 @@ pinned = ["main", "master", "develop"]
 
 [git_client]
 command = ["lazygit"]
-enabled = true
 
 [ui]
 icons = "nerd"
