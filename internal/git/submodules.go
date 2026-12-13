@@ -22,7 +22,9 @@ const maxSubmoduleDepth = 8
 // are unknown here. It therefore ignores changes in the worktrees of
 // submodules, and every submodule that .gitmodules lists is inspected the
 // same way on its own, with its own filters disabled; its changes count as
-// git status would count them (ADR 0031).
+// git status would count them (ADR 0031). In a partial clone that lacks an
+// object, a rename counts as an added and a deleted file: only the search
+// for renames needs the content of files of HEAD (ADR 0012).
 func (c *Client) status(ctx context.Context, root string, cfg repositoryConfig, untracked domain.UntrackedMode, depth int) (Status, error) {
 	args, err := disableFilters(cfg.filters)
 	if err != nil {
@@ -31,6 +33,13 @@ func (c *Client) status(ctx context.Context, root string, cfg repositoryConfig, 
 	args = append(args, "status", "--porcelain=v2", "--branch", "--show-stash", "-z",
 		"--untracked-files="+string(untracked), "--ignore-submodules=dirty")
 	res, err := c.run.run(ctx, root, true, args...)
+	if err != nil && ctx.Err() == nil {
+		// The error of this read is ignored, because the one of git status
+		// tells more.
+		if partial, _ := c.partialClone(ctx, root); partial {
+			res, err = c.run.run(ctx, root, true, append(args, "--no-renames")...)
+		}
+	}
 	if err != nil {
 		return Status{}, err
 	}

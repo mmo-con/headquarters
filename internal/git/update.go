@@ -129,7 +129,7 @@ func (c *Client) SwitchBranch(ctx context.Context, loc domain.Location, name str
 	if name == "" || strings.HasPrefix(name, "-") {
 		return fmt.Errorf("invalid branch name %q", name)
 	}
-	_, err := c.run.runWith(ctx, loc.WorktreeRoot, false, runOptions{finish: true, env: noLazyFetchEnv},
+	_, err := c.run.runWith(ctx, loc.WorktreeRoot, false, runOptions{finish: true, env: map[string]string{"GIT_NO_LAZY_FETCH": "1"}},
 		"switch", "--no-guess", "--no-recurse-submodules", "--no-overwrite-ignore", name)
 	return err
 }

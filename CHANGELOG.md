@@ -169,6 +169,11 @@ unknown key.
   no longer runs a clean filter of the repository configuration whose name
   is empty, as in `[filter ""]`, or not valid UTF-8. Filters with other
   names were already disabled.
+- Security: the inspection, also at startup and in `headquarters status`,
+  no longer contacts the server for an object that a partial clone lacks,
+  which started the transport of the repository configuration, such as
+  `core.sshCommand`. A renamed and edited file whose old content is missing
+  counts as an added and a deleted file.
 - A configuration value of the wrong type is reported with its key and the
   expected type, such as `[git_client].command must be an array of strings,
   not a string`, instead of the Go types of the loader.

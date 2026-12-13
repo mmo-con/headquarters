@@ -38,7 +38,7 @@ func (c *Client) CommitDetails(ctx context.Context, loc domain.Location, commit 
 			return c.commitHeader(ctx, dir, commit, "changes not read in a partial clone; needs Git 2.44")
 		}
 	}
-	res, err := c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv}, "diff-tree", "-z", "-r", "--root", "-M", "--raw", "--numstat", "--always",
+	res, err := c.run.run(ctx, dir, true, "diff-tree", "-z", "-r", "--root", "-M", "--raw", "--numstat", "--always",
 		"--diff-merges=first-parent", "--no-color", "--no-ext-diff", "--no-textconv",
 		"--format="+commitHeaderFormat, commit, "--")
 	if err != nil && ctx.Err() == nil && c.noLazyFetch {
@@ -60,14 +60,10 @@ func (c *Client) CommitDetails(ctx context.Context, loc domain.Location, commit 
 // terminated by NUL.
 const commitHeaderFormat = "%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%D%x00%B%x00"
 
-// noLazyFetchEnv makes Git 2.44 or newer fail on an object that a partial
-// clone lacks instead of fetching it.
-var noLazyFetchEnv = map[string]string{"GIT_NO_LAZY_FETCH": "1"}
-
 // commitHeader reads the details of commit without its changes, which
 // needs only the commit object, never a tree or blob.
 func (c *Client) commitHeader(ctx context.Context, dir, commit, unread string) (domain.CommitDetails, error) {
-	res, err := c.run.runWith(ctx, dir, true, runOptions{env: noLazyFetchEnv}, "log", "-1", "--no-color", "--no-show-signature",
+	res, err := c.run.run(ctx, dir, true, "log", "-1", "--no-color", "--no-show-signature",
 		"--format="+commitHeaderFormat, commit, "--")
 	if err != nil {
 		return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: %w", err)

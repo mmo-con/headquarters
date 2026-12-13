@@ -51,6 +51,9 @@ changed.
 - Inspecting a repository runs no program that its configuration names.
   A third such setting, a clean filter, is disabled by
   [ADR 0031](0031-clean-filters-of-the-repository-configuration.md).
+- Inspecting a repository starts no transport, such as `core.sshCommand`,
+  either, also not for an object that a partial clone lacks
+  ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)).
 - A user's own fsmonitor, such as the built-in daemon for a very large
   repository, does not speed up headquarters' `git status`. Inspection
   stays within the time budget of

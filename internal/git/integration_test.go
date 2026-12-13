@@ -901,6 +901,67 @@ func TestInspectionIgnoresFiltersWithUnusualNames(t *testing.T) {
 	}
 }
 
+// filteredClone returns a clone with the object filter of a repository whose
+// last commit renames and edits a file. A fetch from its promisor remote
+// would create marker.
+func filteredClone(t *testing.T, filter string, args ...string) (clone, marker string) {
+	t.Helper()
+	tu.IsolateGit(t)
+	dir := tu.Canonical(t, t.TempDir())
+	up := tu.InitRepo(t, filepath.Join(dir, "up"))
+	tu.Git(t, up, "config", "uploadpack.allowFilter", "true")
+	lines := strings.Repeat("a line of the file\n", 50)
+	tu.Commit(t, up, "old", lines, "add old")
+	tu.Git(t, up, "mv", "old", "new")
+	tu.Commit(t, up, "new", lines+"one more\n", "rename and edit")
+	clone = filepath.Join(dir, "clone")
+	tu.Git(t, "", append(append([]string{"clone", "-q", "--filter=" + filter}, args...), "file://"+up, clone)...)
+	ssh, marker := markerProgram(t)
+	tu.Git(t, clone, "remote", "set-url", "origin", "ssh://example.invalid/up.git")
+	tu.Git(t, clone, "config", "core.sshCommand", ssh)
+	return clone, marker
+}
+
+// TestInspectionOfARenameFetchesNothingInAPartialClone checks that the
+// inspection does not fetch the blob that it needs to recognize a rename:
+// it lists the rename as an added and a deleted file instead, with two more
+// processes.
+func TestInspectionOfARenameFetchesNothingInAPartialClone(t *testing.T) {
+	clone, marker := filteredClone(t, "blob:none")
+	tu.Git(t, clone, "reset", "-q", "--soft", "HEAD~1")
+	c, processes := countingGit(t)
+	loc := validate(t, c, clone)
+	processes()
+
+	in, err := c.Inspect(context.Background(), loc, git.InspectOptions{Branches: true})
+	assertNotRun(t, marker, "the inspection")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := processes(); n != 4+2 {
+		t.Errorf("the inspection started %d processes, want 6", n)
+	}
+	if got, want := listedChanges(in), []string{"A. new", "D. old"}; !slices.Equal(got, want) {
+		t.Errorf("changes = %q, want %q", got, want)
+	}
+	if w := in.Worktree.Value; w.Staged != 2 || w.Renamed != 0 {
+		t.Errorf("worktree = %+v, want two staged changes", w)
+	}
+}
+
+// TestInspectionReportsMissingObjectsOfAPartialClone checks that an object
+// without which git status cannot compare the worktree is an error, neither
+// fetched nor taken for a clean worktree.
+func TestInspectionReportsMissingObjectsOfAPartialClone(t *testing.T) {
+	clone, marker := filteredClone(t, "tree:0", "--no-checkout")
+	c := git.New("git")
+	in, err := c.Inspect(context.Background(), validate(t, c, clone), git.InspectOptions{Branches: true})
+	assertNotRun(t, marker, "the inspection")
+	if err == nil || in.Worktree.Valid {
+		t.Errorf("worktree = %+v, error %v; want an unknown worktree and an error", in.Worktree, err)
+	}
+}
+
 func TestDetachedInspectionIgnoresShowSignature(t *testing.T) {
 	tu.IsolateGit(t)
 	c := git.New("git")
