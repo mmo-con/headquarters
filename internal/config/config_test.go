@@ -335,6 +335,44 @@ func TestGitClientErrorNamesTheBlock(t *testing.T) {
 	}
 }
 
+// TestRejectsUnknownPlaceholders checks that a misspelled placeholder is
+// named instead of reaching the program as text.
+func TestRejectsUnknownPlaceholders(t *testing.T) {
+	tests := map[string]struct{ data, want string }{
+		"launcher":               {"[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{brnach}\"]\n", "{brnach}"},
+		"viewer":                 {"[commit_viewer]\ncommand = [\"x\", \"{commit}\", \"{comit}\"]\n", "{comit}"},
+		"viewer, for a launcher": {"[commit_viewer]\ncommand = [\"x\", \"{commit}\", \"{path}\"]\n", "{path}"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := Parse([]byte("version = 1\n"+tt.data), "/x", env(nil))
+			if err == nil || !strings.Contains(err.Error(), "unknown placeholder \""+tt.want+"\"") {
+				t.Fatalf("error = %v; want one that names %s", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestKeepsBracesOfPrograms checks that braces that cannot be a misspelled
+// placeholder reach the program, such as those of fzf, awk, and Go templates.
+func TestKeepsBracesOfPrograms(t *testing.T) {
+	want := []string{"x", "{}", "{1}", "{print $1}", "{{.name}}", "--format={nm}"}
+	cfg, err := Parse([]byte("version = 1\n[[launchers]]\nname = \"x\"\ncommand = [\""+strings.Join(want, "\", \"")+"\"]\n"), "/x", env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Launchers[0].Command; !slices.Equal(got, want) {
+		t.Errorf("command = %q, want %q", got, want)
+	}
+}
+
+func TestRejectsCommitViewerWithoutCommit(t *testing.T) {
+	_, err := Parse([]byte("version = 1\n[commit_viewer]\ncommand = [\"tig\", \"show\"]\n"), "/x", env(nil))
+	if err == nil || !strings.Contains(err.Error(), "[commit_viewer].command must contain {commit}") {
+		t.Fatalf("error = %v; want one that asks for {commit}", err)
+	}
+}
+
 func TestUISort(t *testing.T) {
 	if cfg, err := Parse([]byte("version = 1\n"), "/x", env(nil)); err != nil || cfg.UI.Sort != "name" {
 		t.Fatalf("default sort = %q, %v; want name", cfg.UI.Sort, err)

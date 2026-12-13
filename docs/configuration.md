@@ -249,8 +249,10 @@ that asks to rename it to `[git_client]`.
 viewer in the worktree root, like the Git client. This block replaces it
 with another program, such as [tig](https://jonas.github.io/tig/); for
 other colors or a side-by-side view of the diff,
-[`[diff_renderer]`](#diff_renderer) is enough. `{commit}` is replaced only
-when it is a complete argument; no shell is involved:
+[`[diff_renderer]`](#diff_renderer) is enough.
+`headquarters --check` names a viewer that cannot be started. The command
+must contain `{commit}`, the only placeholder, as a complete argument; no
+shell is involved:
 
 ```toml
 [commit_viewer]
@@ -443,7 +445,9 @@ no built-in entries.
 | `wait` | boolean | `true` shows the result after the program exits and waits for Enter; default `false`; not together with `detach` |
 | `hosts` | array of strings | optional; offers the launcher only for repositories whose primary remote is on one of these hosts |
 
-No shell is involved. Placeholders must be complete arguments:
+No shell is involved. Placeholders must be complete arguments, and an
+argument that looks like one but is unknown, such as `{brnach}`, is an
+error:
 
 - `{path}` is replaced by the worktree root.
 - `{workspace}` is replaced by the repository's `workspace`, or the worktree

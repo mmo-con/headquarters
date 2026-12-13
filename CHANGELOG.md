@@ -16,6 +16,12 @@ not listed.
 
 ## [Unreleased]
 
+### Upgrading from 3.x
+
+- An argument of a launcher or of `[commit_viewer]` that looks like a
+  placeholder but is unknown, such as `{brnach}`, is an error, and so is a
+  `[commit_viewer]` without `{commit}`. Both were accepted and did not work.
+
 ### Added
 
 - Launchers get the placeholders `{branch}`, the checked-out branch,
