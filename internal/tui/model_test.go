@@ -1245,7 +1245,7 @@ func TestFooterKeepsTheHelpKeyWhenHintsDoNotFit(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
 	m.message = ""
 	f := ansi.Strip(m.footerLine())
-	if !strings.Contains(f, "[?] all keys") || !strings.Contains(f, "[u] update") || strings.Contains(f, "update shown") {
+	if !strings.Contains(f, "[?] keys") || !strings.Contains(f, "[u] update") || strings.Contains(f, "update shown") {
 		t.Errorf("hints that do not fit give way in a fixed order, keeping ?: %q", f)
 	}
 }
@@ -1289,7 +1289,7 @@ func TestFooterAlwaysKeepsTheHelpKey(t *testing.T) {
 	m.filter.Text = "api"
 	m.recompute()
 	footerVariants(t, m, 40, func(desc string) {
-		if f := footerHints(m); !strings.Contains(f, "[?] all keys") {
+		if f := footerHints(m); !strings.Contains(f, "[?] keys") {
 			t.Errorf("%s: footer = %q", desc, f)
 		}
 	})
@@ -1305,7 +1305,7 @@ func TestFooterKeepsTheHelpKeyBesideABatch(t *testing.T) {
 	setRow(m, 0, domain.StatusRunning, nil)
 	footerVariants(t, m, 60, func(desc string) {
 		f := footerHints(m)
-		if !strings.Contains(f, "[?] all keys") || m.message == "" && !strings.Contains(f, "[f] fetch marked") {
+		if !strings.Contains(f, "[?] keys") || m.message == "" && !strings.Contains(f, "[f] fetch marked") {
 			t.Errorf("%s: footer = %q", desc, f)
 		}
 	})
@@ -1321,7 +1321,7 @@ func TestFooterMessageKeepsItsRoomBesideMarks(t *testing.T) {
 		m.width = w
 		f := ansi.Strip(m.footerLine())
 		i := strings.Index(f, m.icons.failed+" fetch f")
-		if i < 0 || !strings.Contains(f[:i], "[?] all keys") || !strings.Contains(f[:i], "[f] fetch marked") {
+		if i < 0 || !strings.Contains(f[:i], "[?] keys") || !strings.Contains(f[:i], "[f] fetch marked") {
 			t.Errorf("width %d: footer = %q", w, f)
 		}
 	}
@@ -1334,7 +1334,7 @@ var footerModes = []struct {
 	setup func(*testing.T, *Model)
 	last  string
 }{
-	{modeNormal, nil, "all keys"},
+	{modeNormal, nil, "keys"},
 	{modeFamily, nil, "cancel"},
 	{modeOperations, func(t *testing.T, m *Model) { fetchBatch(t, m, "a") }, "close"},
 	{modeUpdatePreview, nil, "cancel"},

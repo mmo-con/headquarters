@@ -610,7 +610,7 @@ func (m *Model) normalHints() []string {
 	if m.filter.Text != "" {
 		pairs = append(pairs, "Esc", "clear filter")
 	}
-	return append(pairs, "?", "all keys")
+	return append(pairs, "?", "keys")
 }
 
 // operationHints lists the actions that apply to the batch and the selected
