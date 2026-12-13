@@ -117,6 +117,7 @@ branch state is not read and no branch is offered.
 
 | Reason if not | Condition |
 |---|---|
+| alias | the branch is no symbolic ref to another branch, which the fast-forward would move although `%(worktreepath)` is empty for the alias ([ADR 0039](0039-branch-cleanup.md#candidates)) |
 | not a remote-tracking upstream | the upstream is below `refs/remotes/` |
 | diverged | the branch is not ahead of its upstream |
 | rebase or bisect in progress | no worktree of the store has one ([ADR 0039](0039-branch-cleanup.md)) |
@@ -140,7 +141,7 @@ git for-each-ref --format=… refs/heads/<branch> <planned upstream ref>
 It checks the rebase and bisect markers of every worktree of the store
 through the file system, as the branch cleanup does: while a branch is
 rebased, its worktree's HEAD is detached, so `%(worktreepath)` does not
-name it. It skips the branch if it no longer exists, is checked out, its
+name it. It skips the branch if it no longer exists, is checked out, is an alias, its
 commit or upstream ref differs from the plan, or a condition above no
 longer holds. Then:
 

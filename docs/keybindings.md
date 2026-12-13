@@ -263,7 +263,7 @@ the worktree do not block it. The confirmation lists these branches after
 the repositories of their group with `↓n`, or under `Blocked` with the
 reason they are kept: `diverged`
 from the upstream, `local upstream` for an upstream that is a local
-branch, `rebasing` or `bisecting`, or `store busy`. Only branches behind their
+branch, `alias` for a symbolic ref to another branch, `rebasing` or `bisecting`, or `store busy`. Only branches behind their
 upstream are listed; checked-out branches are left to the update of their
 row. Each branch gets its own row in the operations view; it is skipped
 if it changed since the update was planned, and it does not change the

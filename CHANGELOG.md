@@ -30,6 +30,9 @@ not listed.
 - The branch cleanup keeps a branch that is a symbolic ref to another
   branch with the reason `alias of …`. It deleted the branch that the alias
   points to, which the preview did not name.
+- The safe update no longer fast-forwards a pinned branch that is such an
+  alias. It moved the branch that the alias points to, even while it was
+  checked out, so that the incoming changes showed as staged reversals.
 
 ## [3.0.0] – 2026-12-12
 

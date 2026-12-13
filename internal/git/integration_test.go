@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1538,6 +1539,34 @@ func TestReadBranchTip(t *testing.T) {
 	tu.Git(t, clone, "branch", "--track", "local", "main")
 	if tip, err := c.ReadBranchTip(ctx, loc, "local", "refs/heads/main"); err != nil || tip.Upstream != "refs/heads/main" || tip.UpstreamID != "" {
 		t.Fatalf("local upstream = %+v %v", tip, err)
+	}
+}
+
+// TestReadsReportAliases checks that the inspection and the recheck of a
+// fast-forward name the ref that a symbolic branch points to: its worktree
+// is empty even if that branch is checked out.
+func TestReadsReportAliases(t *testing.T) {
+	clone := pinnedBehindFixture(t)
+	tu.Git(t, clone, "symbolic-ref", "refs/heads/alias", "refs/heads/feature")
+	c := git.New("git")
+	loc := validate(t, c, clone)
+	ctx := context.Background()
+	in, err := c.Inspect(ctx, loc, git.InspectOptions{Branches: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, b := range in.Branches.Value {
+		got[b.Name] = b.AliasOf
+	}
+	want := map[string]string{"alias": "refs/heads/feature", "feature": "", "main": ""}
+	if !maps.Equal(got, want) {
+		t.Errorf("inspected aliases = %q, want %q", got, want)
+	}
+	for name, target := range want {
+		if tip, err := c.ReadBranchTip(ctx, loc, name, ""); err != nil || tip.AliasOf != target {
+			t.Errorf("tip of %s = %+v %v, want the alias target %q", name, tip, err, target)
+		}
 	}
 }
 

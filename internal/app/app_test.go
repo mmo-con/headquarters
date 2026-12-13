@@ -1084,6 +1084,8 @@ func TestPlanBranches(t *testing.T) {
 			Reason{"local upstream", "upstream develop is not a remote-tracking branch; only branches that track a remote branch are updated"}, true},
 		{"diverged", func(b *domain.BranchState) { b.Ahead = 1 },
 			Reason{"diverged", "diverged from origin/main: 1 local and 2 incoming commits; merge or rebase manually"}, true},
+		{"alias", func(b *domain.BranchState) { b.AliasOf = "refs/heads/trunk" },
+			Reason{"alias", "alias of trunk; update that branch instead"}, true},
 		// A branch that misses nothing of its upstream is not listed, so
 		// that it does not come back with every update.
 		{"no upstream", func(b *domain.BranchState) { *b = domain.BranchState{Name: "main", CommitID: "m1", Pinned: true} }, Reason{}, false},
@@ -1228,6 +1230,10 @@ func TestBranchUpdateSkipsBranchChangedSincePlanning(t *testing.T) {
 		{"checked out in a linked worktree", func(t *testing.T, clone string) {
 			tu.Git(t, clone, "worktree", "add", "-q", filepath.Join(filepath.Dir(clone), "wt"), "main")
 		}, "checked out in ", "checked out"},
+		{"replaced by an alias", func(t *testing.T, clone string) {
+			tu.Git(t, clone, "branch", "--no-track", "trunk", "main")
+			tu.Git(t, clone, "symbolic-ref", "refs/heads/main", "refs/heads/trunk")
+		}, "alias of trunk; update that branch instead", "alias"},
 		{"rebase in progress", func(t *testing.T, clone string) {
 			tu.Git(t, clone, "stash", "-q")
 			tu.Commit(t, clone, "f", "f\n", "feature work")
