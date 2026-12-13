@@ -87,9 +87,9 @@ const (
 	detailText detailKind = iota
 	detailBlank
 	detailSection
-	// detailEmpty is the line of one or more empty sections, which is never
-	// dropped.
-	detailEmpty
+	// detailUnknown is the line of one or more sections whose state is
+	// unknown, which is never dropped.
+	detailUnknown
 	// detailBranch is a line of the other branches list.
 	detailBranch
 	// detailOlderCommit is a recent commit other than the latest one; these
@@ -253,7 +253,7 @@ func (k keep) listed(kind detailKind) int {
 // recent commits, incoming commits, other branches, outgoing commits, and
 // changes. Then blank lines are dropped, and then the lists other than the
 // latest commit are shortened down to their title and the line that counts
-// the rest. Section titles and the lines of empty sections are never
+// the rest. Section titles and the lines of unknown sections are never
 // dropped; if they do not fit either, the end is cut off.
 func (d *details) fit(n int) []string {
 	lines, _ := d.fitTitled(n)
@@ -281,11 +281,11 @@ func (d *details) without(gone map[int]bool) *details {
 	skip := false
 	for i, l := range d.lines {
 		switch {
-		case d.kinds[i] == detailSection || d.kinds[i] == detailEmpty:
+		case d.kinds[i] == detailSection || d.kinds[i] == detailUnknown:
 			skip = gone[i]
-		case d.kinds[i] == detailBlank && i+1 < len(d.kinds) && (d.kinds[i+1] == detailSection || d.kinds[i+1] == detailEmpty):
+		case d.kinds[i] == detailBlank && i+1 < len(d.kinds) && (d.kinds[i+1] == detailSection || d.kinds[i+1] == detailUnknown):
 			// The blank line before a section, or before the line of
-			// empty sections, belongs to it.
+			// unknown sections, belongs to it.
 			skip = gone[i+1]
 		}
 		if !skip {
@@ -419,9 +419,9 @@ func (m *Model) label(s string) seg {
 // of the branch and the worktree, errors, the location, remotes, and linked
 // worktrees of the repository, and the lists in the order of the risk of
 // losing work: changes, outgoing commits, other branches, incoming
-// commits, and recent commits. A list that the configuration turns off is
-// left out; an empty one is a dim line, which consecutive empty lists
-// share. In a small panel, the repository section gives way first.
+// commits, and recent commits. A list without entries is left out, unless
+// its state is unknown: then a line says so, which consecutive unknown
+// lists share. In a small panel, the repository section gives way first.
 func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	t := m.theme
 	now := m.now()
@@ -498,25 +498,23 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	return d
 }
 
-// emptyList is the state of a list without entries: "–" for a known zero,
-// "?" for an unknown state, or why the list does not apply.
-type emptyList struct{ title, state string }
-
-// addLists adds the lists of r in the order of the panel, with consecutive
-// empty lists on shared lines.
+// addLists adds the lists of r in the order of the panel. A list without
+// entries is left out, since the status says why, but an unknown one is
+// named, with consecutive ones on shared lines, so that it does not look
+// empty.
 func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 	t := m.theme
-	var empty []emptyList
+	var unknown []string
 	flush := func() {
-		if len(empty) > 0 {
+		if len(unknown) > 0 {
 			d.add("", detailBlank)
-			for _, l := range m.emptyLines(empty, d.width) {
-				d.add(l, detailEmpty)
+			for _, l := range m.unknownLines(unknown, d.width) {
+				d.add(l, detailUnknown)
 			}
-			empty = nil
+			unknown = nil
 		}
 	}
-	// section starts a list with entries after the empty ones before it.
+	// section starts a list with entries after the unknown ones before it.
 	section := func(title string) {
 		flush()
 		d.section(title, t.heading)
@@ -524,10 +522,8 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 
 	switch {
 	case !r.Worktree.Valid || !r.Changes.Valid:
-		empty = append(empty, emptyList{"changes", "?"})
-	case len(r.Changes.Value.Entries) == 0:
-		empty = append(empty, emptyList{"changes", "–"})
-	default:
+		unknown = append(unknown, "changes")
+	case len(r.Changes.Value.Entries) > 0:
 		section("changes")
 		for _, c := range r.Changes.Value.Entries {
 			d.add(m.selectLine(d, m.changeLine(c, d.width), changeKey(c)), detailChange)
@@ -540,8 +536,8 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 		switch {
 		case !l.shown:
 			return
-		case l.state != "":
-			empty = append(empty, emptyList{title, l.state})
+		case l.unknown:
+			unknown = append(unknown, title)
 			return
 		}
 		section(title)
@@ -558,10 +554,8 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 	if r.BranchPolicy.Enabled {
 		switch bs := m.otherBranchLines(r); {
 		case !r.Branches.Valid:
-			empty = append(empty, emptyList{"branches", "?"})
-		case len(bs) == 0:
-			empty = append(empty, emptyList{"branches", "–"})
-		default:
+			unknown = append(unknown, "branches")
+		case len(bs) > 0:
 			section("branches")
 			for i, l := range bs {
 				d.add(m.selectLine(d, l, "branch:"+r.Branches.Value[i].Name), detailBranch)
@@ -574,12 +568,11 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 	rec := cs.recent
 	switch {
 	case !rec.shown:
-		empty = append(empty, emptyList{"recent", "?"})
+		unknown = append(unknown, "recent")
 		flush()
 		return
 	case !rec.none && len(rec.commits) == 0 && rec.err == nil:
-		// All recent commits are listed as outgoing; the last section can
-		// be left out without moving another.
+		// All recent commits are listed as outgoing.
 		flush()
 		return
 	}
@@ -597,29 +590,25 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 	}
 }
 
-// emptyLines renders empty lists as "Title state" parts, separated by
-// " · ", on as few lines of width cells as they fit on.
-func (m *Model) emptyLines(empty []emptyList, width int) []string {
+// unknownLines renders the titles of unknown lists as "Title ?" parts,
+// separated by " · ", on as few lines of width cells as they fit on.
+func (m *Model) unknownLines(titles []string, width int) []string {
 	t := m.theme
 	var out []string
 	var cur []seg
 	w := 0
-	for _, e := range empty {
-		style := t.dim
-		if e.state == "?" {
-			style = t.warn
-		}
-		// The title keeps the style of the section titles, so that it reads
-		// as one; the state recedes.
-		part := []seg{{capitalize(e.title), t.heading}, {" " + e.state, style}}
-		pw := runewidth.StringWidth(capitalize(e.title) + " " + e.state)
+	for _, title := range titles {
+		title = capitalize(title)
+		pw := runewidth.StringWidth(title + " ?")
 		if len(cur) > 0 && w+3+pw > width {
 			out, cur, w = append(out, line(cur...)), nil, 0
 		}
 		if len(cur) > 0 {
 			cur, w = append(cur, seg{" · ", t.dim}), w+3
 		}
-		cur, w = append(cur, part...), w+pw
+		// The title keeps the style of the section titles, so that it reads
+		// as one.
+		cur, w = append(cur, seg{title, t.heading}, seg{" ?", t.warn}), w+pw
 	}
 	return append(out, line(cur...))
 }
@@ -727,12 +716,12 @@ func (m *Model) addCommit(d *details, now time.Time, c domain.CommitSummary, kin
 
 // commitList is a list of incoming or outgoing commits of the detail panel.
 type commitList struct {
-	// shown reports whether the panel has the section, which the
-	// configuration can turn off.
+	// shown reports whether the panel has the section: not if the
+	// configuration turns it off, nor for a range that is known to be empty
+	// or does not apply.
 	shown bool
-	// state is set for a list without commits: "–" for a known zero, "?"
-	// for an unknown range, or why the list does not apply.
-	state string
+	// unknown reports a range that could not be determined.
+	unknown bool
 	// status replaces the commits while they are read or unavailable.
 	status  string
 	commits []domain.CommitSummary
@@ -768,10 +757,8 @@ func (m *Model) commitSections(r *domain.Repository) commitSections {
 		rng, ok := app.IncomingOf(r)
 		switch {
 		case !ok:
-			cs.incoming = commitList{shown: true, state: "?"}
-		case rng.Behind == 0:
-			cs.incoming = commitList{shown: true, state: rangeState(r)}
-		default:
+			cs.incoming = commitList{shown: true, unknown: true}
+		case rng.Behind > 0:
 			status, commits := m.incomingStatus(r.ID, rng)
 			cs.incoming = commitList{shown: true, status: status}
 			if status == "" {
@@ -784,10 +771,8 @@ func (m *Model) commitSections(r *domain.Repository) commitSections {
 	switch {
 	case m.outgoingCount() == 0:
 	case !ok:
-		cs.outgoing = commitList{shown: true, state: "?"}
-	case rng.Ahead == 0:
-		cs.outgoing = commitList{shown: true, state: rangeState(r)}
-	default:
+		cs.outgoing = commitList{shown: true, unknown: true}
+	case rng.Ahead > 0:
 		status, commits := m.outgoingStatus(r.ID, rng)
 		cs.outgoing = commitList{shown: true, status: status}
 		if status == "" {
@@ -814,23 +799,6 @@ func (m *Model) commitSections(r *domain.Repository) commitSections {
 		cs.recent.commits = slices.DeleteFunc(slices.Clone(commits), func(c domain.CommitSummary) bool { return outgoing[c.ID] })
 	}
 	return cs
-}
-
-// rangeState is the state of an empty list of incoming or outgoing commits
-// of r: a known zero, or why the list does not apply.
-func rangeState(r *domain.Repository) string {
-	h, u := r.Head.Value, r.Upstream.Value
-	switch {
-	case h.Unborn:
-		return "no commits yet"
-	case h.Detached:
-		return "detached HEAD"
-	case !u.Configured:
-		return "no upstream"
-	case u.Gone:
-		return "upstream gone"
-	}
-	return "–"
 }
 
 // worktreeSegs shows the state of the worktree as a badge, followed by its

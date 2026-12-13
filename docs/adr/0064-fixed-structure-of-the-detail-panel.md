@@ -23,7 +23,7 @@ it had no recognizable structure
 This record amends ADR 0036, ADR 0049, ADR 0050, and ADR 0061, and states
 the whole structure of the panel of a repository.
 
-**Sections.** Every repository has the same sections in the same order:
+**Sections.** The sections stand in the same order for every repository:
 
 1. **Status**, with fixed lines: branch with upstream, relation,
    worktree, stash, and fetch age; an operation in progress and a
@@ -37,22 +37,27 @@ the whole structure of the panel of a repository.
    other branches hold unpublished work; incoming commits only wait for an
    update, and recent commits are information.
 
-The list titles are short, so that empty lists share a line. A list that
-the configuration turns off, `incoming_commits = 0`,
-`outgoing_commits = 0`, or other branches that are not read, is left out
-for every repository, so the structure stays the same. Recent is left out
-when all its commits are listed as outgoing; as the last section, it moves
-no other.
+The list titles are short. A list that the configuration turns off,
+`incoming_commits = 0`, `outgoing_commits = 0`, or other branches that are
+not read, is left out for every repository. Recent is left out when all
+its commits are listed as outgoing.
 
-**Empty lists.** A list without entries is a line with its title, in the
-style of the section titles so that it still reads as a section, and its
-state, dimmed: `–` for a known zero, `?` for an unknown state
-([ADR 0006](0006-domain-state-and-errors.md)), or the reason why it does
-not apply, such as `no upstream`, `upstream gone`, `detached HEAD`, or
-`no commits yet` for incoming and outgoing commits; `Outgoing –` would
-otherwise claim that an unpublished branch has no outgoing work.
-Consecutive empty lists share a line, separated by ` · `, which wraps at
-the edge of the panel.
+**Empty and unknown lists.** A list that is known to be empty, or that
+does not apply, is left out: the status, which always has its lines, says
+so already, with a clean worktree and a relation such as `up to date`,
+`no upstream`, `upstream gone`, or `detached`. Only for the other branches
+it does not, and that none needs attention is not worth a line. A list
+whose state is unknown must not look empty
+([ADR 0006](0006-domain-state-and-errors.md)): it is a line with its
+title, in the style of the section titles so that it still reads as a
+section, and `?`. Consecutive unknown lists share a line, separated by
+` · `, which wraps at the edge of the panel.
+
+A line for every empty list, such as
+`Changes – · Outgoing no upstream · Branches –`, was tried, so that each
+title would keep its place. It repeated the status, was hard to read, and
+did not keep the places, since every list with entries moves those below
+it; what helps the eye is the order, which stays the same.
 
 **Small panel.** When the panel is too small:
 
@@ -65,7 +70,7 @@ the edge of the panel.
    title and the line that counts the rest, in the same order.
 
 A list is never shortened by a single entry, since the line that would
-count it takes the same room. Titles and the lines of empty lists are never
+count it takes the same room. Titles and the lines of unknown lists are never
 dropped; if they do not fit, the end is cut off. Sections no longer come
 back when another leaves room. While the panel has the focus, it scrolls,
 as before ([ADR 0043](0043-inspecting-the-listed-commits.md)).
@@ -76,11 +81,10 @@ as before ([ADR 0043](0043-inspecting-the-listed-commits.md)).
 ## Consequences
 
 - A title stands in the same place for every repository with the same
-  kind of lists; an empty list says whether it is empty, unknown, or does
-  not apply.
-- A clean repository that is up to date shows one line,
-  `Changes – · Outgoing – · Branches – · Incoming –`, above its recent
-  commits.
+  kind of lists, and a list that is missing is empty or does not apply,
+  never unknown.
+- A clean repository that is up to date shows its status, the repository
+  section, and its recent commits.
 - A small panel keeps the status and every title before it shows the
   repository section; in a very small one, the latest commit can be cut
   off at the end.

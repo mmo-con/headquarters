@@ -2445,7 +2445,7 @@ func TestChangeLineShortensTheDirectoryFirst(t *testing.T) {
 
 // TestDetailPanelListsNoChangesOfAnUnknownWorktree checks that a worktree
 // whose state is unknown lists no changes but says that they are unknown,
-// and that a clean one has an empty changes section.
+// and that a clean one has no changes section.
 func TestDetailPanelListsNoChangesOfAnUnknownWorktree(t *testing.T) {
 	m := newModel(t)
 	now := time.Now()
@@ -2454,18 +2454,15 @@ func TestDetailPanelListsNoChangesOfAnUnknownWorktree(t *testing.T) {
 	unknown.Worktree = domain.Known[domain.WorktreeState]{}
 	clean := changedRepo(now, domain.ChangeList{})
 	clean.Worktree.Value.Modified = 0
-	for name, c := range map[string]struct {
-		r    domain.Repository
-		want string
-	}{"unknown": {unknown, "Changes ?"}, "clean": {clean, "Changes –"}} {
-		v := ansi.Strip(strings.Join(m.detailLines(&c.r, 60).fit(100), "\n"))
-		if strings.Contains(v, "── Changes") || !strings.Contains(v, c.want) {
-			t.Errorf("%s worktree: %q and no list expected:\n%s", name, c.want, v)
-		}
+	if v := ansi.Strip(strings.Join(m.detailLines(&unknown, 60).fit(100), "\n")); strings.Contains(v, "── Changes") || !strings.Contains(v, "Changes ?") {
+		t.Errorf("unknown worktree: \"Changes ?\" and no list expected:\n%s", v)
+	}
+	if v := ansi.Strip(strings.Join(m.detailLines(&clean, 60).fit(100), "\n")); strings.Contains(v, "Changes") {
+		t.Errorf("clean worktree: no changes section expected:\n%s", v)
 	}
 }
 
-// panelOutline returns the section titles and the lines of empty sections
+// panelOutline returns the section titles and the lines of unknown sections
 // of the detail panel of r, in order.
 func panelOutline(m *Model, r *domain.Repository, width int) []string {
 	var out []string
@@ -2518,72 +2515,85 @@ func TestDetailPanelStatusHasFixedLines(t *testing.T) {
 	}
 }
 
-// TestEmptySectionTitlesLookLikeTitles checks that the title of an empty
-// section has the style of the section titles, while its state stays dim.
-func TestEmptySectionTitlesLookLikeTitles(t *testing.T) {
+// TestUnknownSectionTitlesLookLikeTitles checks that the title of an
+// unknown section has the style of the section titles, while its state
+// warns.
+func TestUnknownSectionTitlesLookLikeTitles(t *testing.T) {
 	withColors(t)
 	m, r := focusModel(t)
-	r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
-	r.Changes = domain.KnownValue(domain.ChangeList{})
-	commitLists(m, nil, nil, []domain.CommitSummary{old1, old2})
+	r.Worktree, r.Changes = domain.Known[domain.WorktreeState]{}, domain.Known[domain.ChangeList]{}
 	v := strings.Join(m.detailsBox(60, 30), "\n")
-	for _, want := range []string{m.theme.heading.Render("Changes"), m.theme.heading.Render("Outgoing"), m.theme.dim.Render(" –")} {
+	for _, want := range []string{m.theme.heading.Render("Changes"), m.theme.warn.Render(" ?")} {
 		if !strings.Contains(v, want) {
-			t.Errorf("the empty sections lack %q:\n%s", want, v)
+			t.Errorf("the unknown section lacks %q:\n%s", want, v)
 		}
 	}
 }
 
-// TestDetailPanelShowsEmptySections checks that an empty section is a
-// line with a known zero, unknown, or the reason why it does not apply,
-// that consecutive empty sections share a line, which wraps on a narrow
-// panel, and that sections the configuration turns off are left out.
-func TestDetailPanelShowsEmptySections(t *testing.T) {
+// cleanPanel returns the model of focusModel with a repository that is
+// clean, up to date, and without other branches.
+func cleanPanel(t *testing.T) (*Model, *domain.Repository) {
+	t.Helper()
 	m, r := focusModel(t)
 	r.BranchPolicy.Enabled = true
-	clean := func() {
-		r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
-		r.Changes = domain.KnownValue(domain.ChangeList{})
-		r.Branches = domain.KnownValue([]domain.BranchState{})
-		commitLists(m, nil, nil, []domain.CommitSummary{old1, old2})
-	}
-	clean()
-	if got, want := panelOutline(m, r, 60), []string{"Status", "Repository", "[Changes – · Outgoing – · Branches – · Incoming –]", "Recent"}; !slices.Equal(got, want) {
-		t.Errorf("up to date:\n got %q\nwant %q", got, want)
-	}
-	if got, want := panelOutline(m, r, 30), []string{"Status", "Repository", "[Changes – · Outgoing –]", "[Branches – · Incoming –]", "Recent"}; !slices.Equal(got, want) {
-		t.Errorf("narrow:\n got %q\nwant %q", got, want)
-	}
+	r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
+	r.Changes = domain.KnownValue(domain.ChangeList{})
+	r.Branches = domain.KnownValue([]domain.BranchState{})
+	commitLists(m, nil, nil, []domain.CommitSummary{old1, old2})
+	return m, r
+}
 
-	for _, c := range []struct {
-		name   string
-		change func()
-		want   string
-	}{
-		{"no upstream", func() { r.Upstream = domain.KnownValue(domain.UpstreamState{}) },
-			"[Changes – · Outgoing no upstream · Branches – · Incoming no upstream]"},
-		{"gone", func() {
+// TestDetailPanelLeavesOutEmptySections checks that a list that is known to
+// be empty, or that does not apply, has no line in the panel.
+func TestDetailPanelLeavesOutEmptySections(t *testing.T) {
+	for name, change := range map[string]func(*domain.Repository){
+		"up to date":  func(*domain.Repository) {},
+		"no upstream": func(r *domain.Repository) { r.Upstream = domain.KnownValue(domain.UpstreamState{}) },
+		"upstream gone": func(r *domain.Repository) {
 			r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main", Gone: true})
 		},
-			"[Changes – · Outgoing upstream gone · Branches – · Incoming upstream gone]"},
-		{"detached", func() { r.Head = domain.KnownValue(domain.HeadState{Detached: true, CommitID: old1.ID}) },
-			"[Changes – · Outgoing detached HEAD · Branches – · Incoming detached HEAD]"},
-		{"unknown", func() {
-			r.Worktree, r.Changes, r.Branches = domain.Known[domain.WorktreeState]{}, domain.Known[domain.ChangeList]{}, domain.Known[[]domain.BranchState]{}
-		}, "[Changes ? · Outgoing – · Branches ? · Incoming –]"},
+		"detached": func(r *domain.Repository) {
+			r.Head = domain.KnownValue(domain.HeadState{Detached: true, CommitID: old1.ID})
+		},
 	} {
-		clean()
-		c.change()
-		if got := panelOutline(m, r, 80); len(got) != 4 || got[2] != c.want {
-			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		m, r := cleanPanel(t)
+		change(r)
+		if got, want := panelOutline(m, r, 80), []string{"Status", "Repository", "Recent"}; !slices.Equal(got, want) {
+			t.Errorf("%s: sections = %q, want %q", name, got, want)
 		}
 	}
+}
 
-	clean()
+// TestDetailPanelShowsUnknownSections checks that a list whose state is
+// unknown stays in the panel, so that it does not look empty, that
+// consecutive ones share a line, which wraps on a narrow panel, and that
+// sections the configuration turns off are left out.
+func TestDetailPanelShowsUnknownSections(t *testing.T) {
+	m, r := cleanPanel(t)
+	r.Worktree, r.Changes, r.Branches = domain.Known[domain.WorktreeState]{}, domain.Known[domain.ChangeList]{}, domain.Known[[]domain.BranchState]{}
+	if got, want := panelOutline(m, r, 60), []string{"Status", "Repository", "[Changes ? · Branches ?]", "Recent"}; !slices.Equal(got, want) {
+		t.Errorf("sections = %q, want %q", got, want)
+	}
+	r.Upstream = domain.Known[domain.UpstreamState]{}
+	if got, want := panelOutline(m, r, 30), []string{"Status", "Repository", "[Changes ? · Outgoing ?]", "[Branches ? · Incoming ?]", "Recent"}; !slices.Equal(got, want) {
+		t.Errorf("narrow: sections = %q, want %q", got, want)
+	}
 	m.app.Config.UI.IncomingCommits, m.app.Config.UI.OutgoingCommits = 0, 0
 	r.BranchPolicy.Enabled = false
-	if got, want := panelOutline(m, r, 60), []string{"Status", "Repository", "[Changes –]", "Recent"}; !slices.Equal(got, want) {
-		t.Errorf("lists turned off:\n got %q\nwant %q", got, want)
+	if got, want := panelOutline(m, r, 60), []string{"Status", "Repository", "[Changes ?]", "Recent"}; !slices.Equal(got, want) {
+		t.Errorf("lists turned off: sections = %q, want %q", got, want)
+	}
+}
+
+// TestDetailPanelKeepsTheOrderWithoutEmptySections checks that the sections
+// with entries keep their order when those between them are left out.
+func TestDetailPanelKeepsTheOrderWithoutEmptySections(t *testing.T) {
+	m, r := cleanPanel(t)
+	r.Worktree.Value.Modified = 1
+	r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{{Index: '.', Worktree: 'M', Path: "a.go"}}})
+	r.Branches = domain.KnownValue([]domain.BranchState{{Name: "wip", Ahead: 1, Upstream: "origin/wip", CommitTime: time.Now()}})
+	if got, want := panelOutline(m, r, 60), []string{"Status", "Repository", "Changes", "Branches", "Recent"}; !slices.Equal(got, want) {
+		t.Errorf("sections = %q, want %q", got, want)
 	}
 }
 
@@ -2696,10 +2706,10 @@ func TestShortenedListHidesOneOfSomeUnreadEntries(t *testing.T) {
 	}
 }
 
-// TestEmptySectionsKeepTheirBlankLine checks that the line of empty
+// TestUnknownSectionsKeepTheirBlankLine checks that the line of unknown
 // sections stays apart from the status when the repository section before
 // it gives way.
-func TestEmptySectionsKeepTheirBlankLine(t *testing.T) {
+func TestUnknownSectionsKeepTheirBlankLine(t *testing.T) {
 	d := &details{omitted: map[detailKind]int{},
 		title: func(title string, _ lipgloss.Style) string { return "## " + title },
 		more:  func(n int) string { return fmt.Sprintf("+%d more", n) }}
@@ -2708,10 +2718,10 @@ func TestEmptySectionsKeepTheirBlankLine(t *testing.T) {
 	d.giveWay = append(d.giveWay, d.section("repository", lipgloss.Style{}))
 	d.add("repo path", detailText)
 	d.add("", detailBlank)
-	d.add("Changes –", detailEmpty)
+	d.add("Changes ?", detailUnknown)
 	d.section("recent", lipgloss.Style{})
 	d.add("latest", detailText)
-	want := []string{"## Status", "status branch", "", "Changes –", "", "## Recent", "latest"}
+	want := []string{"## Status", "status branch", "", "Changes ?", "", "## Recent", "latest"}
 	if got := d.fit(len(d.lines) - 1); !slices.Equal(got, want) {
 		t.Errorf("lines = %q, want %q", got, want)
 	}

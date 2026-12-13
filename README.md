@@ -52,13 +52,13 @@ shortcuts.
 - Status per repository: branch, detached or unborn HEAD, operations in
   progress, staged/modified/deleted/renamed/conflicting/untracked entries,
   upstream state, stash entries, remotes, latest commit, and last fetch time.
-  The detail panel has the same sections in the same order for every
+  The detail panel has its sections in the same order for every
   repository, by the risk of losing work: the changed files with their
   status letters, as `git status --short` shows them (up to 50, conflicts
   first), the outgoing commits that the upstream lacks, other branches,
   the incoming upstream commits as of the last fetch, and the most recent
-  commits (three by default); an empty list is a short line with a dimmed
-  state, such as `Outgoing –` or `Outgoing no upstream`. `c` focuses these items: a file
+  commits (three by default); a list without entries is left out, and one
+  whose state is unknown is named, such as `Changes ?`. `c` focuses these items: a file
   shows its diff against HEAD, its full path, and its state in words, a branch why it is listed,
   and a commit the full message, author, commit time, `+added −removed`,
   changed files, and its diff, which a filter such as delta can draw; the box appears beside the panel, and `Enter`

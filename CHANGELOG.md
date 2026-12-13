@@ -107,12 +107,11 @@ not listed.
 - The footer hint `c commits` reads `c inspect`, and the help names the
   keys of the focused panel "Items of the detail panel"
   ([#197](https://github.com/mmo-con/headquarters/issues/197)).
-- The detail panel has the same sections in the same order for every
+- The detail panel has its sections in the same order for every
   repository, by the risk of losing work: changes, outgoing commits, other
-  branches, incoming commits, and recent commits. An empty list is a
-  line with its title and a dimmed `–`, `?` for an unknown state, or the reason why it does not
-  apply, such as `Outgoing no upstream`; consecutive empty lists share a
-  line. The worktree and stash lines are always shown. The list titles are
+  branches, incoming commits, and recent commits. A list without entries
+  is left out as before, but one whose state is unknown is named, such as
+  `Changes ?`. The worktree and stash lines are always shown. The list titles are
   shorter: *Outgoing*, *Branches*, *Incoming*, and *Recent*. In a small
   panel, the repository section gives way first, then the lists are
   shortened, the changes last; titles stay. `c` and `Tab` start at the
