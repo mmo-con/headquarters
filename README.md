@@ -19,8 +19,8 @@
 > the individual repository.
 
 ![Demo of headquarters: the family tree with the detail panel, a safe update
-of a family, the commits of a repository, and the branch cleanup of merged
-branches](docs/images/headquarters-demo.gif)
+of a family, the diff of a changed file with the launcher menu, and the
+branch cleanup of merged branches](docs/images/headquarters-demo.gif)
 
 ## Quick start
 
