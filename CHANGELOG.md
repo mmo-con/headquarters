@@ -27,6 +27,9 @@ not listed.
 
 - The message of a commit written with CRLF line ends no longer shows `�`
   at the end of each line in the box of the commit.
+- The branch cleanup preview opened with `D` names `F`, not `f`, as the key
+  that fetches its repositories, and `D` as the key that opens it again when
+  a new inventory closed it.
 
 ## [4.1.0] – 2026-12-13
 

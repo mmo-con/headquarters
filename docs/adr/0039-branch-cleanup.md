@@ -65,7 +65,8 @@ The preview does not fetch: fetching when it opens would make it a network
 operation without an explicit key
 ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)).
 Instead it states how many target repositories with remotes were not
-fetched since headquarters started, and asks to press `f` first. The time
+fetched since headquarters started, and asks to press the key that fetches
+the same repositories first, `f` after `d` and `F` after `D`. The time
 of the last fetch is the newest `FETCH_HEAD` of the store, which the
 inspection already reads; no state is kept besides the start time of the
 session. Repositories without remotes and repositories whose fetch time is

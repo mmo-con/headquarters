@@ -409,7 +409,8 @@ The block is left out if the terminal is too short.
 
 A branch deleted on the server counts as gone only after a fetch. The
 confirmation therefore states how many repositories with remotes were not
-fetched since headquarters started; press `f` first to find these branches.
+fetched since headquarters started, and names the key that fetches them, `f`
+after `d` and `F` after `D`; press it first to find these branches.
 A repository without a remote or without `refs/remotes/<remote>/HEAD` is
 listed with the hint `git remote set-head <remote> --auto`.
 

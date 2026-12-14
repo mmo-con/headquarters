@@ -20,7 +20,10 @@ import (
 type cleanupPreview struct {
 	// hidden counts the marked targets hidden from the list.
 	hidden int
-	batch  uint64
+	// visible reports whether D opened the preview, for the visible
+	// repositories.
+	visible bool
+	batch   uint64
 	// read holds one target per store; plans holds their rows in the same
 	// order once they are read.
 	read    []domain.Repository
@@ -28,6 +31,15 @@ type cleanupPreview struct {
 	done    []bool
 	pending int
 	blocked []app.CleanupCandidate
+}
+
+// key returns the batch key k, such as "f", with the same targets as the
+// key that opened the preview: uppercase for the visible repositories.
+func (p *cleanupPreview) key(k string) string {
+	if p.visible {
+		return strings.ToUpper(k)
+	}
+	return k
 }
 
 // rows lists the deletable branches first, then the skipped branches and
@@ -51,14 +63,15 @@ func (p *cleanupPreview) rows() []app.CleanupCandidate {
 func (m *Model) cleanupLoading() bool { return m.cleanup != nil && m.cleanup.pending > 0 }
 
 // openCleanupPreview opens the confirmation of deleting the merged branches
-// of targets and starts reading their branches.
-func (m *Model) openCleanupPreview(targets []domain.Repository, hidden int) {
+// of targets and starts reading their branches; visible states whether the
+// targets are the visible repositories.
+func (m *Model) openCleanupPreview(targets []domain.Repository, hidden int, visible bool) {
 	if len(targets) == 0 {
 		m.setMessage("no repository selected")
 		return
 	}
 	read, blocked := app.CleanupTargets(m.repos, targets)
-	p := &cleanupPreview{hidden: hidden, read: read, blocked: blocked,
+	p := &cleanupPreview{hidden: hidden, visible: visible, read: read, blocked: blocked,
 		plans: make([][]app.CleanupCandidate, len(read)), done: make([]bool, len(read)), pending: len(read)}
 	if len(read) > 0 {
 		js := make([]jobs.Job, len(read))
@@ -113,12 +126,12 @@ func (m *Model) dropCleanup() {
 	if m.cleanup == nil {
 		return
 	}
-	mode := m.mode
+	mode, key := m.mode, m.cleanup.key("d")
 	m.closeCleanup()
 	if mode == modeConfirmQuit {
 		m.mode, m.quitReturn = modeConfirmQuit, modeNormal
 	}
-	m.setMessage("branch cleanup closed because the inventory changed; press d again")
+	m.setMessage("branch cleanup closed because the inventory changed; press " + key + " again")
 }
 
 func (m *Model) keyCleanupPreview(key string) tea.Cmd {
@@ -316,8 +329,8 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 	head = append(head, m.dimLines("Deletes merged local branches, also after squash and rebase merges; remote branches stay.", iw)...)
 	if n := notFetchedSince(p.read, m.started); n > 0 {
 		head = append(head,
-			t.warn.Render(fmt.Sprintf("%d %s not fetched since start; press f first to find", n,
-				plural(n, "repository was", "repositories were"))),
+			t.warn.Render(fmt.Sprintf("%d %s not fetched since start; press %s first to find", n,
+				plural(n, "repository was", "repositories were"), p.key("f"))),
 			t.warn.Render("branches deleted on the server."))
 	}
 	if p.hidden > 0 {
