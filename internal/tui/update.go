@@ -319,7 +319,7 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 	case "pgup":
 		m.moveRepoCursor(m.cursor - m.pageSize())
 	case "/":
-		m.mode = modeFilter
+		m.mode, m.filterStart = modeFilter, m.currentRow()
 	case "esc":
 		if m.filter.Text != "" {
 			m.filter.Text = ""
@@ -490,6 +490,10 @@ func (m *Model) keyFilter(msg tea.KeyMsg) tea.Cmd {
 			msg, _, _ := strings.Cut(err.Error(), ";")
 			m.setError("filter: " + msg)
 		}
+		// The cursor keeps the row it shows, also if an inspection has
+		// changed the order of the matches since the last character.
+		m.recompute()
+		return nil
 	case tea.KeyEsc:
 		m.filter.Text = ""
 		m.mode = modeNormal
@@ -500,7 +504,7 @@ func (m *Model) keyFilter(msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 	}
-	m.recompute()
+	m.recomputeTyped()
 	return nil
 }
 

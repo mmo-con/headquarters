@@ -136,7 +136,11 @@ type Model struct {
 	// expanded is restored.
 	filterExpanded map[domain.FamilyID]bool
 
-	filter      app.Filter
+	filter app.Filter
+	// filterStart is the row under the cursor when the filter prompt was
+	// opened. Typing looks for it in every step, because a step on the way,
+	// such as the "is" of is:dirty, can hide it or every row.
+	filterStart repoRow
 	families    []domain.FamilyID
 	familyIdx   int
 	familyQuery string
@@ -418,9 +422,19 @@ func (m *Model) busy() bool {
 func (m *Model) pendingInspect() int { return m.inspections.Pending() }
 
 // recompute applies filter and sorting while keeping the cursor on the same
-// repository where possible.
+// repository where possible. While the filter is being typed, an inspection
+// can bring the first match or hide the one under the cursor; the cursor then
+// looks for a match again.
 func (m *Model) recompute() {
-	keep := m.currentRow()
+	m.recomputeAt(m.currentRow())
+	if m.mode == modeFilter && m.current() == nil {
+		m.recomputeTyped()
+	}
+}
+
+// recomputeAt applies filter and sorting and moves the cursor to the row
+// keep where possible.
+func (m *Model) recomputeAt(keep repoRow) {
 	if !m.filterActive() {
 		m.filterExpanded = nil
 	}
@@ -485,6 +499,21 @@ func (m *Model) recompute() {
 	m.moveRepoCursor(to)
 }
 
+// recomputeTyped applies the filter being typed. The cursor stays on the
+// repository where the prompt was opened if it matches, and otherwise goes
+// to the first match. Without a filter that takes effect, it returns to the
+// row where the prompt was opened.
+func (m *Model) recomputeTyped() {
+	start := m.filterStart
+	m.recomputeAt(start)
+	if strings.TrimSpace(m.effectiveFilter().Text) == "" || (start.id != "" && m.currentRow().id == start.id) {
+		return
+	}
+	if i := slices.IndexFunc(m.rows, func(row repoRow) bool { return row.id != "" }); i >= 0 {
+		m.moveRepoCursor(i)
+	}
+}
+
 func (m *Model) moveRepoCursor(to int) {
 	m.cursor = min(max(to, 0), max(len(m.rows)-1, 0))
 	m.adjustRepoViewport()
@@ -497,15 +526,18 @@ func (m *Model) compile(f app.Filter) app.CompiledFilter {
 	return f.Compile()
 }
 
-// rowFilter compiles the filter that selects the rows. While the filter is
-// being typed, the token being typed takes part only once it can match, so
+// rowFilter compiles the filter that selects the rows.
+func (m *Model) rowFilter() app.CompiledFilter { return m.compile(m.effectiveFilter()) }
+
+// effectiveFilter returns the filter that selects the rows. While the filter
+// is being typed, the token being typed takes part only once it can match, so
 // that typing is:dirty does not hide every row at is:d.
-func (m *Model) rowFilter() app.CompiledFilter {
+func (m *Model) effectiveFilter() app.Filter {
 	f := m.filter
 	if head, tok := splitFilter(f.Text); m.mode == modeFilter && !m.canMatch(tok) {
 		f.Text = head
 	}
-	return m.compile(f)
+	return f
 }
 
 // canMatch reports whether tok, a token being typed, can match: a state or
