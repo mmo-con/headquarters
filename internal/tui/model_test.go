@@ -83,6 +83,8 @@ func keys(m *Model, ks ...string) {
 			msg = tea.KeyMsg{Type: tea.KeyCtrlD}
 		case "ctrl+u":
 			msg = tea.KeyMsg{Type: tea.KeyCtrlU}
+		case "backspace":
+			msg = tea.KeyMsg{Type: tea.KeyBackspace}
 		case "home":
 			msg = tea.KeyMsg{Type: tea.KeyHome}
 		case "end":
@@ -413,6 +415,167 @@ func TestTreeFilterOpensFamiliesWithMatches(t *testing.T) {
 	keys(m, "1")
 	if names(m) != "api" {
 		t.Fatalf("a quick filter must open families with matches: %q", names(m))
+	}
+}
+
+// cursorRow names the row under the cursor: the repository, the family with
+// a slash, or nothing in an empty table.
+func cursorRow(m *Model) string {
+	row := m.currentRow()
+	if row.count > 0 {
+		return string(row.family) + "/"
+	}
+	if r := m.current(); r != nil {
+		return r.Name
+	}
+	return ""
+}
+
+// expandedTree shows the tree with every family expanded: Personal/,
+// dotfiles, Work/, api, frontend.
+func expandedTree(t *testing.T) *Model {
+	t.Helper()
+	m := newModel(t)
+	keys(m, "v", "z")
+	if names(m) != "dotfiles api frontend" {
+		t.Fatalf("the families must be expanded: %q", names(m))
+	}
+	return m
+}
+
+func TestTextFilterMovesFromTheFamilyRowToTheMatch(t *testing.T) {
+	m := newModel(t)
+	keys(m, "v", "G")
+	typeFilter(m, "front")
+	if got := cursorRow(m); got != "frontend" {
+		t.Errorf("typing the filter leaves the cursor on %q, want frontend", got)
+	}
+	keys(m, "enter", "enter")
+	if cursorRow(m) != "frontend" || names(m) != "frontend" {
+		t.Errorf("Enter must act on the match, not collapse its family: cursor %q, rows %q", cursorRow(m), names(m))
+	}
+}
+
+// TestTextFilterKeepsTheCursorOnAMatch types is:dirty character by character:
+// on the way, "is" is part of a name and hides every row.
+func TestTextFilterKeepsTheCursorOnAMatch(t *testing.T) {
+	for name, m := range map[string]*Model{"list": newModel(t), "tree": expandedTree(t)} {
+		m.repo("/r/frontend").Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true, Modified: 1})
+		keys(m, "G")
+		typeFilter(m, "is:dirty")
+		keys(m, "enter")
+		if names(m) != "api frontend" || cursorRow(m) != "frontend" {
+			t.Errorf("%s: cursor on %q of %q, want frontend", name, cursorRow(m), names(m))
+		}
+	}
+}
+
+func TestTextFilterMovesFromAHiddenRepositoryToTheFirstMatch(t *testing.T) {
+	for _, c := range []struct {
+		name, matches, want string
+		m                   *Model
+	}{
+		{"list", "api dotfiles", "api", newModel(t)},
+		{"tree", "dotfiles api", "dotfiles", expandedTree(t)},
+	} {
+		keys(c.m, "G") // frontend, which the filter hides
+		typeFilter(c.m, "i")
+		keys(c.m, "enter")
+		if names(c.m) != c.matches || cursorRow(c.m) != c.want {
+			t.Errorf("%s: cursor on %q of %q, want %s of %q", c.name, cursorRow(c.m), names(c.m), c.want, c.matches)
+		}
+	}
+}
+
+// TestEnterKeepsTheMatchUnderTheCursor checks that Enter applies the filter
+// at the match shown, also if an inspection has put another one first.
+func TestEnterKeepsTheMatchUnderTheCursor(t *testing.T) {
+	m := newModel(t)
+	m.sortKey = app.SortCommitTime
+	m.recompute()
+	typeFilter(m, "o")
+	if names(m) != "dotfiles frontend" || cursorRow(m) != "dotfiles" {
+		t.Fatalf("cursor on %q of %q, want dotfiles", cursorRow(m), names(m))
+	}
+	m.repo("/r/frontend").LastCommit = domain.KnownValue(&domain.CommitSummary{Time: time.Now()})
+	m.recompute()
+	keys(m, "enter")
+	if names(m) != "frontend dotfiles" || cursorRow(m) != "dotfiles" {
+		t.Errorf("cursor on %q of %q, want dotfiles", cursorRow(m), names(m))
+	}
+}
+
+// TestMatchFoundByAnInspectionTakesTheCursor checks that a match that appears
+// while the filter is being typed, such as right after the start, gets the
+// cursor like one found by typing.
+func TestMatchFoundByAnInspectionTakesTheCursor(t *testing.T) {
+	m := newModel(t)
+	dirty := m.repo("/r/api").Worktree
+	m.repo("/r/api").Worktree = m.repo("/r/frontend").Worktree
+	keys(m, "v", "G")
+	typeFilter(m, "is:dirty")
+	if names(m) != "" {
+		t.Fatalf("no repository is dirty yet: %q", names(m))
+	}
+	m.repo("/r/api").Worktree = dirty
+	m.recompute()
+	if names(m) != "api" || cursorRow(m) != "api" {
+		t.Errorf("cursor on %q of %q, want api", cursorRow(m), names(m))
+	}
+}
+
+func TestUnfinishedTokenKeepsTheCursor(t *testing.T) {
+	m := newModel(t)
+	keys(m, "v", "G")
+	typeFilter(m, "is:d")
+	if got := cursorRow(m); got != "Work/" {
+		t.Errorf("is:d does not filter yet, but moves the cursor to %q, want Work/", got)
+	}
+}
+
+func TestErasingTheTextFilterReturnsToItsStart(t *testing.T) {
+	for name, erase := range map[string][]string{
+		"Esc":       {"esc"},
+		"Ctrl+U":    {"ctrl+u"},
+		"Backspace": {"backspace", "backspace"},
+	} {
+		for _, text := range []string{"ap", "xy"} { // one match, no match
+			list := newModel(t)
+			keys(list, "G")
+			tree := newModel(t)
+			keys(tree, "v", "G")
+			for want, m := range map[string]*Model{"frontend": list, "Work/": tree} {
+				typeFilter(m, text)
+				keys(m, erase...)
+				if got := cursorRow(m); got != want {
+					t.Errorf("%s after %q: cursor on %q, want %q", name, text, got, want)
+				}
+			}
+		}
+	}
+}
+
+func TestClearingAnAppliedTextFilterKeepsTheMatch(t *testing.T) {
+	collapsed := newModel(t)
+	keys(collapsed, "v")
+	for want, m := range map[string]*Model{"frontend": expandedTree(t), "Work/": collapsed} {
+		keys(m, "g")
+		typeFilter(m, "front")
+		keys(m, "enter", "esc")
+		if got := cursorRow(m); m.filter.Text != "" || got != want {
+			t.Errorf("after Esc, the cursor is on %q, want %q", got, want)
+		}
+	}
+}
+
+// TestQuickFilterKeepsTheFamilyRow checks that a quick filter narrows the
+// family under the cursor instead of searching, so that u still acts on all
+// its matches.
+func TestQuickFilterKeepsTheFamilyRow(t *testing.T) {
+	m := newModel(t)
+	keys(m, "v", "G", "1")
+	if names(m) != "api" || cursorRow(m) != "Work/" {
+		t.Errorf("cursor on %q of %q, want Work/", cursorRow(m), names(m))
 	}
 }
 

@@ -41,6 +41,12 @@ not listed.
   list.
 - The question of the update confirmation names the number of pinned branches
   besides that of the repositories, so that it matches the counts below it.
+- The cursor goes to the first repository that a text filter finds, unless
+  its own repository matches. In the tree it stayed on the family row, where
+  `Enter` collapsed the family and hid the match, and in the list it could
+  end on the last match. Without marks, `f`, `u`, and `d` after a filter typed
+  in the tree therefore act on that repository, not on its family. `Esc` in
+  the prompt returns to the row where `/` was pressed.
 
 ## [4.1.0] – 2026-12-13
 

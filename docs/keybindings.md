@@ -86,11 +86,19 @@ path token being typed takes part once it can match: `is:dirty` filters,
 colon is part of a name and filters at once. `Enter` applies the whole
 text.
 
+In the list and in the tree, the cursor stays on its repository while that
+matches, and otherwise goes to the first match, so that `Enter` after
+`/wish` and `Enter` opens the repository found. Without marks, `f`, `u`, and
+`d` then act on this repository; `F`, `U`, and `D` act on all matches shown.
+Erasing the text or pressing `Esc` in the prompt returns the cursor to the
+row where `/` was pressed. The quick filters `1` to `8` do not move the
+cursor from a family row with matches to a repository.
+
 | Key | Action |
 |---|---|
 | `Tab` | complete the token being typed: a single suggestion replaces it, followed by a space unless it is a kind such as `family:`; several suggestions extend it to their longest common part, as long as that still contains the typed text |
 | `Enter` | apply the filter; a token that cannot match is reported in the status line |
-| `Esc` | clear the filter and close the prompt |
+| `Esc` | clear the filter, close the prompt, and return to the row where `/` was pressed |
 | `Ctrl+U` | erase the filter text |
 
 ## Repository

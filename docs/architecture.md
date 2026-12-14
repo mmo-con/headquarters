@@ -90,6 +90,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | File of a commit | [ADR 0073](adr/0073-file-of-a-commit.md) |
 | Pages of the help view | [ADR 0074](adr/0074-pages-of-the-help-view.md) |
 | Copying text of several lines | [ADR 0075](adr/0075-copying-text-of-several-lines.md) |
+| Cursor of the text filter | [ADR 0076](adr/0076-cursor-of-the-text-filter.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
