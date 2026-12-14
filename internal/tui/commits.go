@@ -409,9 +409,8 @@ func (m *Model) openCommitViewer(r *domain.Repository) tea.Cmd {
 }
 
 // commitCopyItems returns the values of the focused commit that can be
-// copied; the reference and the author once the details of the commit are
-// read. The message is not offered, because the clipboard refuses line
-// breaks (ADR 0010).
+// copied; the reference, the message, and the author once the details of
+// the commit are read.
 func (m *Model) commitCopyItems() []copyItem {
 	c := m.focus.item.commit
 	items := []copyItem{
@@ -427,6 +426,11 @@ func (m *Model) commitCopyItems() []copyItem {
 			// the one the commit box shows.
 			items = append(items, copyItem{key: "r", title: "Reference", label: "commit reference",
 				value: fmt.Sprintf("%s (%s, %s)", c.ShortID, c.Subject, d.AuthorTime.Local().Format(time.DateOnly))})
+			body := copyItem{key: "b", title: "Body", label: "message body", value: messageBody(d.Message), lines: true}
+			if body.value == "" {
+				body.reason = "the commit has no body"
+			}
+			items = append(items, copyItem{key: "m", title: "Message", label: "message", value: d.Message, lines: true}, body)
 			if d.Author != "" && d.AuthorEmail != "" {
 				items = append(items, copyItem{key: "a", title: "Author", label: "author", value: d.Author + " <" + d.AuthorEmail + ">"})
 			}
@@ -439,6 +443,22 @@ func (m *Model) commitCopyItems() []copyItem {
 		}
 	}
 	return checkCopyItems(items)
+}
+
+// messageBody returns the body of a commit message as Git divides it: what
+// follows the first paragraph, the subject, and the blank lines after it.
+func messageBody(message string) string {
+	lines := strings.Split(message, "\n")
+	blank := func(l string) bool { return strings.TrimSpace(l) == "" }
+	skip := func(while func(string) bool) {
+		for len(lines) > 0 && while(lines[0]) {
+			lines = lines[1:]
+		}
+	}
+	skip(blank)
+	skip(func(l string) bool { return !blank(l) })
+	skip(blank)
+	return strings.Join(lines, "\n")
 }
 
 // emailSeg shows an email address in angle brackets after a name, or

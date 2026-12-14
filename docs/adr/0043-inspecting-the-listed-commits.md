@@ -6,8 +6,9 @@ Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md),
 [ADR 0065](0065-focusing-files-and-branches.md),
 [ADR 0066](0066-diff-of-a-changed-file.md),
 [ADR 0069](0069-layout-of-the-focused-detail-panel.md),
-[ADR 0070](0070-diff-of-a-commit.md), and
-[ADR 0071](0071-diff-renderer.md)
+[ADR 0070](0070-diff-of-a-commit.md),
+[ADR 0071](0071-diff-renderer.md), and
+[ADR 0075](0075-copying-text-of-several-lines.md)
 
 ## Context
 
@@ -146,8 +147,8 @@ the commit object, with the reason `needs Git 2.44`.
   ([ADR 0010](0010-copying-to-the-clipboard.md)), and since
   [ADR 0050](0050-structure-of-the-detail-panel.md) a reference in the form of `git log --format=reference`
   and the author with the email, the name, and the email once the details
-  are read. The message is not offered, because the clipboard
-  refuses line breaks.
+  are read, and since [ADR 0075](0075-copying-text-of-several-lines.md)
+  the message and its body.
 - `o` opens the launcher menu with the repository and the commit
   launchers, which can open the commit page with `{commit_url}`
   ([ADR 0051](0051-launchers-and-keys-in-menus.md)).

@@ -182,6 +182,8 @@ type Model struct {
 
 	// clipboard copies text and returns the name of the tool used.
 	clipboard func(ctx context.Context, text string) (string, error)
+	// clipboardLines is clipboard for text of several lines.
+	clipboardLines func(ctx context.Context, text string) (string, error)
 
 	preview    *updatePreview
 	cleanup    *cleanupPreview
@@ -279,6 +281,7 @@ func New(a *app.Application, version string) *Model {
 		sortKey:          configuredSort(a.Config.UI),
 		detailsHidden:    !a.Config.UI.DetailPanel,
 		clipboard:        clipboard.System().Copy,
+		clipboardLines:   clipboard.System().CopyLines,
 		version:          version,
 	}
 	m.restyle()

@@ -16,6 +16,11 @@ not listed.
 
 ## [Unreleased]
 
+### Added
+
+- The copy menu of a commit offers its message (`m`) and the body of the
+  message (`b`), with their line breaks.
+
 ### Fixed
 
 - The message of a commit written with CRLF line ends no longer shows `�`

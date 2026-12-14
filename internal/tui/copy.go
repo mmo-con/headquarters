@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/mattn/go-runewidth"
@@ -21,14 +22,24 @@ type copyItem struct {
 	title  string // shown in the menu
 	label  string // used in messages
 	value  string
+	lines  bool // value is text of several lines (ADR 0075)
 	reason string
 }
 
+// lineCount returns "12 lines" for a value of more than one line, which the
+// menu and the status line show instead of it, or "".
+func (it copyItem) lineCount() string {
+	n := strings.Count(strings.TrimSuffix(it.value, "\n"), "\n") + 1
+	if !it.lines || n == 1 {
+		return ""
+	}
+	return fmt.Sprintf("%d lines", n)
+}
+
 type copyDoneMsg struct {
-	label string
-	value string
-	tool  string
-	err   error
+	item copyItem
+	tool string
+	err  error
 }
 
 // copyItems returns the values of r that can be copied. Unknown or missing
@@ -91,7 +102,11 @@ func checkCopyItems(items []copyItem) []copyItem {
 		if items[i].reason != "" {
 			continue
 		}
-		if err := clipboard.Check(items[i].value); err != nil {
+		check := clipboard.Check
+		if items[i].lines {
+			check = clipboard.CheckLines
+		}
+		if err := check(items[i].value); err != nil {
 			items[i].reason = err.Error()
 		}
 	}
@@ -147,9 +162,12 @@ func (m *Model) keyCopy(key string) tea.Cmd {
 		}
 		m.mode = m.focusReturn()
 		copyText := m.clipboard
+		if it.lines {
+			copyText = m.clipboardLines
+		}
 		return func() tea.Msg {
 			tool, err := copyText(context.Background(), it.value)
-			return copyDoneMsg{label: it.label, value: it.value, tool: tool, err: err}
+			return copyDoneMsg{item: it, tool: tool, err: err}
 		}
 	case "esc", "q", "y":
 		m.mode = m.focusReturn()
@@ -159,10 +177,14 @@ func (m *Model) keyCopy(key string) tea.Cmd {
 
 func (m *Model) finishCopy(msg copyDoneMsg) {
 	if msg.err != nil {
-		m.setError(fmt.Sprintf("cannot copy %s: %v", msg.label, msg.err))
+		m.setError(fmt.Sprintf("cannot copy %s: %v", msg.item.label, msg.err))
 		return
 	}
-	m.setMessage(fmt.Sprintf("copied %s %s (%s)", msg.label, msg.value, msg.tool))
+	value := " " + msg.item.value
+	if n := msg.item.lineCount(); n != "" {
+		value = ", " + n
+	}
+	m.setMessage(fmt.Sprintf("copied %s%s (%s)", msg.item.label, value, msg.tool))
 }
 
 func (m *Model) viewCopy(iw, rows int) (string, []string) {
@@ -185,10 +207,14 @@ func (m *Model) viewCopy(iw, rows int) (string, []string) {
 		tw = max(tw, runewidth.StringWidth(it.title)+2)
 	}
 	for i, it := range items {
-		text, style := runewidth.FillRight(it.title, tw)+it.value, m.theme.plain
-		if it.reason != "" {
-			text, style = runewidth.FillRight(it.title, tw)+it.reason, m.theme.dim
+		value, style := it.value, m.theme.plain
+		if n := it.lineCount(); n != "" {
+			value = n
 		}
+		if it.reason != "" {
+			value, style = it.reason, m.theme.dim
+		}
+		text := runewidth.FillRight(it.title, tw) + value
 		body = append(body, m.menuLine("  ", it.key, true, text, i == m.overlayIdx, iw, style))
 	}
 	return title, body
