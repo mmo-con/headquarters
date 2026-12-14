@@ -60,8 +60,8 @@ var Bindings = []BindingGroup{
 		{"Enter", "open in Git client; tree: toggle family"},
 		{"o", "launcher menu; a key starts at once"},
 		{"y", "copy menu; p b u w copy at once"},
-		{"c / Tab", "inspect the commits of the detail panel"},
-		{"S-Tab", "inspect the last commit section"},
+		{"c / Tab", "inspect files, commits, and branches"},
+		{"S-Tab", "inspect the last list of the panel"},
 	}},
 	{Title: "Items of the detail panel", Context: contextDetail, Bindings: []Binding{
 		{"j / k", "next / previous file, commit, or branch"},

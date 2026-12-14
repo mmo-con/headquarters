@@ -36,6 +36,9 @@ not listed.
   repository selected`, `refreshing 0 repositories`, or no message. The footer
   no longer offers `f`, `F`, `u`, and `U` when they have no repository to act
   on.
+- The help names the files and branches that `c` and `Tab` reach in the
+  detail panel besides the commits, and that `Shift+Tab` leads to its last
+  list.
 
 ## [4.1.0] – 2026-12-13
 

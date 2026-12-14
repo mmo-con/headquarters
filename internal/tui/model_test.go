@@ -3964,6 +3964,21 @@ func TestHelpListsEveryKeyOnOnePage(t *testing.T) {
 	}
 }
 
+// TestHelpNamesTheItemsOfTheDetailPanel checks that the keys that lead into
+// the detail panel name all kinds of its items, not only commits, and that
+// Shift+Tab leads to the last list.
+func TestHelpNamesTheItemsOfTheDetailPanel(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 80})
+	keys(m, "?")
+	v := helpText(m)
+	for _, want := range []string{"inspect files, commits, and branches", "inspect the last list of the panel"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("the help must say %q:\n%s", want, v)
+		}
+	}
+}
+
 // TestHelpOfTheTableFitsTheScreen checks what the page of the context is
 // for: in a terminal of 120×30, the keys of the table show without
 // scrolling.

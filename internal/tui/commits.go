@@ -87,7 +87,7 @@ func (m *Model) focusItems() {
 	}
 }
 
-// focusLastSection moves the focus onto the first commit of the last
+// focusLastSection moves the focus onto the first item of the last
 // section of the detail panel, the way back of Tab.
 func (m *Model) focusLastSection() {
 	if r, listed := m.focusable(); len(listed) > 0 {
