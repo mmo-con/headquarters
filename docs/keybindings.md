@@ -269,9 +269,10 @@ all marked rows are hidden. With marks, the footer starts with `f`, `u`, and
 
 The confirmation groups the rows by what the update does with them:
 `Update`, `Blocked`, and `Up to date`, each with the repositories before the
-pinned branches. With more than one group, a line below the question counts
-their rows, such as `30 to update · 20 blocked`, also when the list is too
-long to show every group. The rows show the state before the fetch,
+pinned branches. The question names the number of both, such as `Fetch and
+update 76 repositories and 8 pinned branches?`. With more than one group, a
+line below the question counts their rows, such as `30 to update · 20
+blocked`, also when the list is too long to show every group. The rows show the state before the fetch,
 including the number of incoming upstream commits as of the last fetch
 (`↓3`, or `↓?` if the upstream state is unknown), of local commits not in
 the upstream (`↑2`), and the age of the last fetch, which stays empty for an
