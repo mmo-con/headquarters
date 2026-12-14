@@ -7,7 +7,7 @@ and the footer show keys as keycaps; without colors they are bracketed, such
 as `[Enter]`.
 
 The footer shows the keys that apply to the current view, row, and marks:
-`e` on a row with an error and `c` when the detail panel lists commits.
+`e` on a row with an error and `c` when the detail panel lists items.
 When the footer is too narrow, hints give way in this order: `U`, `F`,
 `y`, `c`, `e`, and `/`; the keys for marks, `Enter`, `f`, `u`, `Esc`, and
 `?` stay as long as they fit, and then give way from the right, except
@@ -42,7 +42,7 @@ cursor moves within the current view before the list scrolls again.
 | `t` | search and choose a family |
 | `v` | switch between the flat list and the family tree |
 | `z` | in the tree: collapse all families if any is expanded, otherwise expand all |
-| `i` | hide the detail panel and show it again; hidden, the table takes its place. `c`, `Tab`, and `Shift+Tab` show it while its commits have the focus, and every start shows it |
+| `i` | hide the detail panel and show it again; hidden, the table takes its place. `c`, `Tab`, and `Shift+Tab` show it while its items have the focus, and every start shows it |
 | `s` | choose sorting: name, family, latest commit, worktree state, upstream state, or health; name and path break ties. In the menu, `n`, `f`, `c`, `w`, `u`, or `h` sorts at once |
 | `r` | refresh visible repository state |
 | `R` | reload configuration, rebuild inventory, refresh all; a new Git executable, parallelism limits, the Git client, and launchers take effect at once. When started with a path, the same path is scanned again |
@@ -101,7 +101,7 @@ text.
 | `o` | open the menu of the launchers for the repository (`[[launchers]]`); an entry that cannot run for the repository names the reason, such as `no web URL for this remote`, and keeps the menu open when chosen; without such launchers, `o` names `[[launchers]]` in the configuration instead of opening a menu. In the menu, a launcher's `key` starts it at once |
 | `y` | copy the worktree path, branch name, primary remote URL, or its web URL to the clipboard; in the menu, `p`, `b`, `u`, or `w` copies at once |
 | `c` / `Tab` | inspect the changed files, commits, and other branches of the detail panel; see [Items of the detail panel](#items-of-the-detail-panel) |
-| `Shift+Tab` | inspect the commits of the last section of the detail panel |
+| `Shift+Tab` | inspect the items of the last list of the detail panel |
 
 The copy menu shows each value before it is copied. An entry is unavailable,
 with the reason, when the value does not exist or is unknown: a detached
