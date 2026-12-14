@@ -3043,6 +3043,19 @@ func TestNewInventoryClosesCleanupPreview(t *testing.T) {
 	}
 }
 
+// TestClosedCleanupPreviewNamesItsKey checks that the message about a
+// preview closed by a new inventory names the key that opened it.
+func TestClosedCleanupPreviewNamesItsKey(t *testing.T) {
+	for _, key := range []string{"d", "D"} {
+		m := newModel(t)
+		keys(m, key)
+		m.Update(inventoryMsg{result: inventory.Result{Repositories: slices.Clone(m.repos)}})
+		if !strings.HasSuffix(m.message, "press "+key+" again") {
+			t.Errorf("after %s: message = %q", key, m.message)
+		}
+	}
+}
+
 func TestNewInventoryKeepsQuitConfirmation(t *testing.T) {
 	m := cleanupModel(t, 120, 30)
 	m.mode = modeConfirmQuit

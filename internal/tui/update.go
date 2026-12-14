@@ -454,7 +454,7 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 			return nil
 		}
 		targets, hidden := m.targets(key == "D")
-		m.openCleanupPreview(targets, hidden)
+		m.openCleanupPreview(targets, hidden, key == "D")
 	}
 	return nil
 }

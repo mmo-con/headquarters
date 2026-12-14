@@ -848,13 +848,17 @@ func TestCleanupPreviewHintsAtMissingFetch(t *testing.T) {
 	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
 	pump(t, m)
 
-	const hint = "1 repository was not fetched since start"
-	keys(m, "D")
-	pump(t, m)
-	if v := ansi.Strip(m.View()); !strings.Contains(v, hint) || !strings.Contains(v, "press f") {
-		t.Fatalf("a repository fetched only before the start must be named, one without a remote not:\n%s", v)
+	// The hint names the key with the same targets as the one that opened
+	// the preview; the cursor is on the clone.
+	for key, fetch := range map[string]string{"d": "f", "D": "F"} {
+		keys(m, key)
+		pump(t, m)
+		hint := "1 repository was not fetched since start; press " + fetch + " first"
+		if v := ansi.Strip(m.View()); !strings.Contains(v, hint) {
+			t.Fatalf("after %s, a repository fetched only before the start must be named, one without a remote not, with %s:\n%s", key, fetch, v)
+		}
+		keys(m, "esc")
 	}
-	keys(m, "esc")
 
 	keys(m, "F")
 	pump(t, m)
