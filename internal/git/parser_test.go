@@ -509,6 +509,19 @@ func TestParseCommitDetailsReadsAuthorAndCommitter(t *testing.T) {
 	}
 }
 
+// TestParseCommitDetailsReadsCRLFLines checks that the lines of a message
+// written with CRLF end like those of any other.
+func TestParseCommitDetailsReadsCRLFLines(t *testing.T) {
+	d, err := parseCommitDetails([]byte("c0ffee\x00\x00Ann\x00ann@example.com\x001700000000\x00Ann\x00ann@example.com\x001700000000\x00\x00" +
+		"subject\r\n\r\nfirst\r\nsecond\r\n\x00\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "subject\n\nfirst\nsecond"; d.Message != want {
+		t.Errorf("message = %q, want %q", d.Message, want)
+	}
+}
+
 // TestParseCommitDetailsReadsTheStatus checks that the status letters of
 // the raw records go to the files of the numstat records in their order,
 // also for renames, whose raw and numstat records name both paths.

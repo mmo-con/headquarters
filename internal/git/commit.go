@@ -105,7 +105,9 @@ func parseCommitDetails(out []byte) (domain.CommitDetails, error) {
 		CommitterEmail: string(fields[6]),
 		CommitTime:     time.Unix(ct, 0),
 		Refs:           string(fields[8]),
-		Message:        strings.TrimRight(string(fields[9]), "\n"),
+		// The carriage returns of a message written with CRLF would otherwise
+		// be shown as a replacement character at the end of each line.
+		Message: strings.TrimRight(strings.ReplaceAll(string(fields[9]), "\r\n", "\n"), "\n"),
 	}
 	records := strings.Split(strings.TrimLeft(string(fields[10]), "\x00\n"), "\x00")
 	// The raw records come first, in the order of the numstat records: a
