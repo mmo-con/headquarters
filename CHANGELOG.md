@@ -39,6 +39,8 @@ not listed.
 - The help names the files and branches that `c` and `Tab` reach in the
   detail panel besides the commits, and that `Shift+Tab` leads to its last
   list.
+- The question of the update confirmation names the number of pinned branches
+  besides that of the repositories, so that it matches the counts below it.
 
 ## [4.1.0] – 2026-12-13
 

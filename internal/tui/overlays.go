@@ -835,7 +835,12 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 	}
 	columns += runewidth.FillRight("Commits", previewCountsWidth) + " " + runewidth.FillRight("Fetched", previewFetchWidth) + " Reason"
 	n := len(p.ok) + len(p.skip)
-	head := []string{t.bold.Render(fmt.Sprintf("Fetch and update %d %s?", n, plural(n, "repository", "repositories")))}
+	question := fmt.Sprintf("Fetch and update %d %s", n, plural(n, "repository", "repositories"))
+	if b := len(p.branches); b > 0 {
+		// The counts of the groups include the branches.
+		question += fmt.Sprintf(" and %d pinned %s", b, plural(b, "branch", "branches"))
+	}
+	head := []string{t.bold.Render(question + "?")}
 	if counts := m.groupCounts(groups); len(counts) > 0 {
 		head = append(head, line(counts...))
 	}

@@ -8147,6 +8147,31 @@ func TestUpdatePreviewCountsTheGroups(t *testing.T) {
 	}
 }
 
+// TestUpdatePreviewAsksForThePinnedBranches checks that the question names
+// the pinned branches besides the repositories, so that its numbers add up
+// to the counts of the groups.
+func TestUpdatePreviewAsksForThePinnedBranches(t *testing.T) {
+	api, web := updatable("api"), updatable("web")
+	ready := app.BranchUpdate{Repository: api, Branch: "master", Upstream: "origin/master", Behind: 2}
+	kept := keptBranch(web, "release", 1, 2, "diverged", "diverged from origin/release")
+	for _, tc := range []struct {
+		branches []app.BranchUpdate
+		want     string
+	}{
+		{nil, "Fetch and update 2 repositories?"},
+		{[]app.BranchUpdate{kept}, "Fetch and update 2 repositories and 1 pinned branch?"},
+		{[]app.BranchUpdate{ready, kept}, "Fetch and update 2 repositories and 2 pinned branches?"},
+	} {
+		lines := previewLines(newModel(t), 96, 0, tc.branches, api, web)
+		if lines[0] != tc.want {
+			t.Errorf("question = %q, want %q", lines[0], tc.want)
+		}
+		if len(tc.branches) == 2 && lines[1] != "3 to update · 1 blocked" {
+			t.Errorf("counts = %q, want the 2 repositories and 2 branches of the question", lines[1])
+		}
+	}
+}
+
 // TestUpdatePreviewPrefersTheListToTheRoomOfCommits checks that the room
 // for the incoming commits shrinks before rows of the list are hidden, that
 // it keeps three lines, and that the dialog fits its terminal and keeps its
