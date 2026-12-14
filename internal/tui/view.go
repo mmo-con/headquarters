@@ -603,8 +603,17 @@ func (m *Model) normalHints() []string {
 			pairs = append(pairs, "c", "inspect")
 		}
 	}
-	if len(m.marks) == 0 {
-		pairs = append(pairs, "f", "fetch", "F", "fetch shown", "u", "update", "U", "update shown")
+	if len(m.marks) == 0 && len(m.rows) > 0 {
+		// Rows without a visible repository are collapsed families.
+		shown := len(m.visible) > 0
+		pairs = append(pairs, "f", "fetch")
+		if shown {
+			pairs = append(pairs, "F", "fetch shown")
+		}
+		pairs = append(pairs, "u", "update")
+		if shown {
+			pairs = append(pairs, "U", "update shown")
+		}
 	}
 	pairs = append(pairs, "/", "filter")
 	if m.filter.Text != "" {

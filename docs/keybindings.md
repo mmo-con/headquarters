@@ -245,7 +245,11 @@ healthy; an expanded family row has no summary.
 `h`, `l`, `z`, `[`, and `]` act only in the tree.
 
 `a`, `F`, `U`, and `D` act only on matching repositories in expanded families,
-regardless of marks. Rows outside the viewport still count. Marks persist
+regardless of marks. Rows outside the viewport still count. With all families
+collapsed, these keys and `r` do nothing but name `z`, which expands the
+families; with a filter that matches nothing, they name `Esc`, which clears
+it. The footer then leaves out the keys that have no repository to act on.
+Marks persist
 when filters change or families collapse. A batch on marked repositories
 includes all of them; the update confirmation and the fetch message state
 how many are hidden. Without marks, `f`, `u`, and `d` on a family row act on all

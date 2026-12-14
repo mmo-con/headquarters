@@ -30,6 +30,12 @@ not listed.
 - The branch cleanup preview opened with `D` names `F`, not `f`, as the key
   that fetches its repositories, and `D` as the key that opens it again when
   a new inventory closed it.
+- The keys for the visible repositories, `F`, `U`, `D`, `a`, and `r`, say why
+  they do nothing with all families of the tree collapsed, or with a filter
+  that matches nothing, and name the key that helps, instead of `no
+  repository selected`, `refreshing 0 repositories`, or no message. The footer
+  no longer offers `f`, `F`, `u`, and `U` when they have no repository to act
+  on.
 
 ## [4.1.0] – 2026-12-13
 

@@ -242,10 +242,6 @@ func (m *Model) showBatch(open bool) {
 // openUpdatePreview shows the confirmation of an update of targets with their
 // current state; Esc returns to ret.
 func (m *Model) openUpdatePreview(targets []domain.Repository, hidden int, ret mode) {
-	if len(targets) == 0 {
-		m.setMessage("no repository selected")
-		return
-	}
 	p := &updatePreview{hidden: hidden, ret: ret, targets: make([]domain.RepositoryID, 0, len(targets))}
 	for _, r := range targets {
 		p.targets = append(p.targets, r.ID)
@@ -344,6 +340,10 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 	case "s":
 		m.mode, m.overlayIdx = modeSort, int(m.sortKey)
 	case "r":
+		if len(m.visible) == 0 {
+			m.setMessage(m.noTargetText())
+			return nil
+		}
 		m.refresh(m.visible)
 		m.setMessage(fmt.Sprintf("refreshing %d %s", len(m.visible), plural(len(m.visible), "repository", "repositories")))
 	case "R":
@@ -432,6 +432,9 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 			m.moveRepoCursor(m.cursor + 1)
 		}
 	case "a":
+		if len(m.visible) == 0 {
+			m.setMessage(m.noTargetText())
+		}
 		for _, id := range m.visible {
 			m.marks[id] = true
 		}
@@ -439,22 +442,21 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 		m.marks = map[domain.RepositoryID]bool{}
 		m.recompute()
 	case "f", "F":
-		targets, hidden := m.targets(key == "F")
-		if len(targets) == 0 {
-			m.setMessage("no repository selected")
-			return nil
+		if targets, hidden := m.batchTargets(key == "F"); len(targets) > 0 {
+			m.startFetch(targets, hidden)
 		}
-		m.startFetch(targets, hidden)
 	case "u", "U":
-		targets, hidden := m.targets(key == "U")
-		m.openUpdatePreview(targets, hidden, modeNormal)
+		if targets, hidden := m.batchTargets(key == "U"); len(targets) > 0 {
+			m.openUpdatePreview(targets, hidden, modeNormal)
+		}
 	case "d", "D":
 		if m.loadingInventory {
 			m.setMessage("the inventory is still loading")
 			return nil
 		}
-		targets, hidden := m.targets(key == "D")
-		m.openCleanupPreview(targets, hidden, key == "D")
+		if targets, hidden := m.batchTargets(key == "D"); len(targets) > 0 {
+			m.openCleanupPreview(targets, hidden, key == "D")
+		}
 	}
 	return nil
 }

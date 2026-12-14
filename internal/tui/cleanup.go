@@ -66,10 +66,6 @@ func (m *Model) cleanupLoading() bool { return m.cleanup != nil && m.cleanup.pen
 // of targets and starts reading their branches; visible states whether the
 // targets are the visible repositories.
 func (m *Model) openCleanupPreview(targets []domain.Repository, hidden int, visible bool) {
-	if len(targets) == 0 {
-		m.setMessage("no repository selected")
-		return
-	}
 	read, blocked := app.CleanupTargets(m.repos, targets)
 	p := &cleanupPreview{hidden: hidden, visible: visible, read: read, blocked: blocked,
 		plans: make([][]app.CleanupCandidate, len(read)), done: make([]bool, len(read)), pending: len(read)}
