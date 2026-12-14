@@ -769,6 +769,29 @@ func (m *Model) targets(visible bool) (list []domain.Repository, hidden int) {
 	return list, 0
 }
 
+// batchTargets returns the targets of a batch as targets does; without any,
+// it shows why.
+func (m *Model) batchTargets(visible bool) (list []domain.Repository, hidden int) {
+	list, hidden = m.targets(visible)
+	if len(list) == 0 {
+		m.setMessage(m.noTargetText())
+	}
+	return list, hidden
+}
+
+// noTargetText says why a key finds no repository to act on, with the key
+// that helps. While there are rows, only the visible repositories can be
+// missing, because their families are collapsed.
+func (m *Model) noTargetText() string {
+	switch {
+	case len(m.rows) > 0:
+		return "all families are collapsed; press z to expand them"
+	case len(m.repos) > 0:
+		return "no repository matches the filter; press Esc to clear it"
+	}
+	return "no repository selected"
+}
+
 // historyCount returns the configured number of recent commits.
 func (m *Model) historyCount() int { return m.app.Config.UI.RecentCommits }
 

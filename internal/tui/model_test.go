@@ -1211,6 +1211,61 @@ func TestFooterHintsFollowContext(t *testing.T) {
 	}
 }
 
+// TestKeysForVisibleRepositoriesNameWhyThereAreNone checks that the keys for
+// the visible repositories, with all families collapsed, name the reason
+// and the key that expands them, and start nothing.
+func TestKeysForVisibleRepositoriesNameWhyThereAreNone(t *testing.T) {
+	for _, key := range []string{"F", "U", "D", "a", "r"} {
+		m := newModel(t)
+		keys(m, "v", key)
+		if want := "all families are collapsed; press z to expand them"; m.message != want {
+			t.Errorf("%s with all families collapsed: message = %q, want %q", key, m.message, want)
+		}
+		if m.mode != modeNormal || m.ops.Batch() != nil || len(m.marks) != 0 {
+			t.Errorf("%s with all families collapsed must do nothing: mode %v, marks %v", key, m.mode, m.marks)
+		}
+	}
+}
+
+// TestKeysForRepositoriesNameAFilterWithoutMatches checks that the keys for
+// repositories name a filter that matches nothing and the key that clears
+// it, in the list and in the tree.
+func TestKeysForRepositoriesNameAFilterWithoutMatches(t *testing.T) {
+	for _, view := range [][]string{nil, {"v"}} {
+		for _, key := range []string{"f", "F", "u", "U", "d", "D", "a", "r"} {
+			m := newModel(t)
+			keys(m, append(view, "/", "nomatch", "enter", key)...)
+			if want := "no repository matches the filter; press Esc to clear it"; m.message != want {
+				t.Errorf("%v %s without a match: message = %q, want %q", view, key, m.message, want)
+			}
+			if m.mode != modeNormal || m.ops.Batch() != nil {
+				t.Errorf("%v %s without a match must do nothing: mode %v", view, key, m.mode)
+			}
+		}
+	}
+}
+
+// TestFooterOffersBatchKeysOnlyWithTargets checks that the footer leaves out
+// F and U without a visible repository, and f and u without a row, unless
+// repositories are marked.
+func TestFooterOffersBatchKeysOnlyWithTargets(t *testing.T) {
+	for name, tc := range map[string]struct {
+		keys []string
+		want string
+	}{
+		"collapsed families":      {[]string{"v"}, "Enter expand f fetch u update / filter ? keys"},
+		"an expanded family":      {[]string{"v", "enter"}, "Enter collapse f fetch F fetch shown u update U update shown / filter ? keys"},
+		"no match":                {[]string{"/", "nomatch", "enter"}, "/ filter Esc clear filter ? keys"},
+		"no match, marked hidden": {[]string{" ", "/", "nomatch", "enter"}, "f fetch marked u update marked A clear marks / filter Esc clear filter ? keys"},
+	} {
+		m := newModel(t)
+		keys(m, tc.keys...)
+		if h := strings.Join(m.normalHints(), " "); h != tc.want {
+			t.Errorf("%s: hints = %q, want %q", name, h, tc.want)
+		}
+	}
+}
+
 func TestFooterHintsNameTheGitClient(t *testing.T) {
 	m := newModel(t)
 	// The name comes from the configuration, so the client need not exist.
