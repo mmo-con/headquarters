@@ -16,6 +16,11 @@ not listed.
 
 ## [Unreleased]
 
+### Fixed
+
+- The message of a commit written with CRLF line ends no longer shows `�`
+  at the end of each line in the box of the commit.
+
 ## [4.1.0] – 2026-12-13
 
 ### Added
