@@ -71,12 +71,37 @@ func Check(text string) error {
 	return nil
 }
 
+// CheckLines reports why text of several lines must not be copied. Unlike
+// Check, it allows tabs and line ends, LF or CRLF, which such text has by
+// its nature. Other control characters stay rejected: an escape sequence
+// could end the bracketed paste of a shell and have the rest run.
+func CheckLines(text string) error {
+	return Check(lineEnds.Replace(text))
+}
+
+// lineEnds replaces what CheckLines allows by a space instead of removing
+// it, which could join the bytes around it to a valid character.
+var lineEnds = strings.NewReplacer("\r\n", " ", "\n", " ", "\t", " ")
+
 // Copy writes text to the clipboard and returns the name of the tool used.
 // A tool that is missing, fails, or times out is skipped for the next one.
 func (c Clipboard) Copy(ctx context.Context, text string) (string, error) {
 	if err := Check(text); err != nil {
 		return "", err
 	}
+	return c.write(ctx, text)
+}
+
+// CopyLines is Copy for text of several lines, checked by CheckLines.
+func (c Clipboard) CopyLines(ctx context.Context, text string) (string, error) {
+	if err := CheckLines(text); err != nil {
+		return "", err
+	}
+	return c.write(ctx, text)
+}
+
+// write passes checked text to the first usable tool.
+func (c Clipboard) write(ctx context.Context, text string) (string, error) {
 	if len(c.Tools) == 0 {
 		return "", errors.New("no clipboard available: neither WAYLAND_DISPLAY nor DISPLAY is set")
 	}

@@ -130,3 +130,34 @@ func TestCheckRejectsUnsafeText(t *testing.T) {
 		t.Error("Copy must check the text")
 	}
 }
+
+// TestCopyLinesPassesLineBreaks checks that text of several lines reaches
+// the tool unchanged, also a diff of a file with CRLF line ends.
+func TestCopyLinesPassesLineBreaks(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out")
+	exe := tool(t, "fake-copy", `cat > `+out)
+	want := "subject\n\n\tindented\n+crlf\r\n"
+	used, err := Clipboard{Tools: []Tool{{Name: exe}}}.CopyLines(context.Background(), want)
+	if err != nil || used != "fake-copy" {
+		t.Fatalf("used %q, err %v", used, err)
+	}
+	if text, _ := os.ReadFile(out); string(text) != want {
+		t.Errorf("text %q, want %q", text, want)
+	}
+}
+
+// TestCheckLinesRejectsUnsafeText checks that only the line ends and tabs
+// of text are allowed besides printable characters: an escape sequence
+// could end the bracketed paste of a shell, after which its lines would
+// run.
+func TestCheckLinesRejectsUnsafeText(t *testing.T) {
+	for _, s := range []string{"", "a\n\x1b[201~b", "a\rb", "a\r\r\nb", "a\n\r", "a\x00b", "a\x7fb", "a\u009bb", "a\xffb", "\xc3\n\xa9"} {
+		if CheckLines(s) == nil {
+			t.Errorf("%q must be rejected", s)
+		}
+	}
+	works := tool(t, "works", `cat > /dev/null`)
+	if _, err := (Clipboard{Tools: []Tool{{Name: works}}}).CopyLines(context.Background(), "a\x1bb"); err == nil {
+		t.Error("CopyLines must check the text")
+	}
+}
