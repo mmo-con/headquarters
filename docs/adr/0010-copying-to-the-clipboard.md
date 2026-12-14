@@ -1,6 +1,7 @@
 # ADR 0010: Copying values to the clipboard
 
-Status: Accepted, amended by [ADR 0051](0051-launchers-and-keys-in-menus.md)
+Status: Accepted, amended by [ADR 0051](0051-launchers-and-keys-in-menus.md) and
+[ADR 0075](0075-copying-text-of-several-lines.md)
 
 ## Context
 
@@ -40,7 +41,9 @@ Following [ADR 0006](0006-domain-state-and-errors.md), user information is
 removed from HTTP(S) remote URLs before copying, not replaced by a redaction
 marker, so the URL stays usable. Values with control characters, including
 line breaks, or invalid UTF-8 are refused, because pasting them into a shell
-could run commands.
+could run commands. Text that has several lines by its nature, such as a
+commit message, may contain line ends and tabs
+([ADR 0075](0075-copying-text-of-several-lines.md)).
 
 OSC 52 was rejected for now: it would change ADR 0005, success cannot be
 verified, and multiplexers need extra configuration. It is tracked as a

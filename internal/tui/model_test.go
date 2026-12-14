@@ -5904,8 +5904,9 @@ func TestCommitCopy(t *testing.T) {
 	keys(m, "esc")
 	for i, want := range []string{"Ann <ann@example.com>", "Ann", "ann@example.com"} {
 		keys(m, "y")
-		// The author entries follow the IDs, the subject, and the reference.
-		for range 4 + i {
+		// The author entries follow the IDs, the subject, the reference,
+		// the message, and its body.
+		for range 6 + i {
 			keys(m, "j")
 		}
 		if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
@@ -6253,6 +6254,123 @@ func TestCommitCopyMenuKeys(t *testing.T) {
 		if n := len(copied); n == 0 || copied[n-1] != tc.want || m.mode != modeDetail {
 			t.Errorf("%s: copied %q, mode %v; want %q", tc.key, copied, m.mode, tc.want)
 		}
+	}
+}
+
+// focusCommit focuses the commit out1 of focusModel with the given details
+// read, and records what is copied, text of several lines apart.
+func focusCommit(t *testing.T, d domain.CommitDetails) (m *Model, r *domain.Repository, copied, lines *[]string) {
+	t.Helper()
+	m, r = focusModel(t)
+	keys(m, "c")
+	d.ID = out1.ID
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: d}
+	copied, lines = new([]string), new([]string)
+	record := func(to *[]string) func(context.Context, string) (string, error) {
+		return func(_ context.Context, text string) (string, error) {
+			*to = append(*to, text)
+			return "fake-copy", nil
+		}
+	}
+	m.clipboard, m.clipboardLines = record(copied), record(lines)
+	return m, r, copied, lines
+}
+
+// copyItemOf returns the entry of the copy menu of the focused item with
+// key.
+func copyItemOf(m *Model, key string) (copyItem, bool) {
+	items := m.menuCopyItems(m.current())
+	i := slices.IndexFunc(items, func(it copyItem) bool { return it.key == key })
+	if i < 0 {
+		return copyItem{}, false
+	}
+	return items[i], true
+}
+
+// TestCommitCopyMessage checks that the message of a commit is copied as a
+// whole and as its body, which follows the first blank line and keeps its
+// own.
+func TestCommitCopyMessage(t *testing.T) {
+	for _, tc := range []struct{ name, message, body string }{
+		{"blank lines", "subject\n\nfirst\n\n\tsecond\nthird", "first\n\n\tsecond\nthird"},
+		{"subject of two lines", "sub\nject\n\nbody", "body"},
+		{"indented after blank lines", "subject\n \n\n  - item\nend", "  - item\nend"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _, _, lines := focusCommit(t, domain.CommitDetails{Message: tc.message})
+			copyByKey(m, "m")
+			copyByKey(m, "b")
+			if !slices.Equal(*lines, []string{tc.message, tc.body}) || m.mode != modeDetail {
+				t.Errorf("copied %q, mode %v; want %q and %q", *lines, m.mode, tc.message, tc.body)
+			}
+		})
+	}
+}
+
+// TestCommitCopyMessageNeedsTheDetails checks that the message is not
+// offered before the details that hold it are read.
+func TestCommitCopyMessageNeedsTheDetails(t *testing.T) {
+	m, r, _, _ := focusCommit(t, domain.CommitDetails{Message: "subject\n\nbody"})
+	for _, read := range []bool{true, false} {
+		if !read {
+			delete(m.commits, commitKey{r.StoreID, out1.ID})
+		}
+		for _, key := range []string{"m", "b"} {
+			if _, ok := copyItemOf(m, key); ok != read {
+				t.Errorf("details read %v: entry %s offered %v", read, key, ok)
+			}
+		}
+	}
+}
+
+// TestCommitCopyWithoutBody checks that the body of a commit that has none
+// names the reason.
+func TestCommitCopyWithoutBody(t *testing.T) {
+	m, _, _, lines := focusCommit(t, domain.CommitDetails{Message: "subject\nof two lines"})
+	copyByKey(m, "b")
+	if len(*lines) != 0 || m.mode != modeCopy || !m.messageErr || !strings.Contains(m.message, "the commit has no body") {
+		t.Errorf("copied %q, mode %v, message %q", *lines, m.mode, m.message)
+	}
+}
+
+// TestCopyOfSeveralLinesShowsTheirNumber checks that the menu and the
+// status line name the number of lines instead of the text, and a text of
+// one line like any other value.
+func TestCopyOfSeveralLinesShowsTheirNumber(t *testing.T) {
+	m, _, _, _ := focusCommit(t, domain.CommitDetails{Message: "subject\n\nonly line"})
+	keys(m, "y")
+	v := ansi.Strip(m.View())
+	if l := lineWith(t, v, ansi.Strip(m.keycap("m"))+" Message "); !strings.Contains(l, "3 lines") || strings.Contains(l, "subject") {
+		t.Errorf("menu line of the message: %q", l)
+	}
+	if l := lineWith(t, v, ansi.Strip(m.keycap("b"))+" Body "); !strings.Contains(l, "only line") {
+		t.Errorf("menu line of the body: %q", l)
+	}
+	keys(m, "esc")
+	copyByKey(m, "m")
+	if want := "copied message, 3 lines (fake-copy)"; m.message != want {
+		t.Errorf("status line %q, want %q", m.message, want)
+	}
+	copyByKey(m, "b")
+	if want := "copied message body only line (fake-copy)"; m.message != want {
+		t.Errorf("status line %q, want %q", m.message, want)
+	}
+}
+
+// TestCopyAllowsLineBreaksInTheMessageOnly checks that a message with an
+// escape sequence is refused, and that the other values of a commit are
+// still refused with a line break.
+func TestCopyAllowsLineBreaksInTheMessageOnly(t *testing.T) {
+	m, _, copied, lines := focusCommit(t, domain.CommitDetails{Message: "subject\n\n\x1b[201~rm", Author: "Ann\nrm"})
+	for _, key := range []string{"m", "b", "n"} {
+		copyByKey(m, key)
+		if !m.messageErr || !strings.Contains(m.message, "control characters") {
+			t.Errorf("%s: message %q", key, m.message)
+		}
+		keys(m, "esc")
+	}
+	if len(*copied)+len(*lines) != 0 {
+		t.Errorf("copied %q and %q", *copied, *lines)
 	}
 }
 

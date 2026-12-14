@@ -1,8 +1,9 @@
 # ADR 0050: Structure of the detail panel
 
 Status: Accepted, amended by [ADR 0052](0052-narrow-author-column-of-commit-lines.md),
-[ADR 0061](0061-changed-files-in-the-detail-panel.md), and
-[ADR 0064](0064-fixed-structure-of-the-detail-panel.md)
+[ADR 0061](0061-changed-files-in-the-detail-panel.md),
+[ADR 0064](0064-fixed-structure-of-the-detail-panel.md), and
+[ADR 0075](0075-copying-text-of-several-lines.md)
 
 ## Context
 
@@ -93,8 +94,8 @@ reference needs the author date, which only the details hold. Git writes
 that date in the author's time zone, which `%at` does not keep; the
 reference uses the local date, as the commit box shows it, so near
 midnight it can differ from Git's by a day.
-The message is still not offered
-([ADR 0010](0010-copying-to-the-clipboard.md)).
+The message is offered since
+[ADR 0075](0075-copying-text-of-several-lines.md).
 
 ### Deferred
 
