@@ -6374,6 +6374,134 @@ func TestCopyAllowsLineBreaksInTheMessageOnly(t *testing.T) {
 	}
 }
 
+// textDiff returns the diff of a text file that adds n lines.
+func textDiff(path string, n int) []string {
+	lines := []string{"diff --git a/" + path + " b/" + path, "--- a/" + path, "+++ b/" + path, fmt.Sprintf("@@ -0,0 +1,%d @@", n)}
+	for i := range n {
+		lines = append(lines, fmt.Sprintf("+%s %d", path, i))
+	}
+	return lines
+}
+
+// binaryDiff returns the diff of a binary file.
+func binaryDiff(path string) []string {
+	return []string{"diff --git a/" + path + " b/" + path, "index 1111111..2222222 100644", "Binary files a/" + path + " and b/" + path + " differ"}
+}
+
+// TestCommitCopyDiff checks that the diff of a commit is copied as Git
+// wrote it, with the line end that git apply needs, and that of the
+// selected file alone.
+func TestCommitCopyDiff(t *testing.T) {
+	m, r, _, lines := focusCommit(t, domain.CommitDetails{Files: []domain.FileChange{{Path: "a.txt"}, {Path: "b.txt"}}})
+	a, b := textDiff("a.txt", 1), textDiff("b.txt", 2)
+	b[4] += "\r"
+	setDiff(m, commitDiffKey(r, out1.ID), diffEntry{diff: domain.Diff{Lines: slices.Concat(a, b)}})
+	copyByKey(m, "d")
+	if want := "copied diff, 11 lines (fake-copy)"; m.message != want {
+		t.Errorf("status line %q, want %q", m.message, want)
+	}
+	keys(m, "l", "l")
+	copyByKey(m, "d")
+	if want := "copied file diff, 6 lines (fake-copy)"; m.message != want {
+		t.Errorf("status line %q, want %q", m.message, want)
+	}
+	want := []string{strings.Join(a, "\n") + "\n" + strings.Join(b, "\n") + "\n", strings.Join(b, "\n") + "\n"}
+	if !slices.Equal(*lines, want) {
+		t.Errorf("copied %q, want %q", *lines, want)
+	}
+}
+
+// TestChangeCopyDiff checks that the diff of a changed file is copied.
+func TestChangeCopyDiff(t *testing.T) {
+	m, r := itemsModel(t)
+	var copied string
+	m.clipboardLines = func(_ context.Context, text string) (string, error) {
+		copied = text
+		return "fake-copy", nil
+	}
+	keys(m, "c")
+	d := textDiff("src/app.go", 3)
+	setDiff(m, diffKeyOf(r, r.Changes.Value.Entries[0]), diffEntry{diff: domain.Diff{Lines: d}})
+	copyByKey(m, "d")
+	if want := strings.Join(d, "\n") + "\n"; copied != want {
+		t.Errorf("copied %q, want %q", copied, want)
+	}
+}
+
+// TestCopyDiffNeedsTheDiff checks that the diff is not offered before it is
+// read.
+func TestCopyDiffNeedsTheDiff(t *testing.T) {
+	m, r, _, _ := focusCommit(t, domain.CommitDetails{})
+	if _, ok := copyItemOf(m, "d"); ok {
+		t.Error("the diff must not be offered before it is read")
+	}
+	setDiff(m, commitDiffKey(r, out1.ID), diffEntry{diff: domain.Diff{Lines: textDiff("a.txt", 1)}})
+	if _, ok := copyItemOf(m, "d"); !ok {
+		t.Error("the diff must be offered once it is read")
+	}
+}
+
+// TestCopyDiffGoneWhileTheMenuIsOpen checks that Enter copies no other
+// entry when an inspection has dropped the diff that was selected.
+func TestCopyDiffGoneWhileTheMenuIsOpen(t *testing.T) {
+	m, r, copied, lines := focusCommit(t, domain.CommitDetails{Message: "subject", Author: "Ann", AuthorEmail: "ann@example.com"})
+	setDiff(m, commitDiffKey(r, out1.ID), diffEntry{diff: domain.Diff{Lines: textDiff("a.txt", 1)}})
+	keys(m, "y", "k")
+	m.current().Inspected.Generation++
+	if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
+		m.Update(cmd())
+	}
+	if len(*copied)+len(*lines) != 0 || m.mode != modeCopy {
+		t.Errorf("copied %q and %q, mode %v", *copied, *lines, m.mode)
+	}
+}
+
+// TestCopyDiffRefusesACutDiff checks that a cut diff is never copied, since
+// nothing in the text says that it is incomplete, but a file of the commit
+// that lies before the cut is.
+func TestCopyDiffRefusesACutDiff(t *testing.T) {
+	m, r, _, _ := focusCommit(t, domain.CommitDetails{Files: []domain.FileChange{{Path: "a.txt"}, {Path: "b.txt"}, {Path: "c.txt"}}})
+	setDiff(m, commitDiffKey(r, out1.ID), diffEntry{diff: domain.Diff{Truncated: true,
+		Lines: slices.Concat(textDiff("a.txt", 1), textDiff("b.txt", 1))}})
+	for _, tc := range []struct{ name, reason string }{
+		{"commit", "the diff was cut"}, {"file before the cut", ""}, {"cut file", "the diff was cut"}, {"file after the cut", "the diff was cut"},
+	} {
+		if it, ok := copyItemOf(m, "d"); !ok || it.reason != tc.reason {
+			t.Errorf("%s: offered %v, reason %q, want %q", tc.name, ok, it.reason, tc.reason)
+		}
+		keys(m, "l")
+	}
+}
+
+// TestCopyDiffNamesWhyThereIsNone checks the reasons of a diff without text
+// to copy, and that a binary file does not hide the text of other files.
+func TestCopyDiffNamesWhyThereIsNone(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		entry  diffEntry
+		reason string
+	}{
+		{"failed", diffEntry{err: errors.New("reading the diff failed: boom\nmore")}, "reading the diff failed: boom"},
+		{"not read", diffEntry{diff: domain.Diff{Unread: "untracked directory"}}, "untracked directory"},
+		{"no changes", diffEntry{}, "no changes"},
+		{"binary", diffEntry{diff: domain.Diff{Binary: true, Lines: binaryDiff("a.png")}}, "binary file"},
+		{"binary and text", diffEntry{diff: domain.Diff{Binary: true, Lines: append(binaryDiff("a.png"), textDiff("b.txt", 1)...)}}, ""},
+		{"escape sequence", diffEntry{diff: domain.Diff{Lines: append(textDiff("a.txt", 1), "+\x1b[31m")}}, "the value contains control characters"},
+	} {
+		m, r, _, _ := focusCommit(t, domain.CommitDetails{Files: []domain.FileChange{{Path: "a.png", Binary: true}, {Path: "b.txt"}}})
+		setDiff(m, commitDiffKey(r, out1.ID), tc.entry)
+		if it, ok := copyItemOf(m, "d"); !ok || it.reason != tc.reason {
+			t.Errorf("%s: offered %v, reason %q, want %q", tc.name, ok, it.reason, tc.reason)
+		}
+		if tc.name == "binary and text" {
+			keys(m, "l")
+			if it, _ := copyItemOf(m, "d"); it.reason != "binary file" {
+				t.Errorf("selected binary file: reason %q", it.reason)
+			}
+		}
+	}
+}
+
 // TestUnavailableCopyEntryChosenByKey checks that the key of an entry that
 // cannot be copied keeps the menu open and reports the reason.
 func TestUnavailableCopyEntryChosenByKey(t *testing.T) {

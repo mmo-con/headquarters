@@ -19,7 +19,9 @@ not listed.
 ### Added
 
 - The copy menu of a commit offers its message (`m`) and the body of the
-  message (`b`), with their line breaks.
+  message (`b`), with their line breaks. The copy menus of a commit and of a
+  changed file offer the diff (`d`), on a commit that of the file selected
+  with `l` and `h` if there is one.
 
 ### Fixed
 

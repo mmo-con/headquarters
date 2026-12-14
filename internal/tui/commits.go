@@ -410,7 +410,7 @@ func (m *Model) openCommitViewer(r *domain.Repository) tea.Cmd {
 
 // commitCopyItems returns the values of the focused commit that can be
 // copied; the reference, the message, and the author once the details of
-// the commit are read.
+// the commit are read, and the diff once it is read.
 func (m *Model) commitCopyItems() []copyItem {
 	c := m.focus.item.commit
 	items := []copyItem{
@@ -442,7 +442,7 @@ func (m *Model) commitCopyItems() []copyItem {
 			}
 		}
 	}
-	return checkCopyItems(items)
+	return checkCopyItems(append(items, m.diffCopyItems()...))
 }
 
 // messageBody returns the body of a commit message as Git divides it: what

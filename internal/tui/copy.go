@@ -121,14 +121,46 @@ func (m *Model) menuCopyItems(r *domain.Repository) []copyItem {
 		return copyItems(r)
 	case m.focus.item.change != nil:
 		p := m.focus.item.change.Path
-		return checkCopyItems([]copyItem{
+		return checkCopyItems(append([]copyItem{
 			{key: "p", title: "Path", label: "path", value: p},
 			{key: "a", title: "Absolute path", label: "absolute path", value: filepath.Join(r.Location.WorktreeRoot, p)},
-		})
+		}, m.diffCopyItems()...))
 	case m.focus.item.branch != nil:
 		return checkCopyItems([]copyItem{{key: "b", title: "Branch", label: "branch name", value: m.focus.item.branch.Name}})
 	}
 	return m.commitCopyItems()
+}
+
+// diffCopyItems returns the entry for the diff that the box of the focused
+// item shows, as Git wrote it, or none before it is read. A cut diff is
+// unavailable, since nothing in the text would say that it is incomplete
+// (ADR 0075).
+func (m *Model) diffCopyItems() []copyItem {
+	_, e, _, _ := m.focusedDiff()
+	if e.seq == 0 {
+		return nil
+	}
+	it := copyItem{key: "d", title: "Diff", label: "diff", lines: true}
+	if _, selected := m.selectedFile(m.current()); selected {
+		it.title, it.label = "File diff", "file diff"
+	}
+	hunk := func(l string) bool { return strings.HasPrefix(l, "@@ ") }
+	switch {
+	case e.err != nil:
+		it.reason = firstLine(e.err.Error())
+	case e.diff.Unread != "":
+		it.reason = e.diff.Unread
+	case e.diff.Truncated:
+		it.reason = "the diff was cut"
+	case len(e.diff.Lines) == 0:
+		it.reason = "no changes"
+	case e.diff.Binary && !slices.ContainsFunc(e.diff.Lines, hunk):
+		it.reason = "binary file"
+	default:
+		// git apply refuses a patch without the last line end.
+		it.value = strings.Join(e.diff.Lines, "\n") + "\n"
+	}
+	return []copyItem{it}
 }
 
 // openCopy opens the copy menu on a repository row.
@@ -155,7 +187,12 @@ func (m *Model) keyCopy(key string) tea.Cmd {
 	}
 	switch key {
 	case "enter":
-		it := items[min(m.overlayIdx, len(items)-1)]
+		if m.overlayIdx >= len(items) {
+			// The selected entry is gone, such as a diff that an
+			// inspection has dropped and that is read again.
+			return nil
+		}
+		it := items[m.overlayIdx]
 		if it.reason != "" {
 			m.setError(fmt.Sprintf("cannot copy %s: %s", it.label, it.reason))
 			return nil
