@@ -16,6 +16,12 @@ not listed.
 
 ## [Unreleased]
 
+### Added
+
+- Recipes in [docs/status.md](docs/status.md#recipes) that list your own
+  recent commits in all repositories and search the files of the
+  repositories that match a filter.
+
 ### Changed
 
 - `f` and `F` no longer open the operations view: the table stays active,
