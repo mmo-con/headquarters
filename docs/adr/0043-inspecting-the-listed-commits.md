@@ -118,8 +118,13 @@ keeps the header of a commit without changes. Like the commit lists, a
 request for another commit cancels the pending one, so moving through the
 lines runs at most one process at a time. Results are cached by store and
 commit ID for the session
-([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)); a
-failed read is read again after the repository is refreshed.
+([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)). When
+the repository is refreshed, a failed read is deleted, and a successful one
+is marked stale and read again when its commit is focused, because the refs
+at a commit (`%D`) move without the commit changing; until then the box
+keeps showing it, so that its layout and scroll position stay. A read
+pending at the refresh starts again, because it may have read the refs
+before they moved.
 
 The line counts need the blobs of the commit. A partial clone may lack
 them, and Git would fetch them from the promisor remote, which starts the
@@ -188,8 +193,8 @@ repository, as for the interactive fetch
   repositories without opening the Git client in each.
 - The user interface has a second focus with its own keys, footer, and
   help; the table cannot be navigated while the panel has the focus.
-- Selecting a commit starts one Git process per commit not yet cached; with
-  Git older than 2.44, one more to detect a partial clone, and in a partial
+- Selecting a commit starts one Git process per commit not yet cached or
+  stale after a refresh; with Git older than 2.44, one more to detect a partial clone, and in a partial
   clone that lacks the objects, one more to read the commit object.
 - The Git client cannot be opened at a commit in general: lazygit and
   gitui take no such argument. Users of tig configure `tig show {commit}`

@@ -723,9 +723,22 @@ func (m *Model) refresh(ids []domain.RepositoryID) uint64 {
 		stores[r.StoreID] = true
 	}
 	for k, e := range m.commits {
-		if stores[k.store] && e.err != nil {
-			delete(m.commits, k)
+		if !stores[k.store] {
+			continue
 		}
+		if e.err != nil {
+			delete(m.commits, k)
+			continue
+		}
+		// The refs at the commit may have moved; the details stay visible
+		// until they are read again.
+		e.stale = true
+		m.commits[k] = e
+	}
+	// A pending read may have read the refs before they moved.
+	if p := m.commitPending; p != nil && stores[p.key.store] {
+		m.forget(p.batch)
+		m.commitPending = nil
 	}
 	return m.inspections.Start(repos)
 }

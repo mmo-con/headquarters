@@ -1060,3 +1060,42 @@ func TestCommitBoxWithRealRepository(t *testing.T) {
 		}
 	}
 }
+
+// TestCommitBoxShowsRefsMovedBeforeARefresh checks that the box of a
+// focused commit shows a tag created on it once the repository is
+// refreshed: the refs at a commit move without the commit changing.
+func TestCommitBoxShowsRefsMovedBeforeARefresh(t *testing.T) {
+	tu.IsolateGit(t)
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	cfg := config.Default()
+	cfg.Repositories = []config.Repository{{Path: repo, Enabled: true}}
+	a := app.New("", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	m := New(a, testVersion)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
+	pump(t, m)
+	drainIncoming(t, m)
+	wait := func() {
+		t.Helper()
+		deadline := time.Now().Add(30 * time.Second)
+		for m.commitPending != nil || m.pendingInspect() > 0 {
+			if time.Now().After(deadline) {
+				t.Fatal("timed out waiting for the commit details")
+			}
+			m.Update(eventsMsg{events: m.app.Scheduler.Events.Next()})
+		}
+	}
+
+	keys(m, "c")
+	wait()
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "HEAD -> main") {
+		t.Fatalf("the commit box must show the refs of the commit:\n%s", v)
+	}
+	tu.Git(t, repo, "tag", "v9.9.9")
+	keys(m, "r")
+	wait()
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "tag: v9.9.9") {
+		t.Errorf("after a refresh the commit box must show the tag created on the commit:\n%s", v)
+	}
+}
