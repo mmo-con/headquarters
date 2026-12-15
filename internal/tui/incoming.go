@@ -112,37 +112,26 @@ func (m *Model) requestIncoming() {
 	if e, ok := m.incoming[key]; ok && e.n == n {
 		return
 	}
-	if p := m.incomingPending; p != nil {
-		if p.key == key && p.n == n {
-			return
-		}
-		m.forget(p.batch)
-	}
 	job := app.IncomingJob(m.app.Git, *r, rng, n, m.app.Config.Git.InspectionTimeout)
-	m.incomingPending = &incomingRequest{batch: m.submit([]jobs.Job{job}, m.applyIncoming), key: key, n: n}
+	m.incomingRead.start(m, incomingRequest{list: key, n: n}, job, m.applyIncoming)
 }
 
 // applyIncoming stores the result of the pending incoming request.
 func (m *Model) applyIncoming(ev jobs.Event, _ map[domain.RepositoryID]bool) {
-	p := m.incomingPending
-	if p == nil || !ev.Result.Status.Final() {
+	p, done := m.incomingRead.finish(m, ev)
+	if !done {
 		return
 	}
-	m.incomingPending = nil
-	delete(m.routes, ev.BatchID)
 	payload, ok := ev.Payload.(app.IncomingPayload)
-	if !ok || payload.Range != p.key.rng {
+	if !ok || payload.Range != p.list.rng {
 		return
 	}
-	m.incoming[p.key] = incomingEntry{n: p.n, commits: payload.Commits, err: ev.Result.Error}
+	m.incoming[p.list] = incomingEntry{n: p.n, commits: payload.Commits, err: ev.Result.Error}
 }
 
 // dropIncoming forgets the pending request and the cached incoming commits.
 func (m *Model) dropIncoming() {
-	if p := m.incomingPending; p != nil {
-		m.forget(p.batch)
-		m.incomingPending = nil
-	}
+	m.incomingRead.end(m)
 	m.incoming = map[incomingKey]incomingEntry{}
 }
 

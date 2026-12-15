@@ -24,12 +24,12 @@ type rendererKey struct {
 	dark  bool
 }
 
-// rendererRequest is the renderer job for the diff of the focused item; file
-// records that the renderer was asked for the diff of one file.
+// rendererRequest is the run of the renderer for the diff of the focused
+// item: out is the key of the output it writes, and file records that the
+// renderer was asked for the diff of one file.
 type rendererRequest struct {
-	batch uint64
-	key   rendererKey
-	file  bool
+	out  rendererKey
+	file bool
 }
 
 // rendererOutput is what the renderer wrote for key, as it wrote it, or why it
@@ -108,43 +108,27 @@ func (m *Model) focusedDiff() (k diffKey, e diffEntry, file, ok bool) {
 func (m *Model) requestRenderer() {
 	k, e, file, ok := m.focusedDiff()
 	if !ok || !m.diffRendererActive() || m.app.DiffRenderer.Err != nil {
-		m.endRendererRequest()
+		m.rendererRead.end(m)
 		return
 	}
 	w, _ := m.boxSize()
 	key := rendererKey{diff: k, seq: e.seq, width: w - 2, dark: m.dark}
 	if m.rendererOut.set && m.rendererOut.key == key {
-		m.endRendererRequest()
+		m.rendererRead.end(m)
 		return
-	}
-	if p := m.rendererPending; p != nil {
-		if p.key == key {
-			return
-		}
-		m.forget(p.batch)
 	}
 	run := launcher.DiffRendererRun{Width: key.width, Dark: key.dark, File: file}
 	job := app.RendererJob(m.app.DiffRenderer, *m.current(), e.diff.Lines, run, m.app.Config.Git.InspectionTimeout)
-	m.rendererPending = &rendererRequest{batch: m.submit([]jobs.Job{job}, m.applyRenderer), key: key, file: file}
-}
-
-// endRendererRequest ends the pending renderer request.
-func (m *Model) endRendererRequest() {
-	if p := m.rendererPending; p != nil {
-		m.forget(p.batch)
-		m.rendererPending = nil
-	}
+	m.rendererRead.start(m, rendererRequest{out: key, file: file}, job, m.applyRenderer)
 }
 
 // applyRenderer stores the result of the pending renderer request.
 func (m *Model) applyRenderer(ev jobs.Event, _ map[domain.RepositoryID]bool) {
-	p := m.rendererPending
-	if p == nil || !ev.Result.Status.Final() {
+	p, done := m.rendererRead.finish(m, ev)
+	if !done {
 		return
 	}
-	m.rendererPending = nil
-	delete(m.routes, ev.BatchID)
-	out := rendererOutput{key: p.key, err: ev.Result.Error}
+	out := rendererOutput{key: p.out, err: ev.Result.Error}
 	if payload, ok := ev.Payload.(app.RendererPayload); ok {
 		out.lines, out.cut = payload.Lines, payload.Cut
 	}

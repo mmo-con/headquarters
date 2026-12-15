@@ -31,12 +31,6 @@ type diffEntry struct {
 	seq uint64
 }
 
-// diffRequest is the diff job for the focused change.
-type diffRequest struct {
-	batch uint64
-	key   diffKey
-}
-
 // diffKeyOf is the cache key of the diff of the change c of r.
 func diffKeyOf(r *domain.Repository, c domain.Change) diffKey {
 	return diffKey{repo: r.ID, item: changeKey(c), generation: r.Inspected.Generation}
@@ -76,57 +70,40 @@ func (m *Model) requestDiff() {
 		// read the changes, as in a partial clone, where the diff would
 		// fail for the same reason.
 		if e, ok := m.commits[commitKey{store: r.StoreID, commit: f.commitID()}]; ok && (e.err != nil || e.details.Unread != "") {
-			m.endDiffRequest()
+			m.diffRead.end(m)
 			return
 		}
 		key = commitDiffKey(r, f.commitID())
 		job = app.CommitDiffJob(m.app.Git, *r, f.commitID(), timeout)
 	default:
 		// A branch has no diff.
-		m.endDiffRequest()
+		m.diffRead.end(m)
 		return
 	}
 	if _, ok := m.diffs[key]; ok {
 		return
 	}
-	if p := m.diffPending; p != nil {
-		if p.key == key {
-			return
-		}
-		m.forget(p.batch)
-	}
-	m.diffPending = &diffRequest{batch: m.submit([]jobs.Job{job}, m.applyDiff), key: key}
-}
-
-// endDiffRequest ends the pending diff request, that of the item that had
-// the focus before one without a diff.
-func (m *Model) endDiffRequest() {
-	if p := m.diffPending; p != nil {
-		m.forget(p.batch)
-		m.diffPending = nil
-	}
+	m.diffRead.start(m, key, job, m.applyDiff)
 }
 
 // applyDiff stores the result of the pending diff request and forgets the
 // diffs of earlier inspections of the repository, so that the cache holds
 // the diffs of one inspection per repository.
 func (m *Model) applyDiff(ev jobs.Event, _ map[domain.RepositoryID]bool) {
-	p := m.diffPending
-	if p == nil || !ev.Result.Status.Final() {
+	key, done := m.diffRead.finish(m, ev)
+	if !done {
 		return
 	}
-	m.diffPending = nil
-	delete(m.routes, ev.BatchID)
 	payload, ok := ev.Payload.(app.DiffPayload)
 	if !ok {
 		return
 	}
 	for k := range m.diffs {
-		if k.repo == p.key.repo && k.generation != p.key.generation {
+		if k.repo == key.repo && k.generation != key.generation {
 			delete(m.diffs, k)
 		}
 	}
-	m.storeDiff(p.key, diffEntry{diff: payload.Diff, err: ev.Result.Error})
+	m.storeDiff(key, diffEntry{diff: payload.Diff, err: ev.Result.Error})
 }
 
 // storeDiff keeps the read diff of a changed file under k, numbered so

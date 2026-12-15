@@ -5249,7 +5249,7 @@ func TestStepToTheNextRepositoryWaitsForItsLists(t *testing.T) {
 	if m.current().ID != "/r/frontend" || focusedKey(m) != "change:f.go" {
 		t.Fatalf("while its lists are read, J must rest on the first item of frontend: %q %q", m.current().ID, focusedKey(m))
 	}
-	m.historyPending, m.incomingPending, m.outgoingPending = nil, nil, nil
+	m.historyRead.pending, m.incomingRead.pending, m.outgoingRead.pending = nil, nil, nil
 	commitLists(m, nil, []domain.CommitSummary{o2}, []domain.CommitSummary{o2})
 	m.Update(tickMsg{})
 	if focusedKey(m) != "commit:"+o2.ID {
@@ -5405,7 +5405,7 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 	m, _ := itemsModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	keys(m, "c")
-	p := m.diffPending
+	p := m.diffRead.pending
 	if p == nil {
 		t.Fatal("focusing a change must read its diff")
 	}
@@ -5436,7 +5436,7 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 	}
 
 	keys(m, "j")
-	q := m.diffPending
+	q := m.diffRead.pending
 	if q == nil || q.key == p.key {
 		t.Fatalf("focusing another change must replace the request: %+v", q)
 	}
@@ -5459,11 +5459,11 @@ func TestFocusedChangeShowsItsDiff(t *testing.T) {
 		}
 	}
 	keys(m, "]")
-	if p := m.diffPending; p == nil || p.key.item != "commit:"+out1.ID {
+	if p := m.diffRead.pending; p == nil || p.key.item != "commit:"+out1.ID {
 		t.Errorf("a commit must read its own diff: %+v", p)
 	}
 	keys(m, "]")
-	if p := m.diffPending; focusedKey(m) != "branch:wip" || p != nil {
+	if p := m.diffRead.pending; focusedKey(m) != "branch:wip" || p != nil {
 		t.Errorf("a branch must not read a diff, and the request of the commit must end: %q %+v", focusedKey(m), p)
 	}
 }
@@ -5622,7 +5622,7 @@ func longDiffModel(t *testing.T) *Model {
 	for i := range 100 {
 		lines = append(lines, fmt.Sprintf("+line %02d", i))
 	}
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: lines}})
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: lines}})
 	return m
 }
 
@@ -5653,7 +5653,7 @@ func TestCutBoxPointsAtPgDn(t *testing.T) {
 		t.Errorf("the zoomed box must not point at PgDn:\n%s", v)
 	}
 	keys(m, "i")
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{"+line 00", "+line 01"}}})
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: []string{"+line 00", "+line 01"}}})
 	if v, f := ansi.Strip(m.View()), hintText(m.footerLine()); strings.Contains(v, "more lines") || strings.Contains(f, "PgDn/PgUp") {
 		t.Errorf("a box that fits must not point at PgDn: footer %q\n%s", f, v)
 	}
@@ -5742,7 +5742,7 @@ func TestZoomedBoxScrolls(t *testing.T) {
 	for i := range 100 {
 		lines = append(lines, fmt.Sprintf("+line %02d", i))
 	}
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: lines}})
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: lines}})
 	keys(m, "z")
 	if m.zoom {
 		t.Fatal("z must not zoom; i hides the detail panel as in the table")
@@ -5783,7 +5783,7 @@ func TestDiffsOfLinkedWorktreesAreApart(t *testing.T) {
 	front.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{{Index: '.', Worktree: 'M', Path: "a.go"}}})
 	m.repo("/r/dotfiles").Availability = domain.NotARepository
 	keys(m, "c")
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{"+api change"}}})
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: []string{"+api change"}}})
 	keys(m, "J")
 	if v := ansi.Strip(m.View()); m.current().ID != "/r/frontend" || strings.Contains(v, "+api change") || !strings.Contains(v, "loading") {
 		t.Errorf("the other worktree must read its own diff:\n%s", v)
@@ -5927,7 +5927,7 @@ func TestDetailFocusFollowsTheCommit(t *testing.T) {
 func TestCommitBoxShowsLoadingAndErrors(t *testing.T) {
 	m, r := focusModel(t)
 	keys(m, "c")
-	if m.commitPending == nil {
+	if m.commitRead.pending == nil {
 		t.Fatal("focusing a commit must read its details")
 	}
 	v := ansi.Strip(m.View())
@@ -5955,10 +5955,81 @@ func TestCommitBoxShowsLoadingAndErrors(t *testing.T) {
 	}
 }
 
+// waitingJob is a read that runs until it is cancelled.
+var waitingJob = jobs.Job{Kind: jobs.KindDetail, Run: func(ctx context.Context) (any, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}}
+
+// TestSingleReadStartsOneReadAtATime checks that a repeated start of the
+// pending key submits nothing and that the start of another key cancels the
+// pending read and removes its route.
+func TestSingleReadStartsOneReadAtATime(t *testing.T) {
+	m := newModel(t)
+	var s singleRead[string]
+	s.start(m, "a", waitingJob, m.applyCommit)
+	first := s.pending
+	if first == nil || first.key != "a" || m.routes[first.batch] == nil {
+		t.Fatalf("start must submit the read and route its events: %+v", first)
+	}
+	s.start(m, "a", waitingJob, m.applyCommit)
+	if s.pending != first {
+		t.Errorf("a start of the pending key must submit nothing: %+v", s.pending)
+	}
+	s.start(m, "b", waitingJob, m.applyCommit)
+	if p := s.pending; p == nil || p.key != "b" || p.batch == first.batch || m.routes[p.batch] == nil {
+		t.Errorf("a start of another key must submit its read: %+v", p)
+	}
+	if m.routes[first.batch] != nil {
+		t.Error("a start of another key must cancel the pending read and remove its route")
+	}
+	s.end(m)
+}
+
+// TestSingleReadFinishesOnTheFinalEvent checks that finish ignores events
+// that are not final and that the final event ends the read, removes its
+// route, and returns its key.
+func TestSingleReadFinishesOnTheFinalEvent(t *testing.T) {
+	m := newModel(t)
+	var s singleRead[string]
+	if _, done := s.finish(m, jobs.Event{Result: domain.OperationResult{Status: domain.StatusSucceeded}}); done {
+		t.Error("finish without a pending read must report false")
+	}
+	s.start(m, "a", waitingJob, m.applyCommit)
+	p := s.pending
+	ev := jobs.Event{BatchID: p.batch, Result: domain.OperationResult{Status: domain.StatusRunning}}
+	if _, done := s.finish(m, ev); done || s.pending != p {
+		t.Fatalf("an event that is not final must leave the read pending: %v, %+v", done, s.pending)
+	}
+	ev.Result.Status = domain.StatusFailed
+	key, done := s.finish(m, ev)
+	if !done || key != "a" || s.pending != nil {
+		t.Errorf("the final event must end the read and return its key: %v, %q, %+v", done, key, s.pending)
+	}
+	if m.routes[p.batch] != nil {
+		t.Error("the final event must remove the route of the read")
+	}
+	m.app.Scheduler.Cancel(p.batch)
+}
+
+// TestSingleReadEndCancelsThePendingRead checks that end cancels the pending
+// read and removes its route.
+func TestSingleReadEndCancelsThePendingRead(t *testing.T) {
+	m := newModel(t)
+	var s singleRead[string]
+	s.end(m)
+	s.start(m, "a", waitingJob, m.applyCommit)
+	p := s.pending
+	s.end(m)
+	if s.pending != nil || m.routes[p.batch] != nil {
+		t.Errorf("end must cancel the read and remove its route: %+v", s.pending)
+	}
+}
+
 // readCommit delivers d and err as the result of the pending commit read
 // and reports whether a read was pending.
 func readCommit(m *Model, d domain.CommitDetails, err error) bool {
-	p := m.commitPending
+	p := m.commitRead.pending
 	if p == nil {
 		return false
 	}
@@ -5983,7 +6054,7 @@ func TestRefreshReadsTheFocusedCommitAgainWhileShowingIt(t *testing.T) {
 		t.Fatal("focusing a commit must read its details")
 	}
 	keys(m, "r")
-	if p := m.commitPending; p == nil || p.key.commit != out1.ID {
+	if p := m.commitRead.pending; p == nil || p.key.commit != out1.ID {
 		t.Fatalf("a refresh must read the focused commit again: pending %+v", p)
 	}
 	v := ansi.Strip(m.View())
@@ -6028,7 +6099,7 @@ func TestStaleCommitIsReadOnce(t *testing.T) {
 	if focusedKey(m) != "commit:"+out1.ID {
 		t.Fatalf("j and k must return to the commit: %q", focusedKey(m))
 	}
-	if p := m.commitPending; p != nil {
+	if p := m.commitRead.pending; p != nil {
 		t.Errorf("a commit read again after a refresh must not be read once more: pending %+v", p)
 	}
 }
@@ -6039,12 +6110,12 @@ func TestStaleCommitIsReadOnce(t *testing.T) {
 func TestRefreshRestartsAPendingCommitRead(t *testing.T) {
 	m, _ := focusModel(t)
 	keys(m, "c")
-	before := m.commitPending
+	before := m.commitRead.pending
 	if before == nil {
 		t.Fatal("focusing a commit must read its details")
 	}
 	keys(m, "r")
-	if p := m.commitPending; p == nil || p.batch == before.batch || p.key != before.key {
+	if p := m.commitRead.pending; p == nil || p.batch == before.batch || p.key != before.key {
 		t.Errorf("a refresh must restart the pending read of the focused commit: before %+v, after %+v", before, p)
 	}
 }
@@ -9113,7 +9184,7 @@ var twoFileDiff = []string{
 // diff, one commit at a time, and not again once it is read.
 func TestFocusedCommitRequestsItsDiff(t *testing.T) {
 	m, _ := commitDiffModel(t)
-	p := m.diffPending
+	p := m.diffRead.pending
 	if p == nil || p.key.item != "commit:"+out1.ID {
 		t.Fatalf("focusing a commit must read its diff: %+v", p)
 	}
@@ -9121,16 +9192,16 @@ func TestFocusedCommitRequestsItsDiff(t *testing.T) {
 		t.Errorf("the box must show that the diff is loading:\n%s", v)
 	}
 	keys(m, "j")
-	q := m.diffPending
+	q := m.diffRead.pending
 	if q == nil || q.key == p.key || q.key.item != "commit:"+in1.ID {
 		t.Fatalf("focusing another commit must replace the request: %+v", q)
 	}
 	setDiff(m, q.key, diffEntry{diff: domain.Diff{Lines: twoFileDiff}})
-	m.diffPending = nil
+	m.diffRead.pending = nil
 	keys(m, "r")
 	m.Update(tickMsg{})
-	if m.diffPending != nil {
-		t.Errorf("a diff that is read must not be read again: %+v", m.diffPending)
+	if m.diffRead.pending != nil {
+		t.Errorf("a diff that is read must not be read again: %+v", m.diffRead.pending)
 	}
 }
 
@@ -9140,7 +9211,7 @@ func TestFocusedCommitRequestsItsDiff(t *testing.T) {
 // of the diff.
 func TestCommitBoxShowsTheDiffByFile(t *testing.T) {
 	m, _ := commitDiffModel(t)
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: twoFileDiff}})
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: twoFileDiff}})
 	v := ansi.Strip(m.View())
 	changes, a, b := strings.Index(v, "── Changes"), strings.Index(v, "── a.txt ─"), strings.Index(v, "── b.txt ─")
 	if changes < 0 || a < changes || b < a {
@@ -9168,7 +9239,7 @@ func TestCommitBoxShowsTheDiffByFile(t *testing.T) {
 // an empty new file, or a binary file, still has its title.
 func TestCommitDiffTitlesOfFilesWithoutHunks(t *testing.T) {
 	m, _ := commitDiffModel(t)
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Binary: true, Lines: []string{
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Binary: true, Lines: []string{
 		"diff --git a/old name.txt b/new name.txt", "similarity index 100%", "rename from old name.txt", "rename to new name.txt",
 		"diff --git a/run.sh b/run.sh", "old mode 100644", "new mode 100755",
 		"diff --git a/empty b/empty", "new file mode 100644", "index 0000000..e69de29",
@@ -9193,7 +9264,7 @@ func TestCommitDiffTitlesOfFilesWithoutHunks(t *testing.T) {
 func TestCommitDiffShowsNoControlCharacters(t *testing.T) {
 	m, _ := commitDiffModel(t)
 	const evil = "\x1b]0;pwned\x07\x1b[2J"
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: []string{
 		"diff --git a/e" + evil + "vil b/e" + evil + "vil", "--- a/e" + evil + "vil", "+++ b/e" + evil + "vil",
 		"@@ -1 +1 @@ ctx" + evil, "+line" + evil + "\tend"}}})
 	v := m.View()
@@ -9211,7 +9282,7 @@ func TestCommitDiffShowsNoControlCharacters(t *testing.T) {
 // diff, and that a cut diff points at the commit viewer.
 func TestCommitDiffStates(t *testing.T) {
 	m, r := commitDiffModel(t)
-	k := m.diffPending.key
+	k := m.diffRead.pending.key
 	for _, c := range []struct {
 		entry diffEntry
 		want  string
@@ -9241,7 +9312,7 @@ func TestCommitBoxNamesUnreadChangesOnce(t *testing.T) {
 	m, r := commitDiffModel(t)
 	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann",
 		Message: "outgoing work", Unread: "changes unavailable: objects missing from the partial clone"}}
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Unread: "diff unavailable: objects missing from the partial clone"}})
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Unread: "diff unavailable: objects missing from the partial clone"}})
 	v := ansi.Strip(m.View())
 	if strings.Count(v, "objects missing from the partial clone") != 1 || strings.Contains(v, "loading diff") {
 		t.Errorf("the reason must stand once, without a diff:\n%s", v)
@@ -9253,7 +9324,7 @@ func TestCommitBoxNamesUnreadChangesOnce(t *testing.T) {
 func TestCutCommitDiffDoesNotJudgeItsLastFile(t *testing.T) {
 	m, _ := commitDiffModel(t)
 	lines := append(slices.Clone(twoFileDiff), "diff --git a/c.txt b/c.txt", "index 1111111..2222222 100644", "--- a/c.txt", "+++ b/c.txt")
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: lines, Truncated: true}})
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: lines, Truncated: true}})
 	if v := ansi.Strip(m.View()); strings.Contains(v, "no lines changed") || !strings.Contains(v, "── c.txt ─") || !strings.Contains(v, "diff cut at") {
 		t.Errorf("the last file of a cut diff must keep its title without a verdict:\n%s", v)
 	}
@@ -9263,7 +9334,7 @@ func TestCutCommitDiffDoesNotJudgeItsLastFile(t *testing.T) {
 // whose path Git quotes and whose diff names it in the first line alone.
 func TestCommitDiffTitleOfAQuotedPathWithoutHunks(t *testing.T) {
 	m, _ := commitDiffModel(t)
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: []string{
 		`diff --git "a/we\tird" "b/we\tird"`, "old mode 100644", "new mode 100755"}}})
 	if v := ansi.Strip(m.View()); !strings.Contains(v, `── we\tird ─`) {
 		t.Errorf("the title must name the path without quotes and prefixes:\n%s", v)
@@ -9276,7 +9347,7 @@ func TestLongRenameTitleKeepsBothPaths(t *testing.T) {
 	m, _ := commitDiffModel(t)
 	dir := strings.Repeat("dir/", 30)
 	old, renamed := dir+"old_name.go", dir+"new_name.go"
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: []string{
 		"diff --git a/" + old + " b/" + renamed, "similarity index 100%", "rename from " + old, "rename to " + renamed}}})
 	if v := ansi.Strip(m.View()); !regexp.MustCompile(`── \S*old_name\.go → \S*new_name\.go ─`).MatchString(v) {
 		t.Errorf("the title must keep both names of the rename:\n%s", v)
@@ -9288,7 +9359,7 @@ func TestLongRenameTitleKeepsBothPaths(t *testing.T) {
 // the other files.
 func TestDeletedFileOfACommitDiffKeepsTheGutter(t *testing.T) {
 	m, _ := commitDiffModel(t)
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: append(slices.Clone(twoFileDiff),
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: append(slices.Clone(twoFileDiff),
 		"diff --git a/gone.txt b/gone.txt", "deleted file mode 100644", "index 1111111..0000000", "--- a/gone.txt", "+++ /dev/null",
 		"@@ -1 +0,0 @@", "-bye")}})
 	v := ansi.Strip(m.View())
@@ -9305,13 +9376,13 @@ func TestUnreadCommitRequestsNoDiff(t *testing.T) {
 	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann",
 		Message: "outgoing work", Unread: "changes not read in a partial clone; needs Git 2.44"}}
 	keys(m, "c")
-	if focusedKey(m) != "commit:"+out1.ID || m.diffPending != nil {
-		t.Errorf("an unread commit must not read its diff: focus %q, request %+v", focusedKey(m), m.diffPending)
+	if focusedKey(m) != "commit:"+out1.ID || m.diffRead.pending != nil {
+		t.Errorf("an unread commit must not read its diff: focus %q, request %+v", focusedKey(m), m.diffRead.pending)
 	}
 	m.commits[commitKey{r.StoreID, in1.ID}] = commitEntry{err: errors.New("bad object")}
 	keys(m, "j")
-	if focusedKey(m) != "commit:"+in1.ID || m.diffPending != nil {
-		t.Errorf("a commit whose details failed must not read its diff: focus %q, request %+v", focusedKey(m), m.diffPending)
+	if focusedKey(m) != "commit:"+in1.ID || m.diffRead.pending != nil {
+		t.Errorf("a commit whose details failed must not read its diff: focus %q, request %+v", focusedKey(m), m.diffRead.pending)
 	}
 }
 
@@ -9673,8 +9744,8 @@ func diffRendererModel(t *testing.T) (*Model, *domain.Repository) {
 		t.Fatal(m.app.DiffRenderer.Err)
 	}
 	keys(m, "c")
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1,2 @@", " a", "+plain b"}}})
-	m.diffPending = nil
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1,2 @@", " a", "+plain b"}}})
+	m.diffRead.pending = nil
 	m.Update(tickMsg{})
 	return m, r
 }
@@ -9682,13 +9753,13 @@ func diffRendererModel(t *testing.T) (*Model, *domain.Repository) {
 // rendered stores lines as the output of the pending renderer request.
 func rendered(t *testing.T, m *Model, lines ...string) {
 	t.Helper()
-	p := m.rendererPending
+	p := m.rendererRead.pending
 	if p == nil {
 		t.Fatal("no renderer request is pending")
 	}
 	m.forget(p.batch)
-	m.rendererPending = nil
-	m.storeRendered(rendererOutput{key: p.key, lines: lines})
+	m.rendererRead.pending = nil
+	m.storeRendered(rendererOutput{key: p.key.out, lines: lines})
 }
 
 // TestDiffRendererIsRequestedForTheBox checks that a configured renderer is
@@ -9697,21 +9768,21 @@ func rendered(t *testing.T, m *Model, lines ...string) {
 // file.
 func TestDiffRendererIsRequestedForTheBox(t *testing.T) {
 	m, r := diffRendererModel(t)
-	p := m.rendererPending
+	p := m.rendererRead.pending
 	w, _ := m.boxSize()
-	if p == nil || p.key.width != w-2 || !p.file || p.key.diff.item != "change:src/app.go" {
+	if p == nil || p.key.out.width != w-2 || !p.key.file || p.key.out.diff.item != "change:src/app.go" {
 		t.Fatalf("the renderer must be requested for the file and the width %d of the box: %+v", w-2, p)
 	}
 	keys(m, "]")
-	if m.rendererPending != nil {
-		t.Fatalf("a commit whose diff is not read yet must not request the renderer: %+v", m.rendererPending)
+	if m.rendererRead.pending != nil {
+		t.Fatalf("a commit whose diff is not read yet must not request the renderer: %+v", m.rendererRead.pending)
 	}
 	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann", Message: "outgoing work",
 		Parents: 1, Files: []domain.FileChange{{Path: "a.txt", Status: "M", Added: 1}}}}
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: twoFileDiff}})
-	m.diffPending = nil
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: twoFileDiff}})
+	m.diffRead.pending = nil
 	m.Update(tickMsg{})
-	if p := m.rendererPending; p == nil || p.file || p.key.diff.item != "commit:"+out1.ID {
+	if p := m.rendererRead.pending; p == nil || p.key.file || p.key.out.diff.item != "commit:"+out1.ID {
 		t.Errorf("the renderer must be requested for the diff of the commit, not as one file: %+v", p)
 	}
 }
@@ -9734,8 +9805,8 @@ func TestBoxShowsTheOutputOfTheDiffRenderer(t *testing.T) {
 		t.Errorf("the box passes a sequence of the renderer on that is no color")
 	}
 	m.Update(tickMsg{})
-	if m.rendererPending != nil {
-		t.Errorf("output that is there must not be requested again: %+v", m.rendererPending)
+	if m.rendererRead.pending != nil {
+		t.Errorf("output that is there must not be requested again: %+v", m.rendererRead.pending)
 	}
 }
 
@@ -9744,11 +9815,11 @@ func TestBoxShowsTheOutputOfTheDiffRenderer(t *testing.T) {
 // width until then.
 func TestDiffRendererFollowsTheWidth(t *testing.T) {
 	m, _ := diffRendererModel(t)
-	narrow := m.rendererPending.key.width
+	narrow := m.rendererRead.pending.key.out.width
 	rendered(t, m, "RENDERED narrow")
 	keys(m, "i")
-	p := m.rendererPending
-	if p == nil || p.key.width <= narrow {
+	p := m.rendererRead.pending
+	if p == nil || p.key.out.width <= narrow {
 		t.Fatalf("the zoom must request the renderer for its width: %+v, was %d", p, narrow)
 	}
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "RENDERED narrow") || strings.Contains(v, "loading diff") {
@@ -9764,9 +9835,9 @@ func TestDiffRendererFollowsTheWidth(t *testing.T) {
 // ends when the focus moves on.
 func TestAnotherItemEndsTheRendererRequest(t *testing.T) {
 	m, _ := diffRendererModel(t)
-	first := m.rendererPending.key
+	first := m.rendererRead.pending.key
 	keys(m, "j")
-	if p := m.rendererPending; p != nil && p.key == first {
+	if p := m.rendererRead.pending; p != nil && p.key == first {
 		t.Errorf("the request of the file must end with its focus: %+v", p)
 	}
 }
@@ -9776,25 +9847,25 @@ func TestAnotherItemEndsTheRendererRequest(t *testing.T) {
 // program cannot start.
 func TestFailedDiffRendererFallsBack(t *testing.T) {
 	m, _ := diffRendererModel(t)
-	p := m.rendererPending
+	p := m.rendererRead.pending
 	m.forget(p.batch)
-	m.rendererPending = nil
-	m.storeRendered(rendererOutput{key: p.key, err: errors.New("delta: bad option\nmore")})
+	m.rendererRead.pending = nil
+	m.storeRendered(rendererOutput{key: p.key.out, err: errors.New("delta: bad option\nmore")})
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "diff renderer failed: delta: bad option") || strings.Contains(v, "more\n") || !strings.Contains(v, "plain b") {
 		t.Errorf("a failed renderer must name the reason above the plain diff:\n%s", v)
 	}
 	m.Update(tickMsg{})
-	if m.rendererPending != nil {
-		t.Errorf("a failed renderer must not be requested again for the same diff: %+v", m.rendererPending)
+	if m.rendererRead.pending != nil {
+		t.Errorf("a failed renderer must not be requested again for the same diff: %+v", m.rendererRead.pending)
 	}
 
 	m, _ = diffRendererModel(t)
-	m.forget(m.rendererPending.batch)
-	m.rendererPending = nil
+	m.forget(m.rendererRead.pending.batch)
+	m.rendererRead.pending = nil
 	m.app.DiffRenderer = launcher.NewDiffRenderer(config.DiffRenderer{Command: []string{filepath.Join(t.TempDir(), "nope")}})
 	m.Update(tickMsg{})
-	if v := ansi.Strip(m.View()); m.rendererPending != nil || !strings.Contains(v, "cannot start the diff renderer") || !strings.Contains(v, "plain b") {
-		t.Errorf("a renderer that cannot start must name the reason above the plain diff: request %+v\n%s", m.rendererPending, v)
+	if v := ansi.Strip(m.View()); m.rendererRead.pending != nil || !strings.Contains(v, "cannot start the diff renderer") || !strings.Contains(v, "plain b") {
+		t.Errorf("a renderer that cannot start must name the reason above the plain diff: request %+v\n%s", m.rendererRead.pending, v)
 	}
 }
 
@@ -9805,21 +9876,21 @@ func TestDiffRendererIsNotRunWithoutColorsOrLines(t *testing.T) {
 	m, _ := itemsModel(t)
 	m.app.DiffRenderer = launcher.NewDiffRenderer(config.DiffRenderer{Command: []string{"sh"}})
 	keys(m, "c")
-	setDiff(m, m.diffPending.key, diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1,2 @@", " a", "+plain b"}}})
-	m.diffPending = nil
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1,2 @@", " a", "+plain b"}}})
+	m.diffRead.pending = nil
 	m.Update(tickMsg{})
-	if v := ansi.Strip(m.View()); m.rendererPending != nil || !strings.Contains(v, "plain b") {
-		t.Errorf("without colors, headquarters must draw the diff: request %+v\n%s", m.rendererPending, v)
+	if v := ansi.Strip(m.View()); m.rendererRead.pending != nil || !strings.Contains(v, "plain b") {
+		t.Errorf("without colors, headquarters must draw the diff: request %+v\n%s", m.rendererRead.pending, v)
 	}
 	for name, d := range map[string]domain.Diff{"binary": {Binary: true, Lines: []string{"Binary files a/x and b/x differ"}}, "empty": {},
 		"unread": {Unread: "untracked directory; the Git client lists its files"}} {
 		m, r := diffRendererModel(t)
-		m.forget(m.rendererPending.batch)
-		m.rendererPending = nil
+		m.forget(m.rendererRead.pending.batch)
+		m.rendererRead.pending = nil
 		setDiff(m, diffKeyOf(r, r.Changes.Value.Entries[0]), diffEntry{diff: d})
 		m.Update(tickMsg{})
-		if m.rendererPending != nil {
-			t.Errorf("%s: the renderer must not run for a diff without lines to draw: %+v", name, m.rendererPending)
+		if m.rendererRead.pending != nil {
+			t.Errorf("%s: the renderer must not run for a diff without lines to draw: %+v", name, m.rendererRead.pending)
 		}
 		if v := ansi.Strip(m.View()); strings.Contains(v, "loading diff") {
 			t.Errorf("%s: the box must not wait for a renderer:\n%s", name, v)
@@ -9846,14 +9917,14 @@ func TestCommitViewerGetsTheDiffRenderer(t *testing.T) {
 // was cut, and output of the renderer that was cut, are named below it.
 func TestCutsAreNamedBelowTheOutputOfTheDiffRenderer(t *testing.T) {
 	m, r := diffRendererModel(t)
-	m.forget(m.rendererPending.batch)
-	m.rendererPending = nil
+	m.forget(m.rendererRead.pending.batch)
+	m.rendererRead.pending = nil
 	setDiff(m, diffKeyOf(r, r.Changes.Value.Entries[0]), diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1 @@", "+plain b"}, Truncated: true}})
 	m.Update(tickMsg{})
-	p := m.rendererPending
+	p := m.rendererRead.pending
 	m.forget(p.batch)
-	m.rendererPending = nil
-	m.storeRendered(rendererOutput{key: p.key, lines: []string{"RENDERED"}, cut: true})
+	m.rendererRead.pending = nil
+	m.storeRendered(rendererOutput{key: p.key.out, lines: []string{"RENDERED"}, cut: true})
 	v := ansi.Strip(m.View())
 	for _, want := range []string{"RENDERED", "diff cut at 2000 lines or 1 MiB", "output of the diff renderer cut at 8 MiB"} {
 		if !strings.Contains(v, want) {
@@ -9892,8 +9963,8 @@ func fileSelectionModel(t *testing.T, files []domain.FileChange, diff domain.Dif
 	e := m.commits[commitKey{r.StoreID, out1.ID}]
 	e.details.Files = files
 	m.commits[commitKey{r.StoreID, out1.ID}] = e
-	setDiff(m, m.diffPending.key, diffEntry{diff: diff})
-	m.diffPending = nil
+	setDiff(m, m.diffRead.pending.key, diffEntry{diff: diff})
+	m.diffRead.pending = nil
 	return m, r
 }
 
@@ -10109,14 +10180,14 @@ func TestDiffRendererDrawsTheSelectedFile(t *testing.T) {
 	m, _ := fileSelectionModel(t, twoFiles, domain.Diff{Lines: twoFileDiff})
 	m.app.DiffRenderer = launcher.NewDiffRenderer(config.DiffRenderer{Command: []string{"sh"}})
 	m.Update(tickMsg{})
-	whole := m.rendererPending
+	whole := m.rendererRead.pending
 	if whole == nil {
 		t.Fatal("the renderer must be requested for the commit")
 	}
 	rendered(t, m, "RENDERED whole")
 	keys(m, "l")
-	first := m.rendererPending
-	if first == nil || first.key.diff == whole.key.diff || first.file {
+	first := m.rendererRead.pending
+	if first == nil || first.key.out.diff == whole.key.out.diff || first.key.file {
 		t.Fatalf("a selected file must request the renderer for its diff: %+v", first)
 	}
 	if v := ansi.Strip(m.View()); strings.Contains(v, "RENDERED whole") || !strings.Contains(v, "loading diff…") {
@@ -10127,7 +10198,7 @@ func TestDiffRendererDrawsTheSelectedFile(t *testing.T) {
 		t.Errorf("the box must show the output for the file:\n%s", v)
 	}
 	keys(m, "l")
-	if second := m.rendererPending; second == nil || second.key.diff == first.key.diff {
+	if second := m.rendererRead.pending; second == nil || second.key.out.diff == first.key.out.diff {
 		t.Errorf("another file must request the renderer again: %+v", second)
 	}
 }

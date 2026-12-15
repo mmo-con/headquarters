@@ -165,10 +165,7 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 		m.forget(id)
 	}
 	m.ops.DropUpdate()
-	if p := m.historyPending; p != nil {
-		m.forget(p.batch)
-		m.historyPending = nil
-	}
+	m.historyRead.end(m)
 	m.history = map[domain.RepositoryID]historyEntry{}
 	m.dropIncoming()
 	m.dropOutgoing()

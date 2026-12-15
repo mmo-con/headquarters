@@ -264,10 +264,10 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
 	pump(t, m)
-	if m.historyPending == nil && len(m.history) == 0 {
+	if m.historyRead.pending == nil && len(m.history) == 0 {
 		t.Fatal("the selected repository's history must be requested")
 	}
-	for m.historyPending != nil {
+	for m.historyRead.pending != nil {
 		m.Update(eventsMsg{events: m.app.Scheduler.Events.Next()})
 	}
 	r := m.current()
@@ -282,7 +282,7 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 	}
 
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	if m.historyPending != nil {
+	if m.historyRead.pending != nil {
 		t.Fatal("a cached history must not be read again while HEAD is unchanged")
 	}
 
@@ -300,10 +300,10 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 	keys(m, "i")
 	m.history = map[domain.RepositoryID]historyEntry{}
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	if m.historyPending == nil {
+	if m.historyRead.pending == nil {
 		t.Fatal("the recent commits must be read while the detail panel is hidden")
 	}
-	for m.historyPending != nil {
+	for m.historyRead.pending != nil {
 		m.Update(eventsMsg{events: m.app.Scheduler.Events.Next()})
 	}
 	keys(m, "i")
@@ -311,7 +311,7 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 	m.app.Config.UI.RecentCommits = 1
 	m.history = map[domain.RepositoryID]historyEntry{}
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	if m.historyPending != nil {
+	if m.historyRead.pending != nil {
 		t.Fatal("one commit comes from the inspection and needs no Git process")
 	}
 	if v := strings.Join(m.detailLines(r, 80).fit(100), "\n"); !strings.Contains(v, "── Recent") || !strings.Contains(v, "commit fourth") {
@@ -320,7 +320,7 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 
 	m.app.Config.UI.RecentCommits = 0
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	if m.historyPending != nil {
+	if m.historyRead.pending != nil {
 		t.Fatal("a list that is turned off needs no Git process")
 	}
 	if v := strings.Join(m.detailLines(r, 80).fit(100), "\n"); strings.Contains(v, "── Recent") || strings.Contains(v, "commit fourth") {
@@ -338,7 +338,7 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 func drainIncoming(t *testing.T, m *Model) {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
-	for m.incomingPending != nil || m.outgoingPending != nil || m.historyPending != nil {
+	for m.incomingRead.pending != nil || m.outgoingRead.pending != nil || m.historyRead.pending != nil {
 		if time.Now().After(deadline) {
 			t.Fatal("timed out waiting for commit lists")
 		}
@@ -452,7 +452,7 @@ func TestIncomingCommitsWithRealRepositories(t *testing.T) {
 	}
 	for _, name := range []string{"current", "standalone"} {
 		selectRepo(t, m, ids[name])
-		if s := panelSection(m, "Incoming"); s != "" || m.incomingPending != nil {
+		if s := panelSection(m, "Incoming"); s != "" || m.incomingRead.pending != nil {
 			t.Fatalf("%s has no incoming commits and needs no Git process:\n%s", name, s)
 		}
 	}
@@ -602,7 +602,7 @@ func TestOutgoingCommitsWithRealRepositories(t *testing.T) {
 	}
 	for _, name := range []string{"current", "behind", "standalone", "gone"} {
 		selectRepo(t, m, ids[name])
-		if s := panelSection(m, "Outgoing"); s != "" || m.outgoingPending != nil {
+		if s := panelSection(m, "Outgoing"); s != "" || m.outgoingRead.pending != nil {
 			t.Fatalf("%s has no outgoing commits and needs no Git process:\n%s", name, s)
 		}
 	}
@@ -610,7 +610,7 @@ func TestOutgoingCommitsWithRealRepositories(t *testing.T) {
 	m.app.Config.UI.OutgoingCommits = 0
 	m.outgoing = map[outgoingKey]incomingEntry{}
 	selectRepo(t, m, ids["ahead"])
-	if s := panelSection(m, "Outgoing"); s != "" || m.outgoingPending != nil {
+	if s := panelSection(m, "Outgoing"); s != "" || m.outgoingRead.pending != nil {
 		t.Fatalf("with outgoing_commits = 0, no list is shown and no Git process runs:\n%s", s)
 	}
 }
@@ -1046,7 +1046,7 @@ func TestCommitBoxWithRealRepository(t *testing.T) {
 
 	keys(m, "c")
 	deadline := time.Now().Add(30 * time.Second)
-	for m.commitPending != nil {
+	for m.commitRead.pending != nil {
 		if time.Now().After(deadline) {
 			t.Fatal("timed out waiting for the commit details")
 		}
@@ -1079,7 +1079,7 @@ func TestCommitBoxShowsRefsMovedBeforeARefresh(t *testing.T) {
 	wait := func() {
 		t.Helper()
 		deadline := time.Now().Add(30 * time.Second)
-		for m.commitPending != nil || m.pendingInspect() > 0 {
+		for m.commitRead.pending != nil || m.pendingInspect() > 0 {
 			if time.Now().After(deadline) {
 				t.Fatal("timed out waiting for the commit details")
 			}
