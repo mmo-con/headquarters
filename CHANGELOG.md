@@ -16,6 +16,12 @@ not listed.
 
 ## [Unreleased]
 
+### Changed
+
+- `f` and `F` no longer open the operations view: the table stays active,
+  the footer shows the progress, and a message reports the result, after a
+  failure with a pointer to `b`, which opens the view.
+
 ## [4.2.0] – 2026-12-15
 
 ### Upgrading from 4.1

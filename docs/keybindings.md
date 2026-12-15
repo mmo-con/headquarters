@@ -224,7 +224,7 @@ returns to the table.
 | `Space` | toggle mark; on a family row, mark its matching repositories, or unmark them if all are marked |
 | `a` | mark all visible repositories |
 | `A` | clear all marks |
-| `f` | fetch marked repositories, or the repository or family under the cursor if none are marked |
+| `f` | fetch marked repositories, or the repository or family under the cursor if none are marked; the footer shows the progress, `b` the operations view |
 | `F` | fetch visible repositories |
 | `u` | safe update of marked repositories, or the repository or family under the cursor if none are marked |
 | `U` | safe update of visible repositories |

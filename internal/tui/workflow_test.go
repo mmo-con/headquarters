@@ -83,7 +83,7 @@ func TestFetchUpdateAndWorklistWithRealRepositories(t *testing.T) {
 	}
 
 	keys(m, "F")
-	if m.mode != modeOperations || m.ops.Batch() == nil || m.ops.Batch().Op != domain.OperationFetch || len(m.ops.Batch().Rows) != 3 {
+	if m.mode != modeNormal || m.ops.Batch() == nil || m.ops.Batch().Op != domain.OperationFetch || len(m.ops.Batch().Rows) != 3 {
 		t.Fatalf("F must fetch all visible repositories without a confirmation: mode=%v", m.mode)
 	}
 	pump(t, m)
@@ -99,7 +99,7 @@ func TestFetchUpdateAndWorklistWithRealRepositories(t *testing.T) {
 	// The update fetches again, so it applies upstream commits that were not
 	// known when it was confirmed.
 	tu.Commit(t, origin, "newer.txt", "newer\n", "upstream change after the fetch")
-	keys(m, "esc", "U")
+	keys(m, "U")
 	if m.mode != modeUpdatePreview || len(m.preview.ok) != 1 || len(m.preview.skip) != 2 {
 		t.Fatalf("confirmation: ok=%d skip=%d", len(m.preview.ok), len(m.preview.skip))
 	}
@@ -161,6 +161,63 @@ func TestFetchUpdateAndWorklistWithRealRepositories(t *testing.T) {
 	keys(m, "u")
 	if m.message != "nothing left to update" {
 		t.Fatalf("message = %q", m.message)
+	}
+}
+
+// TestFetchLeavesTheTableActive checks that f and F start the fetch without
+// opening the operations view, also when it fails: the footer shows the
+// progress, the message the result, and b opens the view during and after
+// the batch (ADR 0038).
+func TestFetchLeavesTheTableActive(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	origin := tu.InitRepo(t, filepath.Join(base, "origin"))
+	tu.Git(t, base, "clone", "-q", origin, "api")
+	broken := tu.InitRepo(t, filepath.Join(base, "broken"))
+	tu.Git(t, broken, "remote", "add", "origin", filepath.Join(base, "missing"))
+
+	cfg := config.Default()
+	for _, name := range []string{"api", "broken"} {
+		cfg.Repositories = append(cfg.Repositories, config.Repository{Path: filepath.Join(base, name), Enabled: true})
+	}
+	a := app.New("", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	m := New(a, testVersion)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 30})
+	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
+	pump(t, m)
+	if r := m.current(); r == nil || r.Name != "api" {
+		t.Fatalf("the cursor must start on api: %v", r)
+	}
+
+	keys(m, "f")
+	if m.mode != modeNormal || m.ops.Batch() == nil || m.ops.Batch().Op != domain.OperationFetch || len(m.ops.Batch().Rows) != 1 {
+		t.Fatalf("f must fetch the repository under the cursor and leave the table active: mode=%v", m.mode)
+	}
+	if f := hintText(m.footerLine()); !strings.Contains(f, "fetch") || !strings.Contains(f, " 0/1") {
+		t.Fatalf("the footer must show the progress of the fetch: %q", f)
+	}
+	keys(m, "b")
+	if m.mode != modeOperations {
+		t.Fatalf("b must open the operations view during the batch: mode=%v", m.mode)
+	}
+	keys(m, "esc")
+	pump(t, m)
+	if m.mode != modeNormal || m.messageErr || m.message != "fetch finished: 1 succeeded" {
+		t.Fatalf("the finished fetch must report its result in a message: mode=%v %q", m.mode, m.message)
+	}
+
+	keys(m, "F")
+	if m.mode != modeNormal || len(m.ops.Batch().Rows) != 2 {
+		t.Fatalf("F must fetch the visible repositories and leave the table active: mode=%v", m.mode)
+	}
+	pump(t, m)
+	if m.mode != modeNormal || !m.messageErr || !strings.Contains(m.message, "1 failed (press b for details)") {
+		t.Fatalf("a failed fetch must not open the operations view but point to it: mode=%v %q", m.mode, m.message)
+	}
+	keys(m, "b")
+	if m.mode != modeOperations || len(m.ops.Batch().Rows) != 2 {
+		t.Fatalf("b must open the operations view after the batch: mode=%v", m.mode)
 	}
 }
 
@@ -862,7 +919,7 @@ func TestCleanupPreviewHintsAtMissingFetch(t *testing.T) {
 
 	keys(m, "F")
 	pump(t, m)
-	keys(m, "esc", "D")
+	keys(m, "D")
 	pump(t, m)
 	if v := ansi.Strip(m.View()); strings.Contains(v, "not fetched since start") {
 		t.Fatalf("no hint after a fetch:\n%s", v)
