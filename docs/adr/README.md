@@ -13,14 +13,25 @@ original document recorded them.
 
 Use sequential numbers and descriptive names; a number is never reused.
 Each record has a status, context, decision, and consequences. Correct an
-existing record when it misstates the decision; when a decision changes,
-add a new record and link the two. If it changes only part of the
-decision, mark the old one amended and point to the new record at each
-changed passage; the rest of the old record remains current. A record that
-only adds to a decision, without changing what the old record states,
-links to the old record in its context; the old record is not marked
-amended. Update the index and affected documentation when adding or
-amending a record.
+existing record when it misstates the decision.
+
+Change a record in place when its decision stays and only a rule within it
+changes: the reasons the record gives still hold, no alternative it
+rejected is chosen now, and the change fits into the passages it concerns.
+Examples are when a cache is invalidated, a limit, a default, a key, or the
+text of a message. State the new rule with its reason where the old one
+stood; the Git history keeps the old text, and the commit names the issue.
+A new record for such a change would split one decision over two records.
+
+Add a new record when a decision is added or reversed, or when its reasons
+change: a new feature or product boundary, an alternative that a record
+rejected, or a change that spans several records. Link the new record and
+the records it changes. If it changes only part of the decision, mark the
+old one amended and point to the new record at each changed passage; the
+rest of the old record remains current. A record that only adds to a
+decision, without changing what the old record states, links to the old
+record in its context; the old record is not marked amended. Update the
+index and affected documentation when adding or amending a record.
 
 If a new record replaces the whole decision, delete the old record. This
 directory contains only current decisions, so that reading or searching it
