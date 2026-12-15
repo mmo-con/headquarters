@@ -7318,6 +7318,34 @@ func TestBadgeTiers(t *testing.T) {
 	}
 }
 
+// TestPanelSeparatorIsTheBand checks the column between panels side by
+// side: a space on the band with fixed colors, so that it does not show the
+// terminal's background; a rule without a surface or without colors; and
+// the terminal's background with a surface but no band.
+func TestPanelSeparatorIsTheBand(t *testing.T) {
+	m := newModel(t)
+	fixed := config.ThemePresets["gruvbox-light"]
+	m.theme = newTheme(fixed)
+	if got := m.panelSeparator(); got != "│" {
+		t.Errorf("without colors: separator %q, want a rule", got)
+	}
+	withColors(t)
+	m.theme = newTheme(fixed)
+	if got, want := m.panelSeparator(), lipgloss.NewStyle().Background(lipgloss.Color(fixed.Band)).Render(" "); got != want {
+		t.Errorf("fixed colors: separator %q, want a space on the band %q", got, want)
+	}
+	m.theme = newTheme(config.ThemePresets["ansi"])
+	if got := ansi.Strip(m.panelSeparator()); got != "│" {
+		t.Errorf("without a surface: separator %q, want a rule", got)
+	}
+	noBand := fixed
+	noBand.Band = "default"
+	m.theme = newTheme(noBand)
+	if got := m.panelSeparator(); got != " " {
+		t.Errorf("surface without band: separator %q, want the terminal's background", got)
+	}
+}
+
 // roundedTheme returns bandTheme with the caps of the nerd icon set.
 func roundedTheme() theme {
 	th := newTheme(bandTheme())
