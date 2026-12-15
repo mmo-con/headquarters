@@ -549,3 +549,41 @@ headquarters status --filter "family:backend is:clean" |
 The paths are separated by NUL characters, so that spaces or quotes in a
 path cannot split it. `xargs -P` interleaves the output of commands that run
 in parallel; leave out `-P4` to run them one after another.
+
+### List your own recent commits
+
+What you committed in the last week in all repositories, the latest day
+first:
+
+```sh
+headquarters status |
+    jq -j '[.repositories[] | select(.availability == "available")] |
+        sort_by(.linked) | unique_by(.store)[] | .path + "\u0000"' |
+    xargs -0 -n1 sh -c 'cd "$1" && email=$(git config user.email) &&
+        git log --branches --no-merges --since="1 week ago" --author="<$email>" \
+            --date=short --format="%cd  ${1##*/}  %h  %s"' _ |
+    sort -r
+```
+
+- The commits are those on local branches by the `user.email` that applies
+  in each repository, so different addresses for work and private
+  repositories are respected. A repository without one is left out.
+- Worktrees of one repository share their branches, so `unique_by(.store)`
+  asks only one of them, the main worktree if it is listed.
+- The date is the commit time, which a rebase or an amend renews.
+
+### Search the files of the matching repositories
+
+Which repositories of a family contain a text, for example the name of a
+library, with the repository in front of each match:
+
+```sh
+headquarters status --filter "family:backend" |
+    jq -j '.repositories[] | select(.availability == "available") | .path + "\u0000"' |
+    xargs -0 -n1 sh -c 'cd "$2" && git grep -n -I -F -e "$1" |
+        repo=${2##*/} awk "{ print ENVIRON[\"repo\"] \"/\" \$0 }"' _ "log4j"
+```
+
+`git grep` searches the tracked files as they are in the worktree, without
+binary files. `-F` takes the text literally; leave it out to search for a
+regular expression.
