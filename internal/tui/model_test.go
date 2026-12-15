@@ -5955,6 +5955,116 @@ func TestCommitBoxShowsLoadingAndErrors(t *testing.T) {
 	}
 }
 
+// readCommit delivers d and err as the result of the pending commit read
+// and reports whether a read was pending.
+func readCommit(m *Model, d domain.CommitDetails, err error) bool {
+	p := m.commitPending
+	if p == nil {
+		return false
+	}
+	status := domain.StatusSucceeded
+	if err != nil {
+		status = domain.StatusFailed
+	}
+	d.ID = p.key.commit
+	m.Update(eventsMsg{events: []jobs.Event{{BatchID: p.batch,
+		Result:  domain.OperationResult{Status: status, Error: err},
+		Payload: app.CommitPayload{Commit: p.key.commit, Details: d}}}})
+	return true
+}
+
+// TestRefreshReadsTheFocusedCommitAgainWhileShowingIt checks that a
+// refresh reads the focused commit again, because its refs may have moved,
+// and that the box keeps the details it has until the new ones arrive.
+func TestRefreshReadsTheFocusedCommitAgainWhileShowingIt(t *testing.T) {
+	m, _ := focusModel(t)
+	keys(m, "c")
+	if !readCommit(m, domain.CommitDetails{Author: "Ann", Message: "outgoing work", Refs: "HEAD -> main"}, nil) {
+		t.Fatal("focusing a commit must read its details")
+	}
+	keys(m, "r")
+	if p := m.commitPending; p == nil || p.key.commit != out1.ID {
+		t.Fatalf("a refresh must read the focused commit again: pending %+v", p)
+	}
+	v := ansi.Strip(m.View())
+	if !strings.Contains(v, "HEAD -> main") || strings.Contains(v, "loading…") {
+		t.Errorf("the box must show the previous details while it reads them again:\n%s", v)
+	}
+}
+
+// TestRefreshMarksOnlyTheCommitsOfRefreshedStoresStale checks that a
+// refresh marks the commits of the refreshed stores stale, leaves those of
+// other stores fresh, and still deletes failed reads.
+func TestRefreshMarksOnlyTheCommitsOfRefreshedStoresStale(t *testing.T) {
+	m, r := focusModel(t)
+	other := domain.StoreID("/r/frontend/.git")
+	m.commits[commitKey{r.StoreID, old1.ID}] = commitEntry{details: domain.CommitDetails{ID: old1.ID}}
+	m.commits[commitKey{r.StoreID, old2.ID}] = commitEntry{err: errors.New("bad object")}
+	m.commits[commitKey{other, old1.ID}] = commitEntry{details: domain.CommitDetails{ID: old1.ID}}
+	m.refresh([]domain.RepositoryID{r.ID})
+	if e, ok := m.commits[commitKey{r.StoreID, old1.ID}]; !ok || !e.stale {
+		t.Errorf("a read commit of a refreshed store must be kept and marked stale: %+v, %v", e, ok)
+	}
+	if _, ok := m.commits[commitKey{r.StoreID, old2.ID}]; ok {
+		t.Error("a failed read of a refreshed store must be deleted")
+	}
+	if e := m.commits[commitKey{other, old1.ID}]; e.stale {
+		t.Error("a commit of a store that was not refreshed must stay fresh")
+	}
+}
+
+// TestStaleCommitIsReadOnce checks that a commit read again after a
+// refresh is cached again, so that moving away and back reads nothing.
+func TestStaleCommitIsReadOnce(t *testing.T) {
+	m, r := focusModel(t)
+	keys(m, "c")
+	readCommit(m, domain.CommitDetails{Message: "outgoing work"}, nil)
+	keys(m, "r")
+	readCommit(m, domain.CommitDetails{Message: "outgoing work"}, nil)
+	for _, c := range []domain.CommitSummary{in1, in2, old1, old2} {
+		m.commits[commitKey{r.StoreID, c.ID}] = commitEntry{details: domain.CommitDetails{ID: c.ID}}
+	}
+	keys(m, "j", "k")
+	if focusedKey(m) != "commit:"+out1.ID {
+		t.Fatalf("j and k must return to the commit: %q", focusedKey(m))
+	}
+	if p := m.commitPending; p != nil {
+		t.Errorf("a commit read again after a refresh must not be read once more: pending %+v", p)
+	}
+}
+
+// TestRefreshRestartsAPendingCommitRead checks that a read pending when its
+// store is refreshed starts again, because it may have read the refs
+// before they moved.
+func TestRefreshRestartsAPendingCommitRead(t *testing.T) {
+	m, _ := focusModel(t)
+	keys(m, "c")
+	before := m.commitPending
+	if before == nil {
+		t.Fatal("focusing a commit must read its details")
+	}
+	keys(m, "r")
+	if p := m.commitPending; p == nil || p.batch == before.batch || p.key != before.key {
+		t.Errorf("a refresh must restart the pending read of the focused commit: before %+v, after %+v", before, p)
+	}
+}
+
+// TestFailedReadAfterRefreshReplacesTheStaleDetails checks that a read
+// that fails after a refresh shows the error and not the stale refs.
+func TestFailedReadAfterRefreshReplacesTheStaleDetails(t *testing.T) {
+	m, _ := focusModel(t)
+	keys(m, "c")
+	readCommit(m, domain.CommitDetails{Message: "outgoing work", Refs: "HEAD -> main"}, nil)
+	keys(m, "r")
+	if !readCommit(m, domain.CommitDetails{}, errors.New("bad object")) {
+		t.Fatal("a refresh must read the focused commit again")
+	}
+	v := ansi.Strip(m.View())
+	if !strings.Contains(v, "unavailable: bad object") || strings.Contains(v, "HEAD -> main") {
+		t.Errorf("a failed read must replace the stale details:\n%s", v)
+	}
+}
+
 // TestCommitBoxShowsTheAuthorAndADifferingCommitter checks that the box
 // shows the full commit ID and the author with the email and the author
 // time, and the committer and the commit time only where they differ, as

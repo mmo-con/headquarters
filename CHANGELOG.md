@@ -27,6 +27,10 @@ not listed.
 
 - The message of a commit written with CRLF line ends no longer shows `�`
   at the end of each line in the box of the commit.
+- The box of a commit shows its current refs after a refresh. Tags,
+  branches, and remote-tracking branches created or moved since the commit
+  was first shown, for example by a fetch or in the Git client, appeared
+  only after `R` or a restart.
 - The branch cleanup preview opened with `D` names `F`, not `f`, as the key
   that fetches its repositories, and `D` as the key that opens it again when
   a new inventory closed it.

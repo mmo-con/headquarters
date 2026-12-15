@@ -71,6 +71,10 @@ type commitKey struct {
 type commitEntry struct {
 	details domain.CommitDetails
 	err     error
+	// stale marks details read before their store was refreshed: the refs
+	// at a commit move without the commit changing. They are shown until
+	// they are read again.
+	stale bool
 }
 
 // commitRequest is the commit job for the focused commit.
@@ -240,7 +244,7 @@ func (m *Model) requestCommit() {
 		return
 	}
 	key := commitKey{store: r.StoreID, commit: f.commitID()}
-	if _, ok := m.commits[key]; ok {
+	if e, ok := m.commits[key]; ok && !e.stale {
 		return
 	}
 	if p := m.commitPending; p != nil {
