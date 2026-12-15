@@ -132,7 +132,7 @@ func (m *Model) panels(h int) []string {
 	if m.railShown() {
 		// The way into the depth leads to the right: the repositories, the
 		// items of the selected one, and the focused item. One column of
-		// the terminal background, or a rule, separates the panels.
+		// the band, or a rule, separates the panels.
 		bw, _, dw := m.layout(t, h)
 		beside := func(lines []string) []string {
 			for i := range lines {
@@ -166,13 +166,19 @@ func (m *Model) panels(h int) []string {
 }
 
 // panelSeparator is the column between two panels side by side: one
-// column of the terminal background, or a rule without surfaces, which
-// would set the panels apart.
+// column of the band, or a rule without surfaces, which would set the
+// panels apart. The band, not the terminal background, separates them in
+// every terminal: a terminal background unlike the surface would draw a
+// bar, and one like it nothing. A surface without a band, which only a
+// custom configuration has, keeps the terminal background.
 func (m *Model) panelSeparator() string {
 	if m.theme.surface == "" || m.theme.noColor {
 		return m.theme.rule.Render("│")
 	}
-	return " "
+	if m.theme.band == "" {
+		return " "
+	}
+	return lipgloss.NewStyle().Background(m.theme.band).Render(" ")
 }
 
 // railShown reports whether the main area shows the repositories as a rail

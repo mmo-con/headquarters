@@ -77,8 +77,10 @@ within its badge before the information is, and a panel too narrow for
 the title and the shortest badge leaves the badge out. A blank line
 follows the title of a panel of at least eight lines. Header and footer
 are bands and need no blank line to set them apart from the panels. Side
-by side, one empty column separates the panels; without a surface, which
-would set them apart, the column is a rule. Stacked, the title line of the detail panel separates them.
+by side, one empty column in the band color separates the panels, so that
+it looks the same in every terminal: the terminal background would draw a
+bar where it differs from the surface and nothing where it matches it.
+Without a surface, which would set them apart, the column is a rule. Stacked, the title line of the detail panel separates them.
 
 Dialogs keep their rounded border: they are drawn over a dimmed view and
 need an edge. The dimmed view and the dialog stay on the surface, so that

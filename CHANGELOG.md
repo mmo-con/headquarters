@@ -30,6 +30,11 @@ not listed.
 
 ### Fixed
 
+- The column between the table and the detail panel has the color of the
+  header and the footer in the presets with fixed colors. It showed the
+  terminal's background, which drew a dark bar between the panels of a light
+  preset in a dark terminal, or the reverse, and nothing where the terminal
+  had the color of the panels.
 - The message of a commit written with CRLF line ends no longer shows `�`
   at the end of each line in the box of the commit.
 - The box of a commit shows its current refs after a refresh. Tags,
