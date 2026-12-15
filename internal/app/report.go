@@ -2,6 +2,7 @@ package app
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -317,6 +318,32 @@ func repositoryReport(s *Status, r *domain.Repository) RepositoryReport {
 		rr.Error = ptr(strings.Join(errs, "; "))
 	}
 	return rr
+}
+
+// Match returns those of states that r is in, in the order of r.States, and
+// the error behind an error, unknown, or unavailable state among them, if
+// there is one. Like every text of the report, the reason is a single line
+// that is safe to print.
+func (r *RepositoryReport) Match(states []string) (matched []string, reason string) {
+	for _, s := range r.States {
+		if slices.Contains(states, s) {
+			matched = append(matched, s)
+		}
+	}
+	isError := slices.Contains(matched, "error")
+	var reasons []string
+	if r.Error != nil && (isError || slices.Contains(matched, "unknown") || slices.Contains(matched, "unavailable")) {
+		reasons = append(reasons, *r.Error)
+	}
+	// A failed fetch is an error, but leaves the inspected state known.
+	if f := r.FetchResult; isError && f != nil && f.Status == string(domain.StatusFailed) {
+		text := "fetch failed"
+		if f.Error != nil {
+			text += ": " + *f.Error
+		}
+		reasons = append(reasons, text)
+	}
+	return matched, strings.Join(reasons, "; ")
 }
 
 // availabilityValue is the report value of a. The report has its own

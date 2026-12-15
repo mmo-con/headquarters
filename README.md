@@ -243,7 +243,7 @@ accesses the network only with `--fetch`.
 headquarters status                                           # one JSON document
 headquarters status --filter "is:dirty family:work"           # dashboard filter syntax
 headquarters status --format ndjson                           # one repository per line
-headquarters status --fail-on dirty,ahead,unpublished,unknown # exit 3 if any repository matches
+headquarters status --fail-on dirty,ahead,unpublished,unknown # exit 3 and name the repositories that match
 headquarters status --fetch --fail-on behind                  # fetch the matching repositories first
 ```
 

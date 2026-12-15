@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -412,5 +413,20 @@ func TestReportExplainsEveryNull(t *testing.T) {
 		if r["known"] == true {
 			walk(r["name"].(string), "", r, nil)
 		}
+	}
+}
+
+// The reason of a --fail-on match is a single safe line, so that each line on
+// standard error stands for one repository.
+func TestReportMatchReasonIsOneSafeLine(t *testing.T) {
+	r := domain.Repository{ID: "a", Name: "a", Path: "/a", Availability: domain.ValidationFailed,
+		EntryError: errors.New("first line\nsecond \x1b[31mline https://user:secret@example.com/a.git")}
+	rep := NewReport(reportStatus(r), time.Now())
+	matched, reason := rep.Repositories[0].Match([]string{"unknown", "error"})
+	if got := strings.Join(matched, " "); got != "error unknown" {
+		t.Errorf("matched = %q", got)
+	}
+	if want := "first line second \ufffd[31mline https://***@example.com/a.git"; reason != want {
+		t.Errorf("reason = %q, want %q", reason, want)
 	}
 }
