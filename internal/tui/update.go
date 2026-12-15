@@ -961,13 +961,15 @@ func (m *Model) runLauncher(r *domain.Repository, l launcher.Custom) tea.Cmd {
 	return m.handover(*r, l.Name, l.Command(v), false, l.Wait)
 }
 
+// startFetch fetches targets without opening the operations view: a fetch
+// starts without a confirmation, so the table stays active, the footer shows
+// the progress, and b opens the view (ADR 0038).
 func (m *Model) startFetch(targets []domain.Repository, hidden int) {
 	n, started := m.ops.Fetch(m.repos, targets)
 	m.notify(n)
 	if !started {
 		return
 	}
-	m.showBatch(true)
 	if hidden > 0 {
 		m.setMessage(fmt.Sprintf("%s, including %d hidden marked", m.message, hidden))
 	}

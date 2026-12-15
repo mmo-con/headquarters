@@ -211,6 +211,16 @@ failed, cancelled, and skipped targets, except those already up to date.
 Branch rows do not change the health of their repository, which describes
 the checked-out branch. The stores are inspected again after every batch.
 
+The update and the branch cleanup open the view after their confirmation,
+whose result it lists. A fetch starts without a confirmation and does not
+open it, also when it fails: the footer shows its progress, a message its
+result, a failed row also the table and the detail panel, and `b` opens the
+view ([#156](https://github.com/mmo-con/headquarters/issues/156)). Opening
+the view when a fetch fails would change the mode while the user types, so
+that the next key, such as `Enter`, `u`, or `x`, would act in the view;
+for the same reason, the update opens no dialog when it starts after its
+fetch.
+
 A skipped or failed row shows its label, or the first line of an error
 without a label, such as a failed fetch or a skipped branch deletion,
 shortened to 32 characters. The selected row shows the full reason after
