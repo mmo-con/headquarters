@@ -356,9 +356,14 @@ single colors of the preset.
 | `dracula` | Dracula, dark background |
 | `gruvbox` | `gruvbox-dark` or `gruvbox-light`, by the terminal background |
 | `gruvbox-dark` / `gruvbox-light` | Gruvbox, dark / light background |
+| `gruvbox-material` | `gruvbox-material-dark` or `gruvbox-material-light`, by the terminal background |
+| `gruvbox-material-dark` / `gruvbox-material-light` | Gruvbox Material, dark / light background |
 | `monokai` | Monokai, dark background |
+| `nightfox` | `carbonfox` or `dayfox`, by the terminal background |
+| `carbonfox` / `dayfox` | Carbonfox / Dayfox of Nightfox, dark / light background; Carbonfox, which has no yellow or orange, takes those of IBM Carbon |
 | `one` | `one-dark` or `one-light`, by the terminal background |
 | `one-dark` / `one-light` | One Dark / One Light, dark / light background |
+| `posterpole` | Posterpole, dark background |
 | `tokyonight` | `tokyonight-night` or `tokyonight-day`, by the terminal background |
 | `tokyonight-night` / `tokyonight-moon` | Tokyo Night, dark background |
 | `tokyonight-day` | Tokyo Night, light background |
@@ -370,8 +375,9 @@ a terminal with true color support; others get the nearest of 256 colors.
 They give the states the roles of the headquarters colors, such as green for
 clean and up-to-date states, and adjust the colors of their palette where
 these are too faint for the view.
-`headquarters`, `catppuccin`, `gruvbox`, `one`, and `tokyonight` choose the dark
-or light variant themselves: headquarters asks the terminal
+`headquarters`, `catppuccin`, `gruvbox`, `gruvbox-material`, `nightfox`, `one`,
+and `tokyonight` choose the dark or light variant themselves: headquarters asks
+the terminal
 for its background color once at startup and keeps the answer for reloads
 with `R`. A terminal that does not answer, such as tmux without
 passthrough, counts as dark; choose the variant explicitly there. Color

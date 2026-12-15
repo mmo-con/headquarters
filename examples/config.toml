@@ -131,11 +131,12 @@ outgoing_commits = 10
 # Unset keys keep their defaults. NO_COLOR disables all colors.
 # preset selects a built-in scheme: headquarters (the default),
 # headquarters-dark, headquarters-light, ansi, high-contrast, low-color,
-# monochrome, catppuccin-mocha, catppuccin-latte, dracula, gruvbox-dark,
-# gruvbox-light, monokai, one-dark, one-light, tokyonight-night,
-# tokyonight-moon, or tokyonight-day; headquarters, catppuccin, gruvbox,
-# one, and tokyonight choose the dark or light variant by the terminal
-# background. The keys below override single colors of the preset in both
+# monochrome, catppuccin-mocha, catppuccin-latte, carbonfox, dayfox, dracula,
+# gruvbox-dark, gruvbox-light, gruvbox-material-dark, gruvbox-material-light,
+# monokai, one-dark, one-light, posterpole, tokyonight-night, tokyonight-moon,
+# or tokyonight-day; headquarters, catppuccin, gruvbox, gruvbox-material,
+# nightfox, one, and tokyonight choose the dark or light variant by the
+# terminal background. The keys below override single colors of the preset in both
 # variants.
 [ui.theme]
 preset = "headquarters"

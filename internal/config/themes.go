@@ -112,6 +112,55 @@ var ThemePresets = map[string]Theme{
 		Error: "#9d0006", Warning: "#8d5c10", Dim: "#7c6f64",
 		Surface: "#fbf1c7", Band: "#ebdbb2", Foreground: "#3c3836",
 	},
+	"gruvbox-material-dark": {
+		Focus: "#7daea3", Rule: "#5a524c", Family: "#e78a4e",
+		SelectedBackground: "#45403d", SelectedForeground: "#d4be98", SelectedAccent: "#7daea3",
+		HeaderBackground: "#7daea3", HeaderForeground: "#282828",
+		Key: "#89b482", Branch: "#7daea3", Clean: "#a9b665", Dirty: "#d8a657",
+		Ahead: "#d3869b", Behind: "#89b482", Success: "#a9b665",
+		Error: "#ea6c65", Warning: "#e78a4e", Dim: "#928374",
+		Surface: "#282828", Band: "#32302f", Foreground: "#d4be98",
+	},
+	"gruvbox-material-light": {
+		Focus: "#45707a", Rule: "#a89984", Family: "#a65008",
+		SelectedBackground: "#e5d5ad", SelectedForeground: "#654735", SelectedAccent: "#45707a",
+		HeaderBackground: "#45707a", HeaderForeground: "#fbf1c7",
+		Key: "#4a765a", Branch: "#45707a", Clean: "#68732c", Dirty: "#9b6108",
+		Ahead: "#935d7f", Behind: "#4a765a", Success: "#68732c",
+		Error: "#b94747", Warning: "#ae5409", Dim: "#7c6f64",
+		Surface: "#fbf1c7", Band: "#f4e8be", Foreground: "#654735",
+	},
+	// Carbonfox has no yellow or orange of its own: dirty and warning take
+	// yellow 30 and orange 40 of the IBM Carbon palette it is built on.
+	"carbonfox": {
+		Focus: "#78a9ff", Rule: "#484848", Family: "#be95ff",
+		SelectedBackground: "#353535", SelectedForeground: "#f2f4f8", SelectedAccent: "#78a9ff",
+		HeaderBackground: "#78a9ff", HeaderForeground: "#161616",
+		Key: "#33b1ff", Branch: "#3ddbd9", Clean: "#25be6a", Dirty: "#f1c21b",
+		Ahead: "#be95ff", Behind: "#08bdba", Success: "#25be6a",
+		Error: "#ee5396", Warning: "#ff832b", Dim: "#7b7c7e",
+		Surface: "#161616", Band: "#252525", Foreground: "#f2f4f8",
+	},
+	"dayfox": {
+		Focus: "#2848a9", Rule: "#aab0ad", Family: "#953aa5",
+		SelectedBackground: "#e7d2be", SelectedForeground: "#3d2b5a", SelectedAccent: "#2848a9",
+		HeaderBackground: "#2848a9", HeaderForeground: "#f6f2ee",
+		Key: "#267278", Branch: "#2848a9", Clean: "#396847", Dirty: "#a35002",
+		Ahead: "#6e33ce", Behind: "#267278", Success: "#396847",
+		Error: "#a5222f", Warning: "#8f5b5d", Dim: "#837a72",
+		Surface: "#f6f2ee", Band: "#e4dcd4", Foreground: "#3d2b5a",
+	},
+	// The hues of Posterpole are close to each other: behind takes its bright
+	// cyan and the accent its bright magenta, so that the states stay apart.
+	"posterpole": {
+		Focus: "#ccb3c6", Rule: "#4b4444", Family: "#cc9166",
+		SelectedBackground: "#4b4444", SelectedForeground: "#c6c0b9", SelectedAccent: "#ccb3c6",
+		HeaderBackground: "#ccb3c6", HeaderForeground: "#24222a",
+		Key: "#8ea4a2", Branch: "#8a99a8", Clean: "#92a38f", Dirty: "#d9ac8c",
+		Ahead: "#b894af", Behind: "#aabbba", Success: "#92a38f",
+		Error: "#b68585", Warning: "#cc9166", Dim: "#7c7673",
+		Surface: "#24222a", Band: "#2c2c30", Foreground: "#aea79c",
+	},
 	"tokyonight-night": {
 		Focus: "#7aa2f7", Rule: "#565f89", Family: "#bb9af7",
 		SelectedBackground: "#292e42", SelectedForeground: "#c0caf5", SelectedAccent: "#7aa2f7",
@@ -148,11 +197,13 @@ type ThemeVariants struct{ Dark, Light string }
 // ThemeFamilies are the preset names that select a variant by the terminal
 // background.
 var ThemeFamilies = map[string]ThemeVariants{
-	"catppuccin":   {Dark: "catppuccin-mocha", Light: "catppuccin-latte"},
-	"headquarters": {Dark: "headquarters-dark", Light: "headquarters-light"},
-	"gruvbox":      {Dark: "gruvbox-dark", Light: "gruvbox-light"},
-	"one":          {Dark: "one-dark", Light: "one-light"},
-	"tokyonight":   {Dark: "tokyonight-night", Light: "tokyonight-day"},
+	"catppuccin":       {Dark: "catppuccin-mocha", Light: "catppuccin-latte"},
+	"headquarters":     {Dark: "headquarters-dark", Light: "headquarters-light"},
+	"gruvbox":          {Dark: "gruvbox-dark", Light: "gruvbox-light"},
+	"gruvbox-material": {Dark: "gruvbox-material-dark", Light: "gruvbox-material-light"},
+	"nightfox":         {Dark: "carbonfox", Light: "dayfox"},
+	"one":              {Dark: "one-dark", Light: "one-light"},
+	"tokyonight":       {Dark: "tokyonight-night", Light: "tokyonight-day"},
 }
 
 // ThemePresetNames returns the preset and family names in alphabetical

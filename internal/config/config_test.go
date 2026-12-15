@@ -749,6 +749,20 @@ func TestTokyoNightPresets(t *testing.T) {
 	}
 }
 
+func TestGruvboxMaterialNightfoxAndPosterpolePresets(t *testing.T) {
+	for _, name := range []string{"gruvbox-material", "gruvbox-material-dark", "gruvbox-material-light",
+		"nightfox", "carbonfox", "dayfox", "posterpole"} {
+		cfg, err := Parse([]byte("[ui.theme]\npreset = \""+name+"\"\n"), "/x", env(nil))
+		if err != nil {
+			t.Errorf("preset %s: %v", name, err)
+			continue
+		}
+		if cfg.UI.Theme == DefaultTheme() {
+			t.Errorf("preset %s must not be the default theme", name)
+		}
+	}
+}
+
 func TestThemeFamilyFollowsBackground(t *testing.T) {
 	for family, v := range ThemeFamilies {
 		cfg, err := Parse([]byte("[ui.theme]\npreset = \""+family+"\"\n"), "/x", env(nil))

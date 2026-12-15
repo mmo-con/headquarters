@@ -48,6 +48,9 @@ headquarters theme, taken from its own palette:
   `behind` its cyan; `dirty` its yellow, `warning` its orange, `error` its
   red. Where two of these are too alike in a palette, such as the yellow
   and green of Gruvbox Light, the next color of the palette takes one role.
+  A palette that lacks a hue altogether, such as Carbonfox without yellow
+  and orange, takes it from the palette it is built on, IBM Carbon, so that
+  a changed worktree is never shown in the color of another state.
 - `selected_accent`, `focus`, and `header_background` are one
   color that is none of `clean`, `dirty`, `error`, and `warning`, so that
   the cursor, the marks, and the filter badge are not taken for a state.
