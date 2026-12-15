@@ -52,12 +52,12 @@ type historyEntry struct {
 	err     error
 }
 
-// historyRequest is the history job for the selected repository.
+// historyRequest is the read of the recent commits of the selected
+// repository.
 type historyRequest struct {
-	batch uint64
-	repo  domain.RepositoryID
-	head  string
-	n     int
+	repo domain.RepositoryID
+	head string
+	n    int
 }
 
 // incomingKey identifies the incoming commits of a repository by the
@@ -74,11 +74,10 @@ type incomingEntry struct {
 	err     error
 }
 
-// incomingRequest is the incoming job for the selected item.
+// incomingRequest is the read of the incoming commits of the selected item.
 type incomingRequest struct {
-	batch uint64
-	key   incomingKey
-	n     int
+	list incomingKey
+	n    int
 }
 
 // outgoingKey identifies the outgoing commits of a repository by the
@@ -88,11 +87,11 @@ type outgoingKey struct {
 	rng  app.OutgoingRange
 }
 
-// outgoingRequest is the outgoing job for the selected repository.
+// outgoingRequest is the read of the outgoing commits of the selected
+// repository.
 type outgoingRequest struct {
-	batch uint64
-	key   outgoingKey
-	n     int
+	list outgoingKey
+	n    int
 }
 
 // updatePreview is the update confirmation. It exists while the confirmation
@@ -196,14 +195,14 @@ type Model struct {
 
 	// history caches recent commits for the detail panel; only the selected
 	// repository is ever requested, one at a time.
-	history        map[domain.RepositoryID]historyEntry
-	historyPending *historyRequest
+	history     map[domain.RepositoryID]historyEntry
+	historyRead singleRead[historyRequest]
 	// incoming caches the incoming commits of the selected repository, the
 	// selected confirmation row, or the selected batch row; one at a time.
-	incoming        map[incomingKey]incomingEntry
-	incomingPending *incomingRequest
-	outgoing        map[outgoingKey]incomingEntry
-	outgoingPending *outgoingRequest
+	incoming     map[incomingKey]incomingEntry
+	incomingRead singleRead[incomingRequest]
+	outgoing     map[outgoingKey]incomingEntry
+	outgoingRead singleRead[outgoingRequest]
 
 	// focus is the selected commit while the detail panel has the focus.
 	focus *detailFocus
@@ -212,8 +211,8 @@ type Model struct {
 	detailsHidden bool
 	// commits caches the details of commits for the session; only the
 	// focused commit is ever requested, one at a time.
-	commits       map[commitKey]commitEntry
-	commitPending *commitRequest
+	commits    map[commitKey]commitEntry
+	commitRead singleRead[commitKey]
 	// diffs caches the diffs of changed files by repository, item, and the
 	// generation of the inspection that listed them; only the focused
 	// change is ever requested, one at a time. diffSeq numbers the reads,
@@ -223,11 +222,11 @@ type Model struct {
 	diffView  renderedDiff
 	diffWords wordMarksCache
 	// rendererOut is the output of the diff renderer for the diff shown last,
-	// rendererView its sanitized lines, and rendererPending its request.
-	rendererOut     rendererOutput
-	rendererView    renderedDiff
-	rendererPending *rendererRequest
-	diffPending     *diffRequest
+	// rendererView its sanitized lines, and rendererRead its request.
+	rendererOut  rendererOutput
+	rendererView renderedDiff
+	rendererRead singleRead[rendererRequest]
+	diffRead     singleRead[diffKey]
 	// zoom gives the box of the focused item the whole main area. boxTop
 	// is the number of lines that the box is scrolled down, zoomed or not.
 	zoom   bool
@@ -736,9 +735,8 @@ func (m *Model) refresh(ids []domain.RepositoryID) uint64 {
 		m.commits[k] = e
 	}
 	// A pending read may have read the refs before they moved.
-	if p := m.commitPending; p != nil && stores[p.key.store] {
-		m.forget(p.batch)
-		m.commitPending = nil
+	if p := m.commitRead.pending; p != nil && stores[p.key.store] {
+		m.commitRead.end(m)
 	}
 	return m.inspections.Start(repos)
 }
@@ -758,6 +756,53 @@ func (m *Model) submit(js []jobs.Job, r route) uint64 {
 func (m *Model) forget(id uint64) {
 	m.app.Scheduler.Cancel(id)
 	delete(m.routes, id)
+}
+
+// singleRead is the background read of one kind for the detail panel, such
+// as the details of the focused commit. Only the selected item is read:
+// starting the read of another key cancels the pending one, so moving the
+// selection starts at most one process per kind.
+type singleRead[K comparable] struct {
+	pending *pendingRead[K]
+}
+
+// pendingRead is a read that was submitted and has not finished.
+type pendingRead[K comparable] struct {
+	batch uint64
+	key   K
+}
+
+// start submits job, whose events go to r, as the read of key, unless that
+// read is pending; a pending read of another key is cancelled.
+func (s *singleRead[K]) start(m *Model, key K, job jobs.Job, r route) {
+	if p := s.pending; p != nil {
+		if p.key == key {
+			return
+		}
+		m.forget(p.batch)
+	}
+	s.pending = &pendingRead[K]{batch: m.submit([]jobs.Job{job}, r), key: key}
+}
+
+// finish ends the pending read on its final event and returns its key; it
+// reports false for the other events.
+func (s *singleRead[K]) finish(m *Model, ev jobs.Event) (K, bool) {
+	p := s.pending
+	if p == nil || !ev.Result.Status.Final() {
+		var none K
+		return none, false
+	}
+	s.pending = nil
+	delete(m.routes, ev.BatchID)
+	return p.key, true
+}
+
+// end cancels the pending read.
+func (s *singleRead[K]) end(m *Model) {
+	if p := s.pending; p != nil {
+		m.forget(p.batch)
+		s.pending = nil
+	}
 }
 
 // applyInspection applies a finished inspection. A failed inspection still
@@ -855,25 +900,16 @@ func (m *Model) requestHistory() {
 	if e, ok := m.history[r.ID]; ok && e.head == head && e.n == n {
 		return
 	}
-	if p := m.historyPending; p != nil {
-		if p.repo == r.ID && p.head == head && p.n == n {
-			return
-		}
-		m.forget(p.batch)
-	}
 	job := app.HistoryJob(m.app.Git, *r, n, m.app.Config.Git.InspectionTimeout)
-	m.historyPending = &historyRequest{batch: m.submit([]jobs.Job{job}, m.applyHistory), repo: r.ID, head: head, n: n}
+	m.historyRead.start(m, historyRequest{repo: r.ID, head: head, n: n}, job, m.applyHistory)
 }
 
-// applyHistory stores the result of the pending history request. The route
-// of a superseded request is removed when it is cancelled.
+// applyHistory stores the result of the pending history request.
 func (m *Model) applyHistory(ev jobs.Event, _ map[domain.RepositoryID]bool) {
-	p := m.historyPending
-	if p == nil || !ev.Result.Status.Final() {
+	p, done := m.historyRead.finish(m, ev)
+	if !done {
 		return
 	}
-	m.historyPending = nil
-	delete(m.routes, ev.BatchID)
 	payload, ok := ev.Payload.(app.HistoryPayload)
 	if !ok || payload.Head != p.head {
 		return

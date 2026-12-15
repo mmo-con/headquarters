@@ -77,12 +77,6 @@ type commitEntry struct {
 	stale bool
 }
 
-// commitRequest is the commit job for the focused commit.
-type commitRequest struct {
-	batch uint64
-	key   commitKey
-}
-
 // focusItems moves the focus into the detail panel, onto the first item.
 func (m *Model) focusItems() {
 	if r, listed := m.focusable(); len(listed) > 0 {
@@ -194,7 +188,7 @@ func (m *Model) syncFocus() {
 		m.moveOn(f)
 		return
 	}
-	if m.historyPending != nil || m.incomingPending != nil || m.outgoingPending != nil {
+	if m.historyRead.pending != nil || m.incomingRead.pending != nil || m.outgoingRead.pending != nil {
 		return
 	}
 	listed := m.panelItems(r)
@@ -247,44 +241,30 @@ func (m *Model) requestCommit() {
 	if e, ok := m.commits[key]; ok && !e.stale {
 		return
 	}
-	if p := m.commitPending; p != nil {
-		if p.key == key {
-			return
-		}
-		m.forget(p.batch)
-	}
 	job := app.CommitJob(m.app.Git, *r, f.commitID(), m.app.Config.Git.InspectionTimeout)
-	m.commitPending = &commitRequest{batch: m.submit([]jobs.Job{job}, m.applyCommit), key: key}
+	m.commitRead.start(m, key, job, m.applyCommit)
 }
 
 // applyCommit stores the result of the pending commit request.
 func (m *Model) applyCommit(ev jobs.Event, _ map[domain.RepositoryID]bool) {
-	p := m.commitPending
-	if p == nil || !ev.Result.Status.Final() {
+	key, done := m.commitRead.finish(m, ev)
+	if !done {
 		return
 	}
-	m.commitPending = nil
-	delete(m.routes, ev.BatchID)
 	payload, ok := ev.Payload.(app.CommitPayload)
-	if !ok || payload.Commit != p.key.commit {
+	if !ok || payload.Commit != key.commit {
 		return
 	}
-	m.commits[p.key] = commitEntry{details: payload.Details, err: ev.Result.Error}
+	m.commits[key] = commitEntry{details: payload.Details, err: ev.Result.Error}
 }
 
 // dropCommits forgets the pending request and the cached details.
 func (m *Model) dropCommits() {
-	if p := m.commitPending; p != nil {
-		m.forget(p.batch)
-		m.commitPending = nil
-	}
+	m.commitRead.end(m)
 	m.commits = map[commitKey]commitEntry{}
-	if p := m.diffPending; p != nil {
-		m.forget(p.batch)
-		m.diffPending = nil
-	}
+	m.diffRead.end(m)
 	m.diffs = map[diffKey]diffEntry{}
-	m.endRendererRequest()
+	m.rendererRead.end(m)
 	m.rendererOut, m.rendererView = rendererOutput{}, renderedDiff{}
 }
 
