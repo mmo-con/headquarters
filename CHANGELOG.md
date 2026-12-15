@@ -22,6 +22,11 @@ not listed.
   message (`b`), with their line breaks. The copy menus of a commit and of a
   changed file offer the diff (`d`), on a commit that of the file selected
   with `l` and `h` if there is one.
+- The theme presets `gruvbox-material-dark` and `gruvbox-material-light`,
+  `carbonfox` and `dayfox` of Nightfox, and `posterpole`, and the families
+  `gruvbox-material` and `nightfox`, which choose the dark or light variant
+  by the terminal background. Carbonfox, which has no yellow or orange of its
+  own, takes those of IBM Carbon for changed worktrees and warnings.
 
 ### Fixed
 

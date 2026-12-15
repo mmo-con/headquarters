@@ -130,9 +130,10 @@ shortcuts.
   the detail panel, header counters that double as quick filters, footer
   keys as keycaps, and dialogs as overlays.
 - Configurable colors, theme presets (such as high contrast, Catppuccin,
-  Dracula, Gruvbox, Monokai, One, and Tokyo Night; Catppuccin, Gruvbox,
-  One, and Tokyo Night follow the terminal's light or dark background), and symbol sets (Unicode, Nerd
-  Font, ASCII). `NO_COLOR` is honored.
+  Dracula, Gruvbox, Gruvbox Material, Monokai, Nightfox, One, Posterpole, and
+  Tokyo Night; Catppuccin, Gruvbox, Gruvbox Material, Nightfox, One, and Tokyo
+  Night follow the terminal's light or dark background), and symbol sets
+  (Unicode, Nerd Font, ASCII). `NO_COLOR` is honored.
 
 headquarters uses the official Git CLI for everything. Background Git
 processes run without a controlling terminal, so they can never prompt in or
