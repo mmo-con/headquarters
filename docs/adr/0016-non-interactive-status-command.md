@@ -78,6 +78,17 @@ fetch. A state that is not determined, such as the worktree of a repository
 whose index cannot be read, therefore fails an `unknown` check instead of
 passing a `dirty` check unnoticed.
 
+Each repository that matches is also named on standard error, on one line
+with its path, the matched states, and the reason of an error, an unknown
+state, or an unavailable entry
+([#253](https://github.com/mmo-con/headquarters/issues/253)). A scheduled
+run that discards the report thus still leaves in its log what failed and
+why. The line is built from the report, so it has the same sanitized text.
+A shorter report format for this purpose was rejected: it would be a second
+format to keep stable, and would still list the repositories without a
+match. Without a match nothing is printed, also no success line. The wording
+is not part of the interface; scripts read the report.
+
 A `family:` token of `--filter` that no entry of the inventory belongs to is
 an invalid filter, reported before any Git process runs. It would select
 nothing, and a check must not mistake an empty selection for success; this

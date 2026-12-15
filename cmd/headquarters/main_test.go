@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -779,6 +780,88 @@ func TestStatusFailOnUnknownMatchesUnreadableRepositories(t *testing.T) {
 	doc := statusJSON(t, 3, "--config", config, "--fail-on", "dirty,unknown")
 	if r := entry(t, doc, "broken"); r["known"] != false || field(doc.Summary, "states.unknown") != 1.0 {
 		t.Errorf("known=%v summary=%v", r["known"], doc.Summary)
+	}
+}
+
+// failOnLines runs status with args, which must exit with status 3, and
+// returns the lines on standard error.
+func failOnLines(t *testing.T, args ...string) []string {
+	t.Helper()
+	code, _, errOut := runCLI(t, nil, append([]string{"status"}, args...)...)
+	if code != 3 {
+		t.Fatalf("status %v: code=%d, want 3\nstderr=%s", args, code, errOut)
+	}
+	return strings.Split(strings.TrimSuffix(errOut, "\n"), "\n")
+}
+
+func TestStatusFailOnNamesEachRepositoryOnce(t *testing.T) {
+	config, _, clean := statusRepos(t)
+	dirty := filepath.Join(filepath.Dir(clean), "dirty")
+	got := failOnLines(t, "--config", config, "--fail-on", "noremote,dirty,behind")
+	if want := "headquarters: " + dirty + ": dirty, noremote"; len(got) != 1 || got[0] != want {
+		t.Errorf("stderr = %q, want only %q", got, want)
+	}
+}
+
+func TestStatusFailOnNamesTheReasonOfAFailedFetch(t *testing.T) {
+	config, upstream, clean := statusRepos(t)
+	if err := os.Rename(upstream, upstream+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"--config", config, "--fetch", "--filter", "path:" + clean}
+	got := failOnLines(t, append(args, "--fail-on", "error")...)
+	if prefix := "headquarters: " + clean + ": error: fetch failed: "; len(got) != 1 || !strings.HasPrefix(got[0], prefix) || !strings.Contains(got[0], upstream) {
+		t.Errorf("stderr = %q, want one line that starts with %q and has the error of Git", got, prefix)
+	}
+	// A failed fetch does not explain a state other than error.
+	got = failOnLines(t, append(args, "--fail-on", "clean")...)
+	if want := "headquarters: " + clean + ": clean"; len(got) != 1 || got[0] != want {
+		t.Errorf("stderr = %q, want only %q", got, want)
+	}
+}
+
+func TestStatusFailOnNamesTheReasonOfUnknownState(t *testing.T) {
+	config, _, clean := statusRepos(t)
+	missing := filepath.Join(filepath.Dir(clean), "missing")
+	tu.WriteFile(t, filepath.Join(clean, ".git", "index"), "garbage")
+	got := failOnLines(t, "--config", config, "--fail-on", "error,unknown")
+	if len(got) != 2 {
+		t.Fatalf("stderr = %q, want one line each for clean and missing", got)
+	}
+	if prefix := "headquarters: " + clean + ": error, unknown: inspection failed: "; !strings.HasPrefix(got[0], prefix) {
+		t.Errorf("stderr = %q, want %q first", got[0], prefix)
+	}
+	want := "headquarters: " + missing + ": error, unknown: configured repository is missing"
+	if got[1] != want {
+		t.Errorf("stderr = %q, want %q", got[1], want)
+	}
+	got = failOnLines(t, "--config", config, "--fail-on", "unavailable")
+	if want := "headquarters: " + missing + ": unavailable: configured repository is missing"; len(got) != 1 || got[0] != want {
+		t.Errorf("stderr = %q, want only %q", got, want)
+	}
+}
+
+func TestStatusFailOnIsSilentWithoutAMatch(t *testing.T) {
+	config, _, _ := statusRepos(t)
+	for _, args := range [][]string{
+		{"--config", config},
+		{"--config", config, "--fail-on", "dirty", "--filter", "family:personal"},
+	} {
+		if code, _, errOut := runCLI(t, nil, append([]string{"status"}, args...)...); code != 0 || errOut != "" {
+			t.Errorf("status %v: code=%d stderr=%q, want 0 and nothing", args, code, errOut)
+		}
+	}
+}
+
+func TestStatusFailOnKeepsTheReport(t *testing.T) {
+	config, _, _ := statusRepos(t)
+	generated := regexp.MustCompile(`"generated_at": "[^"]*"`)
+	for _, format := range []string{"json", "ndjson"} {
+		_, want, _ := runCLI(t, nil, "status", "--config", config, "--format", format)
+		code, got, _ := runCLI(t, nil, "status", "--config", config, "--format", format, "--fail-on", "dirty,error")
+		if code != 3 || want == "" || generated.ReplaceAllString(got, "") != generated.ReplaceAllString(want, "") {
+			t.Errorf("%s: code=%d, report with --fail-on:\n%s\nwithout:\n%s", format, code, got, want)
+		}
 	}
 }
 

@@ -19,7 +19,7 @@ headquarters status [--config FILE] [--format json|ndjson]
 headquarters status                                           # one JSON document
 headquarters status --filter "is:dirty family:work"           # dashboard filter syntax
 headquarters status --format ndjson                           # one repository per line
-headquarters status --fail-on dirty,ahead,unpublished,unknown # exit 3 if any repository matches
+headquarters status --fail-on dirty,ahead,unpublished,unknown # exit 3 and name the repositories that match
 headquarters status --fetch --fail-on behind                  # fetch the matching repositories first
 ```
 
@@ -44,7 +44,8 @@ headquarters status --fetch --fail-on behind                  # fetch the matchi
   `known: false`, such as an unavailable entry or a failed inspection;
   `error` also matches a failed fetch. Add `unknown` to checks such as
   `--fail-on dirty`, so that a repository whose state cannot be read does not
-  pass unnoticed. `headquarters status -h` lists all states.
+  pass unnoticed. `headquarters status -h` lists all states. Each matching
+  repository is named on standard error; see [Exit status](#exit-status).
 - A path argument replaces the configured repositories as in the dashboard.
 
 The report follows the configured sort order.
@@ -58,11 +59,27 @@ The report follows the configured sort order.
 | 2 | usage error, invalid filter, or invalid configuration |
 | 3 | report written, and a repository matches a `--fail-on` state |
 
+With exit status 3, standard error names each matching repository on a line
+of its own, in the order of the report: its path, those of the `--fail-on`
+states that it is in, and for `error`, `unknown`, and `unavailable` the
+reason, if there is one:
+
+```text
+headquarters: /home/me/src/web: dirty, ahead
+headquarters: /home/me/src/old: error, unknown: configured repository is missing
+headquarters: /home/me/src/api: error: fetch failed: git exited with status 128: …
+```
+
+The lines are for people and logs, and their wording can change; scripts
+read `states`, `error`, and `fetch_result` of the report. Without a match,
+nothing is added to standard error.
+
 ## Report
 
-Only the report is written to standard output; warnings go to standard
-error. The document has a `schema` version, which increases only when a
-field is renamed, removed, or changes its meaning:
+Only the report is written to standard output; warnings and the
+repositories that match `--fail-on` go to standard error. The document has
+a `schema` version, which increases only when a field is renamed, removed,
+or changes its meaning:
 
 ```json
 {
@@ -239,20 +256,17 @@ read, and list those repositories:
 
 ```sh
 #!/bin/sh
-report=$(headquarters status --fail-on dirty,ahead,unpublished,stashed,unknown)
+headquarters status --fail-on dirty,ahead,unpublished,stashed,unknown >/dev/null
 case $? in
 0) echo "Nothing left behind." ;;
 3)
-    echo "Work left behind:" >&2
-    printf '%s\n' "$report" | jq -r '.repositories[]
-        | select(any(.states[]; IN("dirty", "ahead", "unpublished", "stashed", "unknown")))
-        | "  \(.path): \(.states | join(" "))"' >&2
+    echo "Work left behind in the repositories above." >&2
     exit 1 ;;
 *) exit 2 ;;
 esac
 ```
 
-Exit status 3 means that the report was written and a repository matches;
+`--fail-on` lists the repositories on standard error. Exit status 3 means that the report was written and a repository matches;
 any other status than 0 or 3 is an error of the check itself.
 
 ### Restore the collection on a new machine
@@ -387,12 +401,15 @@ never accesses the network.
 
 ### Check periodically
 
-A cron entry that checks every hour without network access and appends a
-line to a log when work is left behind:
+A cron entry that checks every hour without network access and, when work
+is left behind, appends the repositories and the time to a log:
 
 ```text
-0 * * * * headquarters status --fail-on dirty,ahead,unpublished >/dev/null || date >> "$HOME/headquarters-check.log"
+0 * * * * headquarters status --fail-on dirty,ahead,unpublished >/dev/null 2>>"$HOME/headquarters-check.log" || date >> "$HOME/headquarters-check.log"
 ```
+
+Without `2>>`, cron mails the lines on standard error instead, if mail is
+set up.
 
 With `--fetch`, the check also fetches the matching repositories first,
 for example once a day as a systemd user service started by a timer:
@@ -401,7 +418,9 @@ for example once a day as a systemd user service started by a timer:
 # ~/.config/systemd/user/headquarters-check.service
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'headquarters status --fetch --fail-on behind,diverged >/dev/null'
+ExecStart=/bin/sh -c 'headquarters status --fetch --fail-on behind,diverged'
+StandardOutput=null
+StandardError=journal
 
 # ~/.config/systemd/user/headquarters-check.timer
 [Timer]
@@ -414,8 +433,8 @@ WantedBy=timers.target
 
 `systemctl --user enable --now headquarters-check.timer` starts the timer;
 `systemctl --user status headquarters-check.service` shows the result of
-the last run. A scheduled fetch has no terminal, so remotes that need a
-passphrase fail with `fetch_result.status` `failed`, unless a credential
+the last run with the repositories that matched. A scheduled fetch has no
+terminal, so remotes that need a passphrase fail with `fetch_result.status` `failed`, unless a credential
 helper or an SSH agent is available to the job. cron and systemd run with a
 minimal `PATH`; give the full path of `headquarters` if it is not found.
 
@@ -432,7 +451,9 @@ Description=headquarters: fetch the repositories of the family work
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/headquarters status --fetch --filter family:work --fail-on error --format ndjson
+ExecStart=%h/.local/bin/headquarters status --fetch --filter family:work --fail-on error
+StandardOutput=null
+StandardError=journal
 # Only if the user manager does not know the socket of the SSH agent:
 # Environment=SSH_AUTH_SOCK=%t/ssh-agent.socket
 ```
@@ -455,14 +476,16 @@ systemctl --user daemon-reload
 systemctl --user enable --now headquarters-fetch-work.timer
 systemctl --user list-timers                                  # next run
 systemctl --user status headquarters-fetch-work               # result of the last run
-journalctl --user -u headquarters-fetch-work --since today | grep '"failed"'  # failed fetches
+journalctl --user -u headquarters-fetch-work --since today    # failures with their reason
 ```
 
-- The report goes to the journal, one repository per line. With
-  `--fail-on error`, a run fails, with exit status 3, if any repository
-  matches `error`: a failed fetch, an entry that cannot be read, or a
-  failed inspection. A failed run shows in
-  `systemctl --user --failed`.
+- With `--fail-on error`, a run fails, with exit status 3, if any
+  repository matches `error`: a failed fetch, an entry that cannot be read,
+  or a failed inspection. A failed run shows in `systemctl --user --failed`.
+- `StandardOutput=null` discards the report, so that the journal has only
+  the repositories that failed, each on a line with the reason, besides
+  warnings and the messages of systemd. `StandardError=journal` is needed
+  with it, because standard error otherwise follows standard output.
 - Without `--filter`, the timer fetches every configured repository with
   the configured `fetch_parallelism` and `fetch_timeout`. systemd does not
   start a run while the previous one still runs, so a slow run delays the

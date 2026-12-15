@@ -18,6 +18,11 @@ not listed.
 
 ### Added
 
+- `headquarters status --fail-on` names each matching repository on standard
+  error with the matched states and the reason of an error, such as a failed
+  fetch. The report and the exit status are unchanged. A cron job that
+  discards only standard output now gets mail for a match; see
+  [docs/status.md](docs/status.md#check-periodically).
 - Recipes in [docs/status.md](docs/status.md#recipes) that list your own
   recent commits in all repositories and search the files of the
   repositories that match a filter.

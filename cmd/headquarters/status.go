@@ -29,7 +29,7 @@ func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) stri
 	format := flags.String("format", "json", "output `format`: json (one document) or ndjson (one repository per line)")
 	filter := flags.String("filter", "", "report only repositories matching the dashboard filter `expression`")
 	fetch := flags.Bool("fetch", false, "fetch the matching repositories first; without it, no network access")
-	failOn := flags.String("fail-on", "", "exit with status 3 if a reported repository is in one of the comma-separated `states`")
+	failOn := flags.String("fail-on", "", "exit with status 3 if a reported repository is in one of the comma-separated `states`, and name each on standard error")
 	flags.Usage = func() {
 		fmt.Fprintln(stderr, "usage: headquarters status [options] [path]")
 		fmt.Fprintln(stderr, "\nInspects the repositories and prints their status without starting the")
@@ -98,14 +98,21 @@ func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) stri
 		fmt.Fprintln(stderr, "headquarters:", err)
 		return 1
 	}
-	for i := range st.Repositories {
-		for _, s := range states {
-			if st.Is(&st.Repositories[i], s) {
-				return exitFailOn
-			}
+	code = 0
+	for i := range report.Repositories {
+		r := &report.Repositories[i]
+		matched, reason := r.Match(states)
+		if len(matched) == 0 {
+			continue
 		}
+		code = exitFailOn
+		line := r.Path + ": " + strings.Join(matched, ", ")
+		if reason != "" {
+			line += ": " + reason
+		}
+		fmt.Fprintln(stderr, "headquarters:", line)
 	}
-	return 0
+	return code
 }
 
 func writeReport(w io.Writer, report app.Report, format string) error {
