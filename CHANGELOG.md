@@ -16,6 +16,15 @@ not listed.
 
 ## [Unreleased]
 
+## [4.2.0] – 2026-12-15
+
+### Upgrading from 4.1
+
+- After a filter typed with `/`, `f`, `u`, and `d` without marks act on the
+  matching repository under the cursor, not on the matches of a family.
+  To reach those, use `F`, `U`, or `D`, a quick filter such as `2` on the
+  family row, or `[` to go to the family row.
+
 ### Added
 
 - The copy menu of a commit offers its message (`m`) and the body of the
@@ -1027,7 +1036,8 @@ status overview, families, list and tree views, filters and sorting,
 concurrent fetch, safe fast-forward updates after one confirmation, and
 handover to lazygit.
 
-[Unreleased]: https://github.com/mmo-con/headquarters/compare/v4.1.0...HEAD
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v4.2.0...HEAD
+[4.2.0]: https://github.com/mmo-con/headquarters/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/mmo-con/headquarters/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/mmo-con/headquarters/compare/v3.0.1...v4.0.0
 [3.0.1]: https://github.com/mmo-con/headquarters/compare/v3.0.0...v3.0.1
