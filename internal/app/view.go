@@ -26,10 +26,13 @@ type Filter struct {
 	LastResult *domain.OperationResult
 }
 
-// StateKeywords lists the supported "is:" filter tokens.
+// StateKeywords lists the supported "is:" filter tokens. The filter prompt
+// suggests them in this order as far as they fit, so the states used most
+// come first.
 var StateKeywords = []string{
 	"is:dirty", "is:clean", "is:behind", "is:ahead", "is:diverged", "is:noupstream", "is:noremote",
 	"is:error", "is:unavailable", "is:mismatch", "is:marked", "is:branches", "is:unpublished", "is:stashed", "is:stale",
+	"is:conflict", "is:operation", "is:detached", "is:unknown",
 }
 
 const (
@@ -237,6 +240,14 @@ func matchState(tok string, r *domain.Repository, marked, lastFailed bool, now t
 		return r.Stashes.Valid && r.Stashes.Value > 0
 	case "is:stale":
 		return r.FetchStale(now)
+	case "is:conflict":
+		return w.Valid && w.Value.Conflicts > 0
+	case "is:operation":
+		return r.Operation.Valid && r.Operation.Value != domain.NoOperation
+	case "is:detached":
+		return r.Head.Valid && r.Head.Value.Detached
+	case "is:unknown":
+		return !Known(r)
 	}
 	return false
 }

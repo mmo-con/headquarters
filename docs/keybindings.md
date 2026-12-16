@@ -607,3 +607,7 @@ create. State tokens:
 | `is:unpublished` | another local branch has no upstream, a gone upstream, unpushed commits, or is missing |
 | `is:stashed` | the repository has stash entries |
 | `is:stale` | the repository has remotes and was never fetched or not within seven days |
+| `is:conflict` | unresolved conflicts; `is:dirty` matches them too |
+| `is:operation` | a merge, rebase, cherry-pick, revert, or bisect is in progress, also with a clean worktree |
+| `is:detached` | detached HEAD; `is:noupstream` matches it too |
+| `is:unknown` | the state is not completely known: not inspected yet, a failed inspection, or an unavailable entry |

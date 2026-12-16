@@ -41,7 +41,7 @@ func (s *Status) FetchResult(r *domain.Repository) (domain.OperationResult, bool
 }
 
 // StatusStates lists the states that a status check can test: the "is:"
-// filter states, except marks, and unknown.
+// filter states, except marks.
 func StatusStates() []string {
 	var out []string
 	for _, k := range StateKeywords {
@@ -49,7 +49,7 @@ func StatusStates() []string {
 			out = append(out, strings.TrimPrefix(k, "is:"))
 		}
 	}
-	return append(out, "unknown")
+	return out
 }
 
 // ValidateStatusStates reports the first name that is not one of
@@ -71,14 +71,10 @@ func Known(r *domain.Repository) bool {
 		r.Head.Valid && r.Operation.Valid && r.Worktree.Valid && r.Upstream.Valid
 }
 
-// Is reports whether r is in a state of StatusStates: "unknown" means that
-// the state is not completely known (see Known), and every other state
-// matches like its "is:" filter token, so "error" also matches a failed
-// fetch. All states use the time of the status, like Health.
+// Is reports whether r is in a state of StatusStates, which matches like its
+// "is:" filter token, so "error" also matches a failed fetch. All states use
+// the time of the status, like Health.
 func (s *Status) Is(r *domain.Repository, state string) bool {
-	if state == "unknown" {
-		return !Known(r)
-	}
 	return withLastResult(Filter{Text: "is:" + state, Now: s.now}, r, s.ops.LastResult).Matches(r, false)
 }
 

@@ -26,6 +26,11 @@ not listed.
 - Recipes in [docs/status.md](docs/status.md#recipes) that list your own
   recent commits in all repositories and search the files of the
   repositories that match a filter.
+- The states `conflict`, `operation`, and `detached` for `is:` in the filter
+  and for `--fail-on` select unresolved conflicts, an operation in progress
+  such as a forgotten bisect, and a detached HEAD. `is:unknown` selects what
+  `--fail-on unknown` already did. The report lists the new states in
+  `states` and `summary.states`; its `schema` number is unchanged.
 
 ### Changed
 

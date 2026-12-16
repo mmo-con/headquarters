@@ -40,12 +40,13 @@ headquarters status --fetch --fail-on behind                             # fetch
   then also matches a failed fetch.
 - `--fail-on` takes the states of the filter language without `is:`, such as
   `dirty`, `behind`, `ahead`, `diverged`, `unpublished`, `stashed`, `stale`,
-  `noremote`, or `error`, plus `unknown`, which matches every repository with
-  `known: false`, such as an unavailable entry or a failed inspection;
-  `error` also matches a failed fetch. Add `unknown` to checks such as
-  `--fail-on dirty`, so that a repository whose state cannot be read does not
-  pass unnoticed. `headquarters status -h` lists all states. Each matching
-  repository is named on standard error; see [Exit status](#exit-status).
+  `noremote`, `conflict`, `operation`, `detached`, `error`, or `unknown`.
+  `unknown` matches every repository with `known: false`, such as an
+  unavailable entry or a failed inspection; `error` also matches a failed
+  fetch. Add `unknown` to checks such as `--fail-on dirty`, so that a
+  repository whose state cannot be read does not pass unnoticed.
+  `headquarters status -h` lists all states. Each matching repository is
+  named on standard error; see [Exit status](#exit-status).
 - A path argument replaces the configured repositories as in the dashboard.
 
 The report follows the configured sort order.
