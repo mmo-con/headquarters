@@ -240,11 +240,11 @@ unpushed work before shutting down. It never changes a repository and
 accesses the network only with `--fetch`.
 
 ```sh
-headquarters status                                                      # one JSON document
-headquarters status --filter "is:dirty family:work"                      # dashboard filter syntax
-headquarters status --format ndjson                                      # one repository per line
-headquarters status --fail-on dirty,ahead,unpublished,noupstream,unknown # exit 3 and name the repositories that match
-headquarters status --fetch --fail-on behind                             # fetch the matching repositories first
+headquarters status                                     # one JSON document
+headquarters status --filter "is:dirty family:work"     # dashboard filter syntax
+headquarters status --format ndjson                     # one repository per line
+headquarters status --fail-on dirty,unpublished,unknown # exit 3 and name the repositories that match
+headquarters status --fetch --fail-on behind            # fetch the matching repositories first
 ```
 
 The options, exit statuses, and report fields are described in
