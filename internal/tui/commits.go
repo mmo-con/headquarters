@@ -941,7 +941,7 @@ func (m *Model) fileLines(files []domain.FileChange, selected int) []string {
 		}
 		path := line(seg{"  " + dir, t.dim}, seg{name, t.plain})
 		if i == selected {
-			path = line(seg{"  ", t.plain}, seg{f.Path, t.selected})
+			path = "  " + t.selection(domain.Printable(f.Path))
 		}
 		status := m.fileStatus(f.Status)
 		if f.Binary {

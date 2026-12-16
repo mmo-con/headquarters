@@ -173,6 +173,16 @@ const diffWordTint = 0.4
 // readable.
 const diffTint = 0.15
 
+// selection renders text as selected. Without colors, the style would leave
+// no trace, so the text is in reverse video then, which Lip Gloss drops
+// together with the colors; NO_COLOR concerns colors only.
+func (t theme) selection(text string) string {
+	if t.noColor {
+		return "\x1b[7m" + text + "\x1b[0m"
+	}
+	return t.selected.Render(text)
+}
+
 // onSelected adapts a segment style to the selected row. Secondary and
 // unstyled text, and text in the terminal's default foreground, takes the
 // selected foreground, so it stays readable on any selected background;

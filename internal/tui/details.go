@@ -198,7 +198,7 @@ func (m *Model) panelItems(r *domain.Repository) []panelItem {
 // and remembers it, so that the focused panel scrolls to it.
 func (m *Model) selectLine(d *details, l, key string) string {
 	if m.focus != nil && m.focus.key == key {
-		l = m.theme.selected.Render(fitANSI(ansi.Strip(l), d.width))
+		l = m.theme.selection(fitANSI(ansi.Strip(l), d.width))
 		d.selected = l
 	}
 	return l
