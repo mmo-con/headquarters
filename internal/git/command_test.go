@@ -161,3 +161,14 @@ func TestGrandchildHoldingPipesDoesNotBlock(t *testing.T) {
 		t.Fatalf("stdout = %q", res.stdout)
 	}
 }
+
+// TestStderrWithCRLF checks that the line ends of SSH, which writes CR LF,
+// do not reach the messages, where a carriage return would be shown as a
+// replacement character.
+func TestStderrWithCRLF(t *testing.T) {
+	r, _ := fakeGit(t, "printf 'Permission denied (publickey).\\r\\nfatal: no access\\n' >&2\nexit 128\n")
+	_, err := r.run(context.Background(), "", false, "fetch")
+	if want := "Permission denied (publickey).\nfatal: no access"; err == nil || err.Error() != want || strings.Contains(Stderr(err), "\r") {
+		t.Errorf("error = %q, stderr = %q, want %q", err, Stderr(err), want)
+	}
+}

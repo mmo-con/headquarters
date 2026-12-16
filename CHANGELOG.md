@@ -89,6 +89,8 @@ not listed.
   and the detail panel, cut off before the cause. Errors now consist of the
   message of Git or SSH, and a long one keeps its end, such as `Could not
   resolve host`. `headquarters status` reports the message alone as well.
+- Errors of SSH, such as `Permission denied (publickey).`, ended with a
+  replacement character.
 - Without colors, as with `NO_COLOR`, the selected entry of a dialog, the
   focused item of the detail panel, and the selected file of a commit could
   not be seen. They are now in reverse video.

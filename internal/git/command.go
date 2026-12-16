@@ -166,7 +166,9 @@ func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOpt
 		err = nil
 	}
 
-	res := result{stdout: stdout.buf.Bytes(), truncated: stdout.overflow, stderr: stderr.String(), exitCode: 0}
+	// SSH ends its lines with CR LF.
+	messages := strings.ReplaceAll(stderr.String(), "\r\n", "\n")
+	res := result{stdout: stdout.buf.Bytes(), truncated: stdout.overflow, stderr: messages, exitCode: 0}
 	if err == nil {
 		// Git finished, so what it did is done, even if ctx was cancelled
 		// meanwhile.
