@@ -45,7 +45,8 @@ not listed.
   [docs/status.md](docs/status.md#check-for-work-left-behind) missed a
   checked-out branch that was never pushed and commits on a detached HEAD.
   They now include `noupstream`, and the cron entry also `stashed` and
-  `unknown`; if you copied one of them, add these states.
+  `unknown`. The recipe and the cron entry also stop for an unfinished
+  `operation`. If you copied one of them, add these states.
 
 ## [4.2.0] – 2026-12-15
 
