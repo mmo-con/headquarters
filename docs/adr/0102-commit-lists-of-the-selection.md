@@ -51,11 +51,22 @@ Each line marks a merge, with the parents that the same `git log` prints
 and that the inspection reads with `for-each-ref`, without another process,
 so that a merge reads as the sum of the commits it brought in, which the
 list shows as well ([#245](https://github.com/mmo-con/headquarters/issues/245)).
-Which commits belong to a merge is not shown: a graph as `git log --graph`
-draws it implies topological order, which walks the whole history without a
-commit-graph file, and the panel has little room for lanes. Expanding a
-merge in a first-parent list is recorded for later in
-[#285](https://github.com/mmo-con/headquarters/issues/285).
+
+The lists are linear and leave out commits only at their end, where a line
+counts those of a range. Which commits belong to a merge is not shown; the
+structure of the history is read in the Git client
+([ADR 0060](0060-reading-in-headquarters-acting-in-the-git-client.md)).
+Three ways to show it were tried and rejected
+([#285](https://github.com/mmo-con/headquarters/issues/285)):
+
+- **Only the first-parent line**, with the commits of a merge in its box:
+  commits were missing from the lists, also unpushed ones, and the entries
+  no longer added up to the ahead and behind counts.
+- **The commits of a merge below it**, a few of each: a large or nested
+  merge was cut in the middle of the list.
+- **A graph** as `git log --graph` draws it: its topological order is
+  affordable for one repository, but the limit of a list would cut its
+  lines, so that it misstates the history that it is there to show.
 
 ### Where they are shown
 
