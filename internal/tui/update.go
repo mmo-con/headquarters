@@ -343,12 +343,15 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 	case "s":
 		m.mode, m.overlayIdx = modeSort, int(m.sortKey)
 	case "r":
-		if len(m.visible) == 0 {
-			m.setMessage(m.noTargetText())
+		// r updates the view, not a selection: repositories hidden by the
+		// filter or in collapsed families count in the header and the
+		// family rows, and a fetch by another tool may have changed them.
+		if len(m.repos) == 0 {
+			m.setMessage("no repositories to refresh")
 			return nil
 		}
-		m.refresh(m.visible)
-		m.setMessage(fmt.Sprintf("refreshing %d %s", len(m.visible), plural(len(m.visible), "repository", "repositories")))
+		m.refresh(m.allIDs())
+		m.setMessage(fmt.Sprintf("refreshing %d %s", len(m.repos), plural(len(m.repos), "repository", "repositories")))
 	case "R":
 		if m.loadingInventory {
 			m.setMessage("the inventory is still loading")

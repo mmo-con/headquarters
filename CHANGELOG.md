@@ -43,6 +43,10 @@ not listed.
 
 ### Changed
 
+- `r` in the table refreshes all repositories, also those hidden by a
+  filter, a chosen family, or collapsed families, so that the table, the
+  family rows, and the header counters are current after a fetch by
+  another tool. It no longer names `z` or `Esc` instead.
 - The footer of the table offers `d` beside the other keys of marks, and
   `o` on a repository whose launcher menu has entries. Both give way first
   when the footer is too narrow.

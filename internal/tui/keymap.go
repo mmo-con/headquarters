@@ -49,7 +49,7 @@ var Bindings = []BindingGroup{
 		{"z", "tree: expand/collapse all"},
 		{"i", "hide / show the detail panel"},
 		{"s", "sort menu; n f c w u h sort at once"},
-		{"r", "refresh visible repositories"},
+		{"r", "refresh all repositories"},
 		{"R", "reload config and inventory"},
 		{"e", "errors and warnings"},
 		{"b", "operations view"},

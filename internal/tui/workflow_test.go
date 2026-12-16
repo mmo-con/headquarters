@@ -1118,6 +1118,48 @@ func TestCommitBoxWithRealRepository(t *testing.T) {
 	}
 }
 
+// TestRefreshShowsARepositoryThatFellBehindOutsideTheFilter checks the
+// workflow of a scheduled fetch outside headquarters: with is:behind, a
+// repository that a fetch by another tool put behind appears after r,
+// although the filter hid it before.
+func TestRefreshShowsARepositoryThatFellBehindOutsideTheFilter(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	upstream := tu.InitRepo(t, filepath.Join(base, "upstream"))
+	var clones []string
+	for _, name := range []string{"api", "web"} {
+		clone := filepath.Join(base, name)
+		tu.Git(t, "", "clone", "-q", upstream, clone)
+		clones = append(clones, clone)
+	}
+	cfg := config.Default()
+	for _, c := range clones {
+		cfg.Repositories = append(cfg.Repositories, config.Repository{Path: c, Enabled: true})
+	}
+	a := app.New("", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	m := New(a, testVersion)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
+	pump(t, m)
+	m.filter.Text = "is:behind"
+	m.recompute()
+	if got := names(m); got != "" {
+		t.Fatalf("no repository is behind yet: %q", got)
+	}
+
+	tu.Commit(t, upstream, "new.txt", "new\n", "new work")
+	tu.Git(t, clones[1], "fetch", "-q")
+	keys(m, "r")
+	pump(t, m)
+	if got := names(m); got != "web" {
+		t.Errorf("after r, is:behind shows %q, want web", got)
+	}
+	if h := ansi.Strip(m.headerLine()); !strings.Contains(h, "2 behind 1") {
+		t.Errorf("the counter must count web: %q", h)
+	}
+}
+
 // TestCommitBoxShowsRefsMovedBeforeARefresh checks that the box of a
 // focused commit shows a tag created on it once the repository is
 // refreshed: the refs at a commit move without the commit changing.

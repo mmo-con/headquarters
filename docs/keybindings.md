@@ -46,7 +46,7 @@ cursor moves within the current view before the list scrolls again.
 | `z` | in the tree: collapse all families if any is expanded, otherwise expand all |
 | `i` | hide the detail panel and show it again; hidden, the table takes its place. `c`, `Tab`, and `Shift+Tab` show it while its items have the focus, and every start shows it |
 | `s` | choose sorting: name, family, latest commit, worktree state, upstream state, or health; name and path break ties. In the menu, `n`, `f`, `c`, `w`, `u`, or `h` sorts at once |
-| `r` | refresh visible repository state |
+| `r` | refresh the state of all repositories, also those hidden by a filter or in collapsed families, for example after a scheduled fetch; marks, filter, and cursor stay |
 | `R` | reload configuration, rebuild inventory, refresh all; a new Git executable, parallelism limits, the Git client, and launchers take effect at once. When started with a path, the same path is scanned again |
 | `e` | show error details and warnings; on a family row, those of its matching repositories with errors; see [Error view](#error-view) |
 | `b` | show the operations view |
@@ -265,7 +265,7 @@ healthy; an expanded family row has no summary.
 
 `a`, `F`, `U`, and `D` act only on matching repositories in expanded families,
 regardless of marks. Rows outside the viewport still count. With all families
-collapsed, these keys and `r` do nothing but name `z`, which expands the
+collapsed, these keys do nothing but name `z`, which expands the
 families; with a filter that matches nothing, they name `Esc`, which clears
 it. The footer then leaves out the keys that have no repository to act on.
 Marks persist

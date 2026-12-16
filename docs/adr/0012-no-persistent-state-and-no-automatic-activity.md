@@ -32,7 +32,14 @@ inspected only:
 - when the inventory is loaded, at startup and on `R`;
 - once per run of `headquarters status`, and again for the fetched stores
   with `--fetch` ([ADR 0016](0016-non-interactive-status-command.md));
-- for visible repositories on `r`;
+- for all repositories on `r` in the table, and for the repository of the
+  focused detail panel on `r` there. Unlike `f`, `u`, and `d`, `r` in the
+  table does not act on marks, the cursor, or the visible rows: it updates
+  the view, and repositories hidden by a filter or in collapsed families
+  still count in the header and the family rows. A fetch by another tool,
+  such as a scheduled `headquarters status --fetch`, changes them too, and
+  a refresh of part of them would leave a filter such as `is:behind`
+  blind to the rest;
 - for the stores affected by an operation or a terminal handover
   ([ADR 0005](0005-terminal-handover-and-job-coordination.md));
 - for the recent, incoming, and outgoing commits of the selected

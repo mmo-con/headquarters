@@ -1378,7 +1378,7 @@ func TestFooterHintsFollowContext(t *testing.T) {
 // the visible repositories, with all families collapsed, name the reason
 // and the key that expands them, and start nothing.
 func TestKeysForVisibleRepositoriesNameWhyThereAreNone(t *testing.T) {
-	for _, key := range []string{"F", "U", "D", "a", "r"} {
+	for _, key := range []string{"F", "U", "D", "a"} {
 		m := newModel(t)
 		keys(m, "v", key)
 		if want := "all families are collapsed; press z to expand them"; m.message != want {
@@ -1395,7 +1395,7 @@ func TestKeysForVisibleRepositoriesNameWhyThereAreNone(t *testing.T) {
 // it, in the list and in the tree.
 func TestKeysForRepositoriesNameAFilterWithoutMatches(t *testing.T) {
 	for _, view := range [][]string{nil, {"v"}} {
-		for _, key := range []string{"f", "F", "u", "U", "d", "D", "a", "r"} {
+		for _, key := range []string{"f", "F", "u", "U", "d", "D", "a"} {
 			m := newModel(t)
 			keys(m, append(view, "/", "nomatch", "enter", key)...)
 			if want := "no repository matches the filter; press Esc to clear it"; m.message != want {
@@ -5799,6 +5799,58 @@ func TestKeysOfThePanelActInTheZoom(t *testing.T) {
 	}
 	if f := hintText(m.footerLine()); !strings.Contains(f, "J/K repository") || !strings.Contains(f, "Enter true") {
 		t.Errorf("the footer of the zoom must name the keys that act there: %q", f)
+	}
+}
+
+// refreshed presses r and returns how many inspections it started.
+func refreshed(m *Model) int {
+	before := m.pendingInspect()
+	keys(m, "r")
+	return m.pendingInspect() - before
+}
+
+// TestRefreshInspectsAllRepositories checks that r in the table inspects
+// every repository of the inventory, whatever the view shows of them, so
+// that the table, the family rows, and the counters are all current.
+func TestRefreshInspectsAllRepositories(t *testing.T) {
+	const want = "refreshing 3 repositories"
+	for name, setup := range map[string]func(m *Model){
+		"collapsed families": func(m *Model) { m.tree = true },
+		"no match":           func(m *Model) { m.filter.Text = "nomatch" },
+		"some matches":       func(m *Model) { m.filter.Text = "api" },
+		"a chosen family":    func(m *Model) { m.familyIdx = slices.Index(m.families, "Work") + 1 },
+	} {
+		m := stepModel(t)
+		setup(m)
+		m.recompute()
+		if n := refreshed(m); n != 3 || m.message != want {
+			t.Errorf("%s: r inspected %d, message %q, want 3 and %q", name, n, m.message, want)
+		}
+	}
+}
+
+// TestRefreshKeepsTheView checks that r changes nothing of what the table
+// shows: marks, cursor, filter, and the expansion of families.
+func TestRefreshKeepsTheView(t *testing.T) {
+	m := stepModel(t)
+	m.tree = true
+	m.recompute()
+	m.marks["/r/frontend"] = true
+	m.setExpanded("Personal", true)
+	m.recompute()
+	cursor, rows := m.currentRow(), slices.Clone(m.rows)
+	refreshed(m)
+	if m.currentRow() != cursor || !slices.Equal(m.rows, rows) || len(m.marks) != 1 || !m.marks["/r/frontend"] ||
+		!m.isExpanded("Personal") || m.isExpanded("Work") || m.filter.Text != "" {
+		t.Errorf("r changed the view: cursor %v, rows %v, marks %v", m.currentRow(), m.rows, m.marks)
+	}
+}
+
+func TestRefreshWithoutRepositories(t *testing.T) {
+	m := newModel(t)
+	m.Update(inventoryMsg{result: inventory.Result{}})
+	if n := refreshed(m); n != 0 || m.message != "no repositories to refresh" {
+		t.Errorf("r inspected %d, message %q", n, m.message)
 	}
 }
 
