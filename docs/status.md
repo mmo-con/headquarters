@@ -252,12 +252,13 @@ dashboard changes.
 ### Check for work left behind
 
 Before shutting down or switching machines, stop if any repository has
-uncommitted or unpushed work, stash entries, or a state that cannot be
-read, and list those repositories:
+uncommitted or unpushed work, stash entries, an unfinished operation such
+as a merge or bisect, or a state that cannot be read, and list those
+repositories:
 
 ```sh
 #!/bin/sh
-headquarters status --fail-on dirty,ahead,unpublished,noupstream,stashed,unknown >/dev/null
+headquarters status --fail-on dirty,ahead,unpublished,noupstream,stashed,operation,unknown >/dev/null
 case $? in
 0) echo "Nothing left behind." ;;
 3)
@@ -412,7 +413,7 @@ A cron entry that checks every hour without network access and, when work
 is left behind, appends the repositories and the time to a log:
 
 ```text
-0 * * * * headquarters status --fail-on dirty,ahead,unpublished,noupstream,stashed,unknown >/dev/null 2>>"$HOME/headquarters-check.log" || date >> "$HOME/headquarters-check.log"
+0 * * * * headquarters status --fail-on dirty,ahead,unpublished,noupstream,stashed,operation,unknown >/dev/null 2>>"$HOME/headquarters-check.log" || date >> "$HOME/headquarters-check.log"
 ```
 
 Without `2>>`, cron mails the lines on standard error instead, if mail is
