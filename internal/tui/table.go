@@ -521,7 +521,7 @@ func (m *Model) emptyText() string {
 	case len(m.repos) == 0 && m.app.ScanRoot != "":
 		return fmt.Sprintf(" no repositories found below %s", m.app.ScanRoot)
 	case len(m.repos) == 0 && m.app.Config.File == "":
-		return fmt.Sprintf(" no configuration; create one with headquarters init at %s", m.app.ConfigPath)
+		return fmt.Sprintf(" no configuration; run headquarters init to create %s", m.app.ConfigPath)
 	case len(m.repos) == 0:
 		return " the configuration contains no repositories"
 	}
