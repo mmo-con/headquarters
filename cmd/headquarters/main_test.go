@@ -687,6 +687,7 @@ func TestStatusFilter(t *testing.T) {
 		"is:dirty family:work": "dirty",
 		"family:personal":      "notes",
 		"is:unavailable":       "missing",
+		"is:unknown":           "missing",
 		"branch:FEATURE/":      "notes",
 		"path:Personal/":       "notes",
 		"personal":             "",
@@ -780,6 +781,22 @@ func TestStatusFailOnUnknownMatchesUnreadableRepositories(t *testing.T) {
 	doc := statusJSON(t, 3, "--config", config, "--fail-on", "dirty,unknown")
 	if r := entry(t, doc, "broken"); r["known"] != false || field(doc.Summary, "states.unknown") != 1.0 {
 		t.Errorf("known=%v summary=%v", r["known"], doc.Summary)
+	}
+}
+
+// TestStatusFailOnOperationWithACleanWorktree checks that a forgotten bisect
+// does not pass a check, although the worktree is clean.
+func TestStatusFailOnOperationWithACleanWorktree(t *testing.T) {
+	tu.IsolateGit(t)
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "bisected"))
+	tu.Git(t, repo, "bisect", "start")
+	config := writeConfig(t, "[[repositories]]\npath = \""+repo+"\"\n")
+	doc := statusJSON(t, 3, "--config", config, "--fail-on", "operation")
+	if got, want := states(entry(t, doc, "bisected")), "clean noupstream noremote operation"; got != want {
+		t.Errorf("states = %s, want %s", got, want)
+	}
+	if got := field(doc.Summary, "states.operation"); got != 1.0 {
+		t.Errorf("summary.states.operation = %v, want 1", got)
 	}
 }
 

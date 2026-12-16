@@ -8,12 +8,15 @@
       "behind": 1,
       "branches": 1,
       "clean": 0,
+      "conflict": 1,
+      "detached": 1,
       "dirty": 2,
       "diverged": 0,
       "error": 2,
       "mismatch": 0,
       "noremote": 0,
       "noupstream": 1,
+      "operation": 1,
       "stale": 2,
       "stashed": 1,
       "unavailable": 1,
@@ -172,7 +175,10 @@
         "dirty",
         "noupstream",
         "error",
-        "stale"
+        "stale",
+        "conflict",
+        "operation",
+        "detached"
       ],
       "head": {
         "state": "detached",

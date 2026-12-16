@@ -7163,6 +7163,10 @@ func TestFilterPromptTabCompletes(t *testing.T) {
 		{"branch:log", "branch:feature/log"},
 		{"branch:feature/logi", "branch:feature/login "},
 		{"is:s", "is:s"},
+		{"is:con", "is:conflict "},
+		{"is:op", "is:operation "},
+		{"is:det", "is:detached "},
+		{"is:unk", "is:unknown "},
 		{"xyz", "xyz"},
 		{"", ""},
 	} {
@@ -7204,6 +7208,32 @@ func TestFilterPromptTruncatesSuggestions(t *testing.T) {
 		if !strings.Contains(f, k) {
 			t.Errorf("the key hint %s must stay visible: %q", k, f)
 		}
+	}
+}
+
+// TestFilterPromptSuggestsCommonStatesFirst checks that the states used most
+// keep their place where only a few suggestions fit, and the others follow.
+func TestFilterPromptSuggestsCommonStatesFirst(t *testing.T) {
+	m := filterModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	typeFilter(m, "is:")
+	if f, want := ansi.Strip(m.footerLine()), fmt.Sprintf("dirty clean behind ahead +%d ", len(app.StateKeywords)-4); !strings.Contains(f, want) {
+		t.Errorf("footer = %q, want %q", f, want)
+	}
+	if got := app.StateKeywords[len(app.StateKeywords)-4:]; !slices.Equal(got, []string{"is:conflict", "is:operation", "is:detached", "is:unknown"}) {
+		t.Errorf("last states = %q", got)
+	}
+}
+
+// TestUnknownFilterInTheTable checks that the dashboard offers is:unknown,
+// as --fail-on unknown does.
+func TestUnknownFilterInTheTable(t *testing.T) {
+	m := filterModel(t)
+	m.repos[0].Inspected.Err = errors.New("x")
+	typeFilter(m, "is:unknown")
+	keys(m, "enter")
+	if m.messageErr || !strings.Contains(names(m), m.repos[0].Name) {
+		t.Errorf("message = %q, rows = %q, want %s", m.message, names(m), m.repos[0].Name)
 	}
 }
 

@@ -475,6 +475,165 @@ func TestStateTokens(t *testing.T) {
 	}
 }
 
+// healthyRepo returns a completely inspected repository whose health is ok,
+// changed by mutate unless it is nil.
+func healthyRepo(mutate func(r *domain.Repository)) *domain.Repository {
+	r := behindRepo()
+	r.Worktree.Value, r.Upstream.Value.Behind = domain.WorktreeState{UntrackedChecked: true}, 0
+	if mutate != nil {
+		mutate(&r)
+	}
+	return &r
+}
+
+func matchesToken(tok string, r *domain.Repository) bool {
+	return Filter{Text: tok}.Matches(r, false)
+}
+
+func TestConflictState(t *testing.T) {
+	conflict := healthyRepo(func(r *domain.Repository) { r.Worktree.Value.Conflicts = 1 })
+	if !matchesToken("is:conflict", conflict) {
+		t.Error("is:conflict must match a conflict")
+	}
+	if !matchesToken("is:dirty", conflict) {
+		t.Error("is:dirty must still match a conflict")
+	}
+	if matchesToken("is:conflict", healthyRepo(func(r *domain.Repository) { r.Worktree.Value.Modified = 1 })) {
+		t.Error("is:conflict must not match a changed file without a conflict")
+	}
+}
+
+func TestOperationState(t *testing.T) {
+	for _, op := range []domain.OperationInProgress{domain.Merging, domain.Rebasing, domain.CherryPicking, domain.Reverting, domain.Bisecting} {
+		if !matchesToken("is:operation", healthyRepo(func(r *domain.Repository) { r.Operation = domain.KnownValue(op) })) {
+			t.Errorf("is:operation must match %s", op)
+		}
+	}
+	if matchesToken("is:operation", healthyRepo(nil)) {
+		t.Error("is:operation must not match without an operation in progress")
+	}
+}
+
+func TestDetachedState(t *testing.T) {
+	detached := healthyRepo(func(r *domain.Repository) {
+		r.Head = domain.KnownValue(domain.HeadState{CommitID: "c1", Detached: true})
+		r.Upstream = domain.KnownValue(domain.UpstreamState{})
+	})
+	if !matchesToken("is:detached", detached) {
+		t.Error("is:detached must match a detached HEAD")
+	}
+	if !matchesToken("is:noupstream", detached) {
+		t.Error("is:noupstream must still match a detached HEAD")
+	}
+	if matchesToken("is:detached", healthyRepo(nil)) {
+		t.Error("is:detached must not match a checked-out branch")
+	}
+	if matchesToken("is:detached", healthyRepo(func(r *domain.Repository) {
+		r.Head = domain.KnownValue(domain.HeadState{Branch: "main", Unborn: true})
+	})) {
+		t.Error("is:detached must not match an unborn HEAD")
+	}
+}
+
+func TestUnknownState(t *testing.T) {
+	for name, mutate := range map[string]func(r *domain.Repository){
+		"not inspected yet": func(r *domain.Repository) { r.Inspected, r.Inspection = domain.InspectionInfo{}, domain.Inspection{} },
+		"failed inspection": func(r *domain.Repository) { r.Inspected.Err = errors.New("x") },
+		"unavailable entry": func(r *domain.Repository) { r.Availability = domain.Missing },
+		"unknown operation": func(r *domain.Repository) { r.Operation = domain.Known[domain.OperationInProgress]{} },
+		"unknown worktree":  func(r *domain.Repository) { r.Worktree = domain.Known[domain.WorktreeState]{} },
+	} {
+		r := healthyRepo(mutate)
+		if !matchesToken("is:unknown", r) {
+			t.Errorf("%s: is:unknown must match", name)
+		}
+		if Known(r) {
+			t.Errorf("%s: is:unknown and Known must agree", name)
+		}
+	}
+	if matchesToken("is:unknown", healthyRepo(nil)) {
+		t.Error("is:unknown must not match a completely inspected repository")
+	}
+}
+
+// TestUnreadableStateMatchesNoOtherState checks that values that are not
+// known count neither as a conflict, an operation, or a detached HEAD, even
+// if a stale value is still stored (ADR 0006).
+func TestUnreadableStateMatchesNoOtherState(t *testing.T) {
+	r := healthyRepo(func(r *domain.Repository) {
+		r.Worktree = domain.Known[domain.WorktreeState]{Value: domain.WorktreeState{Conflicts: 1}}
+		r.Operation = domain.Known[domain.OperationInProgress]{Value: domain.Merging}
+		r.Head = domain.Known[domain.HeadState]{Value: domain.HeadState{Detached: true}}
+	})
+	for _, tok := range []string{"is:conflict", "is:operation", "is:detached"} {
+		if matchesToken(tok, r) {
+			t.Errorf("%s must not match an unknown value", tok)
+		}
+	}
+}
+
+// TestEveryUnhealthyStateCanBeSelected checks that filters select each state
+// behind the health column: a token matches it, but not a healthy
+// repository. A new cause in HealthOf needs a case here.
+func TestEveryUnhealthyStateCanBeSelected(t *testing.T) {
+	now := time.Now()
+	old := now.Add(-2 * domain.StaleFetchAge)
+	origin := domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
+	failed := &domain.OperationResult{Operation: domain.OperationFetch, Status: domain.StatusFailed}
+	if h := HealthOf(healthyRepo(nil), nil, now); h != HealthOK {
+		t.Fatalf("health of the unchanged repository = %s, want ok", h)
+	}
+	for _, tc := range []struct {
+		token  string
+		want   Health
+		last   *domain.OperationResult
+		mutate func(r *domain.Repository)
+	}{
+		{"is:unavailable", HealthError, nil, func(r *domain.Repository) { r.Availability = domain.Missing }},
+		{"is:error", HealthError, nil, func(r *domain.Repository) { r.EntryError = errors.New("x") }},
+		{"is:error", HealthError, nil, func(r *domain.Repository) { r.Inspected.Err = errors.New("x") }},
+		{"is:error", HealthError, failed, func(*domain.Repository) {}},
+		{"is:unknown", HealthUnknown, nil, func(r *domain.Repository) { r.Inspected = domain.InspectionInfo{} }},
+		{"is:unknown", HealthUnknown, nil, func(r *domain.Repository) { r.Upstream = domain.Known[domain.UpstreamState]{} }},
+		{"is:conflict", HealthCritical, nil, func(r *domain.Repository) { r.Worktree.Value.Conflicts = 1 }},
+		{"is:operation", HealthCritical, nil, func(r *domain.Repository) { r.Operation = domain.KnownValue(domain.Bisecting) }},
+		{"is:diverged", HealthCritical, nil, func(r *domain.Repository) { r.Upstream.Value.Ahead, r.Upstream.Value.Behind = 1, 1 }},
+		{"is:dirty", HealthDirty, nil, func(r *domain.Repository) { r.Worktree.Value.Modified = 1 }},
+		{"is:behind", HealthBehind, nil, func(r *domain.Repository) { r.Upstream.Value.Behind = 1 }},
+		{"is:ahead", HealthAhead, nil, func(r *domain.Repository) { r.Upstream.Value.Ahead = 1 }},
+		{"is:branches", HealthAttention, nil, func(r *domain.Repository) {
+			r.Branches = domain.KnownValue([]domain.BranchState{{Name: "x"}})
+		}},
+		{"is:mismatch", HealthAttention, nil, func(r *domain.Repository) {
+			r.Remotes, r.ExpectedRemote = origin, &domain.ExpectedRemote{URL: "other"}
+		}},
+		{"is:detached", HealthAttention, nil, func(r *domain.Repository) {
+			r.Head = domain.KnownValue(domain.HeadState{CommitID: "c1", Detached: true})
+		}},
+		{"is:noupstream", HealthAttention, nil, func(r *domain.Repository) { r.Upstream.Value.Gone = true }},
+		{"is:noupstream", HealthAttention, nil, func(r *domain.Repository) {
+			r.Remotes, r.Upstream.Value = origin, domain.UpstreamState{}
+		}},
+		{"is:stashed", HealthAttention, nil, func(r *domain.Repository) { r.Stashes = domain.KnownValue(1) }},
+		{"is:stale", HealthAttention, nil, func(r *domain.Repository) {
+			r.Remotes, r.LastFetch = origin, domain.KnownValue(&old)
+		}},
+	} {
+		r := healthyRepo(tc.mutate)
+		if h := HealthOf(r, tc.last, now); h != tc.want {
+			t.Errorf("%s: health = %s, want %s", tc.token, h, tc.want)
+		}
+		f := Filter{Text: tc.token, Now: now, LastResult: tc.last}
+		if !f.Matches(r, false) {
+			t.Errorf("%s must match a repository with health %s", tc.token, tc.want)
+		}
+		f.LastResult = nil
+		if f.Matches(healthyRepo(nil), false) {
+			t.Errorf("%s must not match a healthy repository", tc.token)
+		}
+	}
+}
+
 func TestErrorFilterIncludesFailedLastResult(t *testing.T) {
 	r := &domain.Repository{}
 	failed := domain.OperationResult{Status: domain.StatusFailed}
