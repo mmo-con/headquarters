@@ -28,7 +28,7 @@ const rendererWaitDelay = 2 * time.Second
 
 // DiffRenderer is the configured [diff_renderer]: a program that reads a diff
 // on its standard input and writes it as colored text, such as delta
-// (ADR 0071). It is no interactive program: for the box, it runs in the
+// (ADR 0106). It is no interactive program: for the box, it runs in the
 // background, bound to a context, and for the commit viewer before the
 // pager, which gets the terminal.
 type DiffRenderer struct {

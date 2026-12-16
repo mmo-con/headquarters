@@ -12,7 +12,7 @@ items of the detail panel are focused and what the keys do there.
 ## Context
 
 The commits of the detail panel became selectable first
-([ADR 0043](0043-inspecting-the-listed-commits.md)). Changed files and
+([ADR 0103](0103-inspecting-commits.md)). Changed files and
 other branches were lines that could not be selected: a long path cut off
 at the edge could not be read in full, a file could not be copied, and why
 a branch is listed was a short reason only
@@ -75,7 +75,7 @@ comes from the inspection.
 - A file: its full path, wrapped, the original path of a rename, the state
   of the index and the worktree in words, a conflict as `git status` names
   it, a submodule, a partially staged file, and its diff
-  ([ADR 0066](0066-diff-of-a-changed-file.md)).
+  ([ADR 0104](0104-reading-diffs.md)).
 - A branch: its upstream, why it is listed in words, and its latest commit.
 - A commit: its full ID, which is nowhere else to be read; the author with
   email and the authored time; the committer and the commit time only if
@@ -83,7 +83,7 @@ comes from the inspection.
   forge, where the committer is the forge; its refs, a merge as the sum of
   what it brought in, its message, its changed files with their status
   letters and bars of added and deleted lines, and its diff
-  ([ADR 0070](0070-diff-of-a-commit.md)). These fields come from the
+  ([ADR 0104](0104-reading-diffs.md)). These fields come from the
   process that reads the details, so none adds a process. Times lead with
   their age, followed by the absolute time.
 

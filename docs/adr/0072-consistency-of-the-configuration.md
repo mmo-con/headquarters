@@ -19,7 +19,7 @@ everything, and a misspelled placeholder reached the program as text.
 
 ## Decision
 
-This record amends ADR 0002, ADR 0083, ADR 0037, ADR 0096, ADR 0054,
+This record amends ADR 0002, ADR 0083, ADR 0102, ADR 0096, ADR 0054,
 ADR 0080 and ADR 0098.
 
 ### Rules
@@ -95,7 +95,7 @@ for `[lazygit]` is removed for the same reason.
   rejected.
 - Ages such as `"30d"` only for `max_age`: no timeout is counted in days.
 - Placeholders within an argument only in `[diff_renderer]`, and no check for
-  unknown ones there ([ADR 0071](0071-diff-renderer.md)).
+  unknown ones there ([ADR 0106](0106-diff-renderer.md)).
 
 ## Consequences
 

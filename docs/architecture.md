@@ -42,18 +42,12 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Generating a starting configuration | [ADR 0009](adr/0009-starting-configuration-generation.md) |
 | No persistent state and no automatic activity | [ADR 0012](adr/0012-no-persistent-state-and-no-automatic-activity.md) |
 | Dependency security and Go toolchain | [ADR 0014](adr/0014-dependency-security-and-go-toolchain.md) |
-| Commit lists of the selection | [ADR 0037](adr/0037-commit-lists-of-the-selection.md) |
-| Inspecting the listed commits | [ADR 0043](adr/0043-inspecting-the-listed-commits.md) |
 | Pinned actions and release provenance | [ADR 0044](adr/0044-pinned-actions-and-release-provenance.md) |
 | Go version of the macOS tests | [ADR 0053](adr/0053-go-version-of-the-macos-tests.md) |
 | Theme colors and presets | [ADR 0054](adr/0054-theme-colors-and-presets.md) |
 | Long lists in confirmations | [ADR 0059](adr/0059-long-lists-in-confirmations.md) |
 | Reading in headquarters, acting in the Git client | [ADR 0060](adr/0060-reading-in-headquarters-acting-in-the-git-client.md) |
-| Diff of a changed file | [ADR 0066](adr/0066-diff-of-a-changed-file.md) |
-| Diff of a commit | [ADR 0070](adr/0070-diff-of-a-commit.md) |
-| Diff renderer | [ADR 0071](adr/0071-diff-renderer.md) |
 | Consistency of the configuration | [ADR 0072](adr/0072-consistency-of-the-configuration.md) |
-| File of a commit | [ADR 0073](adr/0073-file-of-a-commit.md) |
 | Cursor of the text filter | [ADR 0076](adr/0076-cursor-of-the-text-filter.md) |
 | Families in the tree | [ADR 0077](adr/0077-families-in-the-tree.md) |
 | Copying to the clipboard | [ADR 0078](adr/0078-copying-to-the-clipboard.md) |
@@ -80,6 +74,10 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Focus of the detail panel | [ADR 0099](adr/0099-focus-of-the-detail-panel.md) |
 | Layout of the focused detail panel | [ADR 0100](adr/0100-layout-of-the-focused-detail-panel.md) |
 | Footer and help | [ADR 0101](adr/0101-footer-and-help.md) |
+| Commit lists of the selection | [ADR 0102](adr/0102-commit-lists-of-the-selection.md) |
+| Inspecting commits | [ADR 0103](adr/0103-inspecting-commits.md) |
+| Reading diffs | [ADR 0104](adr/0104-reading-diffs.md) |
+| Diff renderer | [ADR 0106](adr/0106-diff-renderer.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

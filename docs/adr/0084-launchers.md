@@ -43,7 +43,7 @@ They are listed in [the configuration reference](../configuration.md).
   with `-`, while these always start with `https://`.
 - `{file}` is the absolute path of a focused changed file, or of the file of
   a focused commit selected with `l` and `h`
-  ([ADR 0073](0073-file-of-a-commit.md)), so that a file name that starts
+  ([ADR 0104](0104-reading-diffs.md)), so that a file name that starts
   with `-` never becomes an option. It is always the file in the worktree,
   not the version of the commit, which would need a temporary file and
   which the commit viewer shows.

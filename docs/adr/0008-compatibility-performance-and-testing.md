@@ -23,7 +23,7 @@ where they help, and every difference is listed here:
 | 2.34 | the stash count needs one additional process per entry ([ADR 0081](0081-git-processes.md)) |
 | 2.38 | the branch cleanup detects squash and rebase merges; older Git keeps such branches with a reason ([ADR 0092](0092-containment-check.md)) |
 | 2.40 | the containment check of a branch runs in one process instead of one per commit ([ADR 0092](0092-containment-check.md)) |
-| 2.44 | the containment check in a partial clone fails on missing objects instead of fetching them; older Git skips it in partial clones ([ADR 0092](0092-containment-check.md)); the commit box reads the changes of a commit in a partial clone if the clone has their objects; older Git shows only the message there ([ADR 0043](0043-inspecting-the-listed-commits.md)) |
+| 2.44 | the containment check in a partial clone fails on missing objects instead of fetching them; older Git skips it in partial clones ([ADR 0092](0092-containment-check.md)); the commit box reads the changes of a commit in a partial clone if the clone has their objects; older Git shows only the message there ([ADR 0103](0103-inspecting-commits.md)) |
 
 Raising the minimum would remove the first two rows, but Ubuntu 22.04 is
 still in standard support; the minimum is reconsidered when that support
@@ -38,7 +38,7 @@ does a partial clone that lacks an object that `git status` needs
 one process per candidate on startup and rebuild. Selecting a repository
 starts up to three read-only processes for its recent, incoming, and
 outgoing commits, each only when its cache does not match
-([ADR 0037](0037-commit-lists-of-the-selection.md)). The specific
+([ADR 0102](0102-commit-lists-of-the-selection.md)). The specific
 commands are in [ADR 0081](0081-git-processes.md).
 
 Use unit tests for configuration, inventory, parsing, eligibility, fetch

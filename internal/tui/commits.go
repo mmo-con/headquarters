@@ -890,7 +890,7 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw int) (lines []string, ti
 		// The line above says why the changes were not read.
 		return lines, titles
 	}
-	// The diff follows the list of its files (ADR 0070).
+	// The diff follows the list of its files (ADR 0104).
 	diff, fileTitles := m.commitDiffLines(r, f.commitID(), d.Parents, iw)
 	lines = append(lines, "")
 	for _, i := range fileTitles {

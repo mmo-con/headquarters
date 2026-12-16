@@ -43,7 +43,7 @@ target of `refs/remotes/<remote>/HEAD` of the primary remote
 to a local `main` or `master`; a repository without a remote or this ref is
 listed with the reason and the hint `git remote set-head <remote> --auto`.
 The entries of a store are read once. The reads run in the pool for the
-selection ([ADR 0037](0037-commit-lists-of-the-selection.md)) with
+selection ([ADR 0102](0102-commit-lists-of-the-selection.md)) with
 `fetch_timeout`, since the containment check of a large store can take
 longer than an inspection, and the confirmation is accepted only after
 every read, so no dialog becomes confirmable asynchronously. The

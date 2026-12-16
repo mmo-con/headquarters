@@ -88,7 +88,7 @@ it at runtime and nothing is written back
 `R`, a changed setting takes effect, otherwise the runtime state is kept,
 as for `view` and `sort`. A boolean suffices, since where the panel stands
 is decided by the width. The commit lists are read whether the panel is
-shown or not ([ADR 0037](0037-commit-lists-of-the-selection.md)), so
+shown or not ([ADR 0102](0102-commit-lists-of-the-selection.md)), so
 showing it starts no process, and entering its items shows a hidden panel
 until the focus returns to the table.
 

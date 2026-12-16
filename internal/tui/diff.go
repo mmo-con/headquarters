@@ -265,7 +265,7 @@ func fileDiff(k diffKey, e diffEntry, path string) (diffKey, diffEntry) {
 }
 
 // drawDiff returns the lines of the diff e, which has lines to draw: those
-// that the configured renderer wrote (ADR 0071), or those that headquarters
+// that the configured renderer wrote (ADR 0106), or those that headquarters
 // draws, also below the reason of a renderer that failed. files and titles
 // are those of renderDiff; the output of a renderer has no titles.
 func (m *Model) drawDiff(k diffKey, e diffEntry, iw int, files bool) (lines []string, titles []int) {

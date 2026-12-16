@@ -11,7 +11,7 @@ import (
 )
 
 // FileDiff reads the diff of the changed entry ch against HEAD for the box
-// of a focused change (ADR 0066). It runs no external diff, textconv
+// of a focused change (ADR 0104). It runs no external diff, textconv
 // driver, or pager of the repository configuration; clean filters run,
 // because the user chose the repository by entering its panel. An
 // untracked file, and a file of an unborn HEAD, is compared with the null
@@ -80,7 +80,7 @@ func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Ch
 	return parseDiff(res.stdout, res.truncated), nil
 }
 
-// CommitDiff reads the diff of a commit for its box (ADR 0070), cut like
+// CommitDiff reads the diff of a commit for its box (ADR 0104), cut like
 // the diff of a file. Like CommitDetails, it compares a merge with its
 // first parent and a root commit with the empty tree, and diff-tree starts
 // no pager, external diff, or textconv driver of the repository

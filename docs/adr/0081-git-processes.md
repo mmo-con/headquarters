@@ -123,5 +123,5 @@ after a second headquarters prints that it waits for Git.
   writes the worktree; quitting can take as long as that, usually
   milliseconds, seconds for a large repository.
 - The commands of the commit lists, the fetch and update, and the branch
-  cleanup are in [ADR 0037](0037-commit-lists-of-the-selection.md),
+  cleanup are in [ADR 0102](0102-commit-lists-of-the-selection.md),
   [ADR 0086](0086-batch-fetch-and-safe-update.md), and ADR 0090.

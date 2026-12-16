@@ -3,11 +3,10 @@
 Status: Accepted, amended by [ADR 0083](0083-git-client.md),
 [ADR 0086](0086-batch-fetch-and-safe-update.md),
 [ADR 0090](0090-branch-cleanup.md),
-[ADR 0043](0043-inspecting-the-listed-commits.md),
+[ADR 0103](0103-inspecting-commits.md),
 [ADR 0084](0084-launchers.md),
-[ADR 0094](0094-finishing-a-merged-checked-out-branch.md),
-[ADR 0066](0066-diff-of-a-changed-file.md), and
-[ADR 0070](0070-diff-of-a-commit.md)
+[ADR 0094](0094-finishing-a-merged-checked-out-branch.md), and
+[ADR 0104](0104-reading-diffs.md)
 
 ## Context
 
@@ -22,11 +21,10 @@ individual repository. headquarters does not implement a Git user interface,
 create commits, resolve conflicts, implement Git protocols or credentials,
 embed or fork a Git client, or run arbitrary commands across repositories.
 Cloning and detailed single-repository work remain with other tools.
-[ADR 0043](0043-inspecting-the-listed-commits.md) allows inspecting,
+[ADR 0103](0103-inspecting-commits.md) allows inspecting,
 read-only, the commits that the detail panel lists; diffs are always shown
-by an external program, except the diff of a changed file of the detail
-panel ([ADR 0066](0066-diff-of-a-changed-file.md)) and, since
-[ADR 0070](0070-diff-of-a-commit.md), the diff of a listed commit.
+by an external program, except the diffs of a changed file and of a listed
+commit in the box of the detail panel ([ADR 0104](0104-reading-diffs.md)).
 [ADR 0090](0090-branch-cleanup.md) allows deleting local branches whose
 work is in the default branch, after a preview;
 [ADR 0094](0094-finishing-a-merged-checked-out-branch.md) switches the
