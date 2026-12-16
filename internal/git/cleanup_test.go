@@ -549,7 +549,7 @@ func partialCloneFixture(t *testing.T) (clone, marker string) {
 
 // TestReadBranchCleanupReadsAPartialClone checks that the read reports a
 // partial clone without fetching if the cleanup could finish the
-// checked-out branch done, which keeps it then (ADR 0055).
+// checked-out branch done, which keeps it then (ADR 0094).
 func TestReadBranchCleanupReadsAPartialClone(t *testing.T) {
 	clone, marker := finishFixture(t, true)
 	c := git.New("git")

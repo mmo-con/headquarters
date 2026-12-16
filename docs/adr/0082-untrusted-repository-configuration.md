@@ -102,7 +102,7 @@ The configuration itself is never changed.
 - Programs named by the configuration still run after an explicit key for
   that repository: transports, `core.sshCommand`, and credential helpers
   during a fetch; merge drivers during the containment check of the branch
-  cleanup preview ([ADR 0039](0039-branch-cleanup.md)); clean and smudge
+  cleanup preview ([ADR 0092](0092-containment-check.md)); clean and smudge
   filters during the fast-forward of the safe update, the switch of a
   finished branch, and, clean filters only, the diff of a changed file in
   the focused panel ([ADR 0066](0066-diff-of-a-changed-file.md)); and the

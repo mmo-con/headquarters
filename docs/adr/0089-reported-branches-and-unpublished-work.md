@@ -33,7 +33,7 @@ missing unpublished work, unlike a fixed base branch per repository.
 Branches are not compared with a base branch, so a merged branch without
 upstream stays reported until it exceeds `max_age` or the branch cleanup
 deletes it. Whether a branch is merged is decided on demand by the cleanup
-preview ([ADR 0039](0039-branch-cleanup.md)): it needs the default branch of
+preview ([ADR 0090](0090-branch-cleanup.md)): it needs the default branch of
 each store and further processes, or Git 2.41, on every refresh, beyond the
 budget of [ADR 0008](0008-compatibility-performance-and-testing.md).
 

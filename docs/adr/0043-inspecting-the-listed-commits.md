@@ -140,7 +140,7 @@ git log -1 --no-color --no-show-signature --format=<as above> <commit> --
 
 and shows the reason `objects missing from the partial clone` instead of
 the statistic and files. Older Git ignores the variable, so in a partial
-clone, detected as in [ADR 0039](0039-branch-cleanup.md), it reads only
+clone, detected as in [ADR 0092](0092-containment-check.md), it reads only
 the commit object, with the reason `needs Git 2.44`.
 
 ### Actions

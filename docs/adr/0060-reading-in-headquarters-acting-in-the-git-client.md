@@ -84,8 +84,8 @@ all of these rules:
    creating, reviewing, and merging.
 
 The safe update ([ADR 0086](0086-batch-fetch-and-safe-update.md)) and the
-branch cleanup ([ADR 0039](0039-branch-cleanup.md),
-[ADR 0055](0055-finishing-a-merged-checked-out-branch.md)) satisfy these
+branch cleanup ([ADR 0090](0090-branch-cleanup.md),
+[ADR 0094](0094-finishing-a-merged-checked-out-branch.md)) satisfy these
 rules. A batch push of branches that are strictly ahead
 ([#95](https://github.com/mmo-con/headquarters/issues/95)) would satisfy
 them too and remains a candidate; satisfying the rules is necessary, not

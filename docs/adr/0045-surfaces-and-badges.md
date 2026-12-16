@@ -31,7 +31,7 @@ commit box, and the passages of
 [ADR 0086](0086-batch-fetch-and-safe-update.md) on the order of the rows
 of the update confirmation, the prefix of their reason, and the room of
 the incoming commits. The confirmation of
-[ADR 0039](0039-branch-cleanup.md) gains groups, which add to its layout.
+[ADR 0091](0091-the-branch-cleanup-preview.md) gains groups, which add to its layout.
 The confirmations still showed the old style after the panels changed:
 whole rows in one state color, an action column with `✗ delete` in the
 symbol of failures, headers without titles for the first columns, three

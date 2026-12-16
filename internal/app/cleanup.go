@@ -37,7 +37,7 @@ type CleanupCandidate struct {
 	Keep CleanupKeep
 	// Switch is set for a checked-out branch that is finished: its worktree
 	// switches to the local default branch before the branch is deleted
-	// (ADR 0055).
+	// (ADR 0094).
 	Switch     CleanupSwitch
 	Server     CleanupServer
 	Merge      CleanupMerge
@@ -238,7 +238,7 @@ func planBranch(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 	case b.CommitID == st.DefaultID || b.OnlyCreated:
 		// A branch that was only created, perhaps for work about to
 		// start, is merged into the default branch as soon as that
-		// moves on (ADR 0039).
+		// moves on (ADR 0090).
 		c.Reason, c.Keep = "no commits of its own", KeepNoOwnCommits
 	case !b.MergedHead:
 		c.Reason, c.Keep = "merged into "+def+" but not into "+head+"; update "+head+" first", KeepUpdateFirst
@@ -248,7 +248,7 @@ func planBranch(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 // planFinish decides for the branch b, checked out in the worktree of r and
 // planned by planBranch, whether it is finished: if it would be deleted, the
 // worktree switches to the local default branch local first, fast-forwarded
-// to the default branch (ADR 0055). Otherwise it is kept as checked out.
+// to the default branch (ADR 0094). Otherwise it is kept as checked out.
 func planFinish(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, b git.CleanupBranch, local, def string) {
 	if !c.Deletable() {
 		c.Reason, c.Keep = "checked out", KeepCheckedOut
@@ -291,7 +291,7 @@ func planFinish(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 
 // reportedBranches returns the names of the branches of st that the detail
 // panel reports as needing attention, selected by the branch policy of r
-// from this read rather than from the last inspection (ADR 0042).
+// from this read rather than from the last inspection (ADR 0091).
 func reportedBranches(r domain.Repository, st git.BranchCleanup) map[string]bool {
 	all := make([]domain.BranchState, 0, len(st.Branches))
 	for _, b := range st.Branches {
@@ -388,7 +388,7 @@ func operationName(op domain.OperationInProgress) string {
 // the containment of this branch only, at the commit the preview found. A
 // branch that the preview finishes has its worktree inspected again too;
 // the job fast-forwards the local default branch, switches the worktree to
-// it, and then deletes the branch (ADR 0055).
+// it, and then deletes the branch (ADR 0094).
 func CleanupJobs(client git.Interface, all []domain.Repository, deletable []CleanupCandidate, timeout time.Duration) []jobs.Job {
 	var out []jobs.Job
 	for _, c := range deletable {

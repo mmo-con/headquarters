@@ -255,7 +255,7 @@ func TestPlanCleanupFinishesOnlyInTheReadingWorktree(t *testing.T) {
 
 // TestPlanCleanupListsEveryReportedBranch checks that every branch that the
 // detail panel reports appears in the preview, also when it is not merged
-// (ADR 0042).
+// (ADR 0091).
 func TestPlanCleanupListsEveryReportedBranch(t *testing.T) {
 	recent := time.Now().Add(-time.Hour)
 	r := cleanupRepo()

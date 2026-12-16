@@ -45,7 +45,7 @@ inspected only:
 - for the recent, incoming, and outgoing commits of the selected
   repository or row ([ADR 0037](0037-commit-lists-of-the-selection.md));
 - for the branches of the target stores when the branch cleanup preview
-  opens on `d` or `D` ([ADR 0039](0039-branch-cleanup.md)).
+  opens on `d` or `D` ([ADR 0090](0090-branch-cleanup.md)).
 
 Git itself can contact a server without a fetch: in a partial clone, it
 fetches a missing object from the promisor remote when a command needs it,

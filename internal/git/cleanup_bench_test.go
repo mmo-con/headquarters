@@ -63,7 +63,7 @@ var oldBranches = []benchBranch{
 
 // BenchmarkReadBranchCleanup measures the read of the branch cleanup preview
 // of one store whose gone branches are not merged by ancestry: first, when
-// it runs the containment check of ADR 0039 for each of them, and repeated,
+// it runs the containment check of ADR 0092 for each of them, and repeated,
 // when it reuses their results. Store creation is not measured. Run it with
 //
 //	go test -run '^$' -bench ReadBranchCleanup ./internal/git/

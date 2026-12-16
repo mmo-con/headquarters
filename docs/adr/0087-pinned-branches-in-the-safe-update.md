@@ -25,7 +25,7 @@ fast-forward of the checked-out branch. A batch switch to the default
 branch was rejected: it changes HEAD and the worktree under a running
 editor. The branch cleanup switches a worktree only to finish a branch
 that it deletes, which its preview lists
-([ADR 0039](0039-branch-cleanup.md)).
+([ADR 0094](0094-finishing-a-merged-checked-out-branch.md)).
 
 **Candidates.** `[branches].pinned`, by default `["main", "master"]`, names
 them; no other option and no key are added. The pinned branches of a store

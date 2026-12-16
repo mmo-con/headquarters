@@ -15,7 +15,7 @@ the fixed action and name columns, a repository row of a confirmation had
 60 characters left in the widest dialog and 36 in an 80-column terminal,
 and the reasons left out what is needed to act on them. The update needs no
 detail block of facts like the branch cleanup
-([ADR 0039](0039-branch-cleanup.md)): a single condition of the checked-out
+([ADR 0091](0091-the-branch-cleanup-preview.md)): a single condition of the checked-out
 branch blocks it, whose state the table and the detail panel already show.
 
 ## Decision

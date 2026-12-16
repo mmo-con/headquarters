@@ -102,7 +102,7 @@ commits before applying them would need a second confirmation.
 ### Reads
 
 The lists and the branches of the cleanup preview
-([ADR 0039](0039-branch-cleanup.md)) are read by read-only jobs that take
+([ADR 0090](0090-branch-cleanup.md)) are read by read-only jobs that take
 no lock. They run in a pool of their own, not in the inspection pool, so
 that bulk inspections at the start, on `r` and `R`, and after a fetch do not
 delay them. The pool has the limit of the inspection pool,
