@@ -63,7 +63,7 @@ The web address keeps an HTTPS remote without credentials and without a
 without the SSH user and port, assuming that the web interface uses the
 same host and path. SSH host aliases are not resolved. No placeholder
 holds the raw remote URL: it comes from the repository configuration,
-which is untrusted ([ADR 0021](0021-untrusted-repository-configuration.md)),
+which is untrusted ([ADR 0082](0082-untrusted-repository-configuration.md)),
 and could start with `-` and be read as an option, while `{web_url}` and
 `{commit_url}` always start with `https://`.
 

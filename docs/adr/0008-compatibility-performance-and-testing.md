@@ -1,7 +1,7 @@
 # ADR 0008: Compatibility, performance, and testing
 
 Status: Accepted, amended by [ADR 0014](0014-dependency-security-and-go-toolchain.md)
-and [ADR 0031](0031-clean-filters-of-the-repository-configuration.md)
+and [ADR 0082](0082-untrusted-repository-configuration.md)
 
 ## Context
 
@@ -20,7 +20,7 @@ where they help, and every difference is listed here:
 
 | Git | Difference |
 |---|---|
-| 2.34 | the stash count needs one additional process per entry ([ADR 0003](0003-git-cli-and-process-isolation.md)) |
+| 2.34 | the stash count needs one additional process per entry ([ADR 0081](0081-git-processes.md)) |
 | 2.38 | the branch cleanup detects squash and rebase merges; older Git keeps such branches with a reason ([ADR 0039](0039-branch-cleanup.md)) |
 | 2.40 | the containment check of a branch runs in one process instead of one per commit ([ADR 0039](0039-branch-cleanup.md)) |
 | 2.44 | the containment check in a partial clone fails on missing objects instead of fetching them; older Git skips it in partial clones ([ADR 0039](0039-branch-cleanup.md)); the commit box reads the changes of a commit in a partial clone if the clone has their objects; older Git shows only the message there ([ADR 0043](0043-inspecting-the-listed-commits.md)) |
@@ -32,14 +32,14 @@ ends in 2027.
 The process budget is three Git processes per entry and refresh, four for
 detached HEAD, and one additional process with Git 2.34. A repository with
 submodules needs more
-([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)), and so
+([ADR 0082](0082-untrusted-repository-configuration.md)), and so
 does a partial clone that lacks an object that `git status` needs
 ([ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md)). Validation uses
 one process per candidate on startup and rebuild. Selecting a repository
 starts up to three read-only processes for its recent, incoming, and
 outgoing commits, each only when its cache does not match
 ([ADR 0037](0037-commit-lists-of-the-selection.md)). The specific
-commands are in [ADR 0003](0003-git-cli-and-process-isolation.md).
+commands are in [ADR 0081](0081-git-processes.md).
 
 Use unit tests for configuration, inventory, parsing, eligibility, fetch
 deduplication, environment sanitization, scheduler limits, and TUI update

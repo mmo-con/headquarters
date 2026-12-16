@@ -15,7 +15,7 @@ import (
 
 // CommitDetails reads the message, refs, and changed files of one commit
 // with one Git process. diff-tree is plumbing: it starts no pager, external
-// diff, or textconv driver of the repository configuration (ADR 0021). A
+// diff, or textconv driver of the repository configuration (ADR 0082). A
 // merge is compared with its first parent, a root commit with the empty
 // tree; --always keeps the header of a commit without changes.
 //

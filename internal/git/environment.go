@@ -61,7 +61,7 @@ outer:
 // processes that run while the TUI owns the terminal. A read-only command
 // takes no optional locks and never contacts a server: in a partial clone,
 // Git would fetch a missing object from the promisor remote with the
-// transport of the repository configuration (ADR 0012, ADR 0021). An empty
+// transport of the repository configuration (ADR 0012, ADR 0082). An empty
 // GIT_ALLOW_PROTOCOL forbids every transport in every supported Git version;
 // GIT_NO_LAZY_FETCH, which Git 2.44 honors, does not even try the fetch.
 func backgroundEnvironment(readOnly bool) []string {

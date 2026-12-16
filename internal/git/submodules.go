@@ -22,7 +22,7 @@ const maxSubmoduleDepth = 8
 // are unknown here. It therefore ignores changes in the worktrees of
 // submodules, and every submodule that .gitmodules lists is inspected the
 // same way on its own, with its own filters disabled; its changes count as
-// git status would count them (ADR 0031). In a partial clone that lacks an
+// git status would count them (ADR 0082). In a partial clone that lacks an
 // object, a rename counts as an added and a deleted file: only the search
 // for renames needs the content of files of HEAD (ADR 0012).
 func (c *Client) status(ctx context.Context, root string, cfg repositoryConfig, untracked domain.UntrackedMode, depth int) (Status, error) {

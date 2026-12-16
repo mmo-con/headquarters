@@ -92,7 +92,7 @@ launcher. The renderer starts in the root directory, not in the
 repository, with the environment of the other child processes: delta
 reads the Git configuration of the repository it starts in, and that
 configuration is not trusted
-([ADR 0021](0021-untrusted-repository-configuration.md)). The temporary
+([ADR 0082](0082-untrusted-repository-configuration.md)). The temporary
 directory would not do either: other users can write to it and could put
 a repository there. For Enter, the variables that name the repository,
 such as `GIT_DIR`, which Git sets for its pager in a linked worktree, are

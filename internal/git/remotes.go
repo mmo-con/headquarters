@@ -14,7 +14,7 @@ type repositoryConfig struct {
 	remotes []domain.Remote
 	// filters are the filter drivers with a clean command or a process
 	// that the configuration of the repository defines, as opposed to the
-	// user's or the system's configuration (ADR 0021).
+	// user's or the system's configuration (ADR 0082).
 	filters []string
 	// ignore is submodule.<name>.ignore by name, and ignoreDefault
 	// diff.ignoreSubmodules.

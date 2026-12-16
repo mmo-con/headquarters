@@ -155,7 +155,7 @@ its reflog has exactly one entry and that entry records its creation
 these branches and only if they are not at the commit of the default
 branch: from the file below `logs/refs/heads` of the common Git directory,
 whose location and line format Git documents
-([ADR 0003](0003-git-cli-and-process-isolation.md)), without a process, or
+([ADR 0081](0081-git-processes.md)), without a process, or
 with `git reflog show -n 2` for a repository with the reftable backend. A
 reading error fails the preview of the store instead of deleting the
 branch.
@@ -253,7 +253,7 @@ affected, because Git checks them itself.
 
 The rule is coarser than Git's, which checks the branch each operation
 uses. Which branch a rebase or bisect uses is recorded only in the contents
-of these state directories, whose format Git does not document; ADR 0003
+of these state directories, whose format Git does not document; ADR 0081
 rules out parsing them.
 
 ### Deletion
@@ -367,7 +367,7 @@ selection starts no process.
 - The containment check runs merge drivers named in the configuration and
   in `.gitattributes`, and the deletion starts the
   `reference-transaction` hook; both happen only after `d` or `D`
-  ([ADR 0021](0021-untrusted-repository-configuration.md)).
+  ([ADR 0082](0082-untrusted-repository-configuration.md)).
 - The server state stays a statement about the last fetch; the detail block
   says so and shows its age, and the hint shows the reason for an empty or
   short preview. It is shown even if a fetch would find nothing new.

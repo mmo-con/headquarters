@@ -46,7 +46,7 @@ Fetching, the safe update, the branch cleanup, the diff of a
 changed file in the detail panel, the Git client, and launchers still use
 the repository's configuration, for example
 `core.sshCommand`, merge drivers, filters, or hooks; see
-[ADR 0021](docs/adr/0021-untrusted-repository-configuration.md).
+[ADR 0082](docs/adr/0082-untrusted-repository-configuration.md).
 
 Release archives are accompanied by SHA-256 checksums. These checksums are
 published alongside the archives and are not independent signatures.

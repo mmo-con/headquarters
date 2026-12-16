@@ -180,7 +180,7 @@ cleanup, the preview of a store and the deletion of a branch.
 for the selection. A separate timeout for local changes was considered and
 rejected: they take milliseconds to seconds, and a local change that has
 started runs to completion regardless of timeouts
-([ADR 0032](0032-finishing-started-local-changes.md)), so a second setting
+([ADR 0081](0081-git-processes.md)), so a second setting
 would not change an outcome.
 
 ### Reasons
@@ -284,7 +284,7 @@ refresh, beyond the process budget of
   costs three processes under the lock.
 - `update-ref` starts the `reference-transaction` hook; the fast-forward of
   the checked-out branch starts `reference-transaction` and `post-merge`.
-  [ADR 0021](0021-untrusted-repository-configuration.md) lists them among
+  [ADR 0082](0082-untrusted-repository-configuration.md) lists them among
   the programs that run only after an explicit key.
 - The rule for rebases and bisects is as coarse as in the branch cleanup:
   while one worktree rebases, no pinned branch of the store is moved.
