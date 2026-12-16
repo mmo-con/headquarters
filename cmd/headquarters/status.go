@@ -71,7 +71,7 @@ func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) stri
 		return usageError("%v", err)
 	}
 
-	a, code := openApp(*configFlag, scanRoot, stderr, getenv)
+	a, code := openApp(*configFlag, scanRoot, scanRoot == "", stderr, getenv)
 	if a == nil {
 		return code
 	}

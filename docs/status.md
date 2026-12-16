@@ -61,7 +61,7 @@ The report follows the configured sort order.
 |---|---|
 | 0 | report written, no `--fail-on` state found |
 | 1 | runtime error, such as an unusable Git executable or an interrupt |
-| 2 | usage error, invalid filter, or invalid configuration |
+| 2 | usage error, invalid filter, invalid configuration, or no configuration file: one named with `--config` or `HEADQUARTERS_CONFIG` that does not exist, or none at the default location without a path |
 | 3 | report written, and a repository matches a `--fail-on` state |
 
 With exit status 3, standard error names each matching repository on a line

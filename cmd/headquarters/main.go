@@ -93,7 +93,7 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 		return 2
 	}
 
-	a, code := openApp(*configFlag, scanRoot, stderr, getenv)
+	a, code := openApp(*configFlag, scanRoot, false, stderr, getenv)
 	if a == nil {
 		return code
 	}
@@ -124,8 +124,12 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 }
 
 // openApp loads the configuration and opens Git. On failure it reports the
-// error and returns nil with the exit status.
-func openApp(configFlag, scanRoot string, stderr io.Writer, getenv func(string) string) (*app.Application, int) {
+// error and returns nil with the exit status. A file named with --config or
+// HEADQUARTERS_CONFIG must exist: a typing error would otherwise pass as an
+// empty inventory. A missing file at the default location is the first
+// start, unless requireConfig is set, as for status without a path, which
+// then has nothing to check.
+func openApp(configFlag, scanRoot string, requireConfig bool, stderr io.Writer, getenv func(string) string) (*app.Application, int) {
 	path, err := config.Locate(configFlag, getenv)
 	if err != nil {
 		fmt.Fprintln(stderr, "headquarters:", err)
@@ -135,6 +139,16 @@ func openApp(configFlag, scanRoot string, stderr io.Writer, getenv func(string) 
 	if err != nil {
 		fmt.Fprintln(stderr, "headquarters: invalid configuration:", err)
 		return nil, 2
+	}
+	if cfg.File == "" {
+		switch {
+		case configFlag != "" || getenv(config.EnvConfig) != "":
+			fmt.Fprintln(stderr, "headquarters: no configuration file at", path)
+			return nil, 2
+		case requireConfig:
+			fmt.Fprintf(stderr, "headquarters: no configuration file at %s; create one with headquarters init, or pass a path\n", path)
+			return nil, 2
+		}
 	}
 	client, _, err := git.Open(context.Background(), cfg.Git.Executable)
 	if err != nil {

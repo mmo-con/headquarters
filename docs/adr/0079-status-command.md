@@ -82,7 +82,9 @@ interface; only the report goes to standard output.
 A `family:` token that no entry belongs to is an invalid filter, reported
 before any Git process runs: an empty selection must not pass as success,
 after a typing error, a renamed family, or the first word of a family name
-with a space, which a token cannot contain.
+with a space, which a token cannot contain. For the same reason, a
+configuration file named with `--config` or `HEADQUARTERS_CONFIG` must
+exist, and the command needs a configuration file or a path.
 
 **No coordination across processes.** Store locks and batch limits apply
 within one process. A dashboard and a `status --fetch` can fetch the same
