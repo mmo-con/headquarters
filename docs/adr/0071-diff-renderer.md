@@ -72,7 +72,7 @@ that a renderer draws for it is a repetition there, such as
 `--file-style=omit` for delta, while the diff of a commit needs these
 headers between its files. `fullscreen_args` follow them for Enter, for
 what needs the width of the terminal, such as `--side-by-side`. `[git_client]` has arguments per context for
-the same reason ([ADR 0067](0067-git-client-at-the-focused-item.md)).
+the same reason ([ADR 0083](0083-git-client.md)).
 Renderers that expect the colored diff of Git as their input, such as
 diff-so-fancy, are not served; interactive pagers and programs that
 compare two files, such as difftastic, are another kind of program.

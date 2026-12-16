@@ -180,7 +180,7 @@ func (m *Model) selectable(text string, selected bool, iw int, style lipgloss.St
 	return style.Render(text)
 }
 
-// menuLine renders an entry of a menu (ADR 0051): lead, such as the mark of
+// menuLine renders an entry of a menu (ADR 0084): lead, such as the mark of
 // the current sort order, then, if the menu has keys, the entry's key as a
 // keycap or blank cells as wide as one, and text. The selected entry is
 // highlighted across the line; its keycap keeps its colors, as in the

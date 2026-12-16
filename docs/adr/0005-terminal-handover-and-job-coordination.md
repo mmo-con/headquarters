@@ -1,8 +1,7 @@
 # ADR 0005: Terminal handover and job coordination
 
-Status: Accepted, amended by [ADR 0081](0081-git-processes.md),
-[ADR 0051](0051-launchers-and-keys-in-menus.md), and
-[ADR 0062](0062-launchers-that-wait-for-enter.md)
+Status: Accepted, amended by [ADR 0081](0081-git-processes.md) and
+[ADR 0084](0084-launchers.md)
 
 ## Context
 
@@ -13,10 +12,10 @@ Linked worktrees share a store and can contend over Git data.
 ## Decision
 
 Run the Git client, interactive fetch retry, and launchers, unless they
-are detached ([ADR 0051](0051-launchers-and-keys-in-menus.md)), as
+are detached ([ADR 0084](0084-launchers.md)), as
 synchronous foreground children through Bubble Tea's `tea.ExecProcess`;
 a launcher with `wait` waits for Enter after its program exits
-([ADR 0062](0062-launchers-that-wait-for-enter.md)).
+([ADR 0084](0084-launchers.md)).
 The working directory is the worktree root; stdin, stdout, and stderr are the terminal.
 Use the user's environment without the redirecting `GIT_*` variables listed
 in [ADR 0081](0081-git-processes.md). Interactive children
@@ -57,7 +56,7 @@ because it can add or remove discovered repositories.
 Launchers use argument arrays without a shell. They start in the worktree
 root; their placeholders must be complete arguments. A detached launcher
 is not a handover; it replaces the built-in browser entry of the launcher
-menu ([ADR 0051](0051-launchers-and-keys-in-menus.md)).
+menu ([ADR 0084](0084-launchers.md)).
 
 ## Consequences
 

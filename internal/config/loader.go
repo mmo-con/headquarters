@@ -525,7 +525,7 @@ func keyConflict(ls []fileLauncher, indexes []int, l fileLauncher) (int, string,
 	return 0, "", false
 }
 
-// menuKeys are the keys that the launcher menu itself uses (ADR 0051).
+// menuKeys are the keys that the launcher menu itself uses (ADR 0085).
 // Reserving another one rejects configurations that use it.
 const menuKeys = "jkoq"
 

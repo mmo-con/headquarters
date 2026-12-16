@@ -1,10 +1,10 @@
 # ADR 0001: Product boundaries and technology
 
-Status: Accepted, amended by [ADR 0024](0024-configurable-git-client.md),
+Status: Accepted, amended by [ADR 0083](0083-git-client.md),
 [ADR 0038](0038-batch-fetch-and-safe-update.md),
 [ADR 0039](0039-branch-cleanup.md),
 [ADR 0043](0043-inspecting-the-listed-commits.md),
-[ADR 0051](0051-launchers-and-keys-in-menus.md),
+[ADR 0084](0084-launchers.md),
 [ADR 0055](0055-finishing-a-merged-checked-out-branch.md),
 [ADR 0066](0066-diff-of-a-changed-file.md), and
 [ADR 0070](0070-diff-of-a-commit.md)
@@ -36,7 +36,7 @@ branches that are not checked out as part of the safe update.
 lazygit is the default; headquarters starts it only as an external process
 in the worktree root, so another terminal Git client such as gitui or tig
 can be configured in its place.
-[ADR 0024](0024-configurable-git-client.md) calls this role the Git client
+[ADR 0083](0083-git-client.md) calls this role the Git client
 and configures it in `[git_client]`.
 
 Use Go, Bubble Tea, and Lip Gloss. Use TOML for configuration, with unknown
@@ -68,7 +68,7 @@ tests, builds, or `git pull` with a chosen strategy:
 
 Launchers start one user-defined command in one repository after an
 explicit choice, in the terminal like the Git client, or detached from
-it ([ADR 0051](0051-launchers-and-keys-in-menus.md)). To run a command
+it ([ADR 0084](0084-launchers.md)). To run a command
 across repositories, `headquarters status` selects them with a filter and
 another tool runs the command on the reported paths
 ([ADR 0079](0079-status-command.md)).

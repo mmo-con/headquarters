@@ -1,7 +1,7 @@
 # ADR 0065: Focusing files and branches
 
-Status: Accepted, amended by [ADR 0067](0067-git-client-at-the-focused-item.md)
-and [ADR 0068](0068-launchers-for-focused-files-and-branches.md)
+Status: Accepted, amended by [ADR 0083](0083-git-client.md)
+and [ADR 0084](0084-launchers.md)
 
 ## Context
 
@@ -59,11 +59,11 @@ comes from the inspection.
 table does; on a commit it still opens the commit viewer.
 [#200](https://github.com/mmo-con/headquarters/issues/200) is to open the
 Git client at the panel that belongs to the item; since
-[ADR 0067](0067-git-client-at-the-focused-item.md), `Enter` on a file or
+[ADR 0083](0083-git-client.md), `Enter` on a file or
 a branch opens the Git client at that panel. `y` copies the path of a
 file, relative to the worktree or absolute, or the name of a branch. `o`
 offers the launchers of the repository; commit launchers only on a commit.
-Since [ADR 0068](0068-launchers-for-focused-files-and-branches.md), file
+Since [ADR 0084](0084-launchers.md), file
 launchers on a file, and `{branch}` and `{upstream}` are those of a
 focused branch.
 

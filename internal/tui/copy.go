@@ -18,7 +18,7 @@ import (
 // copyItem is an entry of the copy menu. An entry with a reason is
 // unavailable and cannot be copied.
 type copyItem struct {
-	key    string // chooses the entry in the menu (ADR 0051)
+	key    string // chooses the entry in the menu (ADR 0085)
 	title  string // shown in the menu
 	label  string // used in messages
 	value  string

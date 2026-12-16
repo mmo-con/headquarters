@@ -1006,7 +1006,7 @@ func (m *Model) keyLaunchers(key string) tea.Cmd {
 
 // runLauncher starts l for r. A launcher that cannot run keeps the menu
 // open, as in the copy menu; a detached one starts without the terminal,
-// the store lock, or an inspection afterward (ADR 0051).
+// the store lock, or an inspection afterward (ADR 0084).
 func (m *Model) runLauncher(r *domain.Repository, l launcher.Custom) tea.Cmd {
 	v, missing := m.launcherValues(r)
 	if reason := launcherReason(l, missing); reason != "" {
