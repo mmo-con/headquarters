@@ -542,8 +542,9 @@ const minToast = 18
 
 // hintDropOrder lists the keys whose hints give way, in this order, when
 // the footer is too narrow for all hints of the main view, so that the
-// keys of marks, Enter, f, u, Esc, and ? stay visible.
-var hintDropOrder = []string{"U", "F", "y", "c", "e", "/"}
+// keys of marks, Enter, f, u, Esc, and ? stay visible. o and d go first, so
+// that they never take the room of another hint.
+var hintDropOrder = []string{"o", "d", "U", "F", "y", "c", "e", "/"}
 
 // detailHintDropOrder lists the hints of the focused panel that give way
 // first: f and u, which the table offers too, then the navigation within the
@@ -593,8 +594,13 @@ func (m *Model) markHints() []string {
 func (m *Model) normalHints() []string {
 	var pairs []string
 	// With marks, their keys lead, so that the key that clears them stays
-	// visible beside the progress of a batch.
-	pairs = append(pairs, m.markHints()...)
+	// visible beside the progress of a batch; d among them gives way first
+	// and keeps no room beside a message.
+	if marks := m.markHints(); len(marks) > 0 {
+		pairs = append(pairs, marks[:4]...)
+		pairs = append(pairs, "d", "delete merged")
+		pairs = append(pairs, marks[4:]...)
+	}
 	if row := m.currentRow(); row.count > 0 {
 		action := "expand"
 		if m.isExpanded(row.family) {
@@ -606,6 +612,9 @@ func (m *Model) normalHints() []string {
 		}
 	} else if r := m.current(); r != nil {
 		pairs = append(pairs, "Enter", m.app.GitClient.Name(), "y", "copy")
+		if len(m.menuLaunchers()) > 0 {
+			pairs = append(pairs, "o", "launch")
+		}
 		if m.firstError(r) != "" {
 			pairs = append(pairs, "e", "errors")
 		}

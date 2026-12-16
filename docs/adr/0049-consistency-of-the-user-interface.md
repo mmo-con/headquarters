@@ -56,12 +56,15 @@ ADR 0045 on the column widths and the filter badge.
 
 ### Applicable actions
 
-The footer of the main view adds `e errors` on a row with an error and
-`c commits` when the detail panel lists commits. Hints that do not fit
-give way in a fixed order: `U`, `F`, `y`, `c`, `e`, and `/`, so that the
-keys for marks, `Enter`, `f`, `u`, `Esc`, and `?` stay visible; if they
-do not fit either, they give way from the right, except `?`. In the
-footer of a family row and of the dialogs, hints give way from the right,
+The footer of the main view adds `e errors` on a row with an error,
+`c commits` when the detail panel lists commits, `o launch` on a repository
+whose launcher menu has entries, and `d` beside the other keys of marks.
+Hints that do not fit give way in a fixed order: `o`, `d`, `U`, `F`, `y`,
+`c`, `e`, and `/`, so that the keys for marks, `Enter`, `f`, `u`, `Esc`,
+and `?` stay visible; `o` and `d` go first, so that they never take the
+room of a hint that was there before them. If these do not fit either,
+they give way from the right, except `?`. In the footer of a family row
+and of the dialogs, hints give way from the right,
 except the last one, which closes the dialog. A hint gives way whole and
 is never cut off. A message in the footer is shortened so that `?` or the
 key that closes the dialog keeps its room, and beyond a short minimum

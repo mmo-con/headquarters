@@ -1419,7 +1419,7 @@ func TestFooterOffersBatchKeysOnlyWithTargets(t *testing.T) {
 		"collapsed families":      {[]string{"v"}, "Enter expand f fetch u update / filter ? keys"},
 		"an expanded family":      {[]string{"v", "enter"}, "Enter collapse f fetch F fetch shown u update U update shown / filter ? keys"},
 		"no match":                {[]string{"/", "nomatch", "enter"}, "/ filter Esc clear filter ? keys"},
-		"no match, marked hidden": {[]string{" ", "/", "nomatch", "enter"}, "f fetch marked u update marked A clear marks / filter Esc clear filter ? keys"},
+		"no match, marked hidden": {[]string{" ", "/", "nomatch", "enter"}, "f fetch marked u update marked d delete merged A clear marks / filter Esc clear filter ? keys"},
 	} {
 		m := newModel(t)
 		// An unavailable repository is an error, which adds a hint to its
@@ -9594,6 +9594,73 @@ func TestMarkDiffersFromRowSymbols(t *testing.T) {
 				t.Errorf("%s: the mark %q is also a row symbol", name, ic.mark)
 			}
 		}
+	}
+}
+
+// TestFooterOffersCleanupWithMarks checks that the footer names d beside
+// the other keys of marks, and not without marks.
+func TestFooterOffersCleanupWithMarks(t *testing.T) {
+	m := newModel(t)
+	m.width = 200
+	if f := footerHints(m); strings.Contains(f, "[d]") {
+		t.Errorf("without marks: %q", f)
+	}
+	keys(m, " ")
+	if f := footerHints(m); !strings.Contains(f, "[u] update marked   [d] delete merged   [A] clear marks") {
+		t.Errorf("with marks: %q", f)
+	}
+}
+
+// TestFooterOffersLaunchers checks that a repository row names o when its
+// launcher menu has entries, as the focused panel does.
+func TestFooterOffersLaunchers(t *testing.T) {
+	gitlab := config.Launcher{Name: "MR", Command: []string{"true", "{web_url}"}, Hosts: []string{"gitlab.com"}}
+	for name, c := range map[string]struct {
+		ls   []config.Launcher
+		want bool
+	}{
+		"a launcher":                 {[]config.Launcher{shellLauncher}, true},
+		"no launcher":                {nil, false},
+		"only for another host":      {[]config.Launcher{gitlab}, false},
+		"only for commits and files": {[]config.Launcher{commitPageLauncher}, false},
+	} {
+		m, _ := launcherModel(t, c.ls...)
+		m.width = 200
+		if f := footerHints(m); strings.Contains(f, "[o] launch") != c.want {
+			t.Errorf("%s: footer %q, want o: %v", name, f, c.want)
+		}
+	}
+	m, _ := launcherModel(t, shellLauncher)
+	m.width = 200
+	m.tree = true
+	m.recompute()
+	onFamily(t, m, "Work")
+	if f := footerHints(m); strings.Contains(f, "[o]") {
+		t.Errorf("family row: %q", f)
+	}
+}
+
+// TestFooterGivesWayWithDAndOFirst checks that d and o give way before every
+// other hint, so that they never take the room of a hint shown before.
+func TestFooterGivesWayWithDAndOFirst(t *testing.T) {
+	m, _ := launcherModel(t, shellLauncher)
+	keys(m, " ", "k")
+	others := []string{"[f] fetch marked", "[u] update marked", "[A] clear marks", "[Enter] lazygit", "[y] copy", "[/] filter", "[?] keys"}
+	shown := 0
+	footerVariants(t, m, 60, func(desc string) {
+		f := footerHints(m)
+		if !strings.Contains(f, "[d] delete merged") && !strings.Contains(f, "[o] launch") {
+			return
+		}
+		shown++
+		for _, h := range others {
+			if !strings.Contains(f, h) {
+				t.Errorf("%s: d or o is shown while %s gave way: %q", desc, h, f)
+			}
+		}
+	})
+	if shown == 0 {
+		t.Error("d and o must be shown where the footer is wide enough")
 	}
 }
 

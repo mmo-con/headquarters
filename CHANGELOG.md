@@ -43,6 +43,9 @@ not listed.
 
 ### Changed
 
+- The footer of the table offers `d` beside the other keys of marks, and
+  `o` on a repository whose launcher menu has entries. Both give way first
+  when the footer is too narrow.
 - The question of the branch cleanup names the repository when all branches
   to delete belong to one, such as `Delete 2 merged branches in api?`.
 - `f` and `F` no longer open the operations view: the table stays active,
