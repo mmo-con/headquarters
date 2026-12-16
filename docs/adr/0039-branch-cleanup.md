@@ -33,7 +33,7 @@ branches are never changed.
 `d` targets marked repositories, or the repository or family under the
 cursor if none are marked; `D` targets all visible repositories, following
 the target rules of [ADR 0038](0038-batch-fetch-and-safe-update.md) and
-[ADR 0011](0011-families-in-the-tree.md). The preview opens at once and
+[ADR 0077](0077-families-in-the-tree.md). The preview opens at once and
 reads, per store and without network access:
 
 ```text
