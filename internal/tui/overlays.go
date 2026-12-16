@@ -378,42 +378,27 @@ func renderLines(style lipgloss.Style, prefix, text string, w int) []string {
 	return out
 }
 
+// viewError shows the errors of the selected repository, or of each
+// repository that the selected family row counts as an error.
 func (m *Model) viewError(iw, rows int) (string, []string) {
 	t := m.theme
 	var body []string
 	title := "Errors and warnings"
-	if r := m.current(); r != nil {
+	if row := m.currentRow(); row.count > 0 {
+		title = string(row.family) + " ─ errors and warnings"
+		for _, r := range m.familyErrors(row.family) {
+			if len(body) > 0 {
+				body = append(body, "")
+			}
+			body = append(body, t.section(r.Name, t.heading, iw))
+			body = append(body, m.errorLines(r, iw)...)
+		}
+	} else if r := m.current(); r != nil {
 		title = r.Name + " ─ errors and warnings"
-		found := false
-		if r.EntryError != nil {
-			body = append(body, renderLines(t.err, "", "entry: "+r.Availability.String()+": "+r.EntryError.Error(), iw)...)
-			found = true
-		}
-		if r.Inspected.Err != nil {
-			body = append(body, renderLines(t.err, "", "inspection: "+r.Inspected.Err.Error(), iw)...)
-			found = true
-		}
-		if last := m.lastOp(r.ID); last != nil {
-			l := fmt.Sprintf("last %s: %s", last.Operation, last.Status)
-			if last.ExitCode != nil {
-				l += fmt.Sprintf(" (exit status %d)", *last.ExitCode)
-			}
-			if last.Error != nil {
-				l += ": " + firstLine(last.Error.Error())
-			}
-			style := t.success
-			if last.Status == domain.StatusFailed {
-				style = t.err
-			}
-			body = append(body, renderLines(style, "", l, iw)...)
-			if s := strings.TrimSpace(last.Stderr); s != "" {
-				body = append(body, renderLines(t.dim, "  ", s, iw)...)
-			}
-			found = true
-		}
-		if !found {
-			body = append(body, t.success.Render(m.icons.clean+" no errors"))
-		}
+		body = m.errorLines(r, iw)
+	}
+	if len(body) == 0 {
+		body = append(body, t.success.Render(m.icons.clean+" no errors"))
 	}
 	if len(m.warnings) > 0 {
 		body = append(body, "", t.section("Warnings", t.warn, iw))
@@ -422,6 +407,37 @@ func (m *Model) viewError(iw, rows int) (string, []string) {
 		}
 	}
 	return title, body
+}
+
+// errorLines renders the errors and the latest operation of r, or nothing
+// if it has neither.
+func (m *Model) errorLines(r *domain.Repository, iw int) []string {
+	t := m.theme
+	var out []string
+	if r.EntryError != nil {
+		out = append(out, renderLines(t.err, "", "entry: "+r.Availability.String()+": "+r.EntryError.Error(), iw)...)
+	}
+	if r.Inspected.Err != nil {
+		out = append(out, renderLines(t.err, "", "inspection: "+r.Inspected.Err.Error(), iw)...)
+	}
+	if last := m.lastOp(r.ID); last != nil {
+		l := fmt.Sprintf("last %s: %s", last.Operation, last.Status)
+		if last.ExitCode != nil {
+			l += fmt.Sprintf(" (exit status %d)", *last.ExitCode)
+		}
+		if last.Error != nil {
+			l += ": " + firstLine(last.Error.Error())
+		}
+		style := t.success
+		if last.Status == domain.StatusFailed {
+			style = t.err
+		}
+		out = append(out, renderLines(style, "", l, iw)...)
+		if s := strings.TrimSpace(last.Stderr); s != "" {
+			out = append(out, renderLines(t.dim, "  ", s, iw)...)
+		}
+	}
+	return out
 }
 
 func (m *Model) viewSort(iw, rows int) (string, []string) {

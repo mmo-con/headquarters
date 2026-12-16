@@ -25,6 +25,11 @@ expanded. This extends the targets of ADR 0038 to the tree:
   update preview lists every target before confirmation.
 - `Space` on a family row marks its matching repositories, or unmarks them
   if all are already marked.
+- `e` on a family row shows the errors of its matching repositories, those
+  that its health summary counts as errors, so that a collapsed family tells
+  what is wrong without expanding it. Keys that act on one repository, such
+  as `o`, `y`, and `c`, say that a repository has to be selected instead of
+  doing nothing.
 - In the tree, visible rows are the matching repositories of expanded
   families. `a`, `F`, and `U` therefore exclude collapsed families; rows
   outside the viewport still count.

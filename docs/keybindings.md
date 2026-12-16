@@ -7,7 +7,8 @@ and the footer show keys as keycaps; without colors they are bracketed, such
 as `[Enter]`.
 
 The footer shows the keys that apply to the current view, row, and marks:
-`e` on a row with an error and `c` when the detail panel lists items.
+`e` on a row with an error, also on a family row whose repositories have
+errors, and `c` when the detail panel lists items.
 When the footer is too narrow, hints give way in this order: `U`, `F`,
 `y`, `c`, `e`, and `/`; the keys for marks, `Enter`, `f`, `u`, `Esc`, and
 `?` stay as long as they fit, and then give way from the right, except
@@ -46,7 +47,7 @@ cursor moves within the current view before the list scrolls again.
 | `s` | choose sorting: name, family, latest commit, worktree state, upstream state, or health; name and path break ties. In the menu, `n`, `f`, `c`, `w`, `u`, or `h` sorts at once |
 | `r` | refresh visible repository state |
 | `R` | reload configuration, rebuild inventory, refresh all; a new Git executable, parallelism limits, the Git client, and launchers take effect at once. When started with a path, the same path is scanned again |
-| `e` | show error details and warnings |
+| `e` | show error details and warnings; on a family row, those of its matching repositories with errors; see [Error view](#error-view) |
 | `b` | show the operations view |
 | `?` | help: the keys of the table, then all keys and the symbols; see [Help view](#help-view) |
 | `q` / `Ctrl+C` | quit; while a fetch, update, or branch cleanup batch runs, asks first, because quitting cancels it; a fast-forward or branch deletion that has started finishes first |
@@ -472,6 +473,10 @@ is updated until the new update is confirmed.
 
 The error view wraps long lines, such as the output of Git. When it is
 longer than the screen, its bottom border names the lines shown.
+
+On a family row, the view lists every matching repository that the health
+summary of the family counts as an error, under its name and in the order of
+the table. `t` acts only on a single repository and is not offered there.
 
 | Key | Action |
 |---|---|

@@ -611,6 +611,14 @@ func (m *Model) familyMembers(f domain.FamilyID) []*domain.Repository {
 	return list
 }
 
+// familyErrors returns the members of a family that its summary counts as
+// errors, in the order of the table.
+func (m *Model) familyErrors(f domain.FamilyID) []*domain.Repository {
+	list := slices.DeleteFunc(m.familyMembers(f), func(r *domain.Repository) bool { return m.healthOf(r) != healthError })
+	app.Sort(list, m.sortKey, m.healthOf)
+	return list
+}
+
 // toggleFamilyMarks marks the matching repositories of a family, or unmarks
 // them if all are marked.
 func (m *Model) toggleFamilyMarks(f domain.FamilyID) {
