@@ -31,7 +31,9 @@ dropping out of the panel after each one would break it. `J` and `K` keep
 the list too; while the commit lists of the next repository are read, the
 focus rests on its first item and moves to the list once they are read.
 `r` inspects the repository of the panel again, as after a change in an
-editor that was started detached.
+editor that was started detached. `e` opens the error view of the
+repository, as in the table, because the panel names `e` for an error and a
+key that is shown has to work; closing it returns to the item.
 
 The box of a focused file shows its full path, wrapped, the original path
 of a rename, the state of the index and of the worktree in words, a
