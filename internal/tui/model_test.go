@@ -2213,6 +2213,94 @@ func TestFooterOfThePanelOffersFetchAndUpdate(t *testing.T) {
 	})
 }
 
+// mergeCommit returns testCommit with two parents.
+func mergeCommit(c byte, subject string) domain.CommitSummary {
+	m := testCommit(c, subject)
+	m.Parents = 2
+	return m
+}
+
+// viewLineWith returns the line of the view that contains s, or "".
+func viewLineWith(m *Model, s string) string {
+	for _, l := range strings.Split(ansi.Strip(m.View()), "\n") {
+		if strings.Contains(l, s) {
+			return l
+		}
+	}
+	return ""
+}
+
+// TestCommitListsMarkMerges checks that a merge is marked before its
+// subject in the recent, incoming, and outgoing commits, and in the
+// incoming commits of the update confirmation, and an ordinary commit not.
+func TestCommitListsMarkMerges(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 50})
+	commitLists(m, []domain.CommitSummary{mergeCommit('1', "incoming merge"), testCommit('2', "incoming plain")},
+		[]domain.CommitSummary{mergeCommit('3', "outgoing merge")},
+		[]domain.CommitSummary{mergeCommit('3', "outgoing merge"), testCommit('4', "recent plain"), mergeCommit('5', "recent merge")})
+	for _, subject := range []string{"incoming merge", "outgoing merge", "recent merge"} {
+		if l := viewLineWith(m, subject); !strings.Contains(l, "⋔ "+subject) {
+			t.Errorf("the line of %q must mark the merge: %q", subject, l)
+		}
+	}
+	for _, subject := range []string{"incoming plain", "recent plain"} {
+		if l := viewLineWith(m, subject); l == "" || strings.Contains(l, "⋔") {
+			t.Errorf("the line of %q must not be marked: %q", subject, l)
+		}
+	}
+	offline(m)
+	keys(m, "u")
+	if l := viewLineWith(m, "incoming merge"); !strings.Contains(l, "⋔ incoming merge") {
+		t.Errorf("the update confirmation must mark the merge: %q", l)
+	}
+}
+
+// TestBranchBoxMarksAMerge checks that the latest commit of a focused
+// branch is marked when it is a merge.
+func TestBranchBoxMarksAMerge(t *testing.T) {
+	m, r := itemsModel(t)
+	r.Branches.Value[0].Parents, r.Branches.Value[0].Subject = 2, "merge into wip"
+	focusBranch(t, m)
+	if l := viewLineWith(m, "merge into wip"); !strings.Contains(l, "⋔ merge into wip") {
+		t.Errorf("the box of the branch must mark its merge: %q", l)
+	}
+}
+
+// TestMergeMarkKeepsTheWidthOfACommitLine checks that the mark takes its
+// cells from the subject in every icon set.
+func TestMergeMarkKeepsTheWidthOfACommitLine(t *testing.T) {
+	long := strings.Repeat("subject ", 20)
+	for name, set := range iconSets {
+		m := newModel(t)
+		m.icons = set
+		for _, c := range []domain.CommitSummary{testCommit('1', long), mergeCommit('2', long)} {
+			if w := ansi.StringWidth(m.commitLine(time.Now(), c, 60)); w != 60 {
+				t.Errorf("%s, %d parents: width %d, want 60", name, c.Parents, w)
+			}
+		}
+		if l := ansi.Strip(m.commitLine(time.Now(), mergeCommit('2', "short"), 60)); !strings.Contains(l, set.merge+" short") {
+			t.Errorf("%s: %q lacks the mark %q", name, l, set.merge)
+		}
+	}
+}
+
+// TestMergeBoxNamesItsDiffAsTheSum checks the header of the box of a merge.
+func TestMergeBoxNamesItsDiffAsTheSum(t *testing.T) {
+	m, _, _, _ := focusCommit(t, domain.CommitDetails{Parents: 2, Message: "merge topic"})
+	if l := viewLineWith(m, "merge · 2 parents"); !strings.Contains(l, "everything the merge brought in") {
+		t.Errorf("header = %q", l)
+	}
+}
+
+func TestLegendExplainsTheMergeMark(t *testing.T) {
+	for name, set := range iconSets {
+		if !slices.Contains(set.legend(), Binding{set.merge, "merge commit"}) {
+			t.Errorf("%s: the legend lacks the merge mark", name)
+		}
+	}
+}
+
 // TestOperationsWrapsStderr checks that the operations view wraps the
 // stderr of the selected row instead of cutting it off at its width.
 func TestOperationsWrapsStderr(t *testing.T) {

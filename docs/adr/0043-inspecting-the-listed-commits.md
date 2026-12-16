@@ -174,8 +174,16 @@ read. This keeps every `less` that Git starts open, from `PAGER` or
 [ADR 0071](0071-diff-renderer.md), a configured diff renderer, such as
 delta, draws the commit before this pager. A merge
 is shown against its first
-parent, as the box counts it; the combined diff that `git show` shows by
-default is empty for a clean merge. `pager.show` is set, because a
+parent, as the box counts it: everything the merge brought into the branch,
+which its header says. The combined diff that `git show` shows by default
+(`--cc`) and `--remerge-diff` were rejected
+([#245](https://github.com/mmo-con/headquarters/issues/245)): both are
+empty for a clean merge, the common case, so a list of changed files would
+stand above no patch, and a file selected with `l` would have none;
+`--cc` has a format of its own, with `@@@` hunks and two columns of signs,
+which the box would need a second renderer for, and `--remerge-diff` needs
+Git 2.36. They show how a conflict was resolved, which the Git client
+shows one key away. `pager.show` is set, because a
 `pager.show` of the repository configuration takes precedence over
 `core.pager`; `GIT_PAGER` of the user's environment still takes precedence
 over both. The viewer is never taken from `diff.tool` or other repository

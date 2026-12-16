@@ -180,7 +180,8 @@ when the focus rests on the commit and kept until the next inspection of
 the repository. The details are read once per
 commit with one Git process, which starts no pager, external diff, or
 textconv driver of the repository configuration, and are kept for the
-session. A merge is counted against its first parent. In a partial clone,
+session. A merge is counted against its first parent: its header says that
+its diff is everything it brought in, and the commit lists mark it with `⋔`. In a partial clone,
 the box never fetches missing objects from the promisor remote: if the
 line counts need objects the clone lacks, or always with Git older than
 2.44, it shows the message and the reason instead of the changes and the diff; `Enter`
@@ -556,6 +557,7 @@ list their ASCII forms.
 | `⎇` | `br` | title of the Branches column: other local branches that need attention |
 | `≡n` | `$n` | stash entries |
 | `↻` | `%` | operation in progress, such as a rebase; the detail panel names it |
+| `⋔` | `M` | before the subject of a commit: a merge, whose diff is everything it brought in |
 | `○` | `0` | the branch has no commits yet |
 | `@` | `@` | detached HEAD |
 | `∅` / `⊘` | `-` / `/` | no upstream / upstream gone |
