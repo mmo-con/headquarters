@@ -454,6 +454,36 @@ func TestPathExpansion(t *testing.T) {
 	}
 }
 
+// TestCommandVariables checks the variables in the executable of a command:
+// $NAME without braces is rejected as in paths, and ${NAME} that names a
+// program without a slash is looked up in PATH, while one with a slash is a
+// path.
+func TestCommandVariables(t *testing.T) {
+	e := env(map[string]string{"HOME": "/home/u", "EDITOR": "nvim", "TOOLS": "bin/tools"})
+	for in, want := range map[string]string{
+		"${EDITOR}":       "nvim",
+		"${TOOLS}/x":      "/cfg/bin/tools/x",
+		"${HOME}/bin/tig": "/home/u/bin/tig",
+	} {
+		if got, err := expandCommand(in, "/cfg", e); err != nil || got != want {
+			t.Errorf("%q: got %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"$EDITOR", "$GIT", "x$Y"} {
+		if _, err := expandCommand(in, "/cfg", e); err == nil || !strings.Contains(err.Error(), "${NAME}") {
+			t.Errorf("%q must be rejected with a hint to ${NAME}: %v", in, err)
+		}
+	}
+	for name, cfg := range map[string]string{
+		"git executable": "[git]\nexecutable = \"$GIT\"\n",
+		"launcher":       "[[launchers]]\nname = \"x\"\ncommand = [\"$EDITOR\", \"{path}\"]\n",
+	} {
+		if _, err := Parse([]byte(cfg), "/x", e); err == nil {
+			t.Errorf("%s: $NAME without braces must be a configuration error", name)
+		}
+	}
+}
+
 func TestLocate(t *testing.T) {
 	e := map[string]string{"HOME": "/home/u"}
 	if p, _ := Locate("", env(e)); p != "/home/u/.config/headquarters/config.toml" {

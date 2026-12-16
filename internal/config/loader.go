@@ -562,13 +562,22 @@ func (b *builder) launcherKeys(ls []fileLauncher) {
 
 func validUntracked(v string) bool { return v == "normal" || v == "no" }
 
-// expandCommand expands a command that is either a bare executable name
-// (looked up in PATH later) or a path.
+// expandCommand expands a command that is either a bare executable name,
+// looked up in PATH later, or a path. Variables are expanded first, as in
+// paths, so $NAME without braces is rejected; a value without a slash, such
+// as ${EDITOR} for nvim, then names a program in PATH.
 func expandCommand(v, baseDir string, getenv func(string) string) (string, error) {
-	if !strings.ContainsRune(v, '/') && !strings.HasPrefix(v, "~") && !strings.Contains(v, "${") {
+	if !strings.ContainsAny(v, "/$") && !strings.HasPrefix(v, "~") {
 		return v, nil
 	}
-	return expandPath(v, baseDir, getenv)
+	expanded, err := expandVars(v, getenv)
+	if err != nil {
+		return "", err
+	}
+	if !strings.ContainsRune(expanded, '/') {
+		return expanded, nil
+	}
+	return resolvePath(expanded, baseDir)
 }
 
 // expandPath expands a leading ~ and ${NAME} references and resolves relative
@@ -578,6 +587,12 @@ func expandPath(v, baseDir string, getenv func(string) string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return resolvePath(expanded, baseDir)
+}
+
+// resolvePath resolves an expanded relative path against baseDir, or the
+// working directory if baseDir is empty.
+func resolvePath(expanded, baseDir string) (string, error) {
 	if !filepath.IsAbs(expanded) {
 		if baseDir == "" {
 			wd, err := os.Getwd()
