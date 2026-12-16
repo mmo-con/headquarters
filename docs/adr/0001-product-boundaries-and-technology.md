@@ -71,7 +71,7 @@ explicit choice, in the terminal like the Git client, or detached from
 it ([ADR 0051](0051-launchers-and-keys-in-menus.md)). To run a command
 across repositories, `headquarters status` selects them with a filter and
 another tool runs the command on the reported paths
-([ADR 0016](0016-non-interactive-status-command.md)).
+([ADR 0079](0079-status-command.md)).
 
 Which actions within a repository were considered and left to the Git
 client, why forge state is not shown, and the boundary that a future write

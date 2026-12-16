@@ -84,7 +84,7 @@ A listed name that no family of the inventory carries is a warning in the
 dashboard and of `--check`, not an error, because a family can be missing
 only because a discovery root is unavailable. `headquarters status` has no
 tree and ignores the setting
-([ADR 0016](0016-non-interactive-status-command.md)); a scan with
+([ADR 0079](0079-status-command.md)); a scan with
 `headquarters <path>` replaces the configured families on purpose. Neither
 warns, and the setting still applies in the scan.
 

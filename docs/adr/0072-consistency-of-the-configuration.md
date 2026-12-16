@@ -20,7 +20,7 @@ everything, and a misspelled placeholder reached the program as text.
 ## Decision
 
 This record amends ADR 0002, ADR 0024, ADR 0037, ADR 0045, ADR 0054,
-ADR 0056, ADR 0064, and ADR 0067.
+ADR 0080, ADR 0064, and ADR 0067.
 
 ### Rules
 
@@ -63,7 +63,7 @@ follow them:
   branch cleanup and `{web_url}` work. In the status report, the `url` of
   `expected_remote` is `null` if no URL is expected. This changes the
   meaning of a field, so `schema` is 2, as
-  [ADR 0016](0016-non-interactive-status-command.md) requires.
+  [ADR 0079](0079-status-command.md) requires.
 - `recent_commits` replaces `detail_commits` and has the range of the other
   two lists, 0 to 50; `0` leaves the list out.
 - The theme keys `family`, `rule`, and `focus` replace `title`,

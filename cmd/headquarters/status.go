@@ -21,7 +21,7 @@ import (
 const exitFailOn = 3
 
 // runStatus implements "headquarters status": it prints the status of the
-// repositories without starting the user interface. See ADR 0016.
+// repositories without starting the user interface. See ADR 0079.
 func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	flags := flag.NewFlagSet("headquarters status", flag.ContinueOnError)
 	flags.SetOutput(stderr)

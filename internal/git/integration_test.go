@@ -806,7 +806,7 @@ func TestLinkedWorktreesShareStore(t *testing.T) {
 		t.Fatalf("common dirs differ: %s vs %s", a.CommonDir, b.CommonDir)
 	}
 	// The status report marks an entry as linked when its Git directory is
-	// not the common one (ADR 0056).
+	// not the common one (ADR 0080).
 	if a.GitDir != a.CommonDir || b.GitDir == b.CommonDir {
 		t.Fatalf("git dirs = %s and %s, common dir = %s; want only the linked worktree apart", a.GitDir, b.GitDir, a.CommonDir)
 	}
@@ -1765,7 +1765,7 @@ func TestFastForwardBranchRejectsInvalidArguments(t *testing.T) {
 
 // TestInspectReportsUnreadableFetchTime checks that a fetch time that
 // cannot be read, unlike a missing FETCH_HEAD, fails the inspection instead
-// of looking like a repository that was never fetched (ADR 0056).
+// of looking like a repository that was never fetched (ADR 0080).
 func TestInspectReportsUnreadableFetchTime(t *testing.T) {
 	tu.IsolateGit(t)
 	c := git.New("git")

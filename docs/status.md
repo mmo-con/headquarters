@@ -3,7 +3,7 @@
 `headquarters status` inspects the repositories and prints their status
 without starting the user interface. It never changes a repository and
 accesses the network only with `--fetch`
-([ADR 0016](adr/0016-non-interactive-status-command.md)).
+([ADR 0079](adr/0079-status-command.md)).
 
 The command is the machine interface of headquarters. Scripts, status bars,
 and AI agents read its versioned JSON report, so headquarters needs no
@@ -184,7 +184,7 @@ own `schema` field; there is no `generated_at` and no `summary`.
   all others use snake_case.
 - Every field is always present; none is left out. `0`, `false`, `""`,
   and `[]` are known values, and `null` means that there is no value. Each
-  `null` is explained ([ADR 0056](adr/0056-fields-and-null-values-of-the-status-report.md)):
+  `null` is explained ([ADR 0080](adr/0080-status-report.md)):
   either `known` is `false`, because a part of the state could not be
   determined, or another field of the entry says why the value does not
   apply. An unknown repository is never reported as clean or up to date.
