@@ -6815,9 +6815,9 @@ func TestCommitCopy(t *testing.T) {
 	keys(m, "esc")
 	for i, want := range []string{"Ann <ann@example.com>", "Ann", "ann@example.com"} {
 		keys(m, "y")
-		// The author entries follow the IDs, the subject, the reference,
-		// the message, and its body.
-		for range 6 + i {
+		// The author entries follow the IDs, the subject, the web URL, the
+		// reference, the message, and its body.
+		for range 7 + i {
 			keys(m, "j")
 		}
 		if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
@@ -7098,6 +7098,103 @@ func TestFileLauncherOnAFileOfACommitNeedsTheWorktreeFile(t *testing.T) {
 			t.Errorf("%s: message %q, argument %q, want %q", c.name, m.message, got, path)
 		}
 	}
+}
+
+// TestCopyTheWebAddressOfACommit checks that the copy menu of a commit
+// offers its web page, the value of {commit_url}, or the reason of the
+// launcher menu.
+func TestCopyTheWebAddressOfACommit(t *testing.T) {
+	m, r := commitFileModel(t, nil)
+	want := "https://host/o/api/commit/" + out1.ID
+	if it, ok := copyItemOf(m, "w"); !ok || it.value != want || it.reason != "" {
+		t.Errorf("w = %+v, want %s", it, want)
+	}
+	if v, _ := m.launcherValues(r); v.CommitURL != want {
+		t.Errorf("{commit_url} = %q, want the same as the copy menu", v.CommitURL)
+	}
+	for name, c := range map[string]struct {
+		remotes domain.Known[[]domain.Remote]
+		reason  string
+	}{
+		"no remote":       {domain.KnownValue([]domain.Remote{}), "no remote configured"},
+		"unknown remotes": {domain.Known[[]domain.Remote]{}, "remotes unknown"},
+		"no web address":  {domain.KnownValue([]domain.Remote{{Name: "origin", URL: "/srv/git/api.git"}}), "no web URL for this remote"},
+	} {
+		r.Remotes, r.PrimaryRemote = c.remotes, nil
+		if c.remotes.Valid && len(c.remotes.Value) > 0 {
+			r.PrimaryRemote = &r.Remotes.Value[0]
+		}
+		if it, ok := copyItemOf(m, "w"); !ok || it.value != "" || it.reason != c.reason {
+			t.Errorf("%s: w = %+v, want the reason %q", name, it, c.reason)
+		}
+	}
+}
+
+// focusBranch moves the focus of the panel to the listed branch.
+func focusBranch(t *testing.T, m *Model) {
+	t.Helper()
+	keys(m, "c")
+	for i := 0; i < 20 && m.focus != nil && m.focus.item.branch == nil; i++ {
+		keys(m, "j")
+	}
+	if m.focus == nil || m.focus.item.branch == nil {
+		t.Fatal("no branch to focus")
+	}
+}
+
+// TestCopyTheUpstreamAndCommitOfABranch checks that the copy menu of a
+// branch offers its upstream and the full ID of its latest commit, or the
+// reasons why there are none.
+func TestCopyTheUpstreamAndCommitOfABranch(t *testing.T) {
+	for _, c := range []struct {
+		name             string
+		branch           domain.BranchState
+		upstream, commit string // a value, or the reason after "!"
+	}{
+		{"with upstream", domain.BranchState{Name: "wip", Upstream: "origin/wip", Ahead: 2, CommitID: strings.Repeat("9", 40)},
+			"origin/wip", strings.Repeat("9", 40)},
+		{"no upstream", domain.BranchState{Name: "spike", CommitID: strings.Repeat("8", 40)}, "!no upstream", strings.Repeat("8", 40)},
+		{"gone", domain.BranchState{Name: "old", Upstream: "origin/old", Gone: true, CommitID: strings.Repeat("7", 40)},
+			"!upstream gone", strings.Repeat("7", 40)},
+		{"missing", domain.BranchState{Name: "release", Pinned: true, Missing: true}, "!no upstream", "!the branch is missing"},
+	} {
+		m, r := itemsModel(t)
+		r.Branches = domain.KnownValue([]domain.BranchState{c.branch})
+		focusBranch(t, m)
+		for key, want := range map[string]string{"u": c.upstream, "c": c.commit} {
+			it, ok := copyItemOf(m, key)
+			value, reason := want, ""
+			if strings.HasPrefix(want, "!") {
+				value, reason = "", want[1:]
+			}
+			if !ok || it.value != value || it.reason != reason {
+				t.Errorf("%s: %s = %+v, want value %q, reason %q", c.name, key, it, value, reason)
+			}
+		}
+		if it, ok := copyItemOf(m, "b"); !ok || it.value != c.branch.Name {
+			t.Errorf("%s: b = %+v, want the name", c.name, it)
+		}
+	}
+}
+
+// TestCopyKeysAreUniquePerMenu checks the keys of the copy menus of a commit
+// with all its entries and of a branch.
+func TestCopyKeysAreUniquePerMenu(t *testing.T) {
+	m, r := commitFileModel(t, []domain.FileChange{{Path: "a.go", Status: "M"}})
+	keys(m, "l")
+	check := func(what string) {
+		seen := map[string]bool{}
+		for _, it := range m.menuCopyItems(r) {
+			if seen[it.key] {
+				t.Errorf("%s: the key %s is used twice", what, it.key)
+			}
+			seen[it.key] = true
+		}
+	}
+	check("commit")
+	m, r = itemsModel(t)
+	focusBranch(t, m)
+	check("branch")
 }
 
 // TestFileLauncherGetsTheAbsolutePath checks the value of {file}, and that
@@ -7589,9 +7686,9 @@ func TestCommitCopyReference(t *testing.T) {
 		if v := ansi.Strip(m.View()); !strings.Contains(v, "Reference") {
 			t.Fatalf("the commit copy menu lacks the reference:\n%s", v)
 		}
-		// The reference follows the subject, so the IDs and the subject keep
-		// their places.
-		keys(m, "j", "j", "j")
+		// The reference follows the subject and the web URL, so the entries
+		// that do not need the details keep their places.
+		keys(m, "j", "j", "j", "j")
 		if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
 			m.Update(cmd())
 		}

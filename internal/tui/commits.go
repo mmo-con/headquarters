@@ -432,6 +432,9 @@ func (m *Model) commitCopyItems() []copyItem {
 		{key: "t", title: "Subject", label: "subject", value: c.Subject},
 	}
 	if r := m.current(); r != nil {
+		web := copyItem{key: "w", title: "Web URL", label: "commit web URL"}
+		web.value, web.reason = commitURL(r, c.ID)
+		items = append(items, web)
 		if e, ok := m.commits[commitKey{store: r.StoreID, commit: c.ID}]; ok && e.err == nil {
 			d := e.details
 			// The form of git log --format=reference. Git dates it in the
