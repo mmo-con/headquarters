@@ -24,7 +24,7 @@ headquarters emits no escape sequences of its own.
 
 `y` opens a copy menu of the selected repository, or of the focused item of
 the detail panel; each entry has a fixed key
-([ADR 0051](0051-launchers-and-keys-in-menus.md)).
+([ADR 0085](0085-keys-in-menus.md)).
 
 - A repository offers its worktree path, the checked-out branch, the URL of
   the primary remote

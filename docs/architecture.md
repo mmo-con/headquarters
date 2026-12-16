@@ -45,7 +45,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | No persistent state and no automatic activity | [ADR 0012](adr/0012-no-persistent-state-and-no-automatic-activity.md) |
 | Dependency security and Go toolchain | [ADR 0014](adr/0014-dependency-security-and-go-toolchain.md) |
 | Untrusted repository configuration | [ADR 0082](adr/0082-untrusted-repository-configuration.md) |
-| Configurable Git client | [ADR 0024](adr/0024-configurable-git-client.md) |
+| Git client | [ADR 0083](adr/0083-git-client.md) |
 | User interface | [ADR 0036](adr/0036-user-interface.md) |
 | Commit lists of the selection | [ADR 0037](adr/0037-commit-lists-of-the-selection.md) |
 | Batch fetch, safe update, and operations view | [ADR 0038](adr/0038-batch-fetch-and-safe-update.md) |
@@ -60,7 +60,8 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Spreading the table on wide terminals | [ADR 0048](adr/0048-spreading-the-table-on-wide-terminals.md) |
 | Consistency of the user interface | [ADR 0049](adr/0049-consistency-of-the-user-interface.md) |
 | Structure of the detail panel | [ADR 0050](adr/0050-structure-of-the-detail-panel.md) |
-| Launchers and keys in menus | [ADR 0051](adr/0051-launchers-and-keys-in-menus.md) |
+| Launchers | [ADR 0084](adr/0084-launchers.md) |
+| Keys in menus | [ADR 0085](adr/0085-keys-in-menus.md) |
 | Narrow author column of commit lines | [ADR 0052](adr/0052-narrow-author-column-of-commit-lines.md) |
 | Go version of the macOS tests | [ADR 0053](adr/0053-go-version-of-the-macos-tests.md) |
 | Theme colors and presets | [ADR 0054](adr/0054-theme-colors-and-presets.md) |
@@ -71,13 +72,9 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Long lists in confirmations | [ADR 0059](adr/0059-long-lists-in-confirmations.md) |
 | Reading in headquarters, acting in the Git client | [ADR 0060](adr/0060-reading-in-headquarters-acting-in-the-git-client.md) |
 | Changed files in the detail panel | [ADR 0061](adr/0061-changed-files-in-the-detail-panel.md) |
-| Launchers that wait for Enter | [ADR 0062](adr/0062-launchers-that-wait-for-enter.md) |
-| Launchers for the hosts of repositories | [ADR 0063](adr/0063-launchers-for-the-hosts-of-repositories.md) |
 | Fixed structure of the detail panel | [ADR 0064](adr/0064-fixed-structure-of-the-detail-panel.md) |
 | Focusing files and branches | [ADR 0065](adr/0065-focusing-files-and-branches.md) |
 | Diff of a changed file | [ADR 0066](adr/0066-diff-of-a-changed-file.md) |
-| Git client at the focused item | [ADR 0067](adr/0067-git-client-at-the-focused-item.md) |
-| Launchers for focused files and branches | [ADR 0068](adr/0068-launchers-for-focused-files-and-branches.md) |
 | Layout of the focused detail panel | [ADR 0069](adr/0069-layout-of-the-focused-detail-panel.md) |
 | Diff of a commit | [ADR 0070](adr/0070-diff-of-a-commit.md) |
 | Diff renderer | [ADR 0071](adr/0071-diff-renderer.md) |

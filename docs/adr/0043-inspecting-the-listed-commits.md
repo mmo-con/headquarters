@@ -2,7 +2,7 @@
 
 Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md),
 [ADR 0050](0050-structure-of-the-detail-panel.md),
-[ADR 0051](0051-launchers-and-keys-in-menus.md),
+[ADR 0084](0084-launchers.md),
 [ADR 0065](0065-focusing-files-and-branches.md),
 [ADR 0066](0066-diff-of-a-changed-file.md),
 [ADR 0069](0069-layout-of-the-focused-detail-panel.md),
@@ -156,7 +156,7 @@ the commit object, with the reason `needs Git 2.44`.
   the message and its body.
 - `o` opens the launcher menu with the repository and the commit
   launchers, which can open the commit page with `{commit_url}`
-  ([ADR 0051](0051-launchers-and-keys-in-menus.md)).
+  ([ADR 0084](0084-launchers.md)).
 
 `[commit_viewer].command` names the viewer; `{commit}` is a complete
 argument replaced by the full commit ID. Without it, headquarters runs:

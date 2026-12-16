@@ -182,7 +182,7 @@ func (c Custom) Start(v Values) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	// Reap the process; its exit status is not reported (ADR 0051).
+	// Reap the process; its exit status is not reported (ADR 0084).
 	go func() { _ = cmd.Wait() }()
 	return nil
 }

@@ -1,7 +1,7 @@
 # ADR 0049: Consistency of the user interface
 
 Status: Accepted, amended by [ADR 0050](0050-structure-of-the-detail-panel.md),
-[ADR 0051](0051-launchers-and-keys-in-menus.md), and
+[ADR 0084](0084-launchers.md), and
 [ADR 0064](0064-fixed-structure-of-the-detail-panel.md)
 
 ## Context
@@ -77,7 +77,7 @@ as a keycap, like the footer.
 
 An item of the launcher menu that cannot run for the selected repository
 names the reason, dimmed, as the copy menu does: since
-[ADR 0051](0051-launchers-and-keys-in-menus.md), a launcher whose
+[ADR 0084](0084-launchers.md), a launcher whose
 placeholder has no value, such as `{web_url}` without a remote, and a
 launcher whose program was not found. Choosing it keeps the
 menu open and reports the reason.
