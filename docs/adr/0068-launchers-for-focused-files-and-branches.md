@@ -41,6 +41,20 @@ entries, or with `untracked = "no"`. Unknown is not "deleted", so the
 launcher runs, and a program started on a missing file reports it. An
 untracked directory gives the path of the directory.
 
+**A file of a commit**, selected with `l` and `h`
+([ADR 0073](0073-file-of-a-commit.md)), is a file as well: its menu adds the
+file launchers after the commit launchers. `{file}` keeps its one meaning,
+the file in the worktree, not the version of the commit: a launcher that
+needs the version would need it written to a temporary file, and the
+commit viewer already shows it. The worktree may lack the file, which the
+commit deleted or which was renamed since; the launcher then names the
+reason. This needs a look at the file system, but no Git process. Only a
+file known to be missing counts; with another error, the launcher runs and
+its program reports it, as above. The copy menu offers the path of the
+file, relative (`p`) and absolute (`f`); `a`, the key of the absolute path
+of a changed file, is the author on a commit. `{file}` together with
+`{commit}` stays an error.
+
 **`{branch}` and `{upstream}`** are those of the focused branch in the
 panel, and those of the checked-out branch everywhere else: in the table
 and on a focused file or commit. Both follow the focus together, so that a

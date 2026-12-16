@@ -182,8 +182,9 @@ key = "v"
 command = ["code", "--new-window", "{workspace}"]
 detach = true
 
-# A focused changed file of the detail panel in VS Code; {file} is its
-# absolute path, and the launcher is offered only on a file.
+# A focused changed file of the detail panel in VS Code, or the file of a
+# commit selected with l; {file} is its absolute path in the worktree, and
+# the launcher is offered only on a file.
 # [[launchers]]
 # name = "File in VS Code"
 # key = "f"

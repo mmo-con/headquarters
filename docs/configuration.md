@@ -465,7 +465,9 @@ such as `{ name }` instead of `{name}` for `jq`:
   For example, `["gh", "pr", "create", "--web", "--head", "{branch}"]` or
   `["sh", "-c", "git log --oneline \"$1\"..", "sh", "{upstream}"]`.
 - `{file}` is replaced by the absolute path of the focused changed file,
-  for example `["code", "--goto", "{file}"]`.
+  or of the file of a focused commit selected with `l` / `h`, for example
+  `["code", "--goto", "{file}"]`. It is always the file in the worktree,
+  not the version of the commit, which the commit viewer shows.
 
 The menu shows a launcher's `key` as a keycap before its name; `o` and the
 key start it. `j`, `k`, `o`, and `q` are keys of the menu itself, and a
@@ -485,14 +487,16 @@ so that one key starts the pull request launcher of GitHub or the merge
 request launcher of GitLab, whichever fits the repository.
 
 A launcher with `{commit}` or `{commit_url}` is listed only in the menu of
-a focused commit, and one with `{file}` only in the menu of a focused file,
-after the launchers of the repository; `{file}` together with `{commit}`
+a focused commit, and one with `{file}` only in the menu of a focused file
+or of a commit with a selected file, after the launchers of the repository
+and of the commit; `{file}` together with `{commit}`
 or `{commit_url}` is an error. A launcher whose
 placeholder has no value names the reason in the menu and cannot run:
 `{web_url}` and `{commit_url}` without a remote or a web address,
 `{branch}` on a detached HEAD, `{remote}` without a remote,
 `{upstream}` without an upstream or when it is gone, and `{file}` on a
-deleted file, as the status letters show it. A value with control
+deleted file, as the status letters show it, or on a file of a commit that
+is not in the worktree, such as one deleted or renamed since. A value with control
 characters, or one that starts with `-` and would become an option of the
 program, is never passed.
 
