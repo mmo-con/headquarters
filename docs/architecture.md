@@ -51,9 +51,11 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Batch fetch and safe update | [ADR 0086](adr/0086-batch-fetch-and-safe-update.md) |
 | Pinned branches in the safe update | [ADR 0087](adr/0087-pinned-branches-in-the-safe-update.md) |
 | Reasons and the operations view | [ADR 0088](adr/0088-reasons-and-the-operations-view.md) |
-| Branch cleanup | [ADR 0039](adr/0039-branch-cleanup.md) |
+| Branch cleanup | [ADR 0090](adr/0090-branch-cleanup.md) |
+| The branch cleanup preview | [ADR 0091](adr/0091-the-branch-cleanup-preview.md) |
+| Containment check | [ADR 0092](adr/0092-containment-check.md) |
+| Deleting branches | [ADR 0093](adr/0093-deleting-branches.md) |
 | Reported branches and unpublished work | [ADR 0089](adr/0089-reported-branches-and-unpublished-work.md) |
-| Reported branches in the cleanup preview | [ADR 0042](adr/0042-reported-branches-in-the-cleanup-preview.md) |
 | Inspecting the listed commits | [ADR 0043](adr/0043-inspecting-the-listed-commits.md) |
 | Pinned actions and release provenance | [ADR 0044](adr/0044-pinned-actions-and-release-provenance.md) |
 | Surfaces and badges | [ADR 0045](adr/0045-surfaces-and-badges.md) |
@@ -67,7 +69,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Narrow author column of commit lines | [ADR 0052](adr/0052-narrow-author-column-of-commit-lines.md) |
 | Go version of the macOS tests | [ADR 0053](adr/0053-go-version-of-the-macos-tests.md) |
 | Theme colors and presets | [ADR 0054](adr/0054-theme-colors-and-presets.md) |
-| Finishing a merged checked-out branch | [ADR 0055](adr/0055-finishing-a-merged-checked-out-branch.md) |
+| Finishing a merged checked-out branch | [ADR 0094](adr/0094-finishing-a-merged-checked-out-branch.md) |
 | Status command | [ADR 0079](adr/0079-status-command.md) |
 | Status report | [ADR 0080](adr/0080-status-report.md) |
 | Configured detail panel | [ADR 0057](adr/0057-configured-detail-panel.md) |

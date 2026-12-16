@@ -71,7 +71,7 @@ background process:
   `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY`, and `GIT_NAMESPACE`, and
   inherits everything else, locale included; only the containment check of
   the branch cleanup sets object directories itself
-  ([ADR 0039](0039-branch-cleanup.md));
+  ([ADR 0092](0092-containment-check.md));
 - when it only reads, also gets `GIT_OPTIONAL_LOCKS=0`, and
   `GIT_NO_LAZY_FETCH=1` with an empty `GIT_ALLOW_PROTOCOL`, so that it never
   contacts a server
@@ -109,7 +109,7 @@ A cancellation stops queued jobs and running network and read-only
 processes, but a local change that has started runs to completion: the
 fast-forward of the checked-out branch, the update and the deletion of
 another branch's ref, and the switch of a finished branch
-([ADR 0039](0039-branch-cleanup.md)). The cancellation is checked before
+([ADR 0094](0094-finishing-a-merged-checked-out-branch.md)). The cancellation is checked before
 such a process starts; after 30 minutes, an emergency brake stops it with
 an error that says the repository may be partly changed. A process that
 exited successfully is reported as successful, whatever happened to its
@@ -124,4 +124,4 @@ after a second headquarters prints that it waits for Git.
   milliseconds, seconds for a large repository.
 - The commands of the commit lists, the fetch and update, and the branch
   cleanup are in [ADR 0037](0037-commit-lists-of-the-selection.md),
-  [ADR 0086](0086-batch-fetch-and-safe-update.md), and ADR 0039.
+  [ADR 0086](0086-batch-fetch-and-safe-update.md), and ADR 0090.

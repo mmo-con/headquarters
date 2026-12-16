@@ -2,10 +2,10 @@
 
 Status: Accepted, amended by [ADR 0083](0083-git-client.md),
 [ADR 0086](0086-batch-fetch-and-safe-update.md),
-[ADR 0039](0039-branch-cleanup.md),
+[ADR 0090](0090-branch-cleanup.md),
 [ADR 0043](0043-inspecting-the-listed-commits.md),
 [ADR 0084](0084-launchers.md),
-[ADR 0055](0055-finishing-a-merged-checked-out-branch.md),
+[ADR 0094](0094-finishing-a-merged-checked-out-branch.md),
 [ADR 0066](0066-diff-of-a-changed-file.md), and
 [ADR 0070](0070-diff-of-a-commit.md)
 
@@ -27,9 +27,9 @@ read-only, the commits that the detail panel lists; diffs are always shown
 by an external program, except the diff of a changed file of the detail
 panel ([ADR 0066](0066-diff-of-a-changed-file.md)) and, since
 [ADR 0070](0070-diff-of-a-commit.md), the diff of a listed commit.
-[ADR 0039](0039-branch-cleanup.md) allows deleting local branches whose
+[ADR 0090](0090-branch-cleanup.md) allows deleting local branches whose
 work is in the default branch, after a preview;
-[ADR 0055](0055-finishing-a-merged-checked-out-branch.md) switches the
+[ADR 0094](0094-finishing-a-merged-checked-out-branch.md) switches the
 worktree of such a branch to the default branch first.
 [ADR 0087](0087-pinned-branches-in-the-safe-update.md) fast-forwards pinned
 branches that are not checked out as part of the safe update.

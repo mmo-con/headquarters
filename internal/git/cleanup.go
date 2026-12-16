@@ -70,7 +70,7 @@ type CleanupBranch struct {
 	// merged into the default branch: it is the first commit of the
 	// first-parent history of the default branch since the merge base into
 	// which merging the branch would change nothing, for example after a
-	// squash or rebase merge (ADR 0039). It is empty if there is none.
+	// squash or rebase merge (ADR 0092). It is empty if there is none.
 	ContainedIn string
 	// SearchLimited reports that ContainedIn is empty because the search
 	// reached the search limit of the store.
@@ -88,7 +88,7 @@ type CleanupBranch struct {
 }
 
 // defaultContainmentLimit is the number of commits of the default branch
-// since the merge base that the containment check searches (ADR 0039).
+// since the merge base that the containment check searches (ADR 0092).
 const defaultContainmentLimit = 200
 
 // Recheck restricts the containment check of ReadBranchCleanup to Branch at
@@ -264,7 +264,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 		}
 	}
 	// A switch in a partial clone could fetch the objects it lacks from the
-	// promisor remote, so the cleanup keeps such a branch (ADR 0055).
+	// promisor remote, so the cleanup keeps such a branch (ADR 0094).
 	if !partialRead && canFinish(st, loc) {
 		if st.PartialClone, err = c.partialClone(ctx, dir); err != nil {
 			return BranchCleanup{}, err
@@ -275,7 +275,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 
 // canFinish reports whether the cleanup could finish the branch checked out
 // in the worktree of loc, that is, switch the worktree to the local default
-// branch and delete it (ADR 0055): it is not that branch, and it is merged
+// branch and delete it (ADR 0094): it is not that branch, and it is merged
 // into the default branch or its upstream is gone.
 func canFinish(st BranchCleanup, loc domain.Location) bool {
 	if st.Default == "" {
@@ -364,7 +364,7 @@ func (c *Client) partialClone(ctx context.Context, dir string) (bool, error) {
 // containment check. The objects of the store are its alternate, so the
 // merges read them, but write the objects of their results, which are
 // mostly new, only to the temporary directory instead of the store
-// (ADR 0039).
+// (ADR 0092).
 type scratchObjects struct {
 	dir string
 	env map[string]string
@@ -414,7 +414,7 @@ func (s *scratchObjects) remove() {
 
 // containedIn returns the first commit of the first-parent history of def
 // since its merge base with commit, oldest first, into which merging commit
-// would change nothing (ADR 0039). It searches at most c.containmentLimit
+// would change nothing (ADR 0092). It searches at most c.containmentLimit
 // commits and reports limited if it stopped there without a hit. If at is
 // set, it checks only at, which must be in that history. The merges write
 // to scratch.
@@ -601,7 +601,7 @@ func storeOperation(commonDir string) (domain.OperationInProgress, error) {
 const createdPrefix = "branch: Created from "
 
 // onlyCreated reports whether the reflog of the branch name records only
-// its creation (ADR 0039). The files backend keeps the reflog in a file of
+// its creation (ADR 0090). The files backend keeps the reflog in a file of
 // the common Git directory, which is read without a process; the reftable
 // backend needs git reflog. A branch without reflog, for example with
 // core.logAllRefUpdates=false, is not reported.
