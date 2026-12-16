@@ -885,6 +885,7 @@ func argumentValue(what, v string) (string, string) {
 // when none applies, instead of a menu without entries.
 func (m *Model) openLaunchers() {
 	if m.current() == nil {
+		m.setMessage("select a repository to launch from")
 		return
 	}
 	if len(m.menuLaunchers()) == 0 {

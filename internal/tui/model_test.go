@@ -1422,6 +1422,11 @@ func TestFooterOffersBatchKeysOnlyWithTargets(t *testing.T) {
 		"no match, marked hidden": {[]string{" ", "/", "nomatch", "enter"}, "f fetch marked u update marked A clear marks / filter Esc clear filter ? keys"},
 	} {
 		m := newModel(t)
+		// An unavailable repository is an error, which adds a hint to its
+		// family row.
+		for i := range m.repos {
+			m.repos[i].Availability = domain.Available
+		}
 		keys(m, tc.keys...)
 		if h := strings.Join(m.normalHints(), " "); h != tc.want {
 			t.Errorf("%s: hints = %q, want %q", name, h, tc.want)
@@ -1726,6 +1731,199 @@ func TestErrorViewScrollsBackAtOnceAfterAResize(t *testing.T) {
 	keys(m, "k")
 	if after := regexp.MustCompile(`lines \d+–\d+ of \d+`).FindString(ansi.Strip(m.View())); after == before {
 		t.Errorf("k must scroll back at once: %q, then %q", before, after)
+	}
+}
+
+// errorDialog returns the title and all lines of the open error view.
+func errorDialog(t *testing.T, m *Model) (title, text string) {
+	t.Helper()
+	if m.mode != modeError {
+		t.Fatalf("mode = %v, want the error view", m.mode)
+	}
+	_, _, title, lines, _ := m.dialog(m.mainHeight())
+	return title, ansi.Strip(strings.Join(lines, "\n"))
+}
+
+// familyWithErrors returns a tree with the cursor on the collapsed family
+// Work: the fetch of api failed, the inspection of frontend failed, and
+// worker is healthy. dotfiles in another family has an error too.
+func familyWithErrors(t *testing.T) *Model {
+	t.Helper()
+	m := newModel(t)
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{
+		repo("api", "Work", false), repo("frontend", "Work", false), repo("worker", "Work", false),
+		repo("dotfiles", "Personal", false),
+	}}})
+	for i := range m.repos {
+		if m.repos[i].Name == "api" {
+			m.cursor = slices.IndexFunc(m.rows, func(r repoRow) bool { return r.id == m.repos[i].ID })
+		}
+	}
+	failFetch(t, m, "fatal: no route to host")
+	for i := range m.repos {
+		m.repos[i].Availability = domain.Available
+		switch m.repos[i].Name {
+		case "frontend":
+			m.repos[i].Inspected.Err = errors.New("index is corrupt")
+		case "dotfiles":
+			m.repos[i].Inspected.Err = errors.New("another family")
+		}
+	}
+	m.tree = true
+	m.recompute()
+	onFamily(t, m, "Work")
+	return m
+}
+
+// onFamily moves the cursor to the row of family.
+func onFamily(t *testing.T, m *Model, family domain.FamilyID) {
+	t.Helper()
+	i := slices.IndexFunc(m.rows, func(r repoRow) bool { return r.count > 0 && r.family == family })
+	if i < 0 {
+		t.Fatalf("no row of family %s", family)
+	}
+	m.moveRepoCursor(i)
+}
+
+func TestErrorViewOfAFamilyListsTheErrorsOfItsRepositories(t *testing.T) {
+	m := familyWithErrors(t)
+	if m.isExpanded("Work") {
+		t.Fatal("the family must be collapsed")
+	}
+	keys(m, "e")
+	title, text := errorDialog(t, m)
+	if !strings.HasPrefix(title, "Work ") {
+		t.Errorf("title = %q, want the name of the family", title)
+	}
+	for _, want := range []string{"api", "last fetch: failed", "fatal: no route to host", "frontend", "inspection: index is corrupt"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the error view lacks %q:\n%s", want, text)
+		}
+	}
+	for _, not := range []string{"worker", "dotfiles", "another family", "no errors"} {
+		if strings.Contains(text, not) {
+			t.Errorf("the error view must not show %q:\n%s", not, text)
+		}
+	}
+}
+
+// TestErrorViewOfAFamilyFollowsTheTable checks that an expanded family shows
+// the same as a collapsed one, in the order of the table.
+func TestErrorViewOfAFamilyFollowsTheTable(t *testing.T) {
+	m := familyWithErrors(t)
+	keys(m, "e")
+	_, collapsed := errorDialog(t, m)
+	keys(m, "esc", "enter", "e")
+	if _, expanded := errorDialog(t, m); expanded != collapsed {
+		t.Errorf("expanded:\n%s\ncollapsed:\n%s", expanded, collapsed)
+	}
+	keys(m, "esc")
+	// The newest commit first puts frontend before api.
+	for i := range m.repos {
+		if m.repos[i].Name == "frontend" {
+			m.repos[i].LastCommit = domain.KnownValue(&domain.CommitSummary{Time: m.now().Add(time.Hour)})
+		}
+	}
+	m.sortKey = app.SortCommitTime
+	m.recompute()
+	onFamily(t, m, "Work")
+	keys(m, "e")
+	if _, text := errorDialog(t, m); !strings.Contains(text, "frontend") || strings.Index(text, "frontend") > strings.Index(text, "api") {
+		t.Errorf("the repositories must have the order of the table %q:\n%s", names(m), text)
+	}
+}
+
+func TestErrorViewOfAFamilyRespectsTheFilter(t *testing.T) {
+	m := familyWithErrors(t)
+	m.filter.Text = "front"
+	m.recompute()
+	onFamily(t, m, "Work")
+	keys(m, "e")
+	if _, text := errorDialog(t, m); !strings.Contains(text, "index is corrupt") || strings.Contains(text, "api") {
+		t.Errorf("only matching repositories belong to the family row:\n%s", text)
+	}
+}
+
+func TestErrorViewWithoutErrorsSaysSo(t *testing.T) {
+	m := newModel(t)
+	for i := range m.repos {
+		m.repos[i].Availability = domain.Available
+	}
+	m.tree = true
+	m.recompute()
+	onFamily(t, m, "Work")
+	keys(m, "e")
+	if _, text := errorDialog(t, m); !strings.Contains(text, "no errors") {
+		t.Errorf("a family without errors must say so: %q", text)
+	}
+	keys(m, "esc")
+	m.filter.Text = "matches-nothing"
+	m.recompute()
+	keys(m, "e")
+	if _, text := errorDialog(t, m); !strings.Contains(text, "no errors") {
+		t.Errorf("an empty table has no errors: %q", text)
+	}
+}
+
+func TestErrorViewOfAFamilyScrolls(t *testing.T) {
+	m := familyWithErrors(t)
+	for i := range m.repos {
+		if m.repos[i].Name == "frontend" {
+			m.repos[i].Inspected.Err = errors.New(strings.Repeat("a line of the error\n", 40) + "the last line")
+		}
+	}
+	keys(m, "e")
+	if v := ansi.Strip(m.View()); !regexp.MustCompile(`lines 1–\d+ of \d+`).MatchString(v) || strings.Contains(v, "the last line") {
+		t.Errorf("the view must show its position at the top:\n%s", v)
+	}
+	keys(m, "G")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "the last line") {
+		t.Errorf("G must scroll to the end:\n%s", v)
+	}
+}
+
+func TestErrorViewOfAFamilyOffersNoTerminalFetch(t *testing.T) {
+	m := familyWithErrors(t)
+	keys(m, "e")
+	if f := ansi.Strip(m.footerLine()); strings.Contains(f, "fetch in terminal") {
+		t.Errorf("t acts on a single repository: %q", f)
+	}
+	if cmd := m.keyError("t"); cmd != nil || m.mode != modeError {
+		t.Error("t must do nothing for a family")
+	}
+}
+
+func TestFooterOffersErrorsOfAFamily(t *testing.T) {
+	m := familyWithErrors(t)
+	if f := ansi.Strip(m.footerLine()); !strings.Contains(f, "[e] errors") {
+		t.Errorf("footer of a family with errors = %q", f)
+	}
+	for i := range m.repos {
+		m.repos[i].Inspected.Err = nil
+	}
+	offline(m)
+	if f := ansi.Strip(m.footerLine()); strings.Contains(f, "[e] errors") {
+		t.Errorf("footer of a family without errors = %q", f)
+	}
+}
+
+func TestLauncherMenuNeedsARepository(t *testing.T) {
+	const want = "select a repository to launch from"
+	m := newModel(t)
+	m.app.Launchers = []launcher.Custom{{Name: "Edit", Key: "e", Path: "true"}}
+	m.tree = true
+	m.recompute()
+	onFamily(t, m, "Work")
+	keys(m, "o")
+	if m.mode != modeNormal || m.message != want {
+		t.Errorf("family row: mode = %v, message = %q, want %q", m.mode, m.message, want)
+	}
+	m.setMessage("")
+	m.filter.Text = "matches-nothing"
+	m.recompute()
+	keys(m, "o")
+	if m.mode != modeNormal || m.message != want {
+		t.Errorf("empty table: mode = %v, message = %q, want %q", m.mode, m.message, want)
 	}
 }
 

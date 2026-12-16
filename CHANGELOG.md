@@ -40,6 +40,12 @@ not listed.
 
 ### Fixed
 
+- `e` on a family row of the tree opened an empty dialog. It now lists the
+  errors of the matching repositories of the family, and the footer offers
+  `e` there if they have any. Without errors, or with an empty table, the
+  dialog says so.
+- `o` on a family row or in an empty table did nothing; it now says that a
+  repository has to be selected.
 - The recipe for work left behind, the cron entry, and the examples of
   `headquarters status --fail-on` in the README and
   [docs/status.md](docs/status.md#check-for-work-left-behind) missed a

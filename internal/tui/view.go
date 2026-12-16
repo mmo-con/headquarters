@@ -600,6 +600,9 @@ func (m *Model) normalHints() []string {
 			action = "collapse"
 		}
 		pairs = append(pairs, "Enter", action)
+		if len(m.familyErrors(row.family)) > 0 {
+			pairs = append(pairs, "e", "errors")
+		}
 	} else if r := m.current(); r != nil {
 		pairs = append(pairs, "Enter", m.app.GitClient.Name(), "y", "copy")
 		if m.firstError(r) != "" {
