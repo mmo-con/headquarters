@@ -16,11 +16,11 @@ headquarters status [--config FILE] [--format json|ndjson]
 ```
 
 ```sh
-headquarters status                                                      # one JSON document
-headquarters status --filter "is:dirty family:work"                      # dashboard filter syntax
-headquarters status --format ndjson                                      # one repository per line
-headquarters status --fail-on dirty,ahead,unpublished,noupstream,unknown # exit 3 and name the repositories that match
-headquarters status --fetch --fail-on behind                             # fetch the matching repositories first
+headquarters status                                     # one JSON document
+headquarters status --filter "is:dirty family:work"     # dashboard filter syntax
+headquarters status --format ndjson                     # one repository per line
+headquarters status --fail-on dirty,unpublished,unknown # exit 3 and name the repositories that match
+headquarters status --fetch --fail-on behind            # fetch the matching repositories first
 ```
 
 ## Options
@@ -252,13 +252,13 @@ dashboard changes.
 ### Check for work left behind
 
 Before shutting down or switching machines, stop if any repository has
-uncommitted or unpushed work, stash entries, an unfinished operation such
-as a merge or bisect, or a state that cannot be read, and list those
-repositories:
+uncommitted work, a branch with commits that were never pushed, commits on
+a detached HEAD, stash entries, an unfinished operation such as a merge or
+bisect, or a state that cannot be read, and list those repositories:
 
 ```sh
 #!/bin/sh
-headquarters status --fail-on dirty,ahead,unpublished,noupstream,stashed,operation,unknown >/dev/null
+headquarters status --fail-on dirty,unpublished,detached,stashed,operation,unknown >/dev/null
 case $? in
 0) echo "Nothing left behind." ;;
 3)
@@ -271,11 +271,12 @@ esac
 `--fail-on` lists the repositories on standard error. Exit status 3 means that the report was written and a repository matches;
 any other status than 0 or 3 is an error of the check itself.
 
-`unpublished` covers only the branches that are not checked out;
-`noupstream` adds a checked-out branch that was never pushed and commits on
-a detached HEAD. It does not look at the commits, so it also matches every
-repository without a remote and every detached HEAD, even with nothing left
-to push. Leave it out only if you check those repositories in another way.
+`unpublished` covers every local branch, the checked-out one included:
+one without upstream, with a gone upstream, or with commits ahead of it.
+Repositories without a remote are not reported for a branch without
+upstream, since they have nowhere to publish to. `detached` adds commits on
+a detached HEAD; it does not look at the commits, so it also matches a
+detached HEAD with nothing new, such as a checked-out tag.
 
 ### Restore the collection on a new machine
 
@@ -413,7 +414,7 @@ A cron entry that checks every hour without network access and, when work
 is left behind, appends the repositories and the time to a log:
 
 ```text
-0 * * * * headquarters status --fail-on dirty,ahead,unpublished,noupstream,stashed,operation,unknown >/dev/null 2>>"$HOME/headquarters-check.log" || date >> "$HOME/headquarters-check.log"
+0 * * * * headquarters status --fail-on dirty,unpublished,detached,stashed,operation,unknown >/dev/null 2>>"$HOME/headquarters-check.log" || date >> "$HOME/headquarters-check.log"
 ```
 
 Without `2>>`, cron mails the lines on standard error instead, if mail is

@@ -83,9 +83,10 @@ not listed.
   `headquarters status --fail-on` in the README and
   [docs/status.md](docs/status.md#check-for-work-left-behind) missed a
   checked-out branch that was never pushed and commits on a detached HEAD.
-  They now include `noupstream`, and the cron entry also `stashed` and
-  `unknown`. The recipe and the cron entry also stop for an unfinished
-  `operation`. If you copied one of them, add these states.
+  The recipe and the cron entry now check
+  `dirty,unpublished,detached,stashed,operation,unknown`, which with the new
+  meaning of `unpublished` also covers those, and stop for an unfinished
+  operation. If you copied one of them, use the new list.
 
 ## [4.2.0] – 2026-12-15
 
