@@ -1,8 +1,9 @@
 # Status command
 
 `headquarters status` inspects the repositories and prints their status
-without starting the user interface. It never changes a repository and
-accesses the network only with `--fetch`
+without starting the user interface. It never changes the branches, the
+worktree, or the configuration of a repository; only `--fetch` accesses the
+network and updates remote-tracking refs
 ([ADR 0079](adr/0079-status-command.md)).
 
 The command is the machine interface of headquarters. Scripts, status bars,
@@ -37,7 +38,9 @@ headquarters status --fetch --fail-on behind            # fetch the matching rep
 - `--fetch` works like `F` in the dashboard: it fetches the repositories that
   match the filter, with the configured fetch parallelism and timeout, then
   inspects them again and applies the filter to the new state; `is:error`
-  then also matches a failed fetch.
+  then also matches a failed fetch. Since the filter chooses what is
+  fetched, `--filter is:error` fetches only repositories that are errors
+  already; find failed fetches with `--fail-on error` instead.
 - `--fail-on` takes the states of the filter language without `is:`, such as
   `dirty`, `behind`, `ahead`, `diverged`, `unpublished`, `stashed`, `stale`,
   `noremote`, `conflict`, `operation`, `detached`, `error`, or `unknown`.
@@ -48,6 +51,7 @@ headquarters status --fetch --fail-on behind            # fetch the matching rep
   `headquarters status -h` lists all states. Each matching repository is
   named on standard error; see [Exit status](#exit-status).
 - A path argument replaces the configured repositories as in the dashboard.
+  Options must come before it.
 
 The report follows the configured sort order.
 
@@ -214,13 +218,12 @@ own `schema` field; there is no `generated_at` and no `summary`.
   detail panel: pinned branches first, then the others by latest commit.
   `state` is `missing`, `noupstream`, `gone`, `diverged`, `ahead`, or
   `behind`; `commit` is its latest commit, with the fields of `head.commit`.
-  `upstream` and `commit` are `null` for a missing pinned branch. `branches` is `null` when the branch state is unknown or
-  `[branches].enabled = false`, and `[]` when no branch needs attention. Count them so that `null` stays distinguishable from zero, for
-  example with
+  `branches` is `[]` when no branch needs attention; count them so that
+  `null` stays distinguishable from zero, for example with
   `jq '.repositories[] | .branches | if . == null then "?" else length end'`;
   `--fail-on branches` checks for them directly.
 - `last_fetch` is the time of the latest fetch of the repository, by any
-  tool. `fetch_result` is `null` without `--fetch`, otherwise the `status`
+  tool, also of a failed one, since Git rewrites `FETCH_HEAD` then too. `fetch_result` is `null` without `--fetch`, otherwise the `status`
   (`succeeded`, `failed`, `skipped`, or `cancelled`) and `error` of the fetch
   of this run.
 - `error` collects configuration and inspection errors. A failed fetch is
@@ -237,7 +240,8 @@ own `schema` field; there is no `generated_at` and no `summary`.
   given; `null` if the entry asserts none. A `missing` entry reports it too,
   and `mismatch` means that the remote of that name has another URL or does
   not exist.
-- Text from repositories is stripped of control characters. URLs in fields,
+- In text from repositories, control characters are replaced by `�`, and
+  tabs and line breaks by spaces. URLs in fields,
   such as `remote.url`, lose the user information of HTTP(S) URLs and the
   password of other URLs, so that they stay usable; SSH user names such as
   `git@` stay. URLs within text, such as `error`, are redacted with `***@`.
@@ -268,11 +272,13 @@ case $? in
 esac
 ```
 
-`--fail-on` lists the repositories on standard error. Exit status 3 means that the report was written and a repository matches;
-any other status than 0 or 3 is an error of the check itself.
+`--fail-on` lists the repositories on standard error. Exit status 3 means
+that the report was written and a repository matches; any other status than
+0 or 3 is an error of the check itself.
 
 `unpublished` covers every local branch, the checked-out one included:
-one without upstream, with a gone upstream, or with commits ahead of it.
+one without upstream, with a gone upstream, or with commits ahead of it,
+and a pinned branch that is missing.
 Repositories without a remote are not reported for a branch without
 upstream, since they have nowhere to publish to. `detached` adds commits on
 a detached HEAD; it does not look at the commits, so it also matches a
@@ -363,8 +369,8 @@ headquarters-restore ~/dotfiles/headquarters/repositories.tsv
 - Six clones run at the same time, so prompts for a passphrase or password
   would mix. Use an SSH agent or a credential helper, or change `-P 6` to
   `-P 1` so that one clone at a time can ask.
-- Both scripts need `jq` and an `xargs` with `-0`, `-r`, and `-P`, such as
-  the ones of GNU and of macOS. Paths that contain a tab or a line break are
+- `headquarters-record` needs `jq`, and `headquarters-restore` an `xargs`
+  with `-0`, `-r`, and `-P`, such as the ones of GNU and of macOS. Paths that contain a tab or a line break are
   not supported.
 
 ### List the paths of repositories in some states
@@ -443,9 +449,10 @@ WantedBy=timers.target
 `systemctl --user enable --now headquarters-check.timer` starts the timer;
 `systemctl --user status headquarters-check.service` shows the result of
 the last run with the repositories that matched. A scheduled fetch has no
-terminal, so remotes that need a passphrase fail with `fetch_result.status` `failed`, unless a credential
-helper or an SSH agent is available to the job. cron and systemd run with a
-minimal `PATH`; give the full path of `headquarters` if it is not found.
+terminal, so remotes that need a passphrase fail with
+`fetch_result.status` `failed`, unless a credential helper or an SSH agent
+is available to the job (see below). cron and systemd run with a minimal
+`PATH`; give the full path of `headquarters` if it is not found.
 
 ### Fetch on a schedule
 
@@ -510,10 +517,7 @@ journalctl --user -u headquarters-fetch-work --since today    # failures with th
 - systemd runs with a minimal `PATH`. `%h/.local/bin` is where the
   installer and `make install` put `headquarters`; give the full path if
   it is elsewhere.
-- `family:` cannot match a family name that contains a space; the command
-  exits with status 2 for it.
-- An open dashboard shows the fetched state after `r` (visible
-  repositories) or `R`. An `F`, `u`, or `U` in the dashboard that runs at
+- An open dashboard shows the fetched state after `r` or `R`. An `F`, `u`, or `U` in the dashboard that runs at
   the same time on the same repository can fail on a locked ref; `x` in
   the operations view retries it.
 
