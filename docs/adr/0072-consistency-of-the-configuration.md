@@ -13,14 +13,14 @@ one block and `file_args` in the next. `remote` was a URL in
 without `remote`. `detail_commits` stood beside `incoming_commits` and
 `outgoing_commits` for the list that the panel calls *Recent*. The theme
 keys `title` and `inactive_border` named what they had colored before
-[ADR 0045](0045-surfaces-and-badges.md) and
+[ADR 0096](0096-surfaces-badges-and-progress.md) and
 [ADR 0054](0054-theme-colors-and-presets.md). An empty `include` meant
 everything, and a misspelled placeholder reached the program as text.
 
 ## Decision
 
-This record amends ADR 0002, ADR 0083, ADR 0037, ADR 0045, ADR 0054,
-ADR 0080, ADR 0064, and ADR 0083.
+This record amends ADR 0002, ADR 0083, ADR 0037, ADR 0096, ADR 0054,
+ADR 0080 and ADR 0098.
 
 ### Rules
 

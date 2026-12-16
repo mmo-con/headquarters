@@ -79,7 +79,7 @@ be turned off on its own.
 ### Where they are shown
 
 - **Detail panel**: in the sections and drop order of
-  [ADR 0036](0036-user-interface.md). Recent commits whose ID is listed as
+  [ADR 0098](0098-the-detail-panel.md). Recent commits whose ID is listed as
   outgoing are not repeated; if none remains, the recent commits section is
   omitted. Nothing is claimed about commits outside the read outgoing list,
   so with more outgoing commits than the limit, older unpushed commits can

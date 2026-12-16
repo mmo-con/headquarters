@@ -14,7 +14,7 @@ import (
 // Widths of the age and author columns of commit lines; "59 min" is the
 // longest age. The author column narrows to commitAuthorNarrow once a
 // subject beside a short ID of Git's default length would keep fewer than
-// commitSubjectRoom cells (ADR 0052). A subject keeps commitSubjectMin
+// commitSubjectRoom cells (ADR 0098). A subject keeps commitSubjectMin
 // cells on a narrow panel, whose edge then cuts off the age and the author.
 const (
 	commitAgeWidth     = 6
