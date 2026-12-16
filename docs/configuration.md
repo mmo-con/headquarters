@@ -199,7 +199,7 @@ Ages are a number of days such as `"30d"`, a Go duration such as `"36h"`, or
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `command` | array of strings | `["lazygit"]` | executable and arguments; no placeholders |
+| `command` | array of strings | `["lazygit"]` | executable and arguments; no placeholders, and an argument that looks like one, such as `{path}`, is an error |
 | `file_args` | array of strings | preset | arguments directly after the executable on a focused changed file |
 | `branch_args` | array of strings | preset | arguments directly after the executable on a focused branch |
 

@@ -62,6 +62,9 @@ not listed.
 
 ### Changed
 
+- An argument of `[git_client]` that looks like a placeholder, such as
+  `{path}`, is a configuration error, as for launchers; the Git client has
+  no placeholders and got it as text.
 - `r` in the table refreshes all repositories, also those hidden by a
   filter, a chosen family, or collapsed families, so that the table, the
   family rows, and the header counters are current after a fetch by
