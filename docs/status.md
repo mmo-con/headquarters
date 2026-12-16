@@ -84,7 +84,7 @@ or changes its meaning:
 
 ```json
 {
-  "schema": 2,
+  "schema": 3,
   "generated_at": "2026-11-23T17:00:00Z",
   "summary": { "total": 42,
                "states": { "dirty": 5, "behind": 3, "unknown": 1, "…": 0 },

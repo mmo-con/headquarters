@@ -434,6 +434,26 @@ func (r *Repository) RemoteMismatch() bool {
 	return true
 }
 
+// CheckedOutUnpublished reports whether the checked-out branch holds work
+// that exists only locally, by the rule of BranchState.Unpublished: no
+// upstream, a gone upstream, or commits ahead of it. A branch without
+// upstream counts only in a repository known to have a remote, since a
+// local-only repository has nowhere to publish to. An unborn HEAD has no
+// commits, a detached HEAD no branch, and unknown state never counts.
+func (r *Repository) CheckedOutUnpublished() bool {
+	if !r.Head.Valid || !r.Upstream.Valid || r.Head.Value.Detached || r.Head.Value.Unborn {
+		return false
+	}
+	u := r.Upstream.Value
+	switch {
+	case !u.Configured:
+		return r.HasRemote()
+	case u.Gone:
+		return true
+	}
+	return u.Ahead > 0
+}
+
 // UnpublishedBranches counts the reported branches other than HEAD that hold
 // unpublished work or are missing.
 func (r *Repository) UnpublishedBranches() int {

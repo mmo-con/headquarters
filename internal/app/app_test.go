@@ -428,6 +428,7 @@ func TestRefreshStoreFetchTimes(t *testing.T) {
 func TestStateTokens(t *testing.T) {
 	up := func(u domain.UpstreamState) *domain.Repository {
 		return &domain.Repository{Availability: domain.Available, Inspection: domain.Inspection{
+			Head:     domain.KnownValue(domain.HeadState{Branch: "main", CommitID: "c1"}),
 			Upstream: domain.KnownValue(u), Worktree: domain.KnownValue(domain.WorktreeState{})}}
 	}
 	// fetched returns a repository fetched at t (nil: never), with or
@@ -522,8 +523,8 @@ func TestDetachedState(t *testing.T) {
 	if !matchesToken("is:detached", detached) {
 		t.Error("is:detached must match a detached HEAD")
 	}
-	if !matchesToken("is:noupstream", detached) {
-		t.Error("is:noupstream must still match a detached HEAD")
+	if matchesToken("is:noupstream", detached) {
+		t.Error("is:noupstream must not match a detached HEAD, which has no branch")
 	}
 	if matchesToken("is:detached", healthyRepo(nil)) {
 		t.Error("is:detached must not match a checked-out branch")
@@ -532,6 +533,81 @@ func TestDetachedState(t *testing.T) {
 		r.Head = domain.KnownValue(domain.HeadState{Branch: "main", Unborn: true})
 	})) {
 		t.Error("is:detached must not match an unborn HEAD")
+	}
+}
+
+// withOrigin gives r a known remote.
+func withOrigin(r *domain.Repository) {
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
+}
+
+// TestUnpublishedIncludesTheCheckedOutBranch checks that is:unpublished
+// matches work that exists only locally on any branch, the checked-out one
+// included, by one rule: no upstream, a gone upstream, or commits ahead.
+func TestUnpublishedIncludesTheCheckedOutBranch(t *testing.T) {
+	noUpstream := func(r *domain.Repository) { r.Upstream = domain.KnownValue(domain.UpstreamState{}) }
+	for _, c := range []struct {
+		name   string
+		mutate func(r *domain.Repository)
+		want   bool
+	}{
+		{"no upstream", func(r *domain.Repository) { withOrigin(r); noUpstream(r) }, true},
+		{"gone upstream", func(r *domain.Repository) { withOrigin(r); r.Upstream.Value.Gone = true }, true},
+		{"ahead", func(r *domain.Repository) { withOrigin(r); r.Upstream.Value.Ahead = 1 }, true},
+		{"another branch", func(r *domain.Repository) {
+			withOrigin(r)
+			r.Branches = domain.KnownValue([]domain.BranchState{{Name: "spike"}})
+		}, true},
+		{"up to date", withOrigin, false},
+		{"no upstream without a remote", func(r *domain.Repository) {
+			r.Remotes = domain.KnownValue([]domain.Remote{})
+			noUpstream(r)
+		}, false},
+		{"unborn", func(r *domain.Repository) {
+			withOrigin(r)
+			noUpstream(r)
+			r.Head = domain.KnownValue(domain.HeadState{Branch: "main", Unborn: true})
+		}, false},
+		{"detached", func(r *domain.Repository) {
+			withOrigin(r)
+			noUpstream(r)
+			r.Head = domain.KnownValue(domain.HeadState{CommitID: "c1", Detached: true})
+		}, false},
+		{"unknown HEAD", func(r *domain.Repository) {
+			withOrigin(r)
+			noUpstream(r)
+			r.Head = domain.Known[domain.HeadState]{}
+		}, false},
+		{"unknown upstream", func(r *domain.Repository) {
+			withOrigin(r)
+			r.Upstream = domain.Known[domain.UpstreamState]{Value: domain.UpstreamState{Ahead: 1, Configured: true}}
+		}, false},
+	} {
+		if got := matchesToken("is:unpublished", healthyRepo(c.mutate)); got != c.want {
+			t.Errorf("%s: is:unpublished = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestNoUpstreamNeedsABranch checks that is:noupstream matches a branch
+// without a usable upstream, but no detached HEAD, which has no branch.
+func TestNoUpstreamNeedsABranch(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		head domain.Known[domain.HeadState]
+		up   domain.UpstreamState
+		want bool
+	}{
+		{"no upstream", domain.KnownValue(domain.HeadState{Branch: "main", CommitID: "c1"}), domain.UpstreamState{}, true},
+		{"gone", domain.KnownValue(domain.HeadState{Branch: "main", CommitID: "c1"}), domain.UpstreamState{Configured: true, Gone: true}, true},
+		{"unborn", domain.KnownValue(domain.HeadState{Branch: "main", Unborn: true}), domain.UpstreamState{}, true},
+		{"detached", domain.KnownValue(domain.HeadState{CommitID: "c1", Detached: true}), domain.UpstreamState{}, false},
+		{"unknown HEAD", domain.Known[domain.HeadState]{}, domain.UpstreamState{}, false},
+	} {
+		r := healthyRepo(func(r *domain.Repository) { r.Head, r.Upstream = c.head, domain.KnownValue(c.up) })
+		if got := matchesToken("is:noupstream", r); got != c.want {
+			t.Errorf("%s: is:noupstream = %v, want %v", c.name, got, c.want)
+		}
 	}
 }
 
