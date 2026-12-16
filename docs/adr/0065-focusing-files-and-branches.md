@@ -35,6 +35,18 @@ editor that was started detached. `e` opens the error view of the
 repository, as in the table, because the panel names `e` for an error and a
 key that is shown has to work; closing it returns to the item.
 
+`f`, `u`, and `d` act on the repository of the panel, and `b` opens the
+operations view; closing a confirmation or the view returns to the item. A
+triage that steps through the repositories with `J` and `K` should not have
+to leave the panel to fetch the repository being read. All three keys
+behave alike, since `u` and `d` confirm what they do before anything
+changes. In the panel, every key concerns what is displayed: marks are
+ignored and kept, because a batch on marked repositories out of view would
+be a surprise. `d` deletes merged branches of the repository, not the
+focused item, which other tools mean by `d`; its question names the
+repository. `F`, `U`, `D`, the keys of marks, and `/` stay keys of the
+table, because they act on its rows.
+
 The box of a focused file shows its full path, wrapped, the original path
 of a rename, the state of the index and of the worktree in words, a
 conflict as `git status` names it, whether the entry is a submodule, and

@@ -355,8 +355,33 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 	case "e":
 		// The panel names e for an error, also while it has the focus.
 		m.mode, m.overlayIdx = modeError, 0
+	case "f", "u", "d", "b":
+		return m.keyBatchInPanel(r, key)
 	case "?":
 		m.openHelp()
+	}
+	return nil
+}
+
+// keyBatchInPanel acts with f, u, or d on r, the repository that the panel
+// shows, and opens the operations view with b. In the panel, every key
+// concerns what is displayed, so marks are ignored and kept; the keys for
+// all visible repositories and for marks stay keys of the table.
+func (m *Model) keyBatchInPanel(r *domain.Repository, key string) tea.Cmd {
+	targets := []domain.Repository{*r}
+	switch key {
+	case "f":
+		m.startFetch(targets, 0)
+	case "u":
+		m.openUpdatePreview(targets, 0, modeDetail)
+	case "d":
+		if m.loadingInventory {
+			m.setMessage("the inventory is still loading")
+			return nil
+		}
+		m.openCleanupPreview(targets, 0, false)
+	case "b":
+		m.openOperations()
 	}
 	return nil
 }

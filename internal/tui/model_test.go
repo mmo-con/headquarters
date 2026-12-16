@@ -1981,6 +1981,196 @@ func TestTerminalFetchFromTheFocusedPanelReturnsToIt(t *testing.T) {
 	}
 }
 
+// batchRepos returns the names of the repositories of the current batch.
+func batchRepos(m *Model) string {
+	var out []string
+	if b := m.ops.Batch(); b != nil {
+		for _, row := range b.Rows {
+			out = append(out, m.repo(row.Job.RepositoryID).Name)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// markOther marks frontend, which is available, so that a batch on the marks
+// would include it.
+func markOther(m *Model) domain.RepositoryID {
+	other := m.repo("/r/frontend")
+	other.Availability = domain.Available
+	m.marks[other.ID] = true
+	return other.ID
+}
+
+// inPanel reports whether the focused panel is active on item.
+func inPanel(m *Model, item string) bool { return m.mode == modeDetail && focusedKey(m) == item }
+
+func TestFetchInTheFocusedPanelFetchesTheRepositoryShown(t *testing.T) {
+	m, r := itemsModel(t)
+	offline(m)
+	other := markOther(m)
+	keys(m, "c", "j")
+	item := focusedKey(m)
+	keys(m, "f")
+	if got := batchRepos(m); got != r.Name {
+		t.Errorf("f fetched %q, want only %s", got, r.Name)
+	}
+	if !m.marks[other] {
+		t.Error("the marks must be kept")
+	}
+	if !inPanel(m, item) {
+		t.Errorf("mode %v, focus %q, want the panel on %q", m.mode, focusedKey(m), item)
+	}
+}
+
+func TestUpdateInTheFocusedPanelUpdatesTheRepositoryShown(t *testing.T) {
+	m, r := focusModel(t)
+	offline(m)
+	other := markOther(m)
+	keys(m, "c", "j")
+	item := focusedKey(m)
+	keys(m, "u")
+	if m.mode != modeUpdatePreview || !slices.Equal(m.preview.targets, []domain.RepositoryID{r.ID}) {
+		t.Fatalf("mode %v, want the confirmation for %s alone", m.mode, r.Name)
+	}
+	keys(m, "esc")
+	if !inPanel(m, item) || !m.marks[other] {
+		t.Errorf("Esc: mode %v, focus %q, marks %v, want the panel on %q and the marks", m.mode, focusedKey(m), m.marks, item)
+	}
+	keys(m, "u", "enter")
+	if m.mode != modeOperations || batchRepos(m) != r.Name {
+		t.Fatalf("Enter: mode %v, batch %q, want the operations view for %s", m.mode, batchRepos(m), r.Name)
+	}
+	keys(m, "esc")
+	if !inPanel(m, item) {
+		t.Errorf("closing the operations view: mode %v, focus %q, want the panel on %q", m.mode, focusedKey(m), item)
+	}
+}
+
+func TestCleanupInTheFocusedPanelReadsTheRepositoryShown(t *testing.T) {
+	m, r := itemsModel(t)
+	markOther(m)
+	keys(m, "c", "j")
+	item := focusedKey(m)
+	keys(m, "d")
+	if m.mode != modeCleanupPreview || len(m.cleanup.read) != 1 || m.cleanup.read[0].ID != r.ID {
+		t.Fatalf("mode %v, want the preview for %s alone", m.mode, r.Name)
+	}
+	keys(m, "esc")
+	if !inPanel(m, item) {
+		t.Errorf("mode %v, focus %q, want the panel on %q", m.mode, focusedKey(m), item)
+	}
+}
+
+func TestOperationsViewFromTheFocusedPanel(t *testing.T) {
+	m, r := itemsModel(t)
+	keys(m, "c", "j")
+	item := focusedKey(m)
+	keys(m, "b")
+	if !inPanel(m, item) || m.message != "no operations yet" {
+		t.Errorf("without operations: mode %v, message %q", m.mode, m.message)
+	}
+	fetchBatch(t, m, r.ID)
+	keys(m, "b")
+	if m.mode != modeOperations {
+		t.Fatalf("b must open the operations view: mode %v", m.mode)
+	}
+	keys(m, "esc")
+	if !inPanel(m, item) {
+		t.Errorf("mode %v, focus %q, want the panel on %q", m.mode, focusedKey(m), item)
+	}
+}
+
+func TestBatchKeysInTheZoomedBox(t *testing.T) {
+	for key, want := range map[string]mode{"u": modeUpdatePreview, "d": modeCleanupPreview, "b": modeOperations} {
+		m, r := focusModel(t)
+		offline(m)
+		fetchBatch(t, m, r.ID)
+		keys(m, "c", "i", key)
+		if m.mode != want {
+			t.Fatalf("%s in the zoomed box: mode %v, want %v", key, m.mode, want)
+		}
+		keys(m, "esc")
+		if m.mode != modeDetail || !m.zoom {
+			t.Errorf("%s: mode %v, zoom %v, want the zoomed box again", key, m.mode, m.zoom)
+		}
+	}
+	m, r := focusModel(t)
+	offline(m)
+	keys(m, "c", "i", "f")
+	if batchRepos(m) != r.Name || m.mode != modeDetail || !m.zoom {
+		t.Errorf("f in the zoomed box: batch %q, mode %v, zoom %v", batchRepos(m), m.mode, m.zoom)
+	}
+}
+
+// TestKeysOfTheCollectionStayInTheTable checks that the keys that act on the
+// collection or its rows do nothing in the focused panel.
+func TestKeysOfTheCollectionStayInTheTable(t *testing.T) {
+	for _, key := range []string{"F", "U", "D", " ", "a", "A", "/"} {
+		m, _ := itemsModel(t)
+		offline(m)
+		other := markOther(m)
+		keys(m, "c")
+		item := focusedKey(m)
+		keys(m, key)
+		if !inPanel(m, item) || m.ops.Batch() != nil || len(m.marks) != 1 || !m.marks[other] || m.filter.Text != "" {
+			t.Errorf("%q: mode %v, batch %q, marks %v, filter %q, want no change", key, m.mode, batchRepos(m), m.marks, m.filter.Text)
+		}
+	}
+}
+
+// TestDialogOfThePanelReturnsToTheTableWithoutFocus checks that a dialog
+// opened in the panel returns to the table if the focus left meanwhile, such
+// as when the items of the repository are gone.
+func TestDialogOfThePanelReturnsToTheTableWithoutFocus(t *testing.T) {
+	for key, want := range map[string]mode{"u": modeUpdatePreview, "d": modeCleanupPreview, "b": modeOperations, "e": modeError} {
+		m, r := focusModel(t)
+		offline(m)
+		fetchBatch(t, m, r.ID)
+		keys(m, "c", key)
+		if m.mode != want {
+			t.Fatalf("%s: mode %v, want %v", key, m.mode, want)
+		}
+		m.leaveFocus()
+		keys(m, "esc")
+		if m.mode != modeNormal || m.focus != nil {
+			t.Errorf("%s: mode %v after the focus left, want the table", key, m.mode)
+		}
+	}
+}
+
+func TestCleanupInTheFocusedPanelWaitsForTheInventory(t *testing.T) {
+	m, _ := itemsModel(t)
+	keys(m, "c")
+	m.loadingInventory = true
+	keys(m, "d")
+	if m.mode != modeDetail || m.message != "the inventory is still loading" {
+		t.Errorf("mode %v, message %q", m.mode, m.message)
+	}
+}
+
+// TestFooterOfThePanelOffersFetchAndUpdate checks that the footer of the
+// panel offers f and u where they fit, and that they give way before the
+// other hints.
+func TestFooterOfThePanelOffersFetchAndUpdate(t *testing.T) {
+	m, _ := itemsModel(t)
+	keys(m, "c")
+	m.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
+	if f := footerHints(m); !strings.Contains(f, "[f] fetch") || !strings.Contains(f, "[u] update") {
+		t.Errorf("a wide footer must offer f and u: %q", f)
+	}
+	footerVariants(t, m, 60, func(desc string) {
+		f := footerHints(m)
+		if !strings.Contains(f, "[f] fetch") && !strings.Contains(f, "[u] update") {
+			return
+		}
+		for _, h := range []string{"[j/k] move", "[[/]] section", "[J/K] repository", "[y] copy", "[Esc] back"} {
+			if !strings.Contains(f, h) {
+				t.Errorf("%s: f or u is shown while %s gave way: %q", desc, h, f)
+			}
+		}
+	})
+}
+
 // TestOperationsWrapsStderr checks that the operations view wraps the
 // stderr of the selected row instead of cutting it off at its width.
 func TestOperationsWrapsStderr(t *testing.T) {
@@ -4852,7 +5042,7 @@ func TestCleanupPreviewMarksAFinishedBranch(t *testing.T) {
 func TestCleanupPreviewCountsFinishedBranches(t *testing.T) {
 	other := app.CleanupCandidate{Branch: "chore/old-script", CommitID: "c2", Merge: app.MergedByAncestry, Default: "origin/main"}
 	m := cleanupModel(t, 120, 30, finishedRow(), other)
-	cleanupLine(t, m, "Delete 2 merged branches in 1 repository?")
+	cleanupLine(t, m, "Delete 2 merged branches in loyalty?")
 	cleanupLine(t, m, "1 of them after switching its worktree to the default branch.")
 	m = cleanupModel(t, 120, 30, finishedRow(), func() app.CleanupCandidate { c := finishedRow(); c.Branch = "fix/done"; return c }())
 	cleanupLine(t, m, "2 of them after switching their worktrees to the default branch.")
