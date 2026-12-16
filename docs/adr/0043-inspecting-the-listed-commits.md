@@ -31,7 +31,7 @@ scroll of the panel).
 
 [ADR 0001](0001-product-boundaries-and-technology.md) leaves work within a
 repository to the Git client.
-[ADR 0021](0021-untrusted-repository-configuration.md) forbids running
+[ADR 0082](0082-untrusted-repository-configuration.md) forbids running
 programs named in the repository configuration.
 
 ## Decision
@@ -193,7 +193,7 @@ In a partial clone, `git show` fetches the objects it lacks from the
 promisor remote with the transport of the repository configuration. This
 is accepted: the user started the viewer with an explicit key in that
 repository, as for the interactive fetch
-([ADR 0021](0021-untrusted-repository-configuration.md)).
+([ADR 0082](0082-untrusted-repository-configuration.md)).
 
 ## Consequences
 

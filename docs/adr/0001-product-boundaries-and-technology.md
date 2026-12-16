@@ -61,7 +61,7 @@ tests, builds, or `git pull` with a chosen strategy:
   could offer neither a preview nor these guarantees.
 - Build and test commands execute code from the repositories, which
   contradicts the cautious treatment of repository configuration in
-  [ADR 0021](0021-untrusted-repository-configuration.md).
+  [ADR 0082](0082-untrusted-repository-configuration.md).
 - Interleaved output, logs, cancellation, and resource limits of many
   parallel commands would make headquarters a general task runner, a role
   that dedicated multi-repository tools already fill.
@@ -81,5 +81,5 @@ action must satisfy are recorded in
 The supported platforms and minimum Git version are defined by
 [ADR 0008](0008-compatibility-performance-and-testing.md). Git integration
 and process ownership are defined by
-[ADR 0003](0003-git-cli-and-process-isolation.md) and
+[ADR 0081](0081-git-processes.md) and
 [ADR 0005](0005-terminal-handover-and-job-coordination.md).

@@ -36,7 +36,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 |---|---|
 | Product boundaries, technology, and configuration | [ADR 0001](adr/0001-product-boundaries-and-technology.md) |
 | Inventory, identity, and repository stores | [ADR 0002](adr/0002-inventory-and-repository-identity.md) |
-| Git commands, parsing, and process isolation | [ADR 0003](adr/0003-git-cli-and-process-isolation.md) |
+| Git processes | [ADR 0081](adr/0081-git-processes.md) |
 | Terminal handover and job coordination | [ADR 0005](adr/0005-terminal-handover-and-job-coordination.md) |
 | Domain state and error handling | [ADR 0006](adr/0006-domain-state-and-errors.md) |
 | Compatibility, performance, and testing | [ADR 0008](adr/0008-compatibility-performance-and-testing.md) |
@@ -44,10 +44,8 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Copying to the clipboard | [ADR 0078](adr/0078-copying-to-the-clipboard.md) |
 | No persistent state and no automatic activity | [ADR 0012](adr/0012-no-persistent-state-and-no-automatic-activity.md) |
 | Dependency security and Go toolchain | [ADR 0014](adr/0014-dependency-security-and-go-toolchain.md) |
-| Untrusted repository configuration | [ADR 0021](adr/0021-untrusted-repository-configuration.md) |
+| Untrusted repository configuration | [ADR 0082](adr/0082-untrusted-repository-configuration.md) |
 | Configurable Git client | [ADR 0024](adr/0024-configurable-git-client.md) |
-| Clean filters of the repository configuration | [ADR 0031](adr/0031-clean-filters-of-the-repository-configuration.md) |
-| Finishing started local changes | [ADR 0032](adr/0032-finishing-started-local-changes.md) |
 | User interface | [ADR 0036](adr/0036-user-interface.md) |
 | Commit lists of the selection | [ADR 0037](adr/0037-commit-lists-of-the-selection.md) |
 | Batch fetch, safe update, and operations view | [ADR 0038](adr/0038-batch-fetch-and-safe-update.md) |

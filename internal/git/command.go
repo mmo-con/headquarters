@@ -64,7 +64,7 @@ type result struct {
 // ctx terminates the complete process group: first with SIGTERM, so that Git
 // can clean up its lock files, and with SIGKILL after terminationGrace.
 // core.fsmonitor is disabled, because its value is a program that the
-// configuration of a repository can name (ADR 0021); an empty value disables
+// configuration of a repository can name (ADR 0082); an empty value disables
 // it in every supported Git version.
 func (r runner) run(ctx context.Context, dir string, readOnly bool, args ...string) (result, error) {
 	return r.runWith(ctx, dir, readOnly, runOptions{}, args...)
@@ -100,7 +100,7 @@ func (e *StoppedError) Error() string {
 // change runs a local change, such as a fast-forward or a ref update, that
 // must not be interrupted once it has started: stopping git merge while it
 // writes files would leave a worktree that differs from its index and HEAD
-// (ADR 0032).
+// (ADR 0081).
 func (r runner) change(ctx context.Context, dir string, args ...string) (result, error) {
 	return r.runWith(ctx, dir, false, runOptions{finish: true}, args...)
 }

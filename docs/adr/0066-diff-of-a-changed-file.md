@@ -17,7 +17,7 @@ contents and diffs are always shown by an external program.
 
 ## Decision
 
-This record amends ADR 0001, ADR 0021, and ADR 0043.
+This record amends ADR 0001, ADR 0082, and ADR 0043.
 
 **Reading.** When the focus rests on a changed file, its diff against HEAD
 is read with one Git process, in the detail pool and without a lock; a
@@ -54,7 +54,7 @@ LFS, do run: entering the panel of a repository with `c` or `Tab` is an
 explicit choice of that repository, the same trust model as the safe
 update, and disabling the filters would show files tracked by a filter as
 changed throughout. The inspection itself still runs no filter
-([ADR 0031](0031-clean-filters-of-the-repository-configuration.md)).
+([ADR 0082](0082-untrusted-repository-configuration.md)).
 
 **Rendering.** The diff is read without color and colored by the first
 character of each line. The header lines of the file, such as

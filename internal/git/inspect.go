@@ -17,7 +17,7 @@ import (
 // Fields that could not be determined stay invalid; the returned error
 // describes the first failure. The configuration is read before git status,
 // which runs no clean filter that the repository configuration defines
-// (ADR 0021); if it cannot be read, nothing else is.
+// (ADR 0082); if it cannot be read, nothing else is.
 func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectOptions) (domain.Inspection, error) {
 	var in domain.Inspection
 	root := loc.WorktreeRoot
@@ -117,7 +117,7 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 // repository configuration. It lists the whole configuration instead of
 // selecting keys with --get-regexp: how a regular expression treats bytes
 // that are invalid in the locale depends on the C library, and a filter that
-// is not found would run (ADR 0031).
+// is not found would run (ADR 0082).
 func (c *Client) readInspectConfig(ctx context.Context, root string) (repositoryConfig, error) {
 	res, err := c.run.run(ctx, root, true, "config", "-z", "--show-scope", "--list")
 	if err != nil {

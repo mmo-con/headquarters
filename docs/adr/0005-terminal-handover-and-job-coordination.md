@@ -1,6 +1,6 @@
 # ADR 0005: Terminal handover and job coordination
 
-Status: Accepted, amended by [ADR 0032](0032-finishing-started-local-changes.md),
+Status: Accepted, amended by [ADR 0081](0081-git-processes.md),
 [ADR 0051](0051-launchers-and-keys-in-menus.md), and
 [ADR 0062](0062-launchers-that-wait-for-enter.md)
 
@@ -19,7 +19,7 @@ a launcher with `wait` waits for Enter after its program exits
 ([ADR 0062](0062-launchers-that-wait-for-enter.md)).
 The working directory is the worktree root; stdin, stdout, and stderr are the terminal.
 Use the user's environment without the redirecting `GIT_*` variables listed
-in [ADR 0003](0003-git-cli-and-process-isolation.md). Interactive children
+in [ADR 0081](0081-git-processes.md). Interactive children
 are not bound to a cancellable context. headquarters emits no terminal
 escape sequences of its own.
 
@@ -34,7 +34,7 @@ operation runs per store; different stores can fetch concurrently within
 `fetch_parallelism`. An interactive session locks its store against new
 dashboard operations. Cancellation prevents new jobs and terminates
 running process groups, except local changes that have started
-([ADR 0032](0032-finishing-started-local-changes.md)).
+([ADR 0081](0081-git-processes.md)).
 
 After handover, restore terminal mode and size and inspect all entries of
 the store regardless of child exit status; retain filter and selection.

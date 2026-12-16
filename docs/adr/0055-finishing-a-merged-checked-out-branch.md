@@ -24,9 +24,9 @@ default branch, and switching away from it is the step the user would take
 next.
 
 This record amends [ADR 0001](0001-product-boundaries-and-technology.md),
-[ADR 0021](0021-untrusted-repository-configuration.md),
-[ADR 0031](0031-clean-filters-of-the-repository-configuration.md),
-[ADR 0032](0032-finishing-started-local-changes.md),
+[ADR 0082](0082-untrusted-repository-configuration.md),
+[ADR 0082](0082-untrusted-repository-configuration.md),
+[ADR 0081](0081-git-processes.md),
 [ADR 0038](0038-batch-fetch-and-safe-update.md), and
 [ADR 0039](0039-branch-cleanup.md).
 
@@ -100,7 +100,7 @@ from the worktree and bring them back with the next update.
 The commit of the default branch is read again when the job runs; a
 fetch between the preview and the job can move it, and the result is
 still a fast-forward that contains the branch. Each step is a local change of
-[ADR 0032](0032-finishing-started-local-changes.md): cancellation stops the
+[ADR 0081](0081-git-processes.md): cancellation stops the
 job between steps, never during one. Every stop between steps leaves a
 consistent state: a fast-forwarded default branch that is not checked out,
 or a worktree on the default branch with the finished branch still
@@ -167,7 +167,7 @@ worktree to the default branch.`
 - The switch starts the `post-checkout` hook and the smudge filters of the
   files it changes, the fast-forward the `reference-transaction` hook;
   like the other hooks and filters of the cleanup, they run only after `d`
-  or `D` ([ADR 0021](0021-untrusted-repository-configuration.md)).
+  or `D` ([ADR 0082](0082-untrusted-repository-configuration.md)).
 - Opening the preview starts one additional process per store if the
   branch checked out in the reading worktree could be finished, to read
   whether the store is a partial clone, unless the containment check read

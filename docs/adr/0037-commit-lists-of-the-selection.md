@@ -18,7 +18,7 @@ preview could not be confirmed, until every queued inspection had
 finished.
 
 This record replaces ADR 0015, 0025, and 0035 and the recent commits
-passage of [ADR 0003](0003-git-cli-and-process-isolation.md); their text
+passage of [ADR 0081](0081-git-processes.md); their text
 is in the tree of tag `v1.3.0`.
 
 ## Decision

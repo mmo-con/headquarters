@@ -10,7 +10,7 @@ visible only in the Git client. In a collection of 200 repositories, the
 question after filtering with `is:dirty` is the same for every row: does
 this matter, or is it debris? Each answer needed a handover, although the
 paths were already read: every inspection runs `git status --porcelain=v2`
-([ADR 0003](0003-git-cli-and-process-isolation.md)), whose records the
+([ADR 0081](0081-git-processes.md)), whose records the
 parser counted and discarded. Listing them is a gap that only a view of
 the collection can close
 ([ADR 0060](0060-reading-in-headquarters-acting-in-the-git-client.md)).
@@ -27,7 +27,7 @@ and no trigger is added. The list is valid exactly when the worktree state
 is; an unknown worktree has no list
 ([ADR 0006](0006-domain-state-and-errors.md)). The corrections of the
 counts for submodules
-([ADR 0031](0031-clean-filters-of-the-repository-configuration.md))
+([ADR 0082](0082-untrusted-repository-configuration.md))
 apply to the list as well: a submodule whose changes are ignored is not
 listed, and one whose worktree changed is listed once as modified, also
 when `git status` did not report it. Paths are kept as Git reports them;

@@ -1417,7 +1417,7 @@ func countingGit(t *testing.T) (*git.Client, func() int) {
 // docs/adr/0008-compatibility-performance-and-testing.md: one validation
 // process per candidate, and three processes per inspection, four
 // for a detached HEAD, and one more for the stash count if the Git version is
-// older than 2.35 or unknown; a submodule adds the costs of ADR 0031. Startup time grows with the number of
+// older than 2.35 or unknown; a submodule adds the costs of ADR 0082. Startup time grows with the number of
 // processes, so this replaces a wall-clock measurement that depends on the
 // machine.
 func TestProcessBudget(t *testing.T) {

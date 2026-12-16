@@ -125,7 +125,7 @@ func shellQuote(s string) string {
 // output, at most MaxRendererOutput bytes of whole lines; cut reports that
 // it wrote more. The renderer starts in the root directory, outside every
 // repository: a renderer such as delta reads the Git configuration of the
-// repository it starts in, which is not trusted (ADR 0021), and the
+// repository it starts in, which is not trusted (ADR 0082), and the
 // temporary directory is no place for it either, since other users can
 // put a repository there. A renderer that exits with an error fails with
 // the first line of its standard error; ctx bounds its run, and its error
