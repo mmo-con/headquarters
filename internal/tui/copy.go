@@ -22,7 +22,7 @@ type copyItem struct {
 	title  string // shown in the menu
 	label  string // used in messages
 	value  string
-	lines  bool // value is text of several lines (ADR 0075)
+	lines  bool // value is text of several lines (ADR 0078)
 	reason string
 }
 
@@ -144,7 +144,7 @@ func (m *Model) menuCopyItems(r *domain.Repository) []copyItem {
 // diffCopyItems returns the entry for the diff that the box of the focused
 // item shows, as Git wrote it, or none before it is read. A cut diff is
 // unavailable, since nothing in the text would say that it is incomplete
-// (ADR 0075).
+// (ADR 0078).
 func (m *Model) diffCopyItems() []copyItem {
 	_, e, _, _ := m.focusedDiff()
 	if e.seq == 0 {

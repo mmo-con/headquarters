@@ -20,7 +20,7 @@ rule says when a value is `null`, but not what a `null` means:
   ([ADR 0006](0006-domain-state-and-errors.md)). A redacted URL is not a
   URL: a script that clones or opens it fails. The clipboard had already
   removed user information instead, so that the URL stays usable
-  ([ADR 0010](0010-copying-to-the-clipboard.md)).
+  ([ADR 0078](0078-copying-to-the-clipboard.md)).
 - Linked worktrees could not be told from repositories: two entries of one
   store looked like two clones of the same remote. A script that restores
   the collection from the report would clone the linked worktree as a
