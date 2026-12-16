@@ -40,6 +40,9 @@ not listed.
 
 ### Fixed
 
+- `e` was ignored while the detail panel had the focus, although the panel
+  names it for an error. It now opens the error view of the repository, and
+  closing it, or a fetch in the terminal with `t`, returns to the item.
 - `e` on a family row of the tree opened an empty dialog. It now lists the
   errors of the matching repositories of the family, and the footer offers
   `e` there if they have any. Without errors, or with an empty table, the

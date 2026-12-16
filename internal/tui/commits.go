@@ -352,6 +352,9 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 		m.mode, m.overlayIdx = modeCopy, 0
 	case "o":
 		m.openLaunchers()
+	case "e":
+		// The panel names e for an error, also while it has the focus.
+		m.mode, m.overlayIdx = modeError, 0
 	case "?":
 		m.openHelp()
 	}

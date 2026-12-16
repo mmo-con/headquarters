@@ -1927,6 +1927,60 @@ func TestLauncherMenuNeedsARepository(t *testing.T) {
 	}
 }
 
+// TestErrorViewFromTheFocusedPanel checks that e, which the panel names for
+// an error, opens the error view also while the panel has the focus, and
+// that closing it returns to where it was opened.
+func TestErrorViewFromTheFocusedPanel(t *testing.T) {
+	for _, closeKey := range []string{"esc", "q", "e"} {
+		m, _ := itemsModel(t)
+		failFetch(t, m, "fatal: no route to host")
+		keys(m, "c", "j")
+		item := focusedKey(m)
+		keys(m, "e")
+		if _, text := errorDialog(t, m); !strings.Contains(text, "fatal: no route to host") {
+			t.Errorf("the error view must show the error of the repository:\n%s", text)
+		}
+		keys(m, closeKey)
+		if m.mode != modeDetail || focusedKey(m) != item {
+			t.Errorf("%s: mode %v, focus %q, want the panel on %q", closeKey, m.mode, focusedKey(m), item)
+		}
+	}
+
+	m, _ := itemsModel(t)
+	failFetch(t, m, "fatal: no route to host")
+	keys(m, "c", "i", "e")
+	errorDialog(t, m)
+	keys(m, "esc")
+	if m.mode != modeDetail || !m.zoom {
+		t.Errorf("from the zoomed box: mode %v, zoom %v, want the zoomed box again", m.mode, m.zoom)
+	}
+
+	m, _ = itemsModel(t)
+	keys(m, "e")
+	errorDialog(t, m)
+	keys(m, "esc")
+	if m.mode != modeNormal || m.focus != nil {
+		t.Errorf("from the table: mode %v, want the table", m.mode)
+	}
+}
+
+// TestTerminalFetchFromTheFocusedPanelReturnsToIt checks that t in an error
+// view opened from the panel hands the terminal over and keeps the panel.
+func TestTerminalFetchFromTheFocusedPanelReturnsToIt(t *testing.T) {
+	m, r := itemsModel(t)
+	r.Availability = domain.Available
+	failFetch(t, m, "fatal: passphrase needed")
+	keys(m, "c", "j")
+	item := focusedKey(m)
+	keys(m, "e")
+	if cmd := m.keyError("t"); cmd == nil {
+		t.Fatalf("t must start the fetch in the terminal; message %q", m.message)
+	}
+	if m.mode != modeDetail || focusedKey(m) != item {
+		t.Errorf("mode %v, focus %q, want the panel on %q", m.mode, focusedKey(m), item)
+	}
+}
+
 // TestOperationsWrapsStderr checks that the operations view wraps the
 // stderr of the selected row instead of cutting it off at its width.
 func TestOperationsWrapsStderr(t *testing.T) {

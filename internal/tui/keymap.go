@@ -75,6 +75,7 @@ var Bindings = []BindingGroup{
 		{"y", "copy menu; a key copies at once"},
 		{"o", "launcher menu; a key starts at once"},
 		{"r", "inspect the repository again"},
+		{"e", "errors and warnings of the repository"},
 		{"Esc / c", "back to the table"},
 	}},
 	{Title: "Batch", Context: contextTable, Bindings: []Binding{

@@ -216,6 +216,7 @@ returns to the table.
 | `y` | on a file, copy its path relative to the worktree (`p`) or absolute (`a`), or its diff (`d`); on a branch, its name (`b`); on a commit, copy the full commit ID, the short ID, the subject, or, once the details are read, a reference as `git log --format=reference` writes it, such as `e6b0da3 (docs: add a recipe, 2026-12-08)`, the whole message, its body without the subject, the author as `Name <email>`, the name, or the email, or the diff that the box shows, of the whole commit or of the file selected with `l` / `h`. In the menu, `c`, `s`, `t`, `r`, `m`, `b`, `a`, `n`, `e`, or `d` copies at once. A diff that was cut in the box cannot be copied |
 | `o` | open the launcher menu with the launchers for the repository and, on a commit, then those for commits, such as one that opens the commit page with `{commit_url}`, or on a file those for files, with `{file}`; on a branch, `{branch}` and `{upstream}` are those of the branch; closing it returns to the item |
 | `r` | inspect the repository again, such as after a change in an editor; the focus stays on its item |
+| `e` | show the errors and warnings of the repository, which the panel names for an error; closing them, or `t` after a failed fetch, returns to the item |
 | `Esc` / `c` | back to the table; `q` also works |
 
 ## Batch

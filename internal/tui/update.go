@@ -603,10 +603,10 @@ func (m *Model) keyError(key string) tea.Cmd {
 	}
 	switch key {
 	case "esc", "q", "e":
-		m.mode = modeNormal
+		m.mode = m.focusReturn()
 	case "t":
 		if r := m.current(); r != nil && m.fetchFailed(r) {
-			m.mode = modeNormal
+			m.mode = m.focusReturn()
 			return m.interactiveFetch(*r)
 		}
 	}
