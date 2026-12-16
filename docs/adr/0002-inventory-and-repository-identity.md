@@ -32,7 +32,7 @@ naming the actual root; it is not normalized silently.
 Linked worktrees are separate entries. Entries with the same common Git
 directory form a **repository store**. The store is the unit of locking and
 fetching; see [ADR 0005](0005-terminal-handover-and-job-coordination.md)
-and [ADR 0038](0038-batch-fetch-and-safe-update.md). Bare repositories are
+and [ADR 0086](0086-batch-fetch-and-safe-update.md). Bare repositories are
 not supported as entries.
 
 The local path, not a URL, identifies an existing checkout. A configured

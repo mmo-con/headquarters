@@ -28,7 +28,7 @@ This record amends the passages of ADR 0036 on panels, emphasis, the
 header, family rows, and the sections of the detail panel, the passage of
 [ADR 0043](0043-inspecting-the-listed-commits.md) on the content of the
 commit box, and the passages of
-[ADR 0038](0038-batch-fetch-and-safe-update.md) on the order of the rows
+[ADR 0086](0086-batch-fetch-and-safe-update.md) on the order of the rows
 of the update confirmation, the prefix of their reason, and the room of
 the incoming commits. The confirmation of
 [ADR 0039](0039-branch-cleanup.md) gains groups, which add to its layout.

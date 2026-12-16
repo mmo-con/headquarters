@@ -88,7 +88,7 @@ be turned off on its own.
   upstream state is unknown, never zero; below the list, the incoming
   commits of the selected repository. They are the commits as of the last
   fetch; the update still fetches before it plans and may bring more
-  ([ADR 0038](0038-batch-fetch-and-safe-update.md)).
+  ([ADR 0086](0086-batch-fetch-and-safe-update.md)).
 - **Operations view**, for the selected row: an update row keeps the range
   it was planned with after the fetch, so it lists the commits its
   fast-forward applies also after HEAD has moved; a fetch row lists the

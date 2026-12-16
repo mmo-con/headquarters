@@ -167,7 +167,7 @@ func TestFetchUpdateAndWorklistWithRealRepositories(t *testing.T) {
 // TestFetchLeavesTheTableActive checks that f and F start the fetch without
 // opening the operations view, also when it fails: the footer shows the
 // progress, the message the result, and b opens the view during and after
-// the batch (ADR 0038).
+// the batch (ADR 0088).
 func TestFetchLeavesTheTableActive(t *testing.T) {
 	tu.IsolateGit(t)
 	base := tu.Canonical(t, t.TempDir())
