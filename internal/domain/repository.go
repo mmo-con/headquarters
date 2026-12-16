@@ -200,7 +200,12 @@ type CommitSummary struct {
 	Author  string
 	Time    time.Time
 	Subject string
+	// Parents counts the parents of the commit; a merge has more than one.
+	Parents int
 }
+
+// IsMerge reports whether the commit has more than one parent.
+func (c CommitSummary) IsMerge() bool { return c.Parents > 1 }
 
 // CommitDetails is the full description of one commit: its message, its
 // refs, and the files it changes against its first parent.

@@ -132,6 +132,57 @@ func TestRecentCommits(t *testing.T) {
 	}
 }
 
+// TestCommitsKnowTheirParents checks that every source of commit lines
+// tells a merge by its number of parents, without another Git process: the
+// commit lists, the latest commit of the inspection, also on a detached
+// HEAD, and the latest commit of another branch.
+func TestCommitsKnowTheirParents(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Git(t, repo, "switch", "-q", "-c", "topic")
+	tu.Commit(t, repo, "t.txt", "t\n", "topic work")
+	tu.Git(t, repo, "switch", "-q", "main")
+	tu.Commit(t, repo, "m.txt", "m\n", "main work")
+	tu.Git(t, repo, "merge", "-q", "--no-ff", "-m", "merge topic", "topic")
+	loc := validate(t, c, repo)
+	head := tu.Git(t, repo, "rev-parse", "HEAD")
+
+	commits, err := c.RecentCommits(context.Background(), loc, head, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parents := map[string]int{}
+	for _, cm := range commits {
+		parents[cm.Subject] = cm.Parents
+	}
+	if want := map[string]int{"merge topic": 2, "main work": 1, "topic work": 1, "initial commit": 0}; !maps.Equal(parents, want) {
+		t.Errorf("parents = %v, want %v", parents, want)
+	}
+
+	in, err := c.Inspect(context.Background(), loc, git.InspectOptions{Branches: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in.LastCommit.Value == nil || in.LastCommit.Value.Parents != 2 {
+		t.Errorf("latest commit = %+v, want a merge", in.LastCommit.Value)
+	}
+	tu.Git(t, repo, "switch", "-q", "topic")
+	in, err = c.Inspect(context.Background(), loc, git.InspectOptions{Branches: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range in.Branches.Value {
+		if want := map[string]int{"main": 2, "topic": 1}[b.Name]; b.Parents != want {
+			t.Errorf("branch %s: parents %d, want %d", b.Name, b.Parents, want)
+		}
+	}
+	tu.Git(t, repo, "switch", "-q", "--detach", head)
+	if in := inspect(t, c, loc); in.LastCommit.Value == nil || in.LastCommit.Value.Parents != 2 {
+		t.Errorf("latest commit on a detached HEAD = %+v, want a merge", in.LastCommit.Value)
+	}
+}
+
 // TestIncomingCommits lists the upstream commits that HEAD lacks from local
 // refs, for a clone that is behind, up to date, diverged, or truncated.
 func TestIncomingCommits(t *testing.T) {
