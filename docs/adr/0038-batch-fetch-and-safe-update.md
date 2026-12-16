@@ -58,6 +58,13 @@ repositories before the branches in each group
 ([ADR 0045](0045-surfaces-and-badges.md)). The preview starts no process. The confirmation
 is for the intent to fetch, then fast-forward what is safe.
 
+The confirmation is all or nothing: no row can be deselected. The targets
+are chosen before it, with marks, a filter, or the cursor. Deselecting rows
+would add keys and a selection state to the dialog, and in daily use the
+limit was noticed but never got in the way: a repository whose update is
+not wanted is not marked. Reconsider it if a pinned branch has to be held
+back repeatedly while the rest of its repository is updated.
+
 After confirmation, every target store is fetched and inspected again, and
 the update is planned from the fetched state. A failed fetch is the skip
 reason for every repository and branch of that store; a cancelled fetch

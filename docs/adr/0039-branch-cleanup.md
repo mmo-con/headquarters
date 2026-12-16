@@ -57,6 +57,16 @@ confirmation is accepted only after every read is finished, so no dialog
 becomes confirmable asynchronously. The inspection itself does not change
 and keeps its cost.
 
+Like the update confirmation
+([ADR 0038](0038-batch-fetch-and-safe-update.md)), the preview is all or
+nothing: it deletes every branch it lists under `Delete`, and none can be
+excluded. A branch that is to stay can be pinned, which keeps it with the
+reason `pinned`. Excluding rows in the preview would add keys and a
+selection state to the dialog, and in daily use the limit was noticed but
+never got in the way. Reconsider it if a branch has to be kept repeatedly
+while the others of its repository are deleted, and pinning it does not
+fit.
+
 ### Fetch hint
 
 Whether an upstream is gone is known only as of the last fetch with

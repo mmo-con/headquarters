@@ -77,6 +77,17 @@ identity of a repository store
 `true` for a linked worktree, so that consumers can group the entries of a
 store, count `stashes` once, and leave linked worktrees out of a restore.
 
+**Counts, not contents.** The report counts changed files and the commits
+ahead and behind, but does not list them, unlike the detail panel. The
+commits would cost further Git processes per repository
+([ADR 0008](0008-compatibility-performance-and-testing.md)) on every run,
+also of a status bar or a cron job that needs only the counts. The names
+of changed files are read anyway, but would make the report grow with
+every untracked file. A script that needs contents selects the
+repositories with the report and asks Git itself, as the recipes in
+[docs/status.md](../status.md#recipes) do. Reconsider it if a real use
+cannot be served by such a recipe.
+
 This amends ADR 0016.
 
 ## Consequences
