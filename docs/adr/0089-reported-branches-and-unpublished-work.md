@@ -63,7 +63,8 @@ remote, so that they can be found and checked deliberately.
 
 `is:unpublished`, and the `--fail-on` state, match a repository in which any
 local branch holds work that exists only locally, by one rule for all
-branches: no upstream, a gone upstream, or commits ahead
+branches: no upstream, a gone upstream, or commits ahead, or in which a
+pinned branch is missing
 ([#265](https://github.com/mmo-con/headquarters/issues/265)). The name
 suggested this while it meant only the other branches, so a check for work
 left behind had to combine `unpublished`, `ahead`, and `noupstream`, which
