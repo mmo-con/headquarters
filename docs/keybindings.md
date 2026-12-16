@@ -16,7 +16,8 @@ When the footer is too narrow, hints give way in this order: `o`, `d`,
 `?`. In dialogs, hints give way from the right, and the key that closes
 the dialog stays. A hint gives way whole. A message in the footer is
 shortened so that `?` keeps its room, and beyond a short minimum also the
-keys of marks.
+keys of marks. The footer of the focused detail panel names its own keys;
+there `f` and `u` give way first, then `[/]`, `J/K`, and `y`.
 
 ## Navigation
 
@@ -39,19 +40,19 @@ cursor moves within the current view before the list scrolls again.
 | Key | Action |
 |---|---|
 | `/` | text filter with suggestions and `Tab` completion; see [Text filter](#text-filter) |
-| `1` … `8` | quick filter: dirty, behind, ahead, diverged, errors, other branches, stashed, stale fetch; press again to clear |
-| `Esc` | clear the text filter or close the current overlay; in overlays with a list, `j` / `k` wrap around at the ends |
+| `1` … `8` | quick filter: dirty, behind, ahead, diverged, errors, other branches, stashed, stale fetch; it replaces the text filter, and pressing it again clears it |
+| `Esc` | clear the text filter or close the current overlay; `q`, and the key that opened a menu or the error view, such as `s`, `o`, `y`, or `e`, close it too. In menus and confirmations, `j` / `k` wrap around at the ends; the operations view stops there, and the family picker moves with `↑` / `↓`, since letters search |
 | `t` | search and choose a family |
 | `v` | switch between the flat list and the family tree |
 | `z` | in the tree: collapse all families if any is expanded, otherwise expand all |
-| `i` | hide the detail panel and show it again; hidden, the table takes its place. `c`, `Tab`, and `Shift+Tab` show it while its items have the focus, and every start shows it |
+| `i` | hide the detail panel and show it again; hidden, the table takes its place. `c`, `Tab`, and `Shift+Tab` show it while its items have the focus, and a start shows it unless `[ui].detail_panel = false` |
 | `s` | choose sorting: name, family, latest commit, worktree state, upstream state, or health; name and path break ties. In the menu, `n`, `f`, `c`, `w`, `u`, or `h` sorts at once |
 | `r` | refresh the state of all repositories, also those hidden by a filter or in collapsed families, for example after a scheduled fetch; marks, filter, and cursor stay |
-| `R` | reload configuration, rebuild inventory, refresh all; a new Git executable, parallelism limits, the Git client, and launchers take effect at once. When started with a path, the same path is scanned again |
+| `R` | reload configuration, rebuild inventory, refresh all; a new Git executable, parallelism limits, the Git client, the commit viewer, the diff renderer, launchers, the theme, and changed `[ui]` defaults take effect at once. When started with a path, the same path is scanned again |
 | `e` | show error details and warnings; on a family row, those of its matching repositories with errors; see [Error view](#error-view) |
 | `b` | show the operations view |
 | `?` | help: the keys of the table, then all keys and the symbols; see [Help view](#help-view) |
-| `q` / `Ctrl+C` | quit; while a fetch, update, or branch cleanup batch runs, asks first, because quitting cancels it; a fast-forward or branch deletion that has started finishes first |
+| `q` / `Ctrl+C` | quit; while a fetch, update, or branch cleanup batch runs, asks first, because quitting cancels it; a fast-forward or branch deletion that has started finishes first. `Enter`, `y`, or `q` confirm quitting, and `Esc` or `n` keep it running |
 
 The header shows the quick filters `1` to `8` in key order, each with its
 key and the number of matching repositories in the current family. A
@@ -79,8 +80,10 @@ suggests what the token being typed can become; see
 | `branch:<text>` | the checked-out branches of the repositories that contain the text |
 
 Suggestions that do not fit are counted as `+N`. A finished token that
-cannot match, such as `is:dirt` followed by a space, is shown as an error
-instead; the token being typed is not checked.
+is invalid, an unknown state such as `is:dirt` followed by a space or a
+prefix such as `family:` without a value, is shown as an error instead; the
+token being typed is not checked. A valid token that matches nothing, such
+as an unknown family, just leaves the table empty.
 
 The table follows the filter while you type. A state, family, branch, or
 path token being typed takes part once it can match: `is:dirty` filters,
@@ -99,7 +102,7 @@ cursor from a family row with matches to a repository.
 | Key | Action |
 |---|---|
 | `Tab` | complete the token being typed: a single suggestion replaces it, followed by a space unless it is a kind such as `family:`; several suggestions extend it to their longest common part, as long as that still contains the typed text |
-| `Enter` | apply the filter; a token that cannot match is reported in the status line |
+| `Enter` | apply the filter; an invalid token is reported in the status line |
 | `Esc` | clear the filter, close the prompt, and return to the row where `/` was pressed |
 | `Ctrl+U` | erase the filter text |
 
@@ -212,7 +215,7 @@ returns to the table.
 | `[` / `]` | previous / next section; they stop at the first and the last |
 | `l` / `h` | on a commit, show the diff of its next / previous file alone; `h` before the first file shows the diff of the whole commit again; `→` / `←` also work |
 | `Shift+Tab` / `Tab` | previous / next section; before the first and after the last, back to the table, so that `Tab` and `Shift+Tab` move in a ring through the table and the sections |
-| `i` | hide the detail panel, as `i` does in the table: the box of the item takes the whole main area, and `j` / `k` and `g` / `G` then scroll it too, since the items it would move between are hidden; `i`, `Esc`, or `q` returns. The other keys of the panel act as there, so that `Enter`, `o`, or `J` follow the reading; `J` / `K` keep the box zoomed. The title of the box of a file names its path |
+| `i` | hide the detail panel, as `i` does in the table: the box of the item takes the whole main area, and `j` / `k`, `g` / `G`, and `Space` then scroll it too, since the items it would move between are hidden; `i`, `Esc`, or `q` returns. The other keys of the panel act as there, so that `Enter`, `o`, or `J` follow the reading; `J` / `K` keep the box zoomed. The title of the box of a file names its path |
 | `J` / `K` | select the next / previous repository of the table, as filtered and sorted, and keep the focus in the same list, or on the first list with items; family rows and repositories without items are skipped, and the status line says when the first or the last repository is reached. While the commit lists of the next repository are read, the focus rests on its first item and moves to the list once they are read. After `/is:dirty`, this steps through the dirty repositories |
 | `Enter` | on a commit, show it in the commit viewer in the terminal: `git show`, drawn by the [`[diff_renderer]`](configuration.md#diff_renderer) if there is one, or the program of `[commit_viewer]`; on a file or a branch, open the Git client at its panel: lazygit with `status` or `branch`, tig with `status` or `refs`, other clients as `Enter` in the table does, unless `[git_client]` sets the arguments; the footer shows the name |
 | `y` | on a file, copy its path relative to the worktree (`p`) or absolute (`a`), or its diff (`d`); on a branch, its name (`b`), its upstream (`u`), or the full ID of its latest commit (`c`); on a commit, copy the full commit ID, the short ID, the subject, its web page as `{commit_url}` has it (`w`), or, once the details are read, a reference as `git log --format=reference` writes it, such as `e6b0da3 (docs: add a recipe, 2026-12-08)`, the whole message, its body without the subject, the author as `Name <email>`, the name, or the email, or the diff that the box shows, of the whole commit or of the file selected with `l` / `h`, and of that file its path relative to the worktree (`p`) or absolute (`f`). In the menu, `c`, `s`, `t`, `w`, `r`, `m`, `b`, `a`, `n`, `e`, `p`, `f`, or `d` copies at once. A diff that was cut in the box cannot be copied |
@@ -222,12 +225,13 @@ returns to the table.
 | `f` / `u` | fetch / update the repository shown, after the confirmation of the update; marks are ignored and kept |
 | `d` | delete merged branches of the repository shown, not the focused item, after the preview, which names the repository; marks are ignored and kept |
 | `b` | show the operations view |
-
-`F`, `U`, `D`, `Space`, `a`, `A`, and `/` act only in the table, because
-they concern the rows of the collection rather than the repository shown.
-Closing a confirmation or the operations view opened in the panel returns
-to the item.
 | `Esc` / `c` | back to the table; `q` also works |
+
+The other keys of the table, such as `F`, `U`, `D`, `Space`, `a`, `A`, `/`,
+`s`, `t`, `v`, `z`, `R`, and `1` … `8`, act only in the table, because they
+concern the rows of the collection or the view rather than the repository
+shown. Closing a confirmation or the operations view opened in the panel
+returns to the item.
 
 ## Batch
 
@@ -276,8 +280,8 @@ how many are hidden. Without marks, `f`, `u`, and `d` on a family row act on all
 its matching repositories, also when the family is collapsed.
 The title of the repository panel shows the total number of marks as a
 badge, such as `■ 12 marked`, whenever any marks are set, including when
-all marked rows are hidden. With marks, the footer starts with `f`, `u`, and
-`A`, which clears them.
+all marked rows are hidden. With marks, the footer starts with `f`, `u`, `d`,
+and `A`, which clears them; `d` gives way first.
 
 ## Update confirmation
 
@@ -393,14 +397,14 @@ listed with the reason:
 
 | Reason | Row | Meaning |
 |---|---|---|
-| `checked out`, `checked out in …`, `checked out with changes to tracked files …`, `checked out; there is no local branch …`, `checked out; … is an alias of …`, `checked out; … has commits that … lacks`, `checked out; … is checked out in …`, `checked out in a partial clone …` | `checked out` | checked out in another worktree, or checked out here and it cannot be finished for the reason given |
+| `checked out`, `checked out in …`, `checked out with changes to tracked files …`, `checked out; there is no local branch …`, `checked out; … is an alias of …`, `checked out; … has commits that … lacks`, `checked out; … is checked out in …`, `checked out in a partial clone …`, `checked out; the state of the worktree is unknown …`, `checked out, … in progress …` | `checked out` | checked out in another worktree, or checked out here and it cannot be finished for the reason given |
 | `alias of …` | `alias` | a symbolic ref that points to another branch, for example after `git symbolic-ref refs/heads/master refs/heads/main`; deleting it would delete that branch |
 | `pinned` | `pinned` | a pinned branch of `[branches]` or of any entry of the repository store |
 | `upstream gone, changes not in …` | `changes left` | merging it into any commit of the default branch since the branch would change something, for example because it was never merged or applied with different whitespace; check it in the Git client |
 | `upstream gone, changes not in the first 200 commits of … since the branch` | `search limit` | no commit within the first 200 commits of the default branch since the branch had all its changes; it may have been merged later; check it in the Git client |
 | `upstream gone; squash check needs Git 2.38` | `needs Git 2.38` | not merged by ancestry; detecting squash and rebase merges needs Git 2.38 |
 | `upstream gone; squash check needs objects missing from this partial clone`, `upstream gone; squash check in a partial clone needs Git 2.44` | `partial clone` | not merged by ancestry; in a partial clone, the squash check fetches no missing objects and needs Git 2.44 to avoid it |
-| `rebase in progress; finish it first`, `bisect in progress; finish it first` | `rebase running`, `bisect running` | upstream gone and deleted without `git branch -d`, while a rebase or bisect runs in a worktree of the repository; finish or abort it and press `d` again |
+| `rebase in progress; finish it first`, `bisect in progress; finish it first` | `rebase running`, `bisect running` | upstream gone and deleted without `git branch -d`, or checked out here and to be finished, which would move the local default branch, while a rebase or bisect runs in a worktree of the repository; finish or abort it and press `d` again |
 | `has commits not pushed to …` | `unpushed` | ahead of its upstream, merged or not |
 | `upstream … still exists` | `on server` | its upstream still exists on the server, for example `develop`, a release branch, or a branch behind its upstream; a merged one is deleted once its upstream is gone |
 | `has no upstream and is not merged into …; push it or delete it in the Git client` | `not merged` | without upstream and not merged into the default branch, for example work in progress that was never pushed |
@@ -495,14 +499,16 @@ the table. `t` acts only on a single repository and is not offered there.
 | `PgDn` / `PgUp` | scroll one page; `Space` also scrolls down |
 | `g` / `G` | top / end; `Home` / `End` also work |
 | `t` | after a failed fetch, fetch the selected repository again in the terminal, for example to enter a passphrase |
+| `Esc` / `q` / `e` | close the view |
 
 ## Help view
 
 The help view has three pages. The first lists the keys that act where the
 help was opened: those of the table (navigation, view, repository, and
 batch) or, from the focused detail panel, those of its items. The second
-lists all keys, including those of the dialogs, and the third explains the
-symbols. The title names the page shown and the footer the page that `Tab`
+lists all keys, including the main keys of the confirmations, the
+operations view, and the error view, whose other keys and those of the
+menus are named in their footers, and the third explains the symbols. The title names the page shown and the footer the page that `Tab`
 shows. A page starts at its top, and the help always opens on the first
 page.
 
@@ -562,7 +568,7 @@ list their ASCII forms.
 | `@` | `@` | detached HEAD |
 | `∅` / `⊘` | `-` / `/` | no upstream / upstream gone |
 | `≠` | `!=` | remote URL differs from the configured `remote` |
-| `⠋` | `\|` | fetch, update, or branch cleanup running; the symbol spins |
+| `⠋` | `\|` | fetch, update, or branch cleanup running, or the repository still loading; the symbol spins |
 | `◌` | `...` | fetch, update, or branch cleanup queued |
 | `◷` | `t` | stale fetch: a repository with remotes that was never fetched or not within seven days |
 | `✗` | `x` | unavailable entry or failed fetch |
@@ -593,7 +599,7 @@ attention and before healthy repositories.
 ## Filter syntax
 
 Press `t` and type part of a family name to narrow the family picker. Use
-`↑` / `↓` and `Enter` to select, or `Esc` to cancel. Choose **All families**
+`↑` / `↓` and `Enter` to select, `Ctrl+U` to erase the search, or `Esc` to cancel. Choose **All families**
 to remove the family filter. The `/` text filter and quick filters still
 apply to the selected family.
 
@@ -621,10 +627,10 @@ create. State tokens:
 | `is:mismatch` | the expected remote differs or does not exist |
 | `is:marked` | marked repositories |
 | `is:branches` | other local branches need attention |
-| `is:unpublished` | a local branch, the checked-out one included, has no upstream, a gone upstream, or unpushed commits, or a pinned branch is missing; a branch without upstream counts only in a repository with a remote, and a detached HEAD never |
+| `is:unpublished` | a local branch, the checked-out one included, has no upstream, a gone upstream, or unpushed commits, or a pinned branch is missing; a branch without upstream counts only in a repository with a remote, and an unborn or detached HEAD never |
 | `is:stashed` | the repository has stash entries |
 | `is:stale` | the repository has remotes and was never fetched or not within seven days |
 | `is:conflict` | unresolved conflicts; `is:dirty` matches them too |
 | `is:operation` | a merge, rebase, cherry-pick, revert, or bisect is in progress, also with a clean worktree |
-| `is:detached` | detached HEAD; `is:noupstream` matches it too |
+| `is:detached` | detached HEAD; `is:noupstream` does not match it |
 | `is:unknown` | the state is not completely known: not inspected yet, a failed inspection, or an unavailable entry |
