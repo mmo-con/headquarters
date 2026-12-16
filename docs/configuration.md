@@ -88,7 +88,8 @@ first element of every `command`) support:
 
 Relative paths are resolved against the directory of the configuration file,
 except that of `workspace`, which is resolved against the repository.
-A command without a slash, such as `lazygit`, is looked up in `PATH`.
+A command without a slash, such as `lazygit`, is looked up in `PATH`, also
+when it comes from a variable, such as `${EDITOR}` set to `nvim`.
 
 ## `[[repositories]]`
 

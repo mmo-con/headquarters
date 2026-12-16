@@ -77,6 +77,11 @@ not listed.
 
 ### Fixed
 
+- `$NAME` without braces as the executable of `[git]` or of a `command`
+  was accepted and failed only when the program started; it is now a
+  configuration error, as in paths. `${NAME}` that names a program without
+  a slash, such as `${EDITOR}`, is looked up in `PATH` instead of next to
+  the configuration file.
 - A configuration file named with `--config` or `HEADQUARTERS_CONFIG` that
   does not exist was read as an empty configuration, so that
   `headquarters status --fail-on …` passed with an empty report after a
