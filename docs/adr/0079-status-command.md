@@ -29,7 +29,7 @@ a server: it accepts no commands and keeps no state afterward
 
 **Read-only.** It never updates and never changes a repository, and it
 fetches only with `--fetch`, which runs the fetch batch of
-[ADR 0038](0038-batch-fetch-and-safe-update.md) like `F` in the dashboard:
+[ADR 0086](0086-batch-fetch-and-safe-update.md) like `F` in the dashboard:
 the filter before the fetch selects the targets, the fetched stores are
 inspected again, and the report applies the filter to the state after it.
 A failed fetch is reported in the fetch result of its entry, not again in

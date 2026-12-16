@@ -48,9 +48,11 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Git client | [ADR 0083](adr/0083-git-client.md) |
 | User interface | [ADR 0036](adr/0036-user-interface.md) |
 | Commit lists of the selection | [ADR 0037](adr/0037-commit-lists-of-the-selection.md) |
-| Batch fetch, safe update, and operations view | [ADR 0038](adr/0038-batch-fetch-and-safe-update.md) |
+| Batch fetch and safe update | [ADR 0086](adr/0086-batch-fetch-and-safe-update.md) |
+| Pinned branches in the safe update | [ADR 0087](adr/0087-pinned-branches-in-the-safe-update.md) |
+| Reasons and the operations view | [ADR 0088](adr/0088-reasons-and-the-operations-view.md) |
 | Branch cleanup | [ADR 0039](adr/0039-branch-cleanup.md) |
-| Unpublished checked-out branch and local-only repositories | [ADR 0040](adr/0040-unpublished-checked-out-branch-and-local-only-repositories.md) |
+| Reported branches and unpublished work | [ADR 0089](adr/0089-reported-branches-and-unpublished-work.md) |
 | Reported branches in the cleanup preview | [ADR 0042](adr/0042-reported-branches-in-the-cleanup-preview.md) |
 | Inspecting the listed commits | [ADR 0043](adr/0043-inspecting-the-listed-commits.md) |
 | Pinned actions and release provenance | [ADR 0044](adr/0044-pinned-actions-and-release-provenance.md) |

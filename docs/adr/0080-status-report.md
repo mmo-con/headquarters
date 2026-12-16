@@ -25,7 +25,7 @@ with its `schema`. Adding fields keeps the number; renaming, removing, or
 changing the meaning of a field increments it. The states are part of that
 meaning: a state that matches other repositories than before increments
 it, as `unpublished` and `noupstream` did for schema 3
-([ADR 0040](0040-unpublished-checked-out-branch-and-local-only-repositories.md)).
+([ADR 0089](0089-reported-branches-and-unpublished-work.md)).
 Each entry lists the `--fail-on` states it is in, so that consumers need
 not repeat rules such as the age of a stale fetch.
 

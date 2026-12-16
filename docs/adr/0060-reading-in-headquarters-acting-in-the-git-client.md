@@ -83,7 +83,7 @@ all of these rules:
 6. **Forges are read, not acted on.** Their CLIs and web interfaces cover
    creating, reviewing, and merging.
 
-The safe update ([ADR 0038](0038-batch-fetch-and-safe-update.md)) and the
+The safe update ([ADR 0086](0086-batch-fetch-and-safe-update.md)) and the
 branch cleanup ([ADR 0039](0039-branch-cleanup.md),
 [ADR 0055](0055-finishing-a-merged-checked-out-branch.md)) satisfy these
 rules. A batch push of branches that are strictly ahead

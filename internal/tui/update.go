@@ -1027,7 +1027,7 @@ func (m *Model) runLauncher(r *domain.Repository, l launcher.Custom) tea.Cmd {
 
 // startFetch fetches targets without opening the operations view: a fetch
 // starts without a confirmation, so the table stays active, the footer shows
-// the progress, and b opens the view (ADR 0038).
+// the progress, and b opens the view (ADR 0088).
 func (m *Model) startFetch(targets []domain.Repository, hidden int) {
 	n, started := m.ops.Fetch(m.repos, targets)
 	m.notify(n)

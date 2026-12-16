@@ -1,7 +1,7 @@
 # ADR 0001: Product boundaries and technology
 
 Status: Accepted, amended by [ADR 0083](0083-git-client.md),
-[ADR 0038](0038-batch-fetch-and-safe-update.md),
+[ADR 0086](0086-batch-fetch-and-safe-update.md),
 [ADR 0039](0039-branch-cleanup.md),
 [ADR 0043](0043-inspecting-the-listed-commits.md),
 [ADR 0084](0084-launchers.md),
@@ -31,7 +31,7 @@ panel ([ADR 0066](0066-diff-of-a-changed-file.md)) and, since
 work is in the default branch, after a preview;
 [ADR 0055](0055-finishing-a-merged-checked-out-branch.md) switches the
 worktree of such a branch to the default branch first.
-[ADR 0038](0038-batch-fetch-and-safe-update.md) fast-forwards pinned
+[ADR 0087](0087-pinned-branches-in-the-safe-update.md) fast-forwards pinned
 branches that are not checked out as part of the safe update.
 lazygit is the default; headquarters starts it only as an external process
 in the worktree root, so another terminal Git client such as gitui or tig

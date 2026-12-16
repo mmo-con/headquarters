@@ -8,7 +8,7 @@ This record amends which branches the preview of the branch cleanup lists
 ([ADR 0039](0039-branch-cleanup.md#candidates)).
 
 The detail panel and the table report other local branches that need
-attention ([ADR 0038](0038-batch-fetch-and-safe-update.md#other-branches)).
+attention ([ADR 0089](0089-reported-branches-and-unpublished-work.md)).
 The cleanup preview listed only branches that are merged into the default
 branch or whose upstream is gone, so a reported branch that was neither
 was left out without a word. A repository whose row showed `⎇1` and whose

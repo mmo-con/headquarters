@@ -14,7 +14,7 @@ matches the finished filter: while `is:dirty` is typed, `is` is part of a
 name and can hide every row.
 
 The row under the cursor also decides what `f`, `u`, and `d` act on without
-marks ([ADR 0038](0038-batch-fetch-and-safe-update.md)).
+marks ([ADR 0086](0086-batch-fetch-and-safe-update.md)).
 
 ## Decision
 

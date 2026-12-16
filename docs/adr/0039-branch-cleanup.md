@@ -32,7 +32,7 @@ branches are never changed.
 
 `d` targets marked repositories, or the repository or family under the
 cursor if none are marked; `D` targets all visible repositories, following
-the target rules of [ADR 0038](0038-batch-fetch-and-safe-update.md) and
+the target rules of [ADR 0086](0086-batch-fetch-and-safe-update.md) and
 [ADR 0077](0077-families-in-the-tree.md). The preview opens at once and
 reads, per store and without network access:
 
@@ -51,14 +51,14 @@ is listed with the reason and the hint `git remote set-head <remote>
 --auto`. Several entries of a store are read once, from the first target
 entry. The reads run in the pool for the selection of
 [ADR 0037](0037-commit-lists-of-the-selection.md) with `fetch_timeout`
-([ADR 0038](0038-batch-fetch-and-safe-update.md)), because the containment
+([ADR 0086](0086-batch-fetch-and-safe-update.md)), because the containment
 check of a large store can take longer than an inspection. The
 confirmation is accepted only after every read is finished, so no dialog
 becomes confirmable asynchronously. The inspection itself does not change
 and keeps its cost.
 
 Like the update confirmation
-([ADR 0038](0038-batch-fetch-and-safe-update.md)), the preview is all or
+([ADR 0086](0086-batch-fetch-and-safe-update.md)), the preview is all or
 nothing: it deletes every branch it lists under `Delete`, and none can be
 excluded. A branch that is to stay can be pinned, which keeps it with the
 reason `pinned`. Excluding rows in the preview would add keys and a
@@ -289,7 +289,7 @@ the preview, or if a rule no longer holds.
   removes the section. Retrying the row does not repeat it: the recheck
   finds the branch gone and skips the row.
 
-Branch deletion uses the operations view of ADR 0038 with one row per
+Branch deletion uses the operations view of ADR 0088 with one row per
 branch; a failure does not stop the batch. Its results do not change the
 health of the repository, which describes its state, not the latest
 deletion. The stores are inspected again afterward.

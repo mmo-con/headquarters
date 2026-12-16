@@ -16,7 +16,7 @@ branch, updating it, and deleting the branch there, although the cleanup
 preview already knows that the branch can be deleted: it checks the
 containment of every gone branch, also of a checked-out one.
 
-[ADR 0038](0038-batch-fetch-and-safe-update.md) rejected a batch switch to
+[ADR 0087](0087-pinned-branches-in-the-safe-update.md) rejected a batch switch to
 the default branch as part of the safe update, because it changes HEAD and
 the worktree under a running editor without being asked for. Finishing a
 branch is a different intent: the branch is done, its work is in the
@@ -25,9 +25,8 @@ next.
 
 This record amends [ADR 0001](0001-product-boundaries-and-technology.md),
 [ADR 0082](0082-untrusted-repository-configuration.md),
-[ADR 0082](0082-untrusted-repository-configuration.md),
 [ADR 0081](0081-git-processes.md),
-[ADR 0038](0038-batch-fetch-and-safe-update.md), and
+[ADR 0086](0086-batch-fetch-and-safe-update.md), and
 [ADR 0039](0039-branch-cleanup.md).
 
 ## Decision
@@ -80,7 +79,7 @@ again. Otherwise:
 1. If the local default branch is behind the default branch, it is
    fast-forwarded to the commit of the default branch, with the
    ancestry check and the compare-and-swap of the pinned branches
-   ([ADR 0038](0038-batch-fetch-and-safe-update.md#pinned-branches)),
+   ([ADR 0087](0087-pinned-branches-in-the-safe-update.md)),
    while no worktree has it checked out.
 2. The worktree switches to it:
 

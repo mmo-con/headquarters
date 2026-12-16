@@ -220,7 +220,7 @@ The operations view groups by status and keeps the first visible group's
 title visible while scrolling. Unavailable entries keep their sort position
 and display their state. Rows of dialogs and the operations view show short
 reasons and the selected row its full reason
-([ADR 0038](0038-batch-fetch-and-safe-update.md)).
+([ADR 0088](0088-reasons-and-the-operations-view.md)).
 
 ## Consequences
 

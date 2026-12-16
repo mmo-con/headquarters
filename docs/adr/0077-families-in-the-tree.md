@@ -11,7 +11,7 @@ This record replaces ADR 0011 (families in the tree) and ADR 0028
 The tree view groups repositories by family under collapsible family rows;
 families themselves are defined by
 [ADR 0002](0002-inventory-and-repository-identity.md).
-[ADR 0038](0038-batch-fetch-and-safe-update.md) defines batch targets for a
+[ADR 0086](0086-batch-fetch-and-safe-update.md) defines batch targets for a
 flat list: marked repositories, the cursor row, or all visible rows. In the
 tree, the cursor can rest on a family row, and the repositories of
 collapsed families are not displayed. Users want to act on a whole family
@@ -48,7 +48,7 @@ the family that pass the active filters, whether or not it is expanded.
   regardless (ADR 0012).
 - Marks survive filters and collapsing. Marked targets in collapsed
   families count as hidden in the fetch message and the confirmations, as
-  ADR 0038 requires for marks hidden by a filter.
+  ADR 0086 requires for marks hidden by a filter.
 
 Unavailable repositories stay members of their family. A fetch leaves them
 out; the update confirmation lists them as blocked with their state.
