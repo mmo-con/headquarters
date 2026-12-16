@@ -2798,6 +2798,21 @@ func TestSelectionKeepsItsColors(t *testing.T) {
 	}
 }
 
+// TestFirstStartNamesInit checks that a start without a configuration names
+// the command that creates one, also where the path is cut off.
+func TestFirstStartNamesInit(t *testing.T) {
+	m := newModel(t)
+	m.app.ConfigPath = "/home/a-user-with-a-long-name/.config/headquarters/config.toml"
+	m.app.Config.File = ""
+	m.Update(inventoryMsg{result: inventory.Result{}})
+	for _, width := range []int{80, 160} {
+		m.Update(tea.WindowSizeMsg{Width: width, Height: 24})
+		if v := ansi.Strip(m.View()); !strings.Contains(v, "headquarters init") || strings.Contains(v, "examples/") {
+			t.Errorf("width %d:\n%s", width, v)
+		}
+	}
+}
+
 func TestStaleFetchNeedsAttention(t *testing.T) {
 	m := newModel(t)
 	now := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
