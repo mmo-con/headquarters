@@ -25,11 +25,13 @@ expected_url = "git@github.com:example/api.git"
 path = "~/devrepos/experiments/parser"
 enabled = false
 
-# Skip untracked-file detection for a very large repository.
+# Skip untracked-file detection for a very large repository, and open
+# launchers with {workspace} in its parent directory.
 [[repositories]]
 path = "~/devrepos/company/monorepo"
 family = "Work"
 untracked = "no"
+# workspace = ".."
 # Always evaluate these branches here; missing ones are reported.
 pinned_branches = ["main", "develop"]
 
@@ -53,7 +55,7 @@ family = "Experiments"
 exclude = ["discarded/**"]
 # Launchers open the parent directory through {workspace}; {path} still
 # refers to the repository itself.
-workspace = ".."
+# workspace = ".."
 
 [git]
 executable = "git"
@@ -136,8 +138,8 @@ outgoing_commits = 10
 # monokai, one-dark, one-light, posterpole, tokyonight-night, tokyonight-moon,
 # or tokyonight-day; headquarters, catppuccin, gruvbox, gruvbox-material,
 # nightfox, one, and tokyonight choose the dark or light variant by the
-# terminal background. The keys below override single colors of the preset in both
-# variants.
+# terminal background. The keys below override single colors of the preset
+# in both variants.
 [ui.theme]
 preset = "headquarters"
 # focus = "#7aa7ff"

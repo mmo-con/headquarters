@@ -22,7 +22,8 @@ followed). All other settings of the file apply; `R` scans the same path
 again. `headquarters --check` validates the file and prints the
 resolved inventory without starting the user interface.
 
-Syntax errors, type errors, and unknown fields prevent startup. Problems with
+Syntax errors, type errors, unknown fields, and invalid values, such as a
+value out of range or a launcher key used twice, prevent startup. Problems with
 individual entries, such as a missing path, are shown as entry states.
 
 A complete example is in [../examples/config.toml](../examples/config.toml).
@@ -78,8 +79,8 @@ All path values (`path`, `root`, `workspace`, `[git].executable`, and the
 first element of every `command`) support:
 
 - `~` and `~/` at the beginning;
-- environment variables in the form `${NAME}`; an undefined variable is an
-  error. `$NAME` without braces is rejected.
+- environment variables in the form `${NAME}`; an undefined or empty
+  variable is an error. `$NAME` without braces is rejected.
 
 Relative paths are resolved against the directory of the configuration file,
 except that of `workspace`, which is resolved against the repository.
@@ -100,7 +101,7 @@ a discovery rule excludes.
 | `primary_remote` | string | `origin`, else the alphabetically first remote | name of the primary remote, which `{web_url}`, `{remote}`, `hosts`, the clipboard, and the branch cleanup use; a remote of this name that does not exist is shown as a mismatch (`≠`), and the default applies |
 | `expected_url` | string | none | URL that `primary_remote`, or `origin` if it is not set, must have; another URL or a missing remote is shown as a mismatch (`≠`) |
 | `untracked` | `"normal"` or `"no"` | `[git].untracked` | `no` skips untracked-file detection for large repositories |
-| `pinned_branches` | array of strings | `[branches].pinned` | replaces the global pinned branches; listed branches that do not exist are reported as `missing` |
+| `pinned_branches` | array of strings | `[branches].pinned` | replaces the global pinned branches; listed branches that do not exist are reported as `missing`. Names are short, such as `main`; an empty name or one starting with `refs/` is an error |
 
 ## `[[discovery]]`
 
@@ -126,7 +127,8 @@ Rules:
   submodules, must be configured explicitly.
 - Bare repositories are never discovered.
 - If several discovery entries find the same repository, the first entry in
-  the file supplies the family, and a warning is shown.
+  the file supplies the family, and a warning is shown. A repository listed
+  twice under `[[repositories]]` uses the first entry, with a warning too.
 
 ### Names
 
@@ -152,27 +154,28 @@ path components as needed to tell them apart, for example `hsm1/src` and
 | `executable` | string | `git` | Git executable; version 2.34 or newer is required |
 | `inspection_parallelism` | integer | `8` | concurrent inspections; also limits the reads for the selected repository and the branch cleanup preview, which have a pool of their own |
 | `inspection_timeout` | duration | `"10s"` | timeout per inspection |
-| `fetch_parallelism` | integer | `4` | concurrent fetches and updates; see [Speed up fetches](status.md#speed-up-fetches) |
+| `fetch_parallelism` | integer | `4` | concurrent fetches, updates, and branch deletions; see [Speed up fetches](status.md#speed-up-fetches) |
 | `fetch_timeout` | duration | `"120s"` | timeout per fetch, update, or deleted branch, and per store of the branch cleanup preview |
 | `fetch_prune` | boolean | `true` | add `--prune` to `git fetch --all` |
 | `untracked` | `"normal"` or `"no"` | `"normal"` | default untracked-file detection |
 
-Durations use Go syntax, for example `"500ms"`, `"10s"`, or `"2m"`.
+Durations use Go syntax, for example `"500ms"`, `"10s"`, or `"2m"`, and must be positive.
 
 ## `[branches]`
 
 Besides the checked-out branch, headquarters reports other local branches
 (`refs/heads`) that need attention. The table shows only their number in
-the Branches column; the detail panel lists them. Row state, header
-counters `1`–`5`, and sorting keep referring to the checked-out branch
-only. The safe update
+the Branches column; the detail panel lists them. The State column, the
+header counters `1`–`5`, and the sort orders other than `health` keep
+referring to the checked-out branch only; the Health column and the health
+order count a reported branch as attention. The safe update
 also fast-forwards pinned branches that no worktree has checked out; with
 `enabled = false`, it updates only the checked-out branch.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `enabled` | boolean | `true` | `false` reads only the checked-out branch |
-| `pinned` | array of strings | `["main", "master"]` | branches that are always evaluated, regardless of `ignore` and `max_age`, and that the safe update fast-forwards when they are not checked out; missing ones are not reported |
+| `pinned` | array of strings | `["main", "master"]` | branches that are always evaluated, regardless of `ignore` and `max_age`, and that the safe update fast-forwards when they are not checked out; missing ones are not reported. Names are short, such as `main`; an empty name or one starting with `refs/` is an error |
 | `ignore` | array of strings | `[]` | doublestar patterns of branch names that are not reported, for example `"archive/**"` |
 | `max_age` | age | `"30d"` | branches whose latest commit is older are not reported; `"0"` disables the age filter |
 
@@ -205,6 +208,7 @@ lazygit, gitui, or tig:
 command = ["tig"]
 ```
 
+`headquarters --check` warns about a client that cannot be started.
 `Enter` on a file or a branch of the focused detail panel (`c`) adds the
 arguments of its context, so that the client starts at the matching panel;
 on a commit, `Enter` starts the commit viewer. lazygit and
@@ -331,7 +335,7 @@ words are those that the renderer draws.
 |---|---|---|---|
 | `icons` | `"unicode"`, `"nerd"`, or `"ascii"` | `"unicode"` | symbol set; `nerd` requires a Nerd Font and also rounds the ends of badges, panel titles, and keycaps; `ascii` suits limited terminals |
 | `view` | `"list"` or `"tree"` | `"list"` | repository view at startup; `v` switches at runtime. After `R`, a changed value takes effect, otherwise the current view is kept |
-| `expanded_families` | array of strings | `[]` | families that start expanded in the tree; all others start collapsed. Names match exactly and case-sensitively, for example `["Work", "Ungrouped"]`. `h`, `l`, and `z` change the expansion at runtime; after `R`, a changed value resets it, otherwise the runtime expansion is kept. A name that no family carries is shown as a warning, except by `status` and in a scan with `headquarters <path>` |
+| `expanded_families` | array of strings | `[]` | families that start expanded in the tree; all others start collapsed. Names match exactly and case-sensitively, an empty name is an error, for example `["Work", "Ungrouped"]`. `h`, `l`, and `z` change the expansion at runtime; after `R`, a changed value resets it, otherwise the runtime expansion is kept. A name that no family carries is shown as a warning, except by `status` and in a scan with `headquarters <path>` |
 | `sort` | `"name"`, `"family"`, `"commit"`, `"worktree"`, `"upstream"`, or `"health"` | `"name"` | sort order at startup; `health` puts the most urgent repositories on top. `s` chooses at runtime. After `R`, a changed value takes effect, otherwise the current sort order is kept |
 | `detail_panel` | boolean | `true` | show the detail panel at startup; `false` gives its space to the table. `i` hides and shows it at runtime. After `R`, a changed value takes effect, otherwise the current state is kept |
 | `recent_commits` | integer, 0–50 | `3` | recent commits of the selected repository in the detail panel; with `1`, only the latest commit is shown and no extra Git process runs. With `0`, the detail panel has no Recent section |
@@ -375,11 +379,10 @@ a terminal with true color support; others get the nearest of 256 colors.
 They give the states the roles of the headquarters colors, such as green for
 clean and up-to-date states, and adjust the colors of their palette where
 these are too faint for the view.
-`headquarters`, `catppuccin`, `gruvbox`, `gruvbox-material`, `nightfox`, `one`,
-and `tokyonight` choose the dark or light variant themselves: headquarters asks
-the terminal
-for its background color once at startup and keeps the answer for reloads
-with `R`. A terminal that does not answer, such as tmux without
+`headquarters`, `catppuccin`, `gruvbox`, `gruvbox-material`, `nightfox`,
+`one`, and `tokyonight` choose the dark or light variant themselves:
+headquarters asks the terminal for its background color once at startup and
+keeps the answer for reloads with `R`. A terminal that does not answer, such as tmux without
 passthrough, counts as dark; choose the variant explicitly there. Color
 keys override both variants.
 
@@ -430,7 +433,8 @@ own colors are.
 ## `[[launchers]]`
 
 Launchers are the entries of the menu opened with `o`; headquarters has
-no built-in entries.
+no built-in entries. `headquarters --check` warns about a launcher whose
+program cannot be started.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
