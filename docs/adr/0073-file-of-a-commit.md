@@ -7,7 +7,7 @@ Status: Accepted
 The box of a commit shows the list of its files and, below it, the diff of
 the commit, a section per file
 ([ADR 0070](0070-diff-of-a-commit.md)). The box scrolls by pages
-([ADR 0069](0069-layout-of-the-focused-detail-panel.md)), which is the only
+([ADR 0100](0100-layout-of-the-focused-detail-panel.md)), which is the only
 way through the diff. Of the last 300 commits of headquarters, 64 % change
 four files or more, and half of them change more than 87 lines: what
 changed in one of the files was found by
@@ -25,7 +25,7 @@ file starts in the output, and the list of files stays scrolled away.
 
 Limiting a long list of files to a window of eight was tried and dropped:
 it would have hidden files from everyone, also from those who never select
-one, and ADR 0069 removed such shortening for this reason.
+one, and ADR 0100 removed such shortening for this reason.
 
 ## Decision
 

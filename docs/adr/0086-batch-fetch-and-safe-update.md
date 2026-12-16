@@ -28,7 +28,7 @@ visible repositories, regardless of marks. Marks survive filters, and the
 fetch message and the confirmations state how many marked targets are
 hidden. In the focused detail panel, `f`, `u`, and `d` act on the
 repository shown and ignore the marks
-([ADR 0065](0065-focusing-files-and-branches.md)).
+([ADR 0099](0099-focus-of-the-detail-panel.md)).
 
 ### Fetch
 

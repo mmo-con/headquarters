@@ -26,7 +26,7 @@ view. Such a filter stays possible later; it would come on top of the
 renderer of headquarters, which remains the default, since no filter is
 installed everywhere.
 
-Since [ADR 0069](0069-layout-of-the-focused-detail-panel.md), the box
+Since [ADR 0100](0100-layout-of-the-focused-detail-panel.md), the box
 scrolls beside the panel, so a long diff has its place there.
 
 ## Decision

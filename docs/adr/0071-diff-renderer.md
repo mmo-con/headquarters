@@ -60,7 +60,7 @@ The renderer gets the diff as Git writes it without color. `{width}` is
 replaced by the content width of the box in cells, or the width of the
 terminal for Enter, and `{background}` by
 `dark` or `light`, the background of the terminal as headquarters
-determined it at startup ([ADR 0036](0036-user-interface.md)). Both may
+determined it at startup ([ADR 0095](0095-principles-of-the-user-interface.md)). Both may
 be part of an argument, such as `--width={width}`: the rule that a
 placeholder is a complete argument keeps a value from a repository from
 being read as an option, and these two values are set by headquarters.

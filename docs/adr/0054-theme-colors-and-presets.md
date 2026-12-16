@@ -4,7 +4,7 @@ Status: Accepted, amended by [ADR 0072](0072-consistency-of-the-configuration.md
 
 ## Context
 
-[ADR 0045](0045-surfaces-and-badges.md) made panel titles pills: an
+[ADR 0096](0096-surfaces-badges-and-progress.md) made panel titles pills: an
 inactive title stands on the selection background, and its text kept the
 color of the old border, `inactive_border`, which also draws the rules
 where no band or surface is drawn. The two uses need different colors: the
@@ -14,7 +14,7 @@ inactive title had a contrast of 1.4 to 2.5 to its background. In the ANSI
 presets, which keep the terminal's background, no single color suits both
 uses on light and dark terminals.
 
-The presets with fixed colors were added before ADR 0045 and kept the roles
+The presets with fixed colors were added before ADR 0096 and kept the roles
 of that time: `clean` was the dim color, so that clean and up-to-date
 badges looked disabled, `ahead` was the color of `success`, and in several
 presets `behind` was the color of family names. The light presets took
@@ -23,7 +23,7 @@ an editor; as badges on a tinted band and as solid badges with light text,
 several had a contrast below 2. Two presets left `selected_foreground` at
 the terminal's color although they set the surface.
 
-This record amends the passages of ADR 0045 on the colors of panel titles
+This record amends the passages of ADR 0096 on the colors of panel titles
 and on the meaning of `inactive_border`.
 
 The headquarters theme, the palette of the design review, serves as the

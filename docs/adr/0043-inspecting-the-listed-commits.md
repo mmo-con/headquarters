@@ -1,11 +1,11 @@
 # ADR 0043: Inspecting the listed commits
 
-Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md),
-[ADR 0050](0050-structure-of-the-detail-panel.md),
+Status: Accepted, amended by [ADR 0096](0096-surfaces-badges-and-progress.md),
+[ADR 0098](0098-the-detail-panel.md),
 [ADR 0084](0084-launchers.md),
-[ADR 0065](0065-focusing-files-and-branches.md),
+[ADR 0099](0099-focus-of-the-detail-panel.md),
 [ADR 0066](0066-diff-of-a-changed-file.md),
-[ADR 0069](0069-layout-of-the-focused-detail-panel.md),
+[ADR 0100](0100-layout-of-the-focused-detail-panel.md),
 [ADR 0070](0070-diff-of-a-commit.md),
 [ADR 0071](0071-diff-renderer.md), and
 [ADR 0078](0078-copying-to-the-clipboard.md)
@@ -15,7 +15,7 @@ Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md),
 The detail panel lists the incoming, outgoing, and recent commits of the
 selection ([ADR 0037](0037-commit-lists-of-the-selection.md)), but a commit
 line shows only a short ID, age, author, and a subject cut off at the panel
-edge ([ADR 0036](0036-user-interface.md)). The body of a message was never
+edge ([ADR 0095](0095-principles-of-the-user-interface.md)). The body of a message was never
 shown, and on small panels older commits were dropped. To review what an
 update brings in or what is not pushed yet, users still opened the Git
 client in each repository, and the panel took screen space without being
@@ -52,11 +52,11 @@ This amends ADR 0001.
 `c` or `Tab` moves the focus from the table into the detail panel, onto the
 newest commit of the first commit section; `Shift+Tab` moves it onto the
 first commit of the last section. Only commit lines are selectable; since
-[ADR 0065](0065-focusing-files-and-branches.md), changed files and other
+[ADR 0099](0099-focus-of-the-detail-panel.md), changed files and other
 branches are as well.
 `j`/`k` move across sections, `g`/`G` and `PgUp`/`PgDn` as in the table,
 `[`/`]` and `Shift+Tab`/`Tab` jump to the previous or next section; since
-[ADR 0069](0069-layout-of-the-focused-detail-panel.md), `PgUp`/`PgDn`
+[ADR 0100](0100-layout-of-the-focused-detail-panel.md), `PgUp`/`PgDn`
 scroll the box instead. `[`
 and `]` stop at the first and the last section; `Shift+Tab` and `Tab`
 return to the table there, so that they move in a ring through the table
@@ -73,7 +73,7 @@ for a major release.
 
 While focused, the panel scrolls around the selected commit and drops no
 commit line; other lines scroll out of view. The unfocused panel keeps the
-drop order of ADR 0036. This amends ADR 0036.
+drop order of ADR 0098.
 
 The focus is tied to the commit ID. When the lists are read again, it stays
 on that commit; while a list is being read, it waits. If the commit is
@@ -87,20 +87,20 @@ While the panel has the focus, a commit box takes the place of the table:
 beside the panel in the wide layout, above it in the stacked one. Placing
 it over the panel would hide the lines being navigated, and the table is
 not needed while the focus is in the panel; since
-[ADR 0069](0069-layout-of-the-focused-detail-panel.md), from 150 columns
+[ADR 0100](0100-layout-of-the-focused-detail-panel.md), from 150 columns
 the table stays as a rail and the box stands right of the panel. The box shows the full commit
 ID, the author, the absolute commit time with its age, the refs at the
 commit, the merge parents, the full message wrapped, `+added −removed · n
 files`, and the changed files with their line counts, `bin` for a binary
 file. The box names the short ID in its title instead of the full ID, and
 shows the age before the absolute time
-([ADR 0045](0045-surfaces-and-badges.md)). Since
-[ADR 0050](0050-structure-of-the-detail-panel.md), the full ID has a line again, the author is shown with
+([ADR 0096](0096-surfaces-badges-and-progress.md)). Since
+[ADR 0098](0098-the-detail-panel.md), the full ID has a line again, the author is shown with
 the email and the author time, and the committer and the commit time only
 where they differ. When the box is too small, the files are shortened to five with
 `… and n more`, then the message is cut off down to its subject, then the
 files are shortened further, so the box never cuts off its last lines.
-Since [ADR 0069](0069-layout-of-the-focused-detail-panel.md), the box
+Since [ADR 0100](0100-layout-of-the-focused-detail-panel.md), the box
 shows all its lines and scrolls instead.
 
 The details are read with one process in the detail pool, without lock or
@@ -111,7 +111,7 @@ git diff-tree -z -r --root -M --raw --numstat --always --diff-merges=first-paren
 ```
 
 `--raw` adds the status of every file
-([ADR 0045](0045-surfaces-and-badges.md)). `diff-tree` is plumbing: it
+([ADR 0096](0096-surfaces-badges-and-progress.md)). `diff-tree` is plumbing: it
 starts no pager, external diff, or textconv driver. A merge is counted against its first parent, which is what it
 brought into the branch; a root commit against the empty tree. `--always`
 keeps the header of a commit without changes. Like the commit lists, a
@@ -150,7 +150,7 @@ the commit object, with the reason `needs Git 2.44`.
   the Git client, and the store is inspected again afterward.
 - `y` offers the full commit ID, the short ID, and the subject for copying
   ([ADR 0078](0078-copying-to-the-clipboard.md)), and since
-  [ADR 0050](0050-structure-of-the-detail-panel.md) a reference in the form of `git log --format=reference`
+  [ADR 0098](0098-the-detail-panel.md) a reference in the form of `git log --format=reference`
   and the author with the email, the name, and the email once the details
   are read, and since [ADR 0078](0078-copying-to-the-clipboard.md)
   the message and its body.

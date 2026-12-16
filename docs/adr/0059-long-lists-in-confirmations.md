@@ -6,7 +6,7 @@ Status: Accepted
 
 The update confirmation groups its rows by what the update does with them
 and shows the incoming commits of the selected row below the list
-([ADR 0045](0045-surfaces-and-badges.md)). The commits took a room as high
+([ADR 0096](0096-surfaces-badges-and-progress.md)). The commits took a room as high
 as the row with the most incoming commits needs, up to 12 lines, and the
 list got the rest, at least six lines.
 
@@ -20,7 +20,7 @@ row.
 
 ## Decision
 
-This record amends ADR 0045.
+This record amends ADR 0096.
 
 **Counts.** If the list has more than one group, a line below the question
 states the number of rows of each, in the color of the group, such as

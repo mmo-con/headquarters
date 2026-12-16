@@ -1,12 +1,12 @@
 # ADR 0066: Diff of a changed file
 
-Status: Accepted, amended by [ADR 0069](0069-layout-of-the-focused-detail-panel.md),
+Status: Accepted, amended by [ADR 0100](0100-layout-of-the-focused-detail-panel.md),
 [ADR 0070](0070-diff-of-a-commit.md), and [ADR 0071](0071-diff-renderer.md)
 
 ## Context
 
 The box of a focused changed file
-([ADR 0065](0065-focusing-files-and-branches.md)) showed which file changed
+([ADR 0099](0099-focus-of-the-detail-panel.md)) showed which file changed
 and how, but not what changed in it. Deciding whether a change matters or
 is debris needs the diff, and a handover to a pager per file would leave
 the dashboard for every file of every repository in a triage
@@ -132,7 +132,7 @@ panel, since `j` / `k` move the focus there; a box too long for its place
 ends with the number of the lines it leaves out and `i shows all`, a
 commit box that shortens its list of files says `… and 45 more · i shows
 all`, and the footer then offers `i`, so that the cut is never silent. Since
-[ADR 0069](0069-layout-of-the-focused-detail-panel.md), the box scrolls
+[ADR 0100](0100-layout-of-the-focused-detail-panel.md), the box scrolls
 beside the panel with `PgDn` / `PgUp`, and its last line and the footer
 name these keys.
 
