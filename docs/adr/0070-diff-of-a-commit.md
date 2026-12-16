@@ -46,7 +46,8 @@ git -c diff.suppressBlankEmpty=false -c core.quotePath=false diff-tree -p -r --r
 ```
 
 A merge is read against its first parent and a root commit against the
-empty tree, as the details count them. Only a full object ID is passed.
+empty tree, as the details count them; ADR 0043 gives the reasons for
+merges. Only a full object ID is passed.
 The details and the diff are separate jobs, so that the message and the
 list of files stand at once and a large diff follows; a request for
 another item cancels the running one. No pager, external diff, or textconv

@@ -763,7 +763,7 @@ func (m *Model) branchBoxLines(b domain.BranchState, iw int) []string {
 	out = append(out, line(m.label("state"), seg{branchReasonText(b), t.warn}))
 	if !b.Missing {
 		out = append(out, "", m.commitLine(now, domain.CommitSummary{ID: b.CommitID, ShortID: b.ShortID, Author: b.Author,
-			Time: b.CommitTime, Subject: b.Subject}, iw))
+			Time: b.CommitTime, Subject: b.Subject, Parents: b.Parents}, iw))
 	}
 	return out
 }
@@ -858,7 +858,7 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw int) (lines []string, ti
 	}
 	if d.Parents > 1 {
 		merge := t.rounded(t.badge(fmt.Sprintf("merge · %d parents", d.Parents), tierSoft, t.family))
-		head = append(head, line(append(append([]seg{m.label("merge")}, merge...), seg{"  changes against the first parent", t.dim})...))
+		head = append(head, line(append(append([]seg{m.label("merge")}, merge...), seg{"  everything the merge brought in, against the first parent", t.dim})...))
 	}
 	head = append(head, "", message)
 

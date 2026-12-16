@@ -30,6 +30,10 @@ not listed.
 
 ### Added
 
+- The commit lists mark a merge with `⋔` before its subject (`M` with the
+  `ascii` icon set), and the box of a merge says that its diff is
+  everything the merge brought in, so that it is not taken for a separate
+  change beside the commits it merged.
 - The copy menu of a commit offers its web page (`w`), and the copy menu of
   a branch its upstream (`u`) and the full ID of its latest commit (`c`);
   without a value, they name the reason, as the launcher menu does.

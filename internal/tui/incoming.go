@@ -155,8 +155,15 @@ func (m *Model) commitLine(now time.Time, c domain.CommitSummary, width int) str
 	aw := commitAuthorCells(width)
 	author := runewidth.FillRight(runewidth.Truncate(domain.Printable(c.Author), aw, "…"), aw)
 	sw := max(width-runewidth.StringWidth(c.ShortID)-2-2-aw-2-commitAgeWidth, commitSubjectMin)
+	// A merge is marked before its subject, which gives up the cells, so
+	// that it reads as the sum of the commits it brought in (#245).
+	var mark []seg
+	if c.IsMerge() {
+		mark = []seg{{m.icons.merge + " ", t.family}}
+		sw = max(sw-runewidth.StringWidth(m.icons.merge)-1, 1)
+	}
 	subject := runewidth.FillRight(runewidth.Truncate(domain.Printable(c.Subject), sw, "…"), sw)
-	return line(seg{c.ShortID, t.warn}, seg{"  ", t.plain}, seg{subject, t.plain}, seg{"  " + author + "  " + age, t.dim})
+	return line(append(append([]seg{{c.ShortID, t.warn}, {"  ", t.plain}}, mark...), seg{subject, t.plain}, seg{"  " + author + "  " + age, t.dim})...)
 }
 
 // incomingMore renders the line that stands for n commits that are not

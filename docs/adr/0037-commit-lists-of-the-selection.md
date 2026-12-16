@@ -34,14 +34,14 @@ the detail panel shows the latest commit from the inspection, and with 0,
 none ([ADR 0072](0072-consistency-of-the-configuration.md)):
 
 ```text
-git log --max-count=<n> --no-color --no-show-signature --format=%H%x00%h%x00%an%x00%ct%x00%s HEAD --
+git log --max-count=<n> --no-color --no-show-signature --format=%H%x00%h%x00%an%x00%ct%x00%P%x00%s HEAD --
 ```
 
 **Incoming commits** are the commits reachable from the upstream commit but
 not from HEAD, as of the last inspection or of the update plan:
 
 ```text
-git log --max-count=<n> --no-color --no-show-signature --format=%H%x00%h%x00%an%x00%ct%x00%s <upstream commit> ^<HEAD commit> --
+git log --max-count=<n> --no-color --no-show-signature --format=%H%x00%h%x00%an%x00%ct%x00%P%x00%s <upstream commit> ^<HEAD commit> --
 ```
 
 They are listed for a branch behind its upstream, also when diverged; not
@@ -51,11 +51,23 @@ when up to date, without upstream, or with the upstream gone.
 upstream commit, as of the last inspection:
 
 ```text
-git log --max-count=<n> --no-color --no-show-signature --format=%H%x00%h%x00%an%x00%ct%x00%s <HEAD commit> ^<upstream commit> --
+git log --max-count=<n> --no-color --no-show-signature --format=%H%x00%h%x00%an%x00%ct%x00%P%x00%s <HEAD commit> ^<upstream commit> --
 ```
 
 No process runs for a branch that is not ahead, has no upstream or a gone
 upstream, or for a detached or unborn HEAD.
+
+`%P` gives the parents of each commit, so that a line marks a merge, `⋔`
+before its subject in the `unicode` icon set, without another process; the
+latest commit of the inspection and of another branch carry them from
+`for-each-ref` (`%(parent)`). A merge then reads as the sum of the commits
+it brought in, which a list without `--first-parent` shows as well
+([#245](https://github.com/mmo-con/headquarters/issues/245)). Which
+commits belong to a merge is not shown: a graph as `git log --graph` draws
+it implies topological order, which walks the whole history of a
+repository without a commit-graph file, and the panel has little room for
+its lanes. Expanding a merge in a first-parent list is recorded for later
+in [#285](https://github.com/mmo-con/headquarters/issues/285).
 
 The totals of incoming and outgoing commits are the behind and ahead counts
 of the inspection; no process counts them. `[ui].incoming_commits` and
