@@ -1036,7 +1036,7 @@ func TestUpdateReasonsWithRealRepositories(t *testing.T) {
 		}
 	}
 	m.overlayIdx = slices.IndexFunc(m.preview.items(), func(it previewItem) bool { return it.name() == "corrupt" })
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "reason    state is unknown: inspection failed: git exited with status 128") {
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "reason    state is unknown: inspection failed: fatal: .git/index: index file") {
 		t.Fatalf("the selected row must show the error of the inspection:\n%s", v)
 	}
 }

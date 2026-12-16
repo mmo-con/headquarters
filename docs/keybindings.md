@@ -469,7 +469,8 @@ closed.
 
 A skipped or failed row shows a short reason: the label from the update
 confirmation, such as `diverged`, `fetch failed`, or `branch moved`, or
-the first line of the error, shortened to 32 characters. Below the list,
+the cause that Git or SSH names, of which a long one loses its start, or the
+first line of another error, shortened to 32 characters. Below the list,
 the selected row shows the full reason after `Skipped:` or `Failed:` in up
 to two lines.
 

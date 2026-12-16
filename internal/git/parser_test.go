@@ -1,6 +1,7 @@
 package git
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -567,6 +568,23 @@ func TestParseCommitDetailsRejectsInvalidCounts(t *testing.T) {
 	for _, record := range []string{"x\t1\ta.txt", "1\ty\ta.txt", "\t\ta.txt"} {
 		if _, err := parseCommitDetails([]byte(header + "\n" + record + "\x00")); err == nil {
 			t.Errorf("%q must be refused", record)
+		}
+	}
+}
+
+// TestCommandErrorText checks that the error of a failed Git process is its
+// message, and the exit status only without one.
+func TestCommandErrorText(t *testing.T) {
+	for _, tc := range []struct {
+		err  CommandError
+		want string
+	}{
+		{CommandError{ExitCode: 128, Stderr: "fatal: no\n"}, "fatal: no"},
+		{CommandError{ExitCode: 1}, "git exited with status 1"},
+		{CommandError{ExitCode: -1, Err: errors.New("not found")}, "git: not found"},
+	} {
+		if got := tc.err.Error(); got != tc.want {
+			t.Errorf("text = %q, want %q", got, tc.want)
 		}
 	}
 }

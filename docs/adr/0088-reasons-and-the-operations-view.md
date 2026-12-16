@@ -67,7 +67,10 @@ the next key, such as `Enter`, `u`, or `x`, would act in the view; for the
 same reason, the update opens no dialog when it starts after its fetch.
 
 A skipped or failed row shows its label, or the first line of an error
-without one, shortened. The selected row shows the full reason after
+without one, shortened: the message of Git or SSH at its start, since the
+cause stands at its end, behind the URL of the remote. Nearly every failure
+of Git has the status 128, so an error names the status only without a
+message ([#292](https://github.com/mmo-con/headquarters/issues/292)). The selected row shows the full reason after
 `Skipped:` or `Failed:` below the list, before the stderr of a failed row,
 which the reason refers to instead of repeating it; these lines are
 reserved while any row has a reason.
