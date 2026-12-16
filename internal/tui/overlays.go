@@ -175,7 +175,7 @@ func windowStart(n, selected, rows int) int {
 func (m *Model) selectable(text string, selected bool, iw int, style lipgloss.Style) string {
 	text = domain.Printable(text)
 	if selected {
-		return m.theme.selected.Render(fitANSI(text, iw))
+		return m.theme.selection(fitANSI(text, iw))
 	}
 	return style.Render(text)
 }
@@ -199,7 +199,7 @@ func (m *Model) menuLine(lead, key string, keyed bool, text string, selected boo
 		return style.Render(lead) + keyCol + style.Render(text)
 	}
 	rest := max(iw-ansi.StringWidth(lead)-ansi.StringWidth(keyCol), 0)
-	return m.theme.selected.Render(lead) + keyCol + m.theme.selected.Render(fitANSI(text, rest))
+	return m.theme.selection(lead) + keyCol + m.theme.selection(fitANSI(text, rest))
 }
 
 // helpColumn is a column of the help view. Keys are aligned to the widest
@@ -1057,6 +1057,9 @@ func (m *Model) listRow(ss []seg, selected bool, iw int) string {
 		return line(ss...)
 	}
 	t := m.theme
+	if t.noColor {
+		return t.selection(fitANSI(line(ss...), iw))
+	}
 	var b strings.Builder
 	w := 0
 	for _, s := range ss {

@@ -4,7 +4,8 @@ The help view (`?`) shows these bindings in short form, first those that
 act where it was opened, and, on a page of its own, a legend of the health
 column and the status symbols. The help view
 and the footer show keys as keycaps; without colors they are bracketed, such
-as `[Enter]`.
+as `[Enter]`, and the selected entry of a dialog or of the detail panel is
+in reverse video.
 
 The footer shows the keys that apply to the current view, row, and marks:
 `e` on a row with an error, also on a family row whose repositories have

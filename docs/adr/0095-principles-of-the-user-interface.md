@@ -35,7 +35,8 @@ Layout and colors are not part of the public interface, the keys are
 **Color is never the only carrier of information.** Every state has a
 symbol in each icon set, `unicode`, `nerd`, and `ascii`, and the help view
 has a legend. `NO_COLOR` is honored; without colors, badges and keycaps
-are bracketed and surfaces become rules. Symbols that share a column
+are bracketed, surfaces become rules, and the selected entry of a dialog
+or the panel is in reverse video, which `NO_COLOR` does not concern. Symbols that share a column
 differ in their shape, not in a detail such as the weight of a stroke, since
 many fonts draw `✗` and `✘` or `⌀` and `∅` alike.
 

@@ -85,6 +85,9 @@ not listed.
   dashboard, for `is:stale`, and in the report of `headquarters status`, and
   the detail panel says `not completed`. This also finds a background fetch
   by another tool that fails, such as with expired credentials.
+- Without colors, as with `NO_COLOR`, the selected entry of a dialog, the
+  focused item of the detail panel, and the selected file of a commit could
+  not be seen. They are now in reverse video.
 - A launcher with `{path}` or `{workspace}` received a control character
   of a directory name; it now names the reason in the menu and does not
   run, as for the other placeholders.

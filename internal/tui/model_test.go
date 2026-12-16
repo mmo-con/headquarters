@@ -2721,6 +2721,83 @@ func TestIncompleteFetchCountsAsNotFetched(t *testing.T) {
 	}
 }
 
+// reversed returns the text in reverse video on the lines of v.
+func reversed(v string) []string {
+	var out []string
+	for _, x := range regexp.MustCompile("\x1b\\[7m(.*?)\x1b\\[0m").FindAllStringSubmatch(v, -1) {
+		out = append(out, strings.TrimSpace(x[1]))
+	}
+	return out
+}
+
+// TestSelectionShowsWithoutColors checks that without colors the selected
+// entry of each dialog, the focused item, and the selected file of a commit
+// are in reverse video, and nothing else is.
+func TestSelectionShowsWithoutColors(t *testing.T) {
+	selected := func(m *Model, want string) {
+		t.Helper()
+		got := strings.Join(reversed(m.View()), "|")
+		if !strings.Contains(got, want) || strings.Count(m.View(), "\x1b[7m") > 2 {
+			t.Errorf("selected %q, want %q", got, want)
+		}
+	}
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	if v := m.View(); strings.Contains(v, "\x1b[7m") {
+		t.Errorf("the table has a cursor symbol and needs no reverse video")
+	}
+	keys(m, "s", "j")
+	selected(m, "family")
+	keys(m, "esc", "t")
+	m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	selected(m, "Personal")
+	keys(m, "esc")
+
+	m = openMixedPreview(t, 40, 3, 2)
+	keys(m, "j")
+	selected(m, "update-01")
+
+	m = newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	fetchBatch(t, m, "/r/api", "/r/frontend")
+	m.mode, m.opSelected = modeOperations, 1
+	selected(m, "frontend")
+
+	m, _ = focusModel(t)
+	keys(m, "c", "j")
+	selected(m, "incoming new")
+	m, _ = fileSelectionModel(t, twoFiles, domain.Diff{Lines: twoFileDiff})
+	keys(m, "l", "l")
+	selected(m, "b.txt")
+	keys(m, "y", "j")
+	selected(m, "Short ID")
+}
+
+// TestCleanupSelectionShowsWithoutColors checks a row of segments, as the
+// cleanup confirmation draws it.
+func TestCleanupSelectionShowsWithoutColors(t *testing.T) {
+	m := newModel(t)
+	row := []seg{{"api ", m.theme.plain}, {"merged", m.theme.dim}}
+	if got := m.listRow(row, true, 20); got != "\x1b[7mapi merged          \x1b[0m" {
+		t.Errorf("selected row = %q", got)
+	}
+	if got := m.listRow(row, false, 20); strings.Contains(got, "\x1b[7m") {
+		t.Errorf("other row = %q", got)
+	}
+}
+
+// TestSelectionKeepsItsColors checks that reverse video is only for a
+// terminal without colors.
+func TestSelectionKeepsItsColors(t *testing.T) {
+	withColors(t)
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	keys(m, "s", "j")
+	if v := m.View(); strings.Contains(v, "\x1b[7m") {
+		t.Error("with colors, the selection must keep its colors")
+	}
+}
+
 func TestStaleFetchNeedsAttention(t *testing.T) {
 	m := newModel(t)
 	now := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
