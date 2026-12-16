@@ -2138,6 +2138,48 @@ func TestDialogOfThePanelReturnsToTheTableWithoutFocus(t *testing.T) {
 	}
 }
 
+// panelCleanup replaces the preview that d opened in the panel with one whose
+// branch of r is read and deletable.
+func panelCleanup(m *Model, r *domain.Repository) {
+	m.cleanup = &cleanupPreview{read: []domain.Repository{*r}, done: []bool{true},
+		plans: [][]app.CleanupCandidate{{{Repository: *r, Branch: "old", CommitID: "c1", Merge: app.MergedByAncestry, Default: "origin/main"}}}}
+}
+
+func TestConfirmedCleanupInTheFocusedPanelReturnsToIt(t *testing.T) {
+	m, r := focusModel(t)
+	offline(m)
+	keys(m, "c", "j")
+	item := focusedKey(m)
+	keys(m, "d")
+	panelCleanup(m, r)
+	keys(m, "enter")
+	if m.mode != modeOperations || batchRepos(m) != r.Name {
+		t.Fatalf("Enter: mode %v, batch %q, want the operations view for %s", m.mode, batchRepos(m), r.Name)
+	}
+	keys(m, "esc")
+	if !inPanel(m, item) {
+		t.Errorf("mode %v, focus %q, want the panel on %q", m.mode, focusedKey(m), item)
+	}
+}
+
+// TestNewInventoryKeepsTheQuitConfirmationOfThePanel checks that the quit
+// dialog, opened over a cleanup preview of the panel that a new inventory
+// closes, returns to a mode that fits the focus.
+func TestNewInventoryKeepsTheQuitConfirmationOfThePanel(t *testing.T) {
+	m, r := focusModel(t)
+	keys(m, "c", "d")
+	panelCleanup(m, r)
+	m.mode, m.quitReturn = modeConfirmQuit, modeCleanupPreview
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: slices.Clone(m.repos)}})
+	if m.mode != modeConfirmQuit || m.cleanup != nil {
+		t.Fatalf("mode %v, cleanup %v, want the quit dialog without the preview", m.mode, m.cleanup)
+	}
+	keys(m, "esc")
+	if (m.focus != nil) != (m.mode == modeDetail) || (m.mode != modeDetail && m.mode != modeNormal) {
+		t.Errorf("after Esc: mode %v with focus %v", m.mode, m.focus != nil)
+	}
+}
+
 func TestCleanupInTheFocusedPanelWaitsForTheInventory(t *testing.T) {
 	m, _ := itemsModel(t)
 	keys(m, "c")
