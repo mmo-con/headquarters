@@ -36,50 +36,50 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 |---|---|
 | Product boundaries, technology, and configuration | [ADR 0001](adr/0001-product-boundaries-and-technology.md) |
 | Inventory, identity, and repository stores | [ADR 0002](adr/0002-inventory-and-repository-identity.md) |
-| Git processes | [ADR 0081](adr/0081-git-processes.md) |
 | Terminal handover and job coordination | [ADR 0005](adr/0005-terminal-handover-and-job-coordination.md) |
 | Domain state and error handling | [ADR 0006](adr/0006-domain-state-and-errors.md) |
 | Compatibility, performance, and testing | [ADR 0008](adr/0008-compatibility-performance-and-testing.md) |
 | Generating a starting configuration | [ADR 0009](adr/0009-starting-configuration-generation.md) |
-| Copying to the clipboard | [ADR 0078](adr/0078-copying-to-the-clipboard.md) |
 | No persistent state and no automatic activity | [ADR 0012](adr/0012-no-persistent-state-and-no-automatic-activity.md) |
 | Dependency security and Go toolchain | [ADR 0014](adr/0014-dependency-security-and-go-toolchain.md) |
-| Untrusted repository configuration | [ADR 0082](adr/0082-untrusted-repository-configuration.md) |
-| Git client | [ADR 0083](adr/0083-git-client.md) |
-| Principles of the user interface | [ADR 0095](adr/0095-principles-of-the-user-interface.md) |
 | Commit lists of the selection | [ADR 0037](adr/0037-commit-lists-of-the-selection.md) |
-| Batch fetch and safe update | [ADR 0086](adr/0086-batch-fetch-and-safe-update.md) |
-| Pinned branches in the safe update | [ADR 0087](adr/0087-pinned-branches-in-the-safe-update.md) |
-| Reasons and the operations view | [ADR 0088](adr/0088-reasons-and-the-operations-view.md) |
-| Branch cleanup | [ADR 0090](adr/0090-branch-cleanup.md) |
-| The branch cleanup preview | [ADR 0091](adr/0091-the-branch-cleanup-preview.md) |
-| Containment check | [ADR 0092](adr/0092-containment-check.md) |
-| Deleting branches | [ADR 0093](adr/0093-deleting-branches.md) |
-| Reported branches and unpublished work | [ADR 0089](adr/0089-reported-branches-and-unpublished-work.md) |
 | Inspecting the listed commits | [ADR 0043](adr/0043-inspecting-the-listed-commits.md) |
 | Pinned actions and release provenance | [ADR 0044](adr/0044-pinned-actions-and-release-provenance.md) |
-| Surfaces, badges, and progress | [ADR 0096](adr/0096-surfaces-badges-and-progress.md) |
-| The repository table | [ADR 0097](adr/0097-the-repository-table.md) |
-| Footer and help | [ADR 0101](adr/0101-footer-and-help.md) |
-| The detail panel | [ADR 0098](adr/0098-the-detail-panel.md) |
-| Launchers | [ADR 0084](adr/0084-launchers.md) |
-| Keys in menus | [ADR 0085](adr/0085-keys-in-menus.md) |
 | Go version of the macOS tests | [ADR 0053](adr/0053-go-version-of-the-macos-tests.md) |
 | Theme colors and presets | [ADR 0054](adr/0054-theme-colors-and-presets.md) |
-| Finishing a merged checked-out branch | [ADR 0094](adr/0094-finishing-a-merged-checked-out-branch.md) |
-| Status command | [ADR 0079](adr/0079-status-command.md) |
-| Status report | [ADR 0080](adr/0080-status-report.md) |
 | Long lists in confirmations | [ADR 0059](adr/0059-long-lists-in-confirmations.md) |
 | Reading in headquarters, acting in the Git client | [ADR 0060](adr/0060-reading-in-headquarters-acting-in-the-git-client.md) |
-| Focus of the detail panel | [ADR 0099](adr/0099-focus-of-the-detail-panel.md) |
 | Diff of a changed file | [ADR 0066](adr/0066-diff-of-a-changed-file.md) |
-| Layout of the focused detail panel | [ADR 0100](adr/0100-layout-of-the-focused-detail-panel.md) |
 | Diff of a commit | [ADR 0070](adr/0070-diff-of-a-commit.md) |
 | Diff renderer | [ADR 0071](adr/0071-diff-renderer.md) |
 | Consistency of the configuration | [ADR 0072](adr/0072-consistency-of-the-configuration.md) |
 | File of a commit | [ADR 0073](adr/0073-file-of-a-commit.md) |
 | Cursor of the text filter | [ADR 0076](adr/0076-cursor-of-the-text-filter.md) |
 | Families in the tree | [ADR 0077](adr/0077-families-in-the-tree.md) |
+| Copying to the clipboard | [ADR 0078](adr/0078-copying-to-the-clipboard.md) |
+| Status command | [ADR 0079](adr/0079-status-command.md) |
+| Status report | [ADR 0080](adr/0080-status-report.md) |
+| Git processes | [ADR 0081](adr/0081-git-processes.md) |
+| Untrusted repository configuration | [ADR 0082](adr/0082-untrusted-repository-configuration.md) |
+| Git client | [ADR 0083](adr/0083-git-client.md) |
+| Launchers | [ADR 0084](adr/0084-launchers.md) |
+| Keys in menus | [ADR 0085](adr/0085-keys-in-menus.md) |
+| Batch fetch and safe update | [ADR 0086](adr/0086-batch-fetch-and-safe-update.md) |
+| Pinned branches in the safe update | [ADR 0087](adr/0087-pinned-branches-in-the-safe-update.md) |
+| Reasons and the operations view | [ADR 0088](adr/0088-reasons-and-the-operations-view.md) |
+| Reported branches and unpublished work | [ADR 0089](adr/0089-reported-branches-and-unpublished-work.md) |
+| Branch cleanup | [ADR 0090](adr/0090-branch-cleanup.md) |
+| The branch cleanup preview | [ADR 0091](adr/0091-the-branch-cleanup-preview.md) |
+| Containment check | [ADR 0092](adr/0092-containment-check.md) |
+| Deleting branches | [ADR 0093](adr/0093-deleting-branches.md) |
+| Finishing a merged checked-out branch | [ADR 0094](adr/0094-finishing-a-merged-checked-out-branch.md) |
+| Principles of the user interface | [ADR 0095](adr/0095-principles-of-the-user-interface.md) |
+| Surfaces, badges, and progress | [ADR 0096](adr/0096-surfaces-badges-and-progress.md) |
+| The repository table | [ADR 0097](adr/0097-the-repository-table.md) |
+| The detail panel | [ADR 0098](adr/0098-the-detail-panel.md) |
+| Focus of the detail panel | [ADR 0099](adr/0099-focus-of-the-detail-panel.md) |
+| Layout of the focused detail panel | [ADR 0100](adr/0100-layout-of-the-focused-detail-panel.md) |
+| Footer and help | [ADR 0101](adr/0101-footer-and-help.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
