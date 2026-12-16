@@ -77,6 +77,9 @@ not listed.
 
 ### Fixed
 
+- A launcher with `{path}` or `{workspace}` received a control character
+  of a directory name; it now names the reason in the menu and does not
+  run, as for the other placeholders.
 - `$NAME` without braces as the executable of `[git]` or of a `command`
   was accepted and failed only when the program started; it is now a
   configuration error, as in paths. `${NAME}` that names a program without

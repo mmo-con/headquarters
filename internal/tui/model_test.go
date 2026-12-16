@@ -7340,6 +7340,45 @@ func TestCopyKeysAreUniquePerMenu(t *testing.T) {
 // TestFileLauncherGetsTheAbsolutePath checks the value of {file}, and that
 // a launcher on a deleted file or on a path with control characters names
 // the reason and does not run.
+// TestPathLaunchersRefuseControlCharacters checks that {path} and
+// {workspace} are never passed with a control character of a directory
+// name, as no other placeholder is, while a launcher without them runs.
+func TestPathLaunchersRefuseControlCharacters(t *testing.T) {
+	exe, out := recorder(t)
+	for name, c := range map[string]struct {
+		placeholder string
+		set         func(r *domain.Repository, dir string)
+		reason      string
+	}{
+		"path":      {"{path}", func(r *domain.Repository, dir string) { r.Location.WorktreeRoot = dir }, "the path contains control characters"},
+		"workspace": {"{workspace}", func(r *domain.Repository, dir string) { r.Workspace = dir }, "the workspace contains control characters"},
+	} {
+		rec := config.Launcher{Name: "Rec", Key: "r", Command: []string{exe, c.placeholder}, Detach: true}
+		// The recorder writes its working directory, which stays the
+		// repository for a launcher without the placeholder.
+		pwd := filepath.Join(t.TempDir(), "pwd")
+		if err := os.WriteFile(pwd, []byte("#!/bin/sh\npwd > "+out+".tmp && mv "+out+".tmp "+out+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		plain := config.Launcher{Name: "Plain", Key: "p", Command: []string{pwd}, Detach: true}
+		m, r := launcherModel(t, rec, plain)
+		dir := filepath.Join(t.TempDir(), "a\x1bb")
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		c.set(r, dir)
+		os.Remove(out)
+		keys(m, "o", "r")
+		if want := "Rec: " + c.reason; m.mode != modeLaunchers || !m.messageErr || m.message != want {
+			t.Errorf("%s: mode %v, message %q, want %q", name, m.mode, m.message, want)
+		}
+		keys(m, "p")
+		if got := waitForFile(t, out); got != r.Location.WorktreeRoot {
+			t.Errorf("%s: a launcher without the placeholder must run in the repository: %q", name, got)
+		}
+	}
+}
+
 func TestFileLauncherGetsTheAbsolutePath(t *testing.T) {
 	exe, out := recorder(t)
 	rec := config.Launcher{Name: "Rec", Key: "r", Command: []string{exe, "{file}"}, Detach: true}
