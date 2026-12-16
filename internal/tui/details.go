@@ -463,7 +463,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 
 	if e := m.firstError(r); e != "" {
 		d.section("error", t.err.Bold(true))
-		d.text(seg{m.icons.failed + " " + firstLine(e), t.err})
+		d.text(seg{m.errorLine(r, m.icons.failed+" "+firstLine(e), width), t.err})
 		d.add(m.hints("e", "details"), detailText)
 	}
 
@@ -882,6 +882,22 @@ func (m *Model) firstError(r *domain.Repository) string {
 		return fmt.Sprintf("%s %s: %v", last.Operation, last.Status, last.Error)
 	}
 	return ""
+}
+
+// errorLine fits the line l with the first error of r into width cells. If
+// it ends with the cause of a failed operation, the cause loses its start,
+// so that the words before it and the end stay.
+func (m *Model) errorLine(r *domain.Repository, l string, width int) string {
+	last := m.lastOp(r.ID)
+	if last == nil {
+		return l
+	}
+	cause := causeLine(*last)
+	lead, ok := strings.CutSuffix(domain.Printable(l), cause)
+	if cause == "" || !ok {
+		return l
+	}
+	return lead + truncateStart(cause, max(width-ansi.StringWidth(lead), 1))
 }
 
 // capitalize returns s with its first letter in upper case.

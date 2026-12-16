@@ -72,7 +72,7 @@ reason, if there is one:
 ```text
 headquarters: /home/me/src/web: dirty, ahead
 headquarters: /home/me/src/old: error, unknown: configured repository is missing
-headquarters: /home/me/src/api: error: fetch failed: git exited with status 128: …
+headquarters: /home/me/src/api: error: fetch failed: fatal: …
 ```
 
 The lines are for people and logs, and their wording can change; scripts

@@ -85,6 +85,10 @@ not listed.
   dashboard, for `is:stale`, and in the report of `headquarters status`, and
   the detail panel says `not completed`. This also finds a background fetch
   by another tool that fails, such as with expired credentials.
+- A failed fetch showed `git exited with status 128` in the operations view
+  and the detail panel, cut off before the cause. Errors now consist of the
+  message of Git or SSH, and a long one keeps its end, such as `Could not
+  resolve host`. `headquarters status` reports the message alone as well.
 - Without colors, as with `NO_COLOR`, the selected entry of a dialog, the
   focused item of the detail panel, and the selected file of a commit could
   not be seen. They are now in reverse video.

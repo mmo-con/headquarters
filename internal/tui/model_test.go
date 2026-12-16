@@ -2914,16 +2914,81 @@ func TestOperationsFailedRowShowsTheFirstLineAndTheFullError(t *testing.T) {
 // failed row does not repeat the stderr listed below it.
 func TestOperationsFailedRowRefersToItsStderr(t *testing.T) {
 	m := newModel(t)
-	b := fetchBatch(t, m, "/r/api")
+	b, status := fetchBatch(t, m, "/r/api"), 128
 	stderr := "fatal: repository 'https://example.invalid/api.git/' not found"
 	m.ops.Handle(jobs.Event{BatchID: b.ID, JobID: 0, Repositories: []domain.RepositoryID{"/r/api"},
 		Result: domain.OperationResult{RepositoryID: "/r/api", Operation: b.Op, Status: domain.StatusFailed,
-			Error: &git.CommandError{ExitCode: 128, Stderr: stderr + "\n"}, Stderr: stderr + "\n"}})
+			Error: &git.CommandError{ExitCode: 128, Stderr: stderr + "\n"}, Stderr: stderr + "\n", ExitCode: &status}})
 	keys(m, "b")
 	_, lines := m.viewOperations(96, 40)
 	v := ansi.Strip(strings.Join(lines, "\n"))
-	if !strings.Contains(v, "Failed:  git exited with status 128; see stderr below") || strings.Count(v, "not found") != 1 {
-		t.Fatalf("the reason must refer to the stderr once:\n%s", v)
+	// The row names the cause, and the stderr block shows the whole message.
+	if !strings.Contains(v, "Failed:  git exited with status 128; see stderr below") || strings.Count(v, "not found") != 2 {
+		t.Fatalf("the reason must refer to the stderr instead of repeating it:\n%s", v)
+	}
+}
+
+// TestFailureNamesItsCauseInTheLists checks that the rows of the operations
+// view and the error line of the panel show the cause of a failed Git
+// process: the message of Git or SSH instead of the exit status, and of a
+// message that is too long its end, where the cause stands.
+func TestFailureNamesItsCauseInTheLists(t *testing.T) {
+	for _, tc := range []struct{ name, stderr, row, panel string }{
+		{"ssh", "git@host: Permission denied (publickey).\nfatal: Could not read from remote repository.",
+			"git@host: Permission denied (publickey).", "fetch failed: git@host: Permission denied (publickey)."},
+		{"long", longStderr, "Could not resolve host: git.invalid.example", "Could not resolve host: git.invalid.example"},
+	} {
+		m := newModel(t)
+		m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+		failFetch(t, m, tc.stderr)
+		_, lines := m.viewOperations(96, 40)
+		row := linesWith(strings.Split(ansi.Strip(strings.Join(lines, "\n")), "\n"), " ✗ api ")
+		if len(row) != 1 || !strings.HasSuffix(strings.TrimRight(row[0], " "), tc.row) || ansi.StringWidth(row[0]) > 96 {
+			t.Errorf("%s: row = %q, want it to end with %q", tc.name, row, tc.row)
+		}
+		d := ansi.Strip(strings.Join(m.detailLines(m.current(), 70).fit(40), "\n"))
+		l := linesWith(strings.Split(d, "\n"), "✗ fetch failed: ")
+		if len(l) != 1 || !strings.HasSuffix(l[0], tc.panel) || ansi.StringWidth(l[0]) > 70 || strings.Contains(d, "exited with") {
+			t.Errorf("%s: error line = %q, want it to end with %q", tc.name, l, tc.panel)
+		}
+	}
+}
+
+// TestLongCauseLeavesRoomForTheFollowUp checks that the cause of a failed
+// update does not push out what the row says about the repository since.
+func TestLongCauseLeavesRoomForTheFollowUp(t *testing.T) {
+	m := newModel(t)
+	r := updatable("api")
+	r.ID = "/r/api"
+	b := fetchBatch(t, m, r.ID)
+	b.Op = domain.OperationUpdate
+	m.ops.Handle(jobs.Event{BatchID: b.ID, JobID: 0, Repositories: []domain.RepositoryID{r.ID},
+		Result: domain.OperationResult{RepositoryID: r.ID, Operation: b.Op, Status: domain.StatusFailed,
+			Error: &git.CommandError{ExitCode: 128, Stderr: longStderr}, Stderr: longStderr}})
+	r.Inspected.FinishedAt = m.now().Add(time.Hour)
+	m.repos[m.index[r.ID]] = r
+	m.mode = modeOperations
+	_, lines := m.viewOperations(96, 40)
+	row := linesWith(strings.Split(ansi.Strip(strings.Join(lines, "\n")), "\n"), " ✗ api ")
+	if len(row) != 1 || !strings.HasSuffix(strings.TrimRight(row[0], " "), "git.invalid.example  → now eligible") || ansi.StringWidth(row[0]) > 96 {
+		t.Errorf("row = %q, want the cause and the follow-up", row)
+	}
+}
+
+// TestSkippedUpdateNamesTheCauseOfItsFetch checks that the reason of an
+// update that was skipped after a failed fetch leads with the message of Git
+// and not with the exit status.
+func TestSkippedUpdateNamesTheCauseOfItsFetch(t *testing.T) {
+	m := newModel(t)
+	b := fetchBatch(t, m, "/r/api")
+	b.Op = domain.OperationUpdate
+	err := &git.CommandError{ExitCode: 128, Stderr: "fatal: unable to access 'https://host.invalid/a.git/': Could not resolve host: host.invalid\n"}
+	setRow(m, 0, domain.StatusSkipped, &app.SkipError{Reason: app.Reason{Label: "fetch failed", Text: "fetch failed: " + err.Error()}})
+	m.mode = modeOperations
+	_, lines := m.viewOperations(72, 40)
+	v := ansi.Strip(strings.Join(lines, "\n"))
+	if !strings.Contains(v, "Skipped: fetch failed: fatal: unable to access") || !strings.Contains(v, "Could not resolve host:") || strings.Contains(v, "exited with") {
+		t.Errorf("the reason must name the cause:\n%s", v)
 	}
 }
 

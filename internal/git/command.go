@@ -30,13 +30,16 @@ type CommandError struct {
 	Err      error
 }
 
+// Error is the message of the process, which names the cause; ExitCode
+// stands for it only if there is none, since nearly every failure of Git has
+// the same status.
 func (e *CommandError) Error() string {
 	msg := strings.TrimSpace(e.Stderr)
 	if e.ExitCode >= 0 {
 		if msg == "" {
 			return fmt.Sprintf("git exited with status %d", e.ExitCode)
 		}
-		return fmt.Sprintf("git exited with status %d: %s", e.ExitCode, msg)
+		return msg
 	}
 	if msg != "" {
 		return fmt.Sprintf("git: %v: %s", e.Err, msg)

@@ -574,25 +574,33 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 			if branchColumn {
 				text += " " + runewidth.FillRight(runewidth.Truncate(domain.Printable(row.Branch), 24, "…"), 24)
 			}
+			fu, resolved := m.followUp(row)
+			if fu != "" {
+				fu = "  → " + fu
+			}
 			if row.Result.Status.Final() && row.Result.Error != nil {
 				// A label fits; the first line of an error without one is
 				// shortened, and the selected row shows it in full.
-				w := min(opReasonWidth, max(app.MaxLabelWidth, iw-runewidth.StringWidth(text)-1))
-				text += " " + runewidth.Truncate(domain.Printable(rowReason(row.Result.Error)), w, "…")
+				w := max(app.MaxLabelWidth, iw-runewidth.StringWidth(text)-1-ansi.StringWidth(fu))
+				if cause := causeLine(row.Result); cause != "" {
+					text += " " + truncateStart(cause, w)
+				} else {
+					text += " " + runewidth.Truncate(domain.Printable(rowReason(row.Result.Error)), min(opReasonWidth, w), "…")
+				}
 			}
 			selected := i == m.opSelected
 			if selected {
 				selLine = len(list)
 			}
-			if fu, resolved := m.followUp(row); fu != "" {
+			if fu != "" {
 				fuStyle := t.warn
 				if resolved {
 					fuStyle = t.success
 				}
 				if selected {
-					list = append(list, m.selectable(text+"  → "+fu, true, iw, style))
+					list = append(list, m.selectable(text+fu, true, iw, style))
 				} else {
-					list = append(list, style.Render(domain.Printable(text))+fuStyle.Render("  → "+fu))
+					list = append(list, style.Render(domain.Printable(text))+fuStyle.Render(fu))
 				}
 				continue
 			}
@@ -653,7 +661,27 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 	return fmt.Sprintf("%s ─ %d %s ─ %s", op, total, plural(total, "repository", "repositories"), state), append(body, detail...)
 }
 
-// opReasonWidth is the most a reason without a label takes in a batch row.
+// causeLine is the first line of the stderr of a failed operation, where Git
+// and SSH name the cause, or "" without one.
+func causeLine(res domain.OperationResult) string {
+	if res.Status != domain.StatusFailed {
+		return ""
+	}
+	return domain.Printable(firstLine(strings.TrimSpace(res.Stderr)))
+}
+
+// truncateStart cuts the start of s if it is wider than w cells: a message
+// of Git names the cause at its end, after the URL of the remote.
+func truncateStart(s string, w int) string {
+	over := ansi.StringWidth(s) - w
+	if over <= 0 {
+		return s
+	}
+	return "…" + ansi.TruncateLeft(s, over+1, "")
+}
+
+// opReasonWidth is the most that the first line of an error takes in a batch
+// row if it has neither a label nor stderr.
 const opReasonWidth = 32
 
 // opReasonPrefix introduces the full reason of a finished row that was
@@ -696,6 +724,12 @@ func opReasonText(res domain.OperationResult) string {
 		return text
 	}
 	text = strings.TrimRight(strings.Replace(text, stderr, "", 1), ": ")
+	if text == "" {
+		text = "git failed"
+		if res.ExitCode != nil {
+			text = fmt.Sprintf("git exited with status %d", *res.ExitCode)
+		}
+	}
 	return text + "; see stderr below"
 }
 
