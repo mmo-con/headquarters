@@ -69,7 +69,7 @@ shortcuts.
   the detail panel and gives its
   space to the table; `[ui].detail_panel = false` starts with it hidden.
   Repositories not fetched
-  within seven days are flagged. Stash entries are only reported; applying
+  within seven days, or whose last fetch failed, are flagged. Stash entries are only reported; applying
   or dropping them stays with the Git client.
 - Other local branches that need attention, such as a stale `main` or a
   branch with unpushed work, shown as a count with details in the detail

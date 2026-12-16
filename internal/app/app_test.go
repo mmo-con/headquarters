@@ -425,6 +425,25 @@ func TestRefreshStoreFetchTimes(t *testing.T) {
 	}
 }
 
+// TestRefreshStoreFetchTimesTellsAnIncompleteFetch checks that the newest
+// fetch of a store decides whether the last one was incomplete.
+func TestRefreshStoreFetchTimesTellsAnIncompleteFetch(t *testing.T) {
+	old, recent := time.Unix(100, 0), time.Unix(200, 0)
+	entry := func(store domain.StoreID, at time.Time, empty bool) domain.Repository {
+		return domain.Repository{StoreID: store, Inspection: domain.Inspection{FetchHead: domain.KnownValue(&at), FetchHeadEmpty: empty}}
+	}
+	repos := []domain.Repository{entry("failed later", old, false), entry("failed later", recent, true),
+		entry("failed earlier", old, true), entry("failed earlier", recent, false)}
+	for range 2 { // a later refresh must be able to clear it
+		RefreshStoreFetchTimes(repos)
+	}
+	for i, want := range []bool{true, true, false, false} {
+		if repos[i].LastFetchEmpty != want {
+			t.Errorf("entry %d of %q: empty = %v, want %v", i, repos[i].StoreID, !want, want)
+		}
+	}
+}
+
 func TestStateTokens(t *testing.T) {
 	up := func(u domain.UpstreamState) *domain.Repository {
 		return &domain.Repository{Availability: domain.Available, Inspection: domain.Inspection{

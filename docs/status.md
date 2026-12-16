@@ -223,7 +223,8 @@ own `schema` field; there is no `generated_at` and no `summary`.
   `jq '.repositories[] | .branches | if . == null then "?" else length end'`;
   `--fail-on branches` checks for them directly.
 - `last_fetch` is the time of the latest fetch of the repository, by any
-  tool, also of a failed one, since Git rewrites `FETCH_HEAD` then too. `fetch_result` is `null` without `--fetch`, otherwise the `status`
+  tool, also of a failed one, since Git rewrites `FETCH_HEAD` then too. The state
+  `stale` tells such a fetch, if it brought nothing from any remote. `fetch_result` is `null` without `--fetch`, otherwise the `status`
   (`succeeded`, `failed`, `skipped`, or `cancelled`) and `error` of the fetch
   of this run.
 - `error` collects configuration and inspection errors. A failed fetch is

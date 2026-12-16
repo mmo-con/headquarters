@@ -430,3 +430,32 @@ func TestReportMatchReasonIsOneSafeLine(t *testing.T) {
 		t.Errorf("reason = %q, want %q", reason, want)
 	}
 }
+
+// TestReportCountsAnIncompleteFetchAsStale checks that a repository whose
+// last fetch brought nothing is stale, whatever its age, in the report and
+// in the filter, while the report keeps the time of that fetch.
+func TestReportCountsAnIncompleteFetchAsStale(t *testing.T) {
+	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+	fetched := now.Add(-time.Minute)
+	r := domain.Repository{Name: "r", Inspected: domain.InspectionInfo{Generation: 1, FinishedAt: now}}
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
+	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main"})
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "https://example.com/r.git"}})
+	r.LastFetch = domain.KnownValue(&fetched)
+	for _, empty := range []bool{false, true} {
+		r.LastFetchEmpty = empty
+		s := reportStatus(r)
+		s.now = now
+		rr := NewReport(s, now).Repositories[0]
+		if got := slices.Contains(rr.States, "stale"); got != empty {
+			t.Errorf("empty %v: states = %v", empty, rr.States)
+		}
+		if (rr.Health == "attention") != empty {
+			t.Errorf("empty %v: health = %s", empty, rr.Health)
+		}
+		if rr.LastFetch == nil || !time.Time(*rr.LastFetch).Equal(fetched) {
+			t.Errorf("empty %v: last_fetch = %v, want %v", empty, rr.LastFetch, fetched)
+		}
+	}
+}

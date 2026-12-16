@@ -817,6 +817,9 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 			// or has no remote; the reason names why.
 			if r.IsAvailable() && !r.NoRemote() {
 				fetch = m.fetchAge(now, r)
+				if r.FetchIncomplete() {
+					fetch.text = "no result" // the column has no room for the age
+				}
 			}
 			switch it.group {
 			case groupUpdate:

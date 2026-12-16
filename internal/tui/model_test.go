@@ -2670,6 +2670,57 @@ func TestFamilyFilterHidesFamilyColumn(t *testing.T) {
 	}
 }
 
+// TestIncompleteFetchIsNamed checks that the fetch line does not present a
+// fetch that brought nothing as a recent one.
+func TestIncompleteFetchIsNamed(t *testing.T) {
+	m := newModel(t)
+	now := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
+	m.now = func() time.Time { return now }
+	at := now.Add(-5 * time.Minute)
+	r := repo("x", "", false)
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
+	r.LastFetch, r.LastFetchEmpty = domain.KnownValue(&at), true
+	if got := plain(m.fetchSegs(now, &r)); got != "◷ not completed, 5 min ago" {
+		t.Errorf("fetch line = %q", got)
+	}
+	r.LastFetchEmpty = false
+	if got := plain(m.fetchSegs(now, &r)); got != "5 min ago" {
+		t.Errorf("fetch line of a complete fetch = %q", got)
+	}
+}
+
+// TestIncompleteFetchFitsTheUpdateConfirmation checks that the narrow
+// column of the fetch age names an incomplete fetch whole.
+func TestIncompleteFetchFitsTheUpdateConfirmation(t *testing.T) {
+	m := newModel(t)
+	r := updatable("api")
+	at := m.now().Add(-5 * time.Minute)
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
+	r.LastFetch, r.LastFetchEmpty = domain.KnownValue(&at), true
+	if v := ansi.Strip(strings.Join(previewLines(m, 96, 0, nil, r), "\n")); !regexp.MustCompile(`api .*↓\d+ +no result `).MatchString(v) {
+		t.Errorf("the row must name the incomplete fetch:\n%s", v)
+	}
+}
+
+// TestIncompleteFetchCountsAsNotFetched checks that the cleanup preview
+// counts a repository whose fetch since the start brought nothing.
+func TestIncompleteFetchCountsAsNotFetched(t *testing.T) {
+	start := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
+	at := start.Add(time.Minute)
+	r := repo("x", "", false)
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
+	r.LastFetch = domain.KnownValue(&at)
+	if n := notFetchedSince([]domain.Repository{r}, start); n != 0 {
+		t.Errorf("after a fetch: %d, want 0", n)
+	}
+	r.LastFetchEmpty = true
+	if n := notFetchedSince([]domain.Repository{r}, start); n != 1 {
+		t.Errorf("after an incomplete fetch: %d, want 1", n)
+	}
+}
+
 func TestStaleFetchNeedsAttention(t *testing.T) {
 	m := newModel(t)
 	now := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)

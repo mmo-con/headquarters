@@ -47,8 +47,8 @@ the panel explains the table. Divergence has no symbol; the ahead and
 behind counts in the error color and the critical health symbol show it.
 An unavailable entry shows its reason across the count columns.
 
-A repository with remotes that was never fetched or not within seven days
-has a stale fetch, in the State column, as a header counter, and as
+A repository with remotes never fetched, not within seven days, or
+incompletely has a stale fetch, in the State column, as a header counter, and as
 `is:stale`, so that the table never shows outdated counts without a hint;
 an unknown fetch time is not reported.
 
