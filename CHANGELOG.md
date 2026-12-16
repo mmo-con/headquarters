@@ -18,6 +18,9 @@ not listed.
 
 ### Added
 
+- The copy menu of a commit offers its web page (`w`), and the copy menu of
+  a branch its upstream (`u`) and the full ID of its latest commit (`c`);
+  without a value, they name the reason, as the launcher menu does.
 - The file of a commit selected with `l` / `h` can be copied as a path,
   relative (`p`) or absolute (`f`), and the launcher menu offers the
   launchers with `{file}` for it, if the file is in the worktree.

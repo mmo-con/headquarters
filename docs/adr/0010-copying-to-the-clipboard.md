@@ -24,6 +24,14 @@ no SSH URL is derived from an HTTPS remote, because the SSH user and port are un
 reason; no placeholder is ever copied. An unborn HEAD has a branch name, a
 detached HEAD has none.
 
+The copy menus of the focused items of the detail panel offer what the
+launcher placeholders offer for them, so that copying a value never needs a
+launcher: the web page of a commit (`{commit_url}`), and the upstream
+(`{upstream}`) and the latest commit of a branch. Both menus take the value
+and the reason why there is none from the same functions, so they always
+agree. A value that only a launcher must refuse, because it would become
+an option of the program, can be copied.
+
 Copy only through native tools: `pbcopy` on macOS; on Linux `wl-copy` when
 `WAYLAND_DISPLAY` is set, then `xclip` and `xsel` when `DISPLAY` is set.
 Tools are resolved in `PATH` when copying, and a missing, failing, or

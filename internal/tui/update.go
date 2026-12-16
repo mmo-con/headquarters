@@ -768,13 +768,11 @@ func (m *Model) launcherValues(r *domain.Repository) (launcher.Values, map[strin
 	missing := map[string]string{}
 	web, reason := webURL(r)
 	v.WebURL = web
-	missing[launcher.WebURLPlaceholder], missing[launcher.CommitURLPlaceholder] = reason, reason
+	missing[launcher.WebURLPlaceholder] = reason
 	if m.focus != nil {
 		v.Commit = m.focus.commitID()
-		if web != "" {
-			v.CommitURL, _ = launcher.CommitURL(r.PrimaryRemote.URL, v.Commit)
-		}
 	}
+	v.CommitURL, missing[launcher.CommitURLPlaceholder] = commitURL(r, v.Commit)
 	v.Branch, missing[launcher.BranchPlaceholder] = branchValue(r)
 	v.Remote, missing[launcher.RemotePlaceholder] = remoteValue(r)
 	v.Upstream, missing[launcher.UpstreamPlaceholder] = upstreamValue(r)
@@ -797,16 +795,41 @@ func (m *Model) focusedBranch() *domain.BranchState {
 	return m.focus.item.branch
 }
 
-// branchUpstreamValue returns the short name of the upstream of a listed
-// branch for {upstream}, or why there is none.
-func branchUpstreamValue(b *domain.BranchState) (string, string) {
+// commitURL returns the web page of commit on the host of the primary
+// remote of r, the value of {commit_url}, or why there is none. The copy
+// menu and the launchers name the same reasons.
+func commitURL(r *domain.Repository, commit string) (string, string) {
+	if _, reason := webURL(r); reason != "" {
+		return "", reason
+	}
+	if commit == "" {
+		return "", ""
+	}
+	u, _ := launcher.CommitURL(r.PrimaryRemote.URL, commit)
+	return u, ""
+}
+
+// listedUpstream returns the short name of the upstream of a listed branch,
+// or why there is none; the copy menu shows the same value or reason as
+// {upstream}.
+func listedUpstream(b *domain.BranchState) (string, string) {
 	switch {
 	case b.Upstream == "":
 		return "", "no upstream"
 	case b.Gone:
 		return "", "upstream gone"
 	}
-	return argumentValue("upstream", b.Upstream)
+	return b.Upstream, ""
+}
+
+// branchUpstreamValue returns the short name of the upstream of a listed
+// branch for {upstream}, or why there is none.
+func branchUpstreamValue(b *domain.BranchState) (string, string) {
+	u, reason := listedUpstream(b)
+	if reason != "" {
+		return "", reason
+	}
+	return argumentValue("upstream", u)
 }
 
 // fileValue returns the absolute path of the changed file c of r for

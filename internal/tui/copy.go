@@ -126,7 +126,17 @@ func (m *Model) menuCopyItems(r *domain.Repository) []copyItem {
 			{key: "a", title: "Absolute path", label: "absolute path", value: filepath.Join(r.Location.WorktreeRoot, p)},
 		}, m.diffCopyItems()...))
 	case m.focus.item.branch != nil:
-		return checkCopyItems([]copyItem{{key: "b", title: "Branch", label: "branch name", value: m.focus.item.branch.Name}})
+		b := m.focus.item.branch
+		upstream := copyItem{key: "u", title: "Upstream", label: "upstream"}
+		upstream.value, upstream.reason = listedUpstream(b)
+		commit := copyItem{key: "c", title: "Commit ID", label: "commit ID", value: b.CommitID}
+		switch {
+		case b.Missing:
+			commit.reason = "the branch is missing"
+		case b.CommitID == "":
+			commit.reason = "commit unknown"
+		}
+		return checkCopyItems([]copyItem{{key: "b", title: "Branch", label: "branch name", value: b.Name}, upstream, commit})
 	}
 	return m.commitCopyItems()
 }
