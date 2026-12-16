@@ -252,6 +252,10 @@ func (m *Model) openUpdatePreview(targets []domain.Repository, hidden int, ret m
 // closePreview closes the update confirmation.
 func (m *Model) closePreview() {
 	m.mode = m.preview.ret
+	if m.mode == modeDetail {
+		// The focus can have left the panel meanwhile.
+		m.mode = m.focusReturn()
+	}
 	m.preview = nil
 }
 
@@ -358,11 +362,7 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 	case "e":
 		m.mode, m.overlayIdx = modeError, 0
 	case "b":
-		if m.ops.Batch() != nil {
-			m.mode, m.opSelected = modeOperations, m.firstOpRow()
-		} else {
-			m.setMessage("no operations yet")
-		}
+		m.openOperations()
 	case "?":
 		m.openHelp()
 	case "1", "2", "3", "4", "5", "6", "7", "8":
@@ -620,13 +620,23 @@ func (m *Model) fetchFailed(r *domain.Repository) bool {
 	return last != nil && last.Operation == domain.OperationFetch && last.Status == domain.StatusFailed
 }
 
+// openOperations opens the operations view, or says that there is no batch
+// to show.
+func (m *Model) openOperations() {
+	if m.ops.Batch() == nil {
+		m.setMessage("no operations yet")
+		return
+	}
+	m.mode, m.opSelected = modeOperations, m.firstOpRow()
+}
+
 func (m *Model) keyOperations(key string) tea.Cmd {
 	if m.moveOpRow(key) {
 		return nil
 	}
 	switch key {
 	case "esc", "q", "b":
-		m.mode = modeNormal
+		m.mode = m.focusReturn()
 	case "c":
 		update, batch := m.ops.Cancel()
 		if update {

@@ -18,6 +18,9 @@ not listed.
 
 ### Added
 
+- `f`, `u`, and `d` in the focused detail panel fetch, update, and clean up
+  the repository shown, also while others are marked, and `b` opens the
+  operations view; closing a confirmation or the view returns to the item.
 - `headquarters status --fail-on` names each matching repository on standard
   error with the matched states and the reason of an error, such as a failed
   fetch. The report and the exit status are unchanged. A cron job that
@@ -34,6 +37,8 @@ not listed.
 
 ### Changed
 
+- The question of the branch cleanup names the repository when all branches
+  to delete belong to one, such as `Delete 2 merged branches in api?`.
 - `f` and `F` no longer open the operations view: the table stays active,
   the footer shows the progress, and a message reports the result, after a
   failure with a pointer to `b`, which opens the view.

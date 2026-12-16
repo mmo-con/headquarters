@@ -111,7 +111,7 @@ func (m *Model) closeCleanup() {
 	if m.cleanupLoading() {
 		m.forget(m.cleanup.batch)
 	}
-	m.mode = modeNormal
+	m.mode = m.focusReturn()
 	m.cleanup = nil
 }
 
@@ -125,7 +125,7 @@ func (m *Model) dropCleanup() {
 	mode, key := m.mode, m.cleanup.key("d")
 	m.closeCleanup()
 	if mode == modeConfirmQuit {
-		m.mode, m.quitReturn = modeConfirmQuit, modeNormal
+		m.mode, m.quitReturn = modeConfirmQuit, m.focusReturn()
 	}
 	m.setMessage("branch cleanup closed because the inventory changed; press " + key + " again")
 }
@@ -287,11 +287,11 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 	t, p := m.theme, m.cleanup
 	columns := cleanupColumns(iw)
 	all := p.rows()
-	deletable, finishing, repos := 0, 0, map[domain.RepositoryID]bool{}
+	deletable, finishing, repos := 0, 0, map[domain.RepositoryID]string{}
 	for _, c := range all {
 		if c.Deletable() {
 			deletable++
-			repos[c.Repository.ID] = true
+			repos[c.Repository.ID] = c.Repository.Name
 		}
 		if c.Finishes() {
 			finishing++
@@ -315,8 +315,16 @@ func (m *Model) viewCleanupPreview(iw, rows int) (string, []string) {
 	case deletable == 0:
 		head = append(head, t.bold.Render("No merged branches to delete."))
 	default:
-		head = append(head, t.bold.Render(fmt.Sprintf("Delete %d merged %s in %d %s?",
-			deletable, plural(deletable, "branch", "branches"), len(repos), plural(len(repos), "repository", "repositories"))))
+		// A single repository is named, so that d in the focused panel is
+		// not taken for deleting the focused item.
+		where := fmt.Sprintf("%d repositories", len(repos))
+		if len(repos) == 1 {
+			for _, name := range repos {
+				where = domain.Printable(name)
+			}
+		}
+		head = append(head, t.bold.Render(fmt.Sprintf("Delete %d merged %s in %s?",
+			deletable, plural(deletable, "branch", "branches"), where)))
 		if finishing > 0 {
 			head = append(head, t.bold.Render(fmt.Sprintf("%d of them after switching %s to the default branch.",
 				finishing, plural(finishing, "its worktree", "their worktrees"))))

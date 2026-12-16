@@ -76,6 +76,9 @@ var Bindings = []BindingGroup{
 		{"o", "launcher menu; a key starts at once"},
 		{"r", "inspect the repository again"},
 		{"e", "errors and warnings of the repository"},
+		{"f / u", "fetch / update the repository"},
+		{"d", "delete its merged branches"},
+		{"b", "operations view"},
 		{"Esc / c", "back to the table"},
 	}},
 	{Title: "Batch", Context: contextTable, Bindings: []Binding{

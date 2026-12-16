@@ -217,6 +217,14 @@ returns to the table.
 | `o` | open the launcher menu with the launchers for the repository and, on a commit, then those for commits, such as one that opens the commit page with `{commit_url}`, or on a file those for files, with `{file}`; on a branch, `{branch}` and `{upstream}` are those of the branch; closing it returns to the item |
 | `r` | inspect the repository again, such as after a change in an editor; the focus stays on its item |
 | `e` | show the errors and warnings of the repository, which the panel names for an error; closing them, or `t` after a failed fetch, returns to the item |
+| `f` / `u` | fetch / update the repository shown, after the confirmation of the update; marks are ignored and kept |
+| `d` | delete merged branches of the repository shown, not the focused item, after the preview, which names the repository; marks are ignored and kept |
+| `b` | show the operations view |
+
+`F`, `U`, `D`, `Space`, `a`, `A`, and `/` act only in the table, because
+they concern the rows of the collection rather than the repository shown.
+Closing a confirmation or the operations view opened in the panel returns
+to the item.
 | `Esc` / `c` | back to the table; `q` also works |
 
 ## Batch

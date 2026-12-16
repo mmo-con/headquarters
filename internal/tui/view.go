@@ -472,7 +472,7 @@ func (m *Model) footerLine() string {
 		if m.boxCut() {
 			pairs = append(pairs, "PgDn/PgUp", "scroll")
 		}
-		pairs = append(pairs, "y", "copy")
+		pairs = append(pairs, "f", "fetch", "u", "update", "y", "copy")
 		if len(m.menuLaunchers()) > 0 {
 			pairs = append(pairs, "o", "launch")
 		}
@@ -546,9 +546,10 @@ const minToast = 18
 var hintDropOrder = []string{"U", "F", "y", "c", "e", "/"}
 
 // detailHintDropOrder lists the hints of the focused panel that give way
-// first: the navigation within the panel before the copy menu, so that the
-// keys that start a program stay visible.
-var detailHintDropOrder = []string{"[/]", "J/K", "y"}
+// first: f and u, which the table offers too, then the navigation within the
+// panel before the copy menu, so that the keys that start a program stay
+// visible.
+var detailHintDropOrder = []string{"f", "u", "[/]", "J/K", "y"}
 
 // fitHints renders the hints of pairs in at most w cells. Hints give way
 // whole: first those of the keys in dropOrder, then from the right, except
