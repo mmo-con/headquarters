@@ -59,7 +59,7 @@ func (c *Client) log(ctx context.Context, loc domain.Location, n int, revs ...st
 		return nil, nil
 	}
 	args := append([]string{"log", "--max-count=" + strconv.Itoa(n), "--no-color",
-		"--no-show-signature", "--format=%H%x00%h%x00%an%x00%ct%x00%s"}, revs...)
+		"--no-show-signature", "--format=" + commitFormat}, revs...)
 	res, err := c.run.run(ctx, loc.WorktreeRoot, true, append(args, "--")...)
 	if err != nil {
 		return nil, err

@@ -98,7 +98,7 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 		in.LastCommit = domain.KnownValue(commit)
 	default:
 		// Detached HEAD, or the branch changed after status ran.
-		res, err := c.run.run(ctx, root, true, "log", "-1", "--no-color", "--no-show-signature", "--format=%H%x00%h%x00%an%x00%ct%x00%s")
+		res, err := c.run.run(ctx, root, true, "log", "-1", "--no-color", "--no-show-signature", "--format="+commitFormat)
 		if err == nil {
 			commit, err = parseCommit(res.stdout)
 			if err == nil {
@@ -126,9 +126,15 @@ func (c *Client) readInspectConfig(ctx context.Context, root string) (repository
 	return parseInspectConfig(res.stdout)
 }
 
+// commitFormat is the git log format of a commit line: its ID, short ID,
+// author, commit time, parents, and subject, NUL-separated. The subject
+// comes last, since it is the only field that may contain spaces and the
+// parents are separated by them.
+const commitFormat = "%H%x00%h%x00%an%x00%ct%x00%P%x00%s"
+
 func parseCommit(out []byte) (*domain.CommitSummary, error) {
-	parts := strings.SplitN(strings.TrimSuffix(string(out), "\n"), "\x00", 5)
-	if len(parts) != 5 {
+	parts := strings.SplitN(strings.TrimSuffix(string(out), "\n"), "\x00", 6)
+	if len(parts) != 6 {
 		return nil, errors.New("unexpected git log output")
 	}
 	ts, err := strconv.ParseInt(parts[3], 10, 64)
@@ -137,15 +143,16 @@ func parseCommit(out []byte) (*domain.CommitSummary, error) {
 	}
 	return &domain.CommitSummary{
 		ID: parts[0], ShortID: parts[1], Author: parts[2],
-		Time: time.Unix(ts, 0), Subject: parts[4],
+		Time: time.Unix(ts, 0), Parents: len(strings.Fields(parts[4])), Subject: parts[5],
 	}, nil
 }
 
 // branchFormat lists one ref per line with NUL-separated fields: the full
-// refname, the upstream in short and full form, and the latest commit.
+// refname, the upstream in short and full form, and the latest commit with
+// its parents, so that a merge is known without another process.
 // Refnames, author names, and subjects cannot contain a newline.
 const branchFormat = "%(HEAD)%00%(refname)%00%(upstream:short)%00%(upstream)%00%(upstream:track,nobracket)%00" +
-	"%(worktreepath)%00%(objectname)%00%(objectname:short)%00%(authorname)%00%(committerdate:unix)%00%(subject)%00%(symref)"
+	"%(worktreepath)%00%(objectname)%00%(objectname:short)%00%(authorname)%00%(committerdate:unix)%00%(subject)%00%(symref)%00%(parent)"
 
 // upstreamPatterns returns for-each-ref patterns that select the upstream ref
 // named by status in short form, so that the same process reports its commit.
@@ -187,7 +194,7 @@ func parseBranches(out []byte) (branchRefs, error) {
 			continue
 		}
 		f := strings.Split(line, "\x00")
-		if len(f) != 12 {
+		if len(f) != 13 {
 			return branchRefs{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
 		}
 		commits[f[1]] = f[6]
@@ -201,12 +208,13 @@ func parseBranches(out []byte) (branchRefs, error) {
 		}
 		b := domain.BranchState{
 			Name: name, CommitID: f[6], Upstream: f[2], UpstreamRef: f[3], CommitTime: time.Unix(ts, 0),
-			ShortID: f[7], Author: f[8], Subject: f[10], AliasOf: f[11],
+			ShortID: f[7], Author: f[8], Subject: f[10], AliasOf: f[11], Parents: len(strings.Fields(f[12])),
 			Current: f[0] == "*", Worktree: f[5],
 		}
 		if b.Current {
 			b.Worktree = ""
-			res.current = &domain.CommitSummary{ID: f[6], ShortID: f[7], Author: f[8], Time: b.CommitTime, Subject: f[10]}
+			res.current = &domain.CommitSummary{ID: f[6], ShortID: f[7], Author: f[8], Time: b.CommitTime, Subject: f[10],
+				Parents: b.Parents}
 			res.currentName, res.currentUpstream, upstream = name, f[2], f[3]
 		}
 		if b.Upstream != "" {
