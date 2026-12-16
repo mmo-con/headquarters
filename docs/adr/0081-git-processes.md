@@ -101,7 +101,11 @@ header of `status`, and submodules (ADR 0082) add processes; the budget of
 Stash entries belong to the store, and the dashboard only reports them.
 Operation markers and the last fetch come from `stat`; the last fetch of
 an entry is the newest `FETCH_HEAD` of its store, so fetches by other tools
-count.
+count. Git empties that file when a fetch starts, so an empty one is a fetch
+that failed or still runs and makes the entry stale
+([#292](https://github.com/mmo-con/headquarters/issues/292)). A remote
+without commits leaves it empty too, so a repository without commits is left
+out; a failure of only one of several remotes is not noticed.
 
 ### Started local changes run to completion
 

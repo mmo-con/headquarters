@@ -255,6 +255,9 @@ type Inspection struct {
 	Remotes    Known[[]Remote]
 	LastCommit Known[*CommitSummary]
 	FetchHead  Known[*time.Time]
+	// FetchHeadEmpty reports an empty FETCH_HEAD: Git empties it when a
+	// fetch starts and fills it only once refs were fetched.
+	FetchHeadEmpty bool
 	// Stashes is the number of stash entries of the repository store, which
 	// all its worktrees share.
 	Stashes Known[int]
@@ -345,6 +348,8 @@ type Repository struct {
 	PrimaryRemote *Remote
 	// LastFetch is the newest FetchHead among all entries of the same store.
 	LastFetch Known[*time.Time]
+	// LastFetchEmpty is FetchHeadEmpty of that entry.
+	LastFetchEmpty bool
 }
 
 // ApplyInspection stores an inspection result unless a newer generation has
@@ -406,14 +411,22 @@ func SelectPrimaryRemote(remotes Known[[]Remote], configured string) *Remote {
 // StaleFetchAge is the age after which the last fetch is stale.
 const StaleFetchAge = 7 * 24 * time.Hour
 
-// FetchStale reports whether a repository with remotes was never fetched or
-// not within StaleFetchAge before now, so its upstream state may be outdated.
+// FetchIncomplete reports whether the last fetch brought no refs: it failed
+// or is still running. A fetch from a remote without commits looks the same,
+// so a repository without commits is left out.
+func (r *Repository) FetchIncomplete() bool {
+	return r.LastFetchEmpty && !(r.Head.Valid && r.Head.Value.Unborn)
+}
+
+// FetchStale reports whether a repository with remotes was never fetched,
+// not within StaleFetchAge before now, or incompletely the last time, so its
+// upstream state may be outdated.
 // It returns false if the fetch time or the remotes are unknown.
 func (r *Repository) FetchStale(now time.Time) bool {
 	if !r.LastFetch.Valid || !r.Remotes.Valid || len(r.Remotes.Value) == 0 {
 		return false
 	}
-	return r.LastFetch.Value == nil || now.Sub(*r.LastFetch.Value) > StaleFetchAge
+	return r.LastFetch.Value == nil || r.FetchIncomplete() || now.Sub(*r.LastFetch.Value) > StaleFetchAge
 }
 
 // HasRemote reports whether r is known to have at least one remote.

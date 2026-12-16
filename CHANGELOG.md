@@ -80,6 +80,11 @@ not listed.
 
 ### Fixed
 
+- After a failed fetch, a new start showed the repository as just fetched,
+  since Git touches `FETCH_HEAD` then too. Its fetch is now stale, in the
+  dashboard, for `is:stale`, and in the report of `headquarters status`, and
+  the detail panel says `not completed`. This also finds a background fetch
+  by another tool that fails, such as with expired credentials.
 - A launcher with `{path}` or `{workspace}` received a control character
   of a directory name; it now names the reason in the menu and does not
   run, as for the other placeholders.

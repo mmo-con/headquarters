@@ -89,7 +89,7 @@ func (ic icons) legend() []Binding {
 		{ic.detached, "detached HEAD"},
 		{ic.noUpstream + " / " + ic.gone, "no upstream / upstream gone"},
 		{ic.mismatch, "missing or unexpected remote"},
-		{ic.stale, "not fetched within seven days, or never"},
+		{ic.stale, "no complete fetch within seven days"},
 		{ic.spinner[0], "fetch, update, or cleanup running"},
 		{ic.queued, "fetch, update, or cleanup queued"},
 		{"?", "unknown state or count"},

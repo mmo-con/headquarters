@@ -479,7 +479,7 @@ func notFetchedSince(repos []domain.Repository, start time.Time) int {
 		if !r.Remotes.Valid || len(r.Remotes.Value) == 0 || !r.LastFetch.Valid {
 			continue
 		}
-		if f := r.LastFetch.Value; f == nil || f.Before(start) {
+		if f := r.LastFetch.Value; f == nil || f.Before(start) || r.FetchIncomplete() {
 			n++
 		}
 	}

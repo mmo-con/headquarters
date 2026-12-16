@@ -1786,6 +1786,49 @@ func TestInspectReportsUnreadableFetchTime(t *testing.T) {
 	}
 }
 
+// TestInspectTellsAnIncompleteFetch checks with real fetches that a failed
+// one is told from a successful one, also from one without news, and that a
+// repository without commits is not taken for failed, since the fetch of a
+// remote without commits looks the same.
+func TestInspectTellsAnIncompleteFetch(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	base := tu.Canonical(t, t.TempDir())
+	origin := tu.InitRepo(t, filepath.Join(base, "origin"))
+	tu.Git(t, base, "clone", "-q", origin, "clone")
+	clone := filepath.Join(base, "clone")
+	incomplete := func(dir string) bool {
+		t.Helper()
+		r := domain.Repository{Inspection: inspect(t, c, validate(t, c, dir))}
+		r.LastFetch, r.LastFetchEmpty = r.FetchHead, r.FetchHeadEmpty
+		return r.FetchIncomplete()
+	}
+	if incomplete(clone) {
+		t.Error("a clone that was never fetched has no incomplete fetch")
+	}
+	for _, name := range []string{"first", "without news"} {
+		tu.Git(t, clone, "fetch", "-q", "--all")
+		if incomplete(clone) {
+			t.Errorf("fetch %s: a successful fetch must be complete", name)
+		}
+	}
+	tu.Git(t, clone, "remote", "set-url", "origin", filepath.Join(base, "missing"))
+	if err := c.Fetch(context.Background(), validate(t, c, clone), git.FetchOptions{}); err == nil {
+		t.Fatal("the fetch of a missing remote must fail")
+	}
+	if !incomplete(clone) {
+		t.Error("a failed fetch must be incomplete")
+	}
+
+	tu.Git(t, base, "init", "-q", "--bare", "empty.git")
+	tu.Git(t, base, "clone", "-q", "empty.git", "unborn")
+	unborn := filepath.Join(base, "unborn")
+	tu.Git(t, unborn, "fetch", "-q", "--all")
+	if incomplete(unborn) {
+		t.Error("the fetch of a remote without commits must not look failed")
+	}
+}
+
 func TestSwitchBranch(t *testing.T) {
 	clone := pinnedBehindFixture(t)
 	c := git.New("git")

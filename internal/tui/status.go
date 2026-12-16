@@ -557,6 +557,10 @@ func (m *Model) fetchAge(now time.Time, r *domain.Repository) seg {
 		return seg{"unknown", m.theme.dim}
 	case r.LastFetch.Value == nil:
 		return seg{"never", m.theme.warn}
+	case r.FetchIncomplete():
+		// Git touches FETCH_HEAD also for a fetch that fails or still runs,
+		// so its age alone would present it as a recent one.
+		return seg{"not completed, " + ago(now, *r.LastFetch.Value), m.theme.warn}
 	case now.Sub(*r.LastFetch.Value) > domain.StaleFetchAge:
 		return seg{ago(now, *r.LastFetch.Value), m.theme.warn}
 	}

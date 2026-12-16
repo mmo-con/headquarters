@@ -531,7 +531,7 @@ when the page is longer than the screen, the lines shown.
 | Repository | name |
 | Family | family of the repository; hidden in the tree, whose family rows name it, and under a family filter |
 | Branch | checked-out branch, or the commit of a detached HEAD; `?` if HEAD is unknown, empty for an unavailable entry |
-| State | what the counts do not show, as symbols in four slots, so that each finding has its own place: conflicts `✘` or an operation in progress `↻`; no commits `○`, a detached HEAD `@`, no upstream `∅`, or a gone upstream `⊘`; a remote mismatch `≠`; and a running `⠋` or queued `◌` fetch, update, or branch cleanup, a failed fetch `✗`, or else a repository with remotes that was never fetched or not within seven days `◷`. The first slot shows `?` if the worktree is unknown, the second if HEAD or the upstream is. The fetch line, relation line, and other status lines of the detail panel show each symbol with its text. An unavailable entry shows its reason instead, across the count columns |
+| State | what the counts do not show, as symbols in four slots, so that each finding has its own place: conflicts `✘` or an operation in progress `↻`; no commits `○`, a detached HEAD `@`, no upstream `∅`, or a gone upstream `⊘`; a remote mismatch `≠`; and a running `⠋` or queued `◌` fetch, update, or branch cleanup, a failed fetch `✗`, or else a repository with remotes that was never fetched, not within seven days, or incompletely the last time `◷`. The first slot shows `?` if the worktree is unknown, the second if HEAD or the upstream is. The fetch line, relation line, and other status lines of the detail panel show each symbol with its text. An unavailable entry shows its reason instead, across the count columns |
 | `✚` Staged | staged entries |
 | `●` Modified | entries modified or deleted in the worktree and not staged, and files added with `git add -N` |
 | `?` Untracked | untracked entries |
@@ -570,7 +570,7 @@ list their ASCII forms.
 | `≠` | `!=` | remote URL differs from the configured `remote` |
 | `⠋` | `\|` | fetch, update, or branch cleanup running, or the repository still loading; the symbol spins |
 | `◌` | `...` | fetch, update, or branch cleanup queued |
-| `◷` | `t` | stale fetch: a repository with remotes that was never fetched or not within seven days |
+| `◷` | `t` | stale fetch: a repository with remotes that was never fetched, not within seven days, or incompletely the last time, such as `not completed, 5 min ago` after a failure |
 | `✗` | `x` | unavailable entry or failed fetch |
 | `■` | `#` | marked for batch operations, in the color of the cursor |
 | `▸` / `▾` | `[+]` / `[-]` | collapsed / expanded family in the tree |
@@ -629,7 +629,7 @@ create. State tokens:
 | `is:branches` | other local branches need attention |
 | `is:unpublished` | a local branch, the checked-out one included, has no upstream, a gone upstream, or unpushed commits, or a pinned branch is missing; a branch without upstream counts only in a repository with a remote, and an unborn or detached HEAD never |
 | `is:stashed` | the repository has stash entries |
-| `is:stale` | the repository has remotes and was never fetched or not within seven days |
+| `is:stale` | the repository has remotes and was never fetched, not within seven days, or incompletely the last time: the fetch failed, also by another tool, or still runs; a repository without commits is not counted as fetched incompletely |
 | `is:conflict` | unresolved conflicts; `is:dirty` matches them too |
 | `is:operation` | a merge, rebase, cherry-pick, revert, or bisect is in progress, also with a clean worktree |
 | `is:detached` | detached HEAD; `is:noupstream` does not match it |

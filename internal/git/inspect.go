@@ -23,8 +23,8 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 	root := loc.WorktreeRoot
 
 	in.Operation = domain.KnownValue(operationInProgress(loc.Markers))
-	fetchHead, fetchErr := fetchHeadTime(loc.Markers.FetchHead)
-	in.FetchHead = fetchHead
+	fetchHead, fetchEmpty, fetchErr := fetchHeadTime(loc.Markers.FetchHead)
+	in.FetchHead, in.FetchHeadEmpty = fetchHead, fetchEmpty
 
 	cfg, err := c.readInspectConfig(ctx, root)
 	if err != nil {
