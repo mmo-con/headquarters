@@ -8,7 +8,7 @@ Status: Accepted, amended by [ADR 0045](0045-surfaces-and-badges.md),
 [ADR 0069](0069-layout-of-the-focused-detail-panel.md),
 [ADR 0070](0070-diff-of-a-commit.md),
 [ADR 0071](0071-diff-renderer.md), and
-[ADR 0075](0075-copying-text-of-several-lines.md)
+[ADR 0078](0078-copying-to-the-clipboard.md)
 
 ## Context
 
@@ -149,10 +149,10 @@ the commit object, with the reason `needs Git 2.44`.
   child ([ADR 0005](0005-terminal-handover-and-job-coordination.md)), like
   the Git client, and the store is inspected again afterward.
 - `y` offers the full commit ID, the short ID, and the subject for copying
-  ([ADR 0010](0010-copying-to-the-clipboard.md)), and since
+  ([ADR 0078](0078-copying-to-the-clipboard.md)), and since
   [ADR 0050](0050-structure-of-the-detail-panel.md) a reference in the form of `git log --format=reference`
   and the author with the email, the name, and the email once the details
-  are read, and since [ADR 0075](0075-copying-text-of-several-lines.md)
+  are read, and since [ADR 0078](0078-copying-to-the-clipboard.md)
   the message and its body.
 - `o` opens the launcher menu with the repository and the commit
   launchers, which can open the commit page with `{commit_url}`

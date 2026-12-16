@@ -29,11 +29,11 @@ keys in the main view and was closed: such keys collide with the built-in
 keys of the main view, which use almost every letter, and with future
 ones, and the help view would have to explain keys from the configuration.
 The sort menu already selected an entry with a letter; the launcher and
-copy menus ([ADR 0010](0010-copying-to-the-clipboard.md)) did not.
+copy menus ([ADR 0078](0078-copying-to-the-clipboard.md)) did not.
 
 This record amends the passages of ADR 0001 and ADR 0005 on launchers and
 the built-in browser entry, of ADR 0043 on `o`, of ADR 0049 on the reasons
-of the launcher menu, and of ADR 0010 on the web URL. It adds to the
+of the launcher menu, and of ADR 0078 on the web URL. It adds to the
 keycaps of [ADR 0045](0045-surfaces-and-badges.md).
 
 ## Decision
