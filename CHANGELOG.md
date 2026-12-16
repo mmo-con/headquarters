@@ -33,6 +33,15 @@ not listed.
   the footer shows the progress, and a message reports the result, after a
   failure with a pointer to `b`, which opens the view.
 
+### Fixed
+
+- The recipe for work left behind, the cron entry, and the examples of
+  `headquarters status --fail-on` in the README and
+  [docs/status.md](docs/status.md#check-for-work-left-behind) missed a
+  checked-out branch that was never pushed and commits on a detached HEAD.
+  They now include `noupstream`, and the cron entry also `stashed` and
+  `unknown`; if you copied one of them, add these states.
+
 ## [4.2.0] – 2026-12-15
 
 ### Upgrading from 4.1
