@@ -8,9 +8,10 @@ as `[Enter]`.
 
 The footer shows the keys that apply to the current view, row, and marks:
 `e` on a row with an error, also on a family row whose repositories have
-errors, and `c` when the detail panel lists items.
-When the footer is too narrow, hints give way in this order: `U`, `F`,
-`y`, `c`, `e`, and `/`; the keys for marks, `Enter`, `f`, `u`, `Esc`, and
+errors, `c` when the detail panel lists items, `o` when the launcher menu
+of the repository has entries, and `d` beside the other keys of marks.
+When the footer is too narrow, hints give way in this order: `o`, `d`,
+`U`, `F`, `y`, `c`, `e`, and `/`; the keys for marks, `Enter`, `f`, `u`, `Esc`, and
 `?` stay as long as they fit, and then give way from the right, except
 `?`. In dialogs, hints give way from the right, and the key that closes
 the dialog stays. A hint gives way whole. A message in the footer is
