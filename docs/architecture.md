@@ -26,7 +26,7 @@ constraints.
 The TUI and the `status` command are frontends of the same services in
 `internal/app`. The `status` command is read-only: it inspects the
 repositories once and fetches only with `--fetch`; it never updates or
-changes a repository ([ADR 0016](adr/0016-non-interactive-status-command.md)).
+changes a repository ([ADR 0079](adr/0079-status-command.md)).
 
 ## Architecture decision records
 
@@ -44,7 +44,6 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Copying to the clipboard | [ADR 0078](adr/0078-copying-to-the-clipboard.md) |
 | No persistent state and no automatic activity | [ADR 0012](adr/0012-no-persistent-state-and-no-automatic-activity.md) |
 | Dependency security and Go toolchain | [ADR 0014](adr/0014-dependency-security-and-go-toolchain.md) |
-| Non-interactive status command | [ADR 0016](adr/0016-non-interactive-status-command.md) |
 | Untrusted repository configuration | [ADR 0021](adr/0021-untrusted-repository-configuration.md) |
 | Configurable Git client | [ADR 0024](adr/0024-configurable-git-client.md) |
 | Clean filters of the repository configuration | [ADR 0031](adr/0031-clean-filters-of-the-repository-configuration.md) |
@@ -68,9 +67,9 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Go version of the macOS tests | [ADR 0053](adr/0053-go-version-of-the-macos-tests.md) |
 | Theme colors and presets | [ADR 0054](adr/0054-theme-colors-and-presets.md) |
 | Finishing a merged checked-out branch | [ADR 0055](adr/0055-finishing-a-merged-checked-out-branch.md) |
-| Fields and null values of the status report | [ADR 0056](adr/0056-fields-and-null-values-of-the-status-report.md) |
+| Status command | [ADR 0079](adr/0079-status-command.md) |
+| Status report | [ADR 0080](adr/0080-status-report.md) |
 | Configured detail panel | [ADR 0057](adr/0057-configured-detail-panel.md) |
-| Status inspects only the candidates of the filter | [ADR 0058](adr/0058-status-inspects-only-filter-candidates.md) |
 | Long lists in confirmations | [ADR 0059](adr/0059-long-lists-in-confirmations.md) |
 | Reading in headquarters, acting in the Git client | [ADR 0060](adr/0060-reading-in-headquarters-acting-in-the-git-client.md) |
 | Changed files in the detail panel | [ADR 0061](adr/0061-changed-files-in-the-detail-panel.md) |

@@ -11,7 +11,7 @@ The health column ([ADR 0036](0036-user-interface.md)) rated a repository
 whose checked-out branch has no upstream as healthy. The State column showed
 `no upstream`, but the health symbol was `✓`, sorting by health placed the
 repository among the healthy ones, and `summary.health` of
-`headquarters status` ([ADR 0016](0016-non-interactive-status-command.md))
+`headquarters status` ([ADR 0079](0079-status-command.md))
 counted it as `ok`. Another local branch without upstream, in contrast,
 made the repository need attention
 ([ADR 0038](0038-batch-fetch-and-safe-update.md#other-branches)). The
@@ -78,7 +78,7 @@ unborn branch without upstream or with a gone one, no longer a detached
 HEAD, which has no branch that could have an upstream.
 
 Both change the meaning of a state of the status report, so its `schema`
-is 3 ([ADR 0016](0016-non-interactive-status-command.md)).
+is 3 ([ADR 0079](0079-status-command.md)).
 
 ## Consequences
 

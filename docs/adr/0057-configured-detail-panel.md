@@ -34,7 +34,7 @@ hidden, as ADR 0036 states for `i`, so the setting starts no process and
 the process budget of
 [ADR 0008](0008-compatibility-performance-and-testing.md) is unchanged.
 `headquarters status` has no detail panel and ignores the setting
-([ADR 0016](0016-non-interactive-status-command.md)).
+([ADR 0079](0079-status-command.md)).
 
 ## Consequences
 

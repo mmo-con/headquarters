@@ -45,7 +45,7 @@ Check every change against these; each comes from an accepted ADR.
   stay usable, on the clipboard or in a field of the status report, through
   `domain.StripURLUserInfo`
   ([ADR 0078](docs/adr/0078-copying-to-the-clipboard.md),
-  [ADR 0056](docs/adr/0056-fields-and-null-values-of-the-status-report.md)).
+  [ADR 0080](docs/adr/0080-status-report.md)).
 - Only `internal/git` builds Git commands, and `internal/tui` does not import
   it; `internal/domain` depends on no other internal package
   ([ADR 0006](docs/adr/0006-domain-state-and-errors.md)).

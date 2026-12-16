@@ -35,7 +35,7 @@ func operationInProgress(m domain.Markers) domain.OperationInProgress {
 // fetchHeadTime returns the modification time of FETCH_HEAD, or nil if the
 // worktree has never been fetched. If FETCH_HEAD cannot be checked, the time
 // is unknown and the error says why, so that it is not mistaken for a
-// repository that was never fetched (ADR 0056).
+// repository that was never fetched (ADR 0080).
 func fetchHeadTime(path string) (domain.Known[*time.Time], error) {
 	fi, err := os.Stat(path)
 	if err != nil {

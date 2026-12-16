@@ -157,7 +157,7 @@ func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) (St
 	return st, nil
 }
 
-// statusCandidates returns the filter candidates of ADR 0058: the entries
+// statusCandidates returns the filter candidates of ADR 0079: the entries
 // of repos that can match f by their inventory data alone (see
 // CompiledFilter.mayMatch), and every entry that shares a store with one of
 // them: the last fetch time of an entry is the newest FETCH_HEAD of its

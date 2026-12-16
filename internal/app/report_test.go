@@ -336,7 +336,7 @@ func TestReportStatesAndHealthUseTheSameTime(t *testing.T) {
 
 // nullExplanations maps every field that can be null in an entry with known
 // true, with array indices written as [], to the check that the entry
-// explains the null (ADR 0056). up holds the enclosing objects, the nearest
+// explains the null (ADR 0080). up holds the enclosing objects, the nearest
 // first; the last one is the entry.
 var nullExplanations = map[string]func(up []map[string]any) bool{
 	// No family: the dashboard shows it as Ungrouped.
@@ -371,7 +371,7 @@ var nullExplanations = map[string]func(up []map[string]any) bool{
 // or is gone.
 func upstreamMissing(up []map[string]any) bool { return up[0]["name"] == nil || up[0]["gone"] == true }
 
-// TestReportExplainsEveryNull checks the rule of ADR 0056 on the golden
+// TestReportExplainsEveryNull checks the rule of ADR 0080 on the golden
 // report: in an entry with known true, every null is listed in
 // nullExplanations, and the entry explains it.
 func TestReportExplainsEveryNull(t *testing.T) {
@@ -391,7 +391,7 @@ func TestReportExplainsEveryNull(t *testing.T) {
 			explained, listed := nullExplanations[path]
 			switch {
 			case !listed:
-				t.Errorf("%s: %s is null without an explanation in ADR 0056", name, path)
+				t.Errorf("%s: %s is null without an explanation in ADR 0080", name, path)
 			case !explained(up):
 				t.Errorf("%s: %s is null, but the entry does not explain it", name, path)
 			}

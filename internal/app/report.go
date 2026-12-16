@@ -165,7 +165,7 @@ type ExpectedRemoteReport struct {
 
 // remoteReport is the report of rem. Its URL loses the user information of
 // an HTTP(S) URL and the password of another one instead of a redaction
-// marker, so that it stays usable (ADR 0056).
+// marker, so that it stays usable (ADR 0080).
 func remoteReport(rem domain.Remote) *RemoteReport {
 	return &RemoteReport{Name: clean(rem.Name), URL: clean(domain.StripURLUserInfo(rem.URL))}
 }
