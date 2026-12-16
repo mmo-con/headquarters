@@ -62,7 +62,7 @@ run.
    before extracting it. The checksum comes from the same release; it is not
    an independent signature. To check where an archive was built, verify its
    build provenance with `gh attestation verify`, see
-   [Manual installation](../README.md#manual-installation).
+   [Manual installation](../docs/installation.md#manual-installation).
 4. Stages the binary in the target directory and runs it with `--version`;
    only a binary that reports the release version replaces the existing one,
    by a rename.

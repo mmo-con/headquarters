@@ -79,6 +79,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Reading diffs | [ADR 0104](adr/0104-reading-diffs.md) |
 | Diff renderer | [ADR 0106](adr/0106-diff-renderer.md) |
 
-User-facing configuration, keys, and the status command are documented in
+Installation and the command line, the configuration, the keys, and the
+status command are documented in [installation.md](installation.md),
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and
 [status.md](status.md).
