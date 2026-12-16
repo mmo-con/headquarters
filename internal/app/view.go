@@ -221,7 +221,8 @@ func matchState(tok string, r *domain.Repository, marked, lastFailed bool, now t
 	case "is:diverged":
 		return u.Valid && u.Value.Diverged()
 	case "is:noupstream":
-		return u.Valid && (!u.Value.Configured || u.Value.Gone)
+		// A detached HEAD has no branch that could have an upstream.
+		return u.Valid && r.Head.Valid && !r.Head.Value.Detached && (!u.Value.Configured || u.Value.Gone)
 	case "is:noremote":
 		return r.NoRemote()
 	case "is:error":
@@ -235,7 +236,7 @@ func matchState(tok string, r *domain.Repository, marked, lastFailed bool, now t
 	case "is:branches":
 		return len(r.Branches.Value) > 0
 	case "is:unpublished":
-		return r.UnpublishedBranches() > 0
+		return r.CheckedOutUnpublished() || r.UnpublishedBranches() > 0
 	case "is:stashed":
 		return r.Stashes.Valid && r.Stashes.Value > 0
 	case "is:stale":

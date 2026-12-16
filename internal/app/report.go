@@ -11,7 +11,9 @@ import (
 
 // ReportSchema is the version of the status report. Adding fields keeps it;
 // renaming, removing, or changing the meaning of a field increments it.
-const ReportSchema = 2
+// 3: unpublished includes the checked-out branch, and noupstream no longer
+// matches a detached HEAD.
+const ReportSchema = 3
 
 // Report is the machine-readable status of the selected repositories. All
 // text from repositories is sanitized and remote URLs are redacted; unknown

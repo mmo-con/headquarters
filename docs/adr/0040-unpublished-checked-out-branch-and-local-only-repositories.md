@@ -56,6 +56,30 @@ The filter token `is:noremote`, and with it the `--fail-on` state
 local-only repositories can be found and checked deliberately. It is an
 additional state, so the version of the status report does not change.
 
+**`unpublished` includes the checked-out branch.** The filter token
+`is:unpublished`, and with it the `--fail-on` state, matches a repository
+in which any local branch holds work that exists only locally, by one rule
+for all branches: no upstream, a gone upstream, or commits ahead of it.
+The name suggested this, while it meant only the other branches, so a
+check for work left behind had to combine `unpublished`, `ahead`, and
+`noupstream`, and the combination also reported local-only repositories
+([#265](https://github.com/mmo-con/headquarters/issues/265)). The
+exceptions of this record apply: in a repository known to have no remote,
+a branch without upstream does not count. An unborn HEAD has no commits. A
+detached HEAD has no branch; whether its commits are on one would need a
+Git process per repository, beyond the budget of
+[ADR 0008](0008-compatibility-performance-and-testing.md), and the state
+`detached` selects it. Unknown state matches `unknown`, never
+`unpublished`. The branch column, the quick filter of other branches, and
+`branches` of the status report still describe only the other branches.
+
+**`noupstream` needs a branch.** `is:noupstream` matches a checked-out or
+unborn branch without upstream or with a gone one, no longer a detached
+HEAD, which has no branch that could have an upstream.
+
+Both change the meaning of a state of the status report, so its `schema`
+is 3 ([ADR 0016](0016-non-interactive-status-command.md)).
+
 ## Consequences
 
 - Sorting by health, the health summary of family rows, and

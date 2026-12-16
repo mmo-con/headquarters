@@ -16,6 +16,18 @@ not listed.
 
 ## [Unreleased]
 
+### Upgrading from 4.2
+
+- `unpublished`, as `is:unpublished` and in `--fail-on` and `states`, also
+  matches the checked-out branch: without an upstream in a repository with a
+  remote, with a gone upstream, or with commits ahead of its upstream. A
+  check for work left behind no longer needs `ahead` and `noupstream`; see
+  [docs/status.md](docs/status.md#check-for-work-left-behind).
+- `noupstream` no longer matches a detached HEAD; `detached` selects it.
+- The `schema` of the status report is 3, since both states changed their
+  meaning. Scripts that check the number need the new one.
+- `r` refreshes all repositories instead of the visible ones; see below.
+
 ### Added
 
 - The copy menu of a commit offers its web page (`w`), and the copy menu of

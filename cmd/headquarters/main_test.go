@@ -434,7 +434,7 @@ family = "Work"
 func TestStatusReportsEveryRepository(t *testing.T) {
 	config, _, clean := statusRepos(t)
 	doc := statusJSON(t, 0, "--config", config)
-	if doc.Schema != 2 || doc.GeneratedAt == "" {
+	if doc.Schema != 3 || doc.GeneratedAt == "" {
 		t.Fatalf("schema=%d generated_at=%q", doc.Schema, doc.GeneratedAt)
 	}
 	if got := names(doc); got != "clean dirty missing notes" {
@@ -748,7 +748,7 @@ func TestStatusNDJSON(t *testing.T) {
 	}
 	for _, line := range lines {
 		var r map[string]any
-		if err := json.Unmarshal([]byte(line), &r); err != nil || r["schema"] != 2.0 || r["name"] == nil {
+		if err := json.Unmarshal([]byte(line), &r); err != nil || r["schema"] != 3.0 || r["name"] == nil {
 			t.Errorf("line %q: %v %v", line, err, r)
 		}
 		if _, ok := r["branches"]; !ok {
@@ -797,6 +797,27 @@ func TestStatusFailOnOperationWithACleanWorktree(t *testing.T) {
 	}
 	if got := field(doc.Summary, "states.operation"); got != 1.0 {
 		t.Errorf("summary.states.operation = %v, want 1", got)
+	}
+}
+
+// TestStatusFailOnUnpublishedCheckedOutBranch checks that a checked-out
+// branch with a commit that was never pushed matches unpublished.
+func TestStatusFailOnUnpublishedCheckedOutBranch(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	upstream := tu.InitRepo(t, filepath.Join(base, "upstream"))
+	clone := filepath.Join(base, "work")
+	tu.Git(t, "", "clone", "-q", upstream, clone)
+	config := writeConfig(t, "[[repositories]]\npath = \""+clone+"\"\n")
+	statusJSON(t, 0, "--config", config, "--fail-on", "unpublished")
+
+	// The only branch with local work is the checked-out one; main is up
+	// to date with its upstream.
+	tu.Git(t, clone, "switch", "-q", "-c", "new-work")
+	tu.Commit(t, clone, "work.txt", "work\n", "local work")
+	doc := statusJSON(t, 3, "--config", config, "--fail-on", "unpublished")
+	if got := states(entry(t, doc, "work")); !slices.Contains(strings.Fields(got), "unpublished") {
+		t.Errorf("states = %s, want unpublished", got)
 	}
 }
 

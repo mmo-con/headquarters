@@ -52,7 +52,10 @@ and one entry per repository. Each entry lists the `--fail-on` states it is
 in, so that consumers do not have to repeat rules such as the age of a stale
 fetch; `--format ndjson` prints one repository per
 line. Adding fields keeps the schema number; renaming, removing, or changing
-the meaning of a field increments it. Unknown state is `null` and marks the
+the meaning of a field increments it. The states are part of that meaning:
+a state that matches other repositories than before increments it too, as
+`unpublished` and `noupstream` did for schema 3
+([ADR 0040](0040-unpublished-checked-out-branch-and-local-only-repositories.md)). Unknown state is `null` and marks the
 entry `known: false`, following
 [ADR 0006](0006-domain-state-and-errors.md); it is never reported as clean or
 up to date. Every field is always present, and every `null` is explained

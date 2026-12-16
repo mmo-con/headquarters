@@ -612,14 +612,14 @@ create. State tokens:
 |---|---|
 | `is:dirty` / `is:clean` | worktree with or without entries |
 | `is:behind` / `is:ahead` / `is:diverged` | upstream state |
-| `is:noupstream` | no upstream or upstream gone |
+| `is:noupstream` | the checked-out branch has no upstream or its upstream is gone; not a detached HEAD |
 | `is:noremote` | the repository has no remote |
 | `is:error` | configuration, inspection, or validation errors, or a failed fetch or update |
 | `is:unavailable` | missing, invalid, or unsupported entries |
 | `is:mismatch` | the expected remote differs or does not exist |
 | `is:marked` | marked repositories |
 | `is:branches` | other local branches need attention |
-| `is:unpublished` | another local branch has no upstream, a gone upstream, unpushed commits, or is missing |
+| `is:unpublished` | a local branch, the checked-out one included, has no upstream, a gone upstream, or unpushed commits, or a pinned branch is missing; a branch without upstream counts only in a repository with a remote, and a detached HEAD never |
 | `is:stashed` | the repository has stash entries |
 | `is:stale` | the repository has remotes and was never fetched or not within seven days |
 | `is:conflict` | unresolved conflicts; `is:dirty` matches them too |
