@@ -767,8 +767,13 @@ func (m *Model) launchersFor(host string, anyHost bool) []launcher.Custom {
 // launcherValues returns the values of the placeholders for r and the
 // focused item, and why a placeholder has none.
 func (m *Model) launcherValues(r *domain.Repository) (launcher.Values, map[string]string) {
+	// Path is also the working directory of every launcher, so it keeps its
+	// value; only the placeholders refuse a control character of a directory
+	// name. Both are absolute, so they never start with a dash.
 	v := launcher.Values{Path: r.Location.WorktreeRoot, Workspace: r.WorkspaceDir()}
 	missing := map[string]string{}
+	_, missing[launcher.PathPlaceholder] = argumentValue("path", v.Path)
+	_, missing[launcher.WorkspacePlaceholder] = argumentValue("workspace", v.Workspace)
 	web, reason := webURL(r)
 	v.WebURL = web
 	missing[launcher.WebURLPlaceholder] = reason
@@ -875,7 +880,8 @@ func commitFileValue(r *domain.Repository, path string) (string, string) {
 
 // launcherPlaceholders are the placeholders that can lack a value, in the
 // order in which launcherReason names their reasons.
-var launcherPlaceholders = []string{launcher.WebURLPlaceholder, launcher.CommitURLPlaceholder,
+var launcherPlaceholders = []string{launcher.PathPlaceholder, launcher.WorkspacePlaceholder,
+	launcher.WebURLPlaceholder, launcher.CommitURLPlaceholder,
 	launcher.BranchPlaceholder, launcher.RemotePlaceholder, launcher.UpstreamPlaceholder, launcher.FilePlaceholder}
 
 // launcherReason is why l cannot run, given why placeholders have no value,
