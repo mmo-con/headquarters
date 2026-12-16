@@ -7,8 +7,12 @@ headquarters reads a TOML file. The file is located in this order:
 3. `$XDG_CONFIG_HOME/headquarters/config.toml`, falling back to
    `~/.config/headquarters/config.toml`.
 
-If no file exists, headquarters starts with an empty inventory and shows the
-expected path.
+If no file exists at the default location, headquarters starts with an
+empty inventory and shows the expected path; `headquarters status` without
+a path exits with status 2, since it has nothing to check. A file named
+with `--config` or `HEADQUARTERS_CONFIG` must exist; otherwise every
+command exits with status 2, so that a typing error cannot pass as an empty
+inventory.
 
 After upgrading from the previous project name, move the existing configuration
 file to the new location or select it with `--config` or `HEADQUARTERS_CONFIG`.

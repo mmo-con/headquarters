@@ -77,6 +77,46 @@ func writeConfig(t *testing.T, content string) string {
 	return path
 }
 
+// TestMissingConfigurationFile checks that a configuration file named
+// with --config or HEADQUARTERS_CONFIG that does not exist is an error, so
+// that a typing error cannot pass a check with an empty report.
+func TestMissingConfigurationFile(t *testing.T) {
+	tu.IsolateGit(t)
+	missing := filepath.Join(t.TempDir(), "typo.toml")
+	for name, c := range map[string]struct {
+		env  map[string]string
+		args []string
+	}{
+		"status --config":     {nil, []string{"status", "--config", missing, "--fail-on", "unknown"}},
+		"--check --config":    {nil, []string{"--check", "--config", missing}},
+		"dashboard --config":  {nil, []string{"--config", missing}},
+		"status by variable":  {map[string]string{"HEADQUARTERS_CONFIG": missing}, []string{"status"}},
+		"--check by variable": {map[string]string{"HEADQUARTERS_CONFIG": missing}, []string{"--check"}},
+		"status with a path":  {nil, []string{"status", "--config", missing, t.TempDir()}},
+	} {
+		code, out, errOut := runCLI(t, c.env, c.args...)
+		if code != 2 || out != "" || !strings.Contains(errOut, missing) {
+			t.Errorf("%s: code=%d stdout=%q stderr=%q, want 2 and the path on stderr", name, code, out, errOut)
+		}
+	}
+}
+
+// TestStatusWithoutConfiguration checks that status without a configuration
+// file has nothing to check and says so, unless a path names the
+// repositories.
+func TestStatusWithoutConfiguration(t *testing.T) {
+	tu.IsolateGit(t)
+	env := map[string]string{"XDG_CONFIG_HOME": t.TempDir()}
+	code, out, errOut := runCLI(t, env, "status", "--fail-on", "unknown")
+	if code != 2 || out != "" || !strings.Contains(errOut, "headquarters init") {
+		t.Errorf("without a path: code=%d stdout=%q stderr=%q, want 2 and a hint to init", code, out, errOut)
+	}
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	if code, _, errOut := runCLI(t, env, "status", filepath.Dir(repo)); code != 0 {
+		t.Errorf("with a path: code=%d stderr=%q, want 0", code, errOut)
+	}
+}
+
 func TestVersionAndUsage(t *testing.T) {
 	if code, out, _ := runCLI(t, nil, "--version"); code != 0 || out != "headquarters dev\n" {
 		t.Fatalf("--version: code=%d out=%q", code, out)

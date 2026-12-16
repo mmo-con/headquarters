@@ -27,6 +27,9 @@ not listed.
 - The `schema` of the status report is 3, since both states changed their
   meaning. Scripts that check the number need the new one.
 - `r` refreshes all repositories instead of the visible ones; see below.
+- A configuration file named with `--config` or `HEADQUARTERS_CONFIG` must
+  exist, and `headquarters status` needs a configuration file or a path;
+  otherwise they exit with status 2. See below.
 
 ### Added
 
@@ -74,6 +77,11 @@ not listed.
 
 ### Fixed
 
+- A configuration file named with `--config` or `HEADQUARTERS_CONFIG` that
+  does not exist was read as an empty configuration, so that
+  `headquarters status --fail-on …` passed with an empty report after a
+  typing error. It is now an error with exit status 2, as is
+  `headquarters status` without a configuration file and without a path.
 - `e` was ignored while the detail panel had the focus, although the panel
   names it for an error. It now opens the error view of the repository, and
   closing it, or a fetch in the terminal with `t`, returns to the item.
