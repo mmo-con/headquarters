@@ -1,7 +1,7 @@
 # ADR 0012: No persistent state and no automatic activity
 
 Status: Accepted, amended by [ADR 0079](0079-status-command.md)
-and [ADR 0037](0037-commit-lists-of-the-selection.md)
+and [ADR 0102](0102-commit-lists-of-the-selection.md)
 
 ## Context
 
@@ -43,7 +43,7 @@ inspected only:
 - for the stores affected by an operation or a terminal handover
   ([ADR 0005](0005-terminal-handover-and-job-coordination.md));
 - for the recent, incoming, and outgoing commits of the selected
-  repository or row ([ADR 0037](0037-commit-lists-of-the-selection.md));
+  repository or row ([ADR 0102](0102-commit-lists-of-the-selection.md));
 - for the branches of the target stores when the branch cleanup preview
   opens on `d` or `D` ([ADR 0090](0090-branch-cleanup.md)).
 

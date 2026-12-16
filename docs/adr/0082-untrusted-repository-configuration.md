@@ -105,7 +105,7 @@ The configuration itself is never changed.
   cleanup preview ([ADR 0092](0092-containment-check.md)); clean and smudge
   filters during the fast-forward of the safe update, the switch of a
   finished branch, and, clean filters only, the diff of a changed file in
-  the focused panel ([ADR 0066](0066-diff-of-a-changed-file.md)); and the
+  the focused panel ([ADR 0104](0104-reading-diffs.md)); and the
   hooks `reference-transaction`, `post-merge`, and `post-checkout` of the
   update and the cleanup ([ADR 0086](0086-batch-fetch-and-safe-update.md)).
   `SECURITY.md` describes this trust assumption.

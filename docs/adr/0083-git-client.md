@@ -31,7 +31,7 @@ name of the block, `[lazygit]`, is an unknown block like any other.
 **`Enter` leads to where the item is worked on.** In the table and on a
 focused file or branch, that is the Git client, which stages, discards,
 commits, checks out, merges, and deletes. On a focused commit it is the
-commit viewer ([ADR 0043](0043-inspecting-the-listed-commits.md)): a listed
+commit viewer ([ADR 0103](0103-inspecting-commits.md)): a listed
 commit is mostly read, not changed. lazygit cannot select a commit, so
 `lazygit log` would show a list in place of the commit, and an incoming
 commit is not even in that list, since it lies on the upstream. Rewriting

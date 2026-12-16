@@ -23,7 +23,7 @@ import (
 // lack; Git would fetch them from the promisor remote and run its
 // transport. With GIT_NO_LAZY_FETCH (Git 2.44), the read fails instead, and
 // older Git does not try in a partial clone; then only the header and
-// message are read, and Unread gives the reason (ADR 0043).
+// message are read, and Unread gives the reason (ADR 0103).
 func (c *Client) CommitDetails(ctx context.Context, loc domain.Location, commit string) (domain.CommitDetails, error) {
 	if !isObjectID(commit) {
 		return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: invalid commit ID")

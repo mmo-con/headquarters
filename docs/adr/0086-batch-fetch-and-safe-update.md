@@ -45,7 +45,7 @@ branches or the worktree.
 An operation that changes local branches needs a preview and a
 confirmation. `u` and `U` list the targets with their state before the
 fetch, the incoming commits as of the last fetch
-([ADR 0037](0037-commit-lists-of-the-selection.md)), and the pinned
+([ADR 0102](0102-commit-lists-of-the-selection.md)), and the pinned
 branches to fast-forward (ADR 0087), grouped by what the update does with
 them; the preview starts no process. The confirmation is for the intent to
 fetch, then fast-forward what is safe.

@@ -199,7 +199,7 @@ func (t theme) colorCode(c lipgloss.Color, background bool) string {
 
 // sanitizeRendererLine returns a line of the output of a diff renderer with
 // nothing but its text and its color sequences (SGR), in at most w cells
-// (ADR 0071). Every other escape sequence is dropped with its content:
+// (ADR 0106). Every other escape sequence is dropped with its content:
 // hyperlinks and other operating system commands, cursor movement, private
 // modes, character sets, and device control strings. The text passes
 // through domain.Printable, so no control character of a file reaches the

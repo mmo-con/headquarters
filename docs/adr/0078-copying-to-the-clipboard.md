@@ -34,7 +34,7 @@ the detail panel; each entry has a fixed key
 - A commit offers its IDs, its subject, its web page, and, once its details
   are read, a reference as `git log --format=reference` writes it, its
   message, its body, its author, and its diff; with a file selected
-  ([ADR 0073](0073-file-of-a-commit.md)), that file's paths and diff.
+  ([ADR 0104](0104-reading-diffs.md)), that file's paths and diff.
 
 The copy menus offer what the launcher placeholders offer for the same
 item, so that copying a value never needs a launcher. Both take the value,
@@ -66,9 +66,9 @@ pasted lines. The menu and the message name the number of lines, such as
 The body is what follows the first paragraph, which Git takes as the
 subject, and the blank lines after it; a commit without one names that as
 the reason. The diff is the one the box shows, as Git wrote it, not the
-output of a diff renderer ([ADR 0071](0071-diff-renderer.md)), ending with
+output of a diff renderer ([ADR 0106](0106-diff-renderer.md)), ending with
 the line end that `git apply` needs. A diff cut at the limits of
-[ADR 0066](0066-diff-of-a-changed-file.md) is unavailable, since nothing in
+[ADR 0104](0104-reading-diffs.md) is unavailable, since nothing in
 the pasted text would say that the rest is missing; reading it again
 without the limits was left out, because a diff of that size is rarely
 pasted. A binary file alone is unavailable; among other files it stays the

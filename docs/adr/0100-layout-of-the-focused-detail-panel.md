@@ -58,9 +58,12 @@ that the cut is never silent. One rule for every box replaced an order of
 what gives way in the commit box, which no longer shortens its files or
 its message.
 
-`i` zooms the box to the whole main area, where `j`, `k`, `g`, and `G`
-scroll as well, since the items they would move between are hidden; zooming
-and leaving the zoom keep the place being read. The thresholds and widths
+`i` zooms the box to the whole main area: it hides the panel in the focus as
+it does in the table, one key for one effect, rather than a key of its own
+that would leave `i` without effect there. In the zoom, `j`, `k`, `g`, and
+`G` scroll as well, since the items they would move between are hidden;
+the other keys act as in the panel, so that the zoom is no dead end, and
+zooming and leaving it keep the place being read. The thresholds and widths
 are fixed, as the threshold of the side-by-side layout is.
 
 ## Consequences
