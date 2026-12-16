@@ -6996,6 +6996,110 @@ func TestFileLaunchersOnlyOnFiles(t *testing.T) {
 	}
 }
 
+// commitFileModel focuses the commit out1 of launcherModel, whose details list
+// files, in a worktree that is a temporary directory.
+func commitFileModel(t *testing.T, files []domain.FileChange, ls ...config.Launcher) (*Model, *domain.Repository) {
+	t.Helper()
+	m, r := launcherModel(t, ls...)
+	keys(m, "c")
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Parents: 1,
+		Message: "outgoing work\n\nbody\n", Author: "Ann", AuthorEmail: "ann@example.com", Files: files}}
+	if m.focus.commitID() != out1.ID {
+		t.Fatalf("focus %q, want the commit %s", focusedKey(m), out1.ID)
+	}
+	return m, r
+}
+
+// TestCopyThePathOfAFileOfACommit checks that the copy menu of a commit
+// offers the paths of the file selected with l, and keeps its keys unique.
+func TestCopyThePathOfAFileOfACommit(t *testing.T) {
+	m, r := commitFileModel(t, []domain.FileChange{{Path: "src/a.go", Status: "M"}, {Path: "b.go", Status: "A"}})
+	if _, ok := copyItemOf(m, "p"); ok {
+		t.Error("without a selected file, the copy menu must not offer a path")
+	}
+	keys(m, "l")
+	if it, ok := copyItemOf(m, "p"); !ok || it.value != "src/a.go" || it.title != "Path" {
+		t.Errorf("p = %+v, want the path relative to the worktree", it)
+	}
+	if it, ok := copyItemOf(m, "f"); !ok || it.value != filepath.Join(r.Location.WorktreeRoot, "src/a.go") || it.title != "Absolute path" {
+		t.Errorf("f = %+v, want the absolute path", it)
+	}
+	if it, ok := copyItemOf(m, "a"); !ok || it.value != "Ann <ann@example.com>" {
+		t.Errorf("a must stay the author: %+v", it)
+	}
+	seen := map[string]bool{}
+	for _, it := range m.menuCopyItems(r) {
+		if seen[it.key] {
+			t.Errorf("the key %s is used twice", it.key)
+		}
+		seen[it.key] = true
+	}
+}
+
+// TestFileLaunchersOnAFileOfACommit checks that the launcher menu of a
+// commit adds the file launchers after the commit launchers once a file is
+// selected.
+func TestFileLaunchersOnAFileOfACommit(t *testing.T) {
+	edit := config.Launcher{Name: "Edit", Key: "e", Command: []string{"true", "{file}"}, Detach: true}
+	m, _ := commitFileModel(t, []domain.FileChange{{Path: "a.go", Status: "M"}}, edit, commitPageLauncher, shellLauncher)
+	if got, want := launcherNames(m), []string{"Shell", "Commit page"}; !slices.Equal(got, want) {
+		t.Errorf("without a selected file: menu %q, want %q", got, want)
+	}
+	keys(m, "l")
+	if got, want := launcherNames(m), []string{"Shell", "Commit page", "Edit"}; !slices.Equal(got, want) {
+		t.Errorf("with a selected file: menu %q, want %q", got, want)
+	}
+}
+
+// TestFileLauncherOnAFileOfACommitNeedsTheWorktreeFile checks that {file}
+// of a file of a commit is the file in the worktree, and that a launcher
+// names the reason if the worktree lacks it, such as after a deletion or a
+// later rename.
+func TestFileLauncherOnAFileOfACommitNeedsTheWorktreeFile(t *testing.T) {
+	exe, out := recorder(t)
+	rec := config.Launcher{Name: "Rec", Key: "r", Command: []string{exe, "{file}"}, Detach: true}
+	const missing = "Rec: the file is not in the worktree"
+	for _, c := range []struct {
+		name    string
+		file    domain.FileChange
+		present bool
+	}{
+		{"present", domain.FileChange{Path: "src/app.go", Status: "M"}, true},
+		{"deleted by the commit", domain.FileChange{Path: "gone.go", Status: "D"}, false},
+		{"renamed by the commit", domain.FileChange{Path: "new.go", Status: "R"}, true},
+		{"renamed again since", domain.FileChange{Path: "new.go", Status: "R"}, false},
+	} {
+		m, r := commitFileModel(t, []domain.FileChange{c.file}, rec)
+		path := filepath.Join(r.Location.WorktreeRoot, c.file.Path)
+		if c.present {
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("x\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		os.Remove(out)
+		keys(m, "l", "o")
+		if len(m.menuLaunchers()) != 1 {
+			t.Fatalf("%s: menu %q, want the file launcher", c.name, launcherNames(m))
+		}
+		if reason := launcherReason(m.menuLaunchers()[0], func() map[string]string { _, mi := m.launcherValues(r); return mi }()); (reason == "") != c.present {
+			t.Errorf("%s: reason in the menu %q", c.name, reason)
+		}
+		keys(m, "r")
+		if !c.present {
+			if m.mode != modeLaunchers || !m.messageErr || m.message != missing {
+				t.Errorf("%s: mode %v, message %q, want %q", c.name, m.mode, m.message, missing)
+			}
+			continue
+		}
+		if got := waitForFile(t, out); m.messageErr || got != path {
+			t.Errorf("%s: message %q, argument %q, want %q", c.name, m.message, got, path)
+		}
+	}
+}
+
 // TestFileLauncherGetsTheAbsolutePath checks the value of {file}, and that
 // a launcher on a deleted file or on a path with control characters names
 // the reason and does not run.

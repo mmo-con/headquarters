@@ -18,6 +18,9 @@ not listed.
 
 ### Added
 
+- The file of a commit selected with `l` / `h` can be copied as a path,
+  relative (`p`) or absolute (`f`), and the launcher menu offers the
+  launchers with `{file}` for it, if the file is in the worktree.
 - `f`, `u`, and `d` in the focused detail panel fetch, update, and clean up
   the repository shown, also while others are marked, and `b` opens the
   operations view; closing a confirmation or the view returns to the item.

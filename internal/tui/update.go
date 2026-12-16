@@ -3,6 +3,8 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -717,8 +719,9 @@ func (m *Model) startUpdate() {
 }
 
 // menuLaunchers returns the entries of the launcher menu: the repository
-// launchers, and on a focused commit the commit launchers after them, or on
-// a focused file the file launchers, each in the order of the
+// launchers, and on a focused commit the commit launchers after them,
+// followed by the file launchers once a file of the commit is selected, or
+// on a focused file the file launchers, each in the order of the
 // configuration, without the launchers for other hosts.
 func (m *Model) menuLaunchers() []launcher.Custom { return m.launchersFor(m.launcherHost(), false) }
 
@@ -747,7 +750,11 @@ func (m *Model) launchersFor(host string, anyHost bool) []launcher.Custom {
 	}
 	switch {
 	case m.focus.commitID() != "":
-		return append(repo, commit...)
+		repo = append(repo, commit...)
+		if _, ok := m.selectedFile(m.current()); ok {
+			repo = append(repo, file...)
+		}
+		return repo
 	case m.focus.change() != nil:
 		return append(repo, file...)
 	}
@@ -776,6 +783,9 @@ func (m *Model) launcherValues(r *domain.Repository) (launcher.Values, map[strin
 		v.Upstream, missing[launcher.UpstreamPlaceholder] = branchUpstreamValue(b)
 	}
 	v.File, missing[launcher.FilePlaceholder] = fileValue(r, m.focus.change())
+	if path, ok := m.selectedFile(r); ok && m.focus.commitID() != "" {
+		v.File, missing[launcher.FilePlaceholder] = commitFileValue(r, path)
+	}
 	return v, missing
 }
 
@@ -818,6 +828,23 @@ func fileValue(r *domain.Repository, c *domain.Change) (string, string) {
 		return "", "the file is deleted"
 	}
 	return argumentValue("file path", filepath.Join(r.Location.WorktreeRoot, c.Path))
+}
+
+// commitFileValue returns, for {file}, the absolute path of the file path of
+// a commit of r in the worktree, or why there is none: {file} is always a
+// file in the worktree, which may since have been renamed or deleted. Only a
+// file known to be missing counts; with another error, the launcher runs
+// and its program reports the problem, as for a changed file whose state is
+// unknown.
+func commitFileValue(r *domain.Repository, path string) (string, string) {
+	abs, reason := argumentValue("file path", filepath.Join(r.Location.WorktreeRoot, path))
+	if reason != "" {
+		return "", reason
+	}
+	if _, err := os.Lstat(abs); errors.Is(err, fs.ErrNotExist) {
+		return "", "the file is not in the worktree"
+	}
+	return abs, ""
 }
 
 // launcherPlaceholders are the placeholders that can lack a value, in the

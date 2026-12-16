@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"math"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -452,6 +453,13 @@ func (m *Model) commitCopyItems() []copyItem {
 			if d.AuthorEmail != "" {
 				items = append(items, copyItem{key: "e", title: "Author email", label: "author email", value: d.AuthorEmail})
 			}
+		}
+	}
+	if r := m.current(); r != nil {
+		// The keys of a changed file, p and a, would collide with the author.
+		if p, ok := m.selectedFile(r); ok {
+			items = append(items, copyItem{key: "p", title: "Path", label: "path", value: p},
+				copyItem{key: "f", title: "Absolute path", label: "absolute path", value: filepath.Join(r.Location.WorktreeRoot, p)})
 		}
 	}
 	return checkCopyItems(append(items, m.diffCopyItems()...))
