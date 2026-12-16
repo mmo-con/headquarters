@@ -73,6 +73,7 @@ Keep documentation consistent with the change:
 | package structure | `docs/architecture.md` |
 | user-visible feature | `README.md` |
 | installer option or behavior | `scripts/README.md` |
+| requirement, installation, or command-line option | `docs/installation.md` |
 | user-visible change, fix, or deprecation | `CHANGELOG.md` under `Unreleased` |
 
 Documentation and code comments are written in English.
