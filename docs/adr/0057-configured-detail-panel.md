@@ -24,7 +24,7 @@ The setting is a default, not state:
 - `i` overrides it at runtime; nothing is written back.
 - On `R`, a changed setting takes effect; otherwise the runtime state is
   kept, as for `view` and `sort`
-  ([ADR 0028](0028-configured-expanded-families.md)).
+  ([ADR 0077](0077-families-in-the-tree.md)).
 - Inspecting the commits of the panel shows a hidden panel until the focus
   returns to the table, as with `i`
   ([ADR 0043](0043-inspecting-the-listed-commits.md)).

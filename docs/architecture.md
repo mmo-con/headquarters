@@ -42,13 +42,11 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Compatibility, performance, and testing | [ADR 0008](adr/0008-compatibility-performance-and-testing.md) |
 | Generating a starting configuration | [ADR 0009](adr/0009-starting-configuration-generation.md) |
 | Copying values to the clipboard | [ADR 0010](adr/0010-copying-to-the-clipboard.md) |
-| Families in the tree | [ADR 0011](adr/0011-families-in-the-tree.md) |
 | No persistent state and no automatic activity | [ADR 0012](adr/0012-no-persistent-state-and-no-automatic-activity.md) |
 | Dependency security and Go toolchain | [ADR 0014](adr/0014-dependency-security-and-go-toolchain.md) |
 | Non-interactive status command | [ADR 0016](adr/0016-non-interactive-status-command.md) |
 | Untrusted repository configuration | [ADR 0021](adr/0021-untrusted-repository-configuration.md) |
 | Configurable Git client | [ADR 0024](adr/0024-configurable-git-client.md) |
-| Configured expanded families | [ADR 0028](adr/0028-configured-expanded-families.md) |
 | Clean filters of the repository configuration | [ADR 0031](adr/0031-clean-filters-of-the-repository-configuration.md) |
 | Finishing started local changes | [ADR 0032](adr/0032-finishing-started-local-changes.md) |
 | User interface | [ADR 0036](adr/0036-user-interface.md) |
@@ -91,6 +89,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Pages of the help view | [ADR 0074](adr/0074-pages-of-the-help-view.md) |
 | Copying text of several lines | [ADR 0075](adr/0075-copying-text-of-several-lines.md) |
 | Cursor of the text filter | [ADR 0076](adr/0076-cursor-of-the-text-filter.md) |
+| Families in the tree | [ADR 0077](adr/0077-families-in-the-tree.md) |
 
 User-facing configuration, keys, and the status command are documented in
 [configuration.md](configuration.md), [keybindings.md](keybindings.md), and

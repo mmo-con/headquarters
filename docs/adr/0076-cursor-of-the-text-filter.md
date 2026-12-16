@@ -6,7 +6,7 @@ Status: Accepted
 
 The text filter is the most common way to reach one repository among many.
 In the tree it expands every family with matches, so that matches are never
-hidden ([ADR 0011](0011-families-in-the-tree.md)), but the cursor stayed on
+hidden ([ADR 0077](0077-families-in-the-tree.md)), but the cursor stayed on
 the family row: the next `Enter` collapsed the family and hid the match. In
 the list, a cursor whose row was hidden kept its position, which could be
 the last match. In both views, a step on the way could lose a row that
@@ -40,7 +40,7 @@ would depend on the token.
 
 The quick filters and the family filter do not move the cursor to a match.
 On a family row, a quick filter such as `2` followed by `u` acts on the
-matching repositories of that family, as ADR 0011 describes.
+matching repositories of that family, as ADR 0077 describes.
 
 ## Consequences
 

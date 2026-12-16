@@ -122,7 +122,7 @@ recognizable without color ([ADR 0045](0045-surfaces-and-badges.md)).
 ### Family rows
 
 The behavior of family rows in the tree is defined by
-[ADR 0011](0011-families-in-the-tree.md). A family row is a band
+[ADR 0077](0077-families-in-the-tree.md). A family row is a band
 ([ADR 0045](0045-surfaces-and-badges.md)) and puts its toggle in
 the mark column, directly after the cursor, so the family name starts left
 of the tree guides. The name uses the title color. Only collapsed families
