@@ -48,3 +48,26 @@ whole decision, and delete the records of the chain.
 |---|---|
 | Accepted | The decision is current. |
 | Accepted, amended by ADR NNNN | The decision is current except for the passages that the linked ADR changes. |
+
+## Length and content
+
+A record has at most 1,000 words, as `wc -w` counts them. It states the
+problem, the decision, its reasons and constraints, and every rejected
+alternative with the reason it was rejected. It does not repeat what
+another place owns: lists of keys, options, and report fields belong in
+`docs/`, exact layouts and algorithms in the code and its comments, and the
+course of a discussion in issues and pull requests. A Git command belongs
+in a record when its arguments are part of the decision, such as an option
+that keeps the repository configuration from running code.
+
+If a decision does not fit, split it by decision into records that link
+each other; a change in place that would exceed the limit is such a case.
+Rejected alternatives and reasons are never dropped to meet the limit,
+since a record without them invites the same discussion again. A record
+may exceed the limit if splitting would tear one decision apart; it then
+says so in one sentence below its status. The limit is checked in review,
+not by the CI, because a count of words says nothing about whether the
+reasons are complete.
+
+Records written before this rule are shortened when their topic is
+consolidated, not on their own.
