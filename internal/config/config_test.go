@@ -484,6 +484,25 @@ func TestCommandVariables(t *testing.T) {
 	}
 }
 
+// TestGitClientHasNoPlaceholders checks that an argument of the Git client
+// that looks like a placeholder is a configuration error, as for launchers,
+// since the client has none and would get it as text.
+func TestGitClientHasNoPlaceholders(t *testing.T) {
+	for name, cfg := range map[string]string{
+		"command":     "[git_client]\ncommand = [\"lazygit\", \"{path}\"]\n",
+		"file_args":   "[git_client]\ncommand = [\"lazygit\"]\nfile_args = [\"{file}\"]\n",
+		"branch_args": "[git_client]\ncommand = [\"lazygit\"]\nbranch_args = [\"{branch}\"]\n",
+	} {
+		_, err := Parse([]byte(cfg), "/x", env(nil))
+		if err == nil || !strings.Contains(err.Error(), "no placeholders") {
+			t.Errorf("%s: err = %v, want an error that the Git client has no placeholders", name, err)
+		}
+	}
+	if _, err := Parse([]byte("[git_client]\ncommand = [\"tig\", \"{ name }\", \"status\"]\n"), "/x", env(nil)); err != nil {
+		t.Errorf("an argument that is no placeholder must pass: %v", err)
+	}
+}
+
 func TestLocate(t *testing.T) {
 	e := map[string]string{"HOME": "/home/u"}
 	if p, _ := Locate("", env(e)); p != "/home/u/.config/headquarters/config.toml" {

@@ -187,6 +187,7 @@ func (b *builder) gitClient(c *fileGitClient) {
 	cfg := &b.cfg.GitClient
 	if c.Command != nil {
 		if cmd, ok := b.command("[git_client].command", *c.Command); ok {
+			b.placeholders("[git_client].command", cmd[1:], nil)
 			cfg.Command = cmd
 		}
 	}
@@ -200,6 +201,7 @@ func (b *builder) gitClient(c *fileGitClient) {
 		if ctx.args == nil {
 			continue
 		}
+		b.placeholders("[git_client]."+ctx.name+"_args", *ctx.args, nil)
 		if cfg.ContextArgs == nil {
 			cfg.ContextArgs = map[string][]string{}
 		}
@@ -496,7 +498,11 @@ func (b *builder) placeholders(where string, args, known []string) {
 				b.errorf("%s: %s must be a complete argument, not part of %q", where, ph, a)
 			}
 		}
-		if placeholderForm.MatchString(a) && !slices.Contains(known, a) {
+		switch {
+		case !placeholderForm.MatchString(a) || slices.Contains(known, a):
+		case len(known) == 0:
+			b.errorf("%s has no placeholders; %q would reach the program as text", where, a)
+		default:
 			b.errorf("%s: unknown placeholder %q; known are %s", where, a, strings.Join(known, ", "))
 		}
 	}

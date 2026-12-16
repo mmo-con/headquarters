@@ -44,8 +44,10 @@ differently per section is harder to predict.
 the executable of `command` when `Enter` starts the client on a focused
 file or branch: tig reads a subcommand such as `status` only as its first
 argument, while lazygit takes its panel anywhere. Like the other arguments
-of `command`, they have no placeholders. Without a configured key, lazygit
-and tig, recognized by the base name of the executable without `.exe`,
+of `command`, they have no placeholders; an argument that looks like one is
+an error, as for launchers, since the client would get it as text. Without
+a configured key, lazygit and tig, recognized by the base name of the
+executable without `.exe`,
 start at their panel of the item, and other clients, also wrapper scripts
 with another name, get no arguments: what an argument means differs
 between clients, and a wrong one would keep the client from starting. A
