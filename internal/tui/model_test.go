@@ -6088,6 +6088,117 @@ func TestFocusMovesOnWhenItsRepositoryLeavesTheList(t *testing.T) {
 	}
 }
 
+// cleanRepo makes the repository id clean, as an inspection that finds its
+// changes committed does, and lets the model follow.
+func cleanRepo(m *Model, id domain.RepositoryID) {
+	r := m.repo(id)
+	r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
+	r.Changes = domain.KnownValue(domain.ChangeList{})
+	m.recompute()
+	m.Update(tickMsg{})
+}
+
+// TestMenusCloseWhenTheirRepositoryLeavesTheList checks that the launcher
+// menu, the copy menu, and the error view close when their repository
+// leaves a filtered list, instead of acting on the next one.
+func TestMenusCloseWhenTheirRepositoryLeavesTheList(t *testing.T) {
+	for _, tc := range []struct{ key, name string }{{"o", "launcher menu"}, {"y", "copy menu"}, {"e", "error view"}} {
+		m := stepModel(t)
+		m.app.Launchers = launcher.NewCustom([]config.Launcher{shellLauncher})
+		keys(m, "1", tc.key)
+		if m.coveredMode() == modeNormal || m.current().ID != "/r/api" {
+			t.Fatalf("%s: setup: mode %v, %q", tc.name, m.mode, m.current().ID)
+		}
+		cleanRepo(m, "/r/api")
+		if m.mode != modeNormal || m.current().ID != "/r/frontend" {
+			t.Errorf("%s must close: mode %v, %q", tc.name, m.mode, m.current().ID)
+		}
+		if want := tc.name + " closed because api left the list"; m.message != want {
+			t.Errorf("message %q, want %q", m.message, want)
+		}
+	}
+}
+
+// TestMenuStaysOpenWhileItsRepositoryStaysSelected checks that a menu stays
+// open when an inspection moves the row of its repository without
+// selecting another one.
+func TestMenuStaysOpenWhileItsRepositoryStaysSelected(t *testing.T) {
+	m := stepModel(t)
+	m.app.Launchers = launcher.NewCustom([]config.Launcher{shellLauncher})
+	keys(m, "1", "j", "o")
+	if m.mode != modeLaunchers || m.current().ID != "/r/frontend" {
+		t.Fatalf("setup: mode %v, %q", m.mode, m.current().ID)
+	}
+	cleanRepo(m, "/r/api")
+	if m.mode != modeLaunchers || m.cursor != 0 {
+		t.Errorf("the menu must stay open on frontend, now the first row: mode %v, cursor %d", m.mode, m.cursor)
+	}
+}
+
+// TestCopyMenuClosesWhenTheFocusedItemIsGone checks that the copy menu of
+// the focused panel closes when an inspection removes its item, instead of
+// copying the item that the focus moves to.
+func TestCopyMenuClosesWhenTheFocusedItemIsGone(t *testing.T) {
+	m, r := itemsModel(t)
+	keys(m, "c", "y")
+	if m.mode != modeCopy || focusedKey(m) != "change:src/app.go" {
+		t.Fatalf("setup: mode %v, %q", m.mode, focusedKey(m))
+	}
+	r.Changes = domain.KnownValue(domain.ChangeList{Entries: []domain.Change{{Index: '?', Worktree: '?', Path: "notes.md"}}})
+	m.Update(tickMsg{})
+	if m.mode != modeDetail || focusedKey(m) != "untracked:notes.md" {
+		t.Errorf("the menu must close and the focus move on: mode %v, %q", m.mode, focusedKey(m))
+	}
+	if want := "copy menu closed because the focused item of " + r.Name + " changed"; m.message != want {
+		t.Errorf("message %q, want %q", m.message, want)
+	}
+}
+
+// TestLauncherMenuClosesWhenTheFocusMovesOn checks that the launcher menu of
+// the focused panel closes when its repository leaves the list and the
+// focus moves on to the next one.
+func TestLauncherMenuClosesWhenTheFocusMovesOn(t *testing.T) {
+	m := stepModel(t)
+	m.app.Launchers = launcher.NewCustom([]config.Launcher{shellLauncher})
+	keys(m, "1", "c", "o")
+	if m.mode != modeLaunchers || focusedKey(m) != "change:a.go" {
+		t.Fatalf("setup: mode %v, %q", m.mode, focusedKey(m))
+	}
+	cleanRepo(m, "/r/api")
+	if m.mode != modeDetail || m.current().ID != "/r/frontend" {
+		t.Errorf("the menu must close in the panel of frontend: mode %v, %q", m.mode, m.current().ID)
+	}
+	if want := "launcher menu closed because api left the list; on to frontend"; m.message != want {
+		t.Errorf("message %q, want %q", m.message, want)
+	}
+}
+
+// TestMenuBehindTheQuitDialogClosesWhenItsRepositoryLeavesTheList checks
+// that the quit confirmation stays open and returns to the table, not to a
+// menu whose repository has left the list meanwhile.
+func TestMenuBehindTheQuitDialogClosesWhenItsRepositoryLeavesTheList(t *testing.T) {
+	m := stepModel(t)
+	m.app.Launchers = launcher.NewCustom([]config.Launcher{shellLauncher})
+	fetchBatch(t, m, "/r/dotfiles")
+	setRow(m, 0, domain.StatusRunning, nil)
+	keys(m, "1", "o")
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	if m.mode != modeConfirmQuit || m.quitReturn != modeLaunchers {
+		t.Fatalf("setup: mode %v, return %v", m.mode, m.quitReturn)
+	}
+	cleanRepo(m, "/r/api")
+	if m.mode != modeConfirmQuit {
+		t.Fatalf("the quit confirmation must stay open: mode %v", m.mode)
+	}
+	keys(m, "esc")
+	if m.mode != modeNormal {
+		t.Errorf("Esc must return to the table: mode %v", m.mode)
+	}
+	if want := "launcher menu closed because api left the list"; m.message != want {
+		t.Errorf("message %q, want %q", m.message, want)
+	}
+}
+
 // TestKeysOfThePanelActInTheZoom checks that the zoomed box is no dead end:
 // the keys that do not scroll act as in the panel, and J keeps the zoom.
 func TestKeysOfThePanelActInTheZoom(t *testing.T) {

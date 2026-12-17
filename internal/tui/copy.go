@@ -179,7 +179,7 @@ func (m *Model) openCopy() {
 		m.setMessage("select a repository to copy from")
 		return
 	}
-	m.mode, m.overlayIdx = modeCopy, 0
+	m.openMenu(modeCopy)
 }
 
 func (m *Model) keyCopy(key string) tea.Cmd {
