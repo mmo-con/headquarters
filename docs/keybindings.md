@@ -171,7 +171,8 @@ listed, such as `2 commits ahead of its upstream, not pushed`, and its
 latest commit.
 
 The commit box shows the selected commit: its short ID, list, and position in the
-title, the full ID, the author with the email and the author time, the
+title, the full ID, the short IDs of its parents, or `none` for a root
+commit, the author with the email and the author time, the
 committer and the commit time where they differ, refs, the full message
 wrapped,
 `+added −removed · n files`, and the changed files with their status

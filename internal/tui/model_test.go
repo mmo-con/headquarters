@@ -2313,6 +2313,37 @@ func TestCommitLineStartsWithItsSymbol(t *testing.T) {
 	}
 }
 
+// TestCommitBoxNamesTheParent checks that the box of a commit with one
+// parent names it by its short ID.
+func TestCommitBoxNamesTheParent(t *testing.T) {
+	m, _, _, _ := focusCommit(t, domain.CommitDetails{Parents: []string{"a1b2c3d"}, Message: "work"})
+	if l := viewLineWith(m, "a1b2c3d"); !strings.Contains(l, "parent ") || strings.Contains(l, "parents") {
+		t.Errorf("parent line = %q, want it labeled parent", l)
+	}
+}
+
+// TestMergeBoxNamesBothParentsInOrder checks that the box of a merge names
+// its parents in Git's order, the first parent, against which the changes
+// are read, first, and keeps the line on the diff.
+func TestMergeBoxNamesBothParentsInOrder(t *testing.T) {
+	m, _, _, _ := focusCommit(t, domain.CommitDetails{Parents: []string{"a1b2c3d", "4e5f6a7"}, Message: "merge topic"})
+	if l := viewLineWith(m, "a1b2c3d"); !strings.Contains(l, "parents") || !strings.Contains(l, "a1b2c3d · 4e5f6a7") {
+		t.Errorf("parents line = %q, want both parents in Git's order", l)
+	}
+	if viewLineWith(m, "everything the merge brought in") == "" {
+		t.Error("the line on the diff of a merge is missing")
+	}
+}
+
+// TestRootCommitBoxSaysItHasNoParent checks that the box of a root commit
+// says that it has no parent, which is why its changes are all its files.
+func TestRootCommitBoxSaysItHasNoParent(t *testing.T) {
+	m, _, _, _ := focusCommit(t, domain.CommitDetails{Message: "initial"})
+	if l := viewLineWith(m, "root commit"); !strings.Contains(l, "parent") || !strings.Contains(l, "none") {
+		t.Errorf("parent line = %q, want none (root commit)", l)
+	}
+}
+
 // TestMergeBoxNamesItsDiffAsTheSum checks the header of the box of a merge.
 func TestMergeBoxNamesItsDiffAsTheSum(t *testing.T) {
 	m, _, _, _ := focusCommit(t, domain.CommitDetails{Parents: []string{"aaaaaaa", "bbbbbbb"}, Message: "merge topic"})

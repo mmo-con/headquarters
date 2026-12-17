@@ -35,12 +35,15 @@ The details are read with one process in the detail pool, without a lock
 or fetch:
 
 ```text
-git diff-tree -z -r --root -M --raw --numstat --always --diff-merges=first-parent --no-color --no-ext-diff --no-textconv --format=<fields> <commit> --
+git diff-tree -z -r --root -M --raw --numstat --always --abbrev --diff-merges=first-parent --no-color --no-ext-diff --no-textconv --format=<fields> <commit> --
 ```
 
 `diff-tree` is plumbing: it starts no pager, external diff, or textconv
 driver. `--always` keeps the header of a commit without changes, and a root
-commit is compared with the empty tree. A request for another commit
+commit is compared with the empty tree. `--abbrev` shortens the parents,
+which the box names as `git show` does, so that they can be found in the
+commit lines; it shortens the IDs of the raw records too, of which only the
+status is read. A request for another commit
 cancels the pending one, so moving through the lines runs at most one
 process at a time. Results are cached by store and commit for the session.
 On a refresh, a failed read is deleted, and a successful one is marked
