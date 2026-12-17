@@ -212,3 +212,66 @@ func TestQuitAsksWhileBatchRuns(t *testing.T) {
 		t.Fatal("a second Ctrl+C must quit")
 	}
 }
+
+// TestKeySafeguards checks keys whose loss would go unnoticed, since no
+// other test presses them; R while an update waits for its fetch is
+// checked by TestCancelDuringFetchCancelsUpdate.
+func TestKeySafeguards(t *testing.T) {
+	runningFetch := func(t *testing.T, m *Model) {
+		fetchBatch(t, m, m.repos[0].ID)
+		setRow(m, 0, domain.StatusRunning, nil)
+		m.mode, m.quitReturn = modeConfirmQuit, modeNormal
+	}
+	for _, tc := range []struct {
+		name  string
+		setup func(*testing.T, *Model)
+		key   string
+		check func(*testing.T, *Model, tea.Cmd)
+	}{
+		{"x in the operations view retries", func(t *testing.T, m *Model) {
+			fetchBatch(t, m, m.repos[0].ID)
+			setRow(m, 0, domain.StatusFailed, errors.New("offline"))
+			m.mode = modeOperations
+		}, "x", func(t *testing.T, m *Model, _ tea.Cmd) {
+			if s := m.ops.Batch().Rows[0].Result.Status; s.Final() {
+				t.Errorf("x must start the failed fetch again: status %v", s)
+			}
+		}},
+		{"Enter in the quit confirmation quits", runningFetch, "enter", func(t *testing.T, _ *Model, cmd tea.Cmd) {
+			if !isQuit(cmd) {
+				t.Error("Enter must quit")
+			}
+		}},
+		{"y in the quit confirmation quits", runningFetch, "y", func(t *testing.T, _ *Model, cmd tea.Cmd) {
+			if !isQuit(cmd) {
+				t.Error("y must quit")
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := newModel(t)
+			tc.setup(t, m)
+			msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(tc.key)}
+			if tc.key == "enter" {
+				msg = tea.KeyMsg{Type: tea.KeyEnter}
+			}
+			tc.check(t, m, m.handleKey(msg))
+		})
+	}
+}
+
+// TestCleanupPreviewShowsAFailedRead checks that a failed read of the
+// branches shows its error in the preview instead of no merged branches.
+func TestCleanupPreviewShowsAFailedRead(t *testing.T) {
+	m := cleanupModel(t, 140, 30)
+	r := cleanupFixtureRepo()
+	const batch = 77
+	m.cleanup = &cleanupPreview{read: []domain.Repository{r}, plans: make([][]app.CleanupCandidate, 1),
+		done: make([]bool, 1), pending: 1, batch: batch}
+	m.routes[batch] = m.applyCleanupRead
+	m.Update(eventsMsg{events: []jobs.Event{{BatchID: batch, Result: domain.OperationResult{RepositoryID: r.ID,
+		Status: domain.StatusFailed, Error: errors.New("fatal: bad object")}}}})
+	if l := cleanupLine(t, m, "reading branches failed"); !strings.Contains(l, "fatal: bad object") {
+		t.Errorf("the preview must name the error of the read: %q", l)
+	}
+}
