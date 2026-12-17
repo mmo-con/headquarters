@@ -3917,11 +3917,12 @@ func TestCancelDuringFetchCancelsUpdate(t *testing.T) {
 	if m.mode != modeOperations || !m.ops.FetchForUpdate() {
 		t.Fatalf("the confirmed update must fetch first: mode=%v", m.mode)
 	}
-	keys(m, "R")
+	// R acts in the table, not in the operations view.
+	keys(m, "esc", "R")
 	if m.loadingInventory {
 		t.Fatal("R must not drop an update that waits for its fetch")
 	}
-	keys(m, "c")
+	keys(m, "b", "c")
 	setRow(m, 0, domain.StatusSucceeded, nil)
 	m.advanceUpdate()
 	if m.ops.UpdatePending() || m.ops.Batch().Op != domain.OperationFetch || m.message != "update cancelled" {
