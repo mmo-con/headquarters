@@ -11,11 +11,11 @@ import (
 	"github.com/mmo-con/headquarters/internal/jobs"
 )
 
-// Widths of the parts of commit lines; "59 min" is the longest age. A
+// Widths of the parts of commit lines; "23mo" is the longest age. A
 // subject keeps commitSubjectMin cells on a narrow panel, whose edge then
 // cuts off the age.
 const (
-	commitAgeWidth    = 6
+	commitAgeWidth    = 4
 	commitSymbolWidth = 2
 	commitSubjectMin  = 10
 )

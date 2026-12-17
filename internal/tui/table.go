@@ -68,7 +68,7 @@ var colSpecs = []colSpec{
 	colBranches:  {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.branches }},
 	colAhead:     {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.ahead }},
 	colBehind:    {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.behind }},
-	colCommit:    {title: "Age", min: 6, pref: 6, cap: 6},
+	colCommit:    {title: "Age", min: 4, pref: 4, cap: 4},
 }
 
 // columns sizes the columns of a table of inner width iw to their content.
