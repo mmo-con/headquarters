@@ -674,6 +674,47 @@ func TestInspectHeadsAndUpstreams(t *testing.T) {
 	}
 }
 
+// TestInspectReadsTheCommitOfTheReportedHead checks that the latest commit
+// belongs to the branch that git status reported, also if another program
+// switches the branch before for-each-ref runs.
+func TestInspectReadsTheCommitOfTheReportedHead(t *testing.T) {
+	tu.IsolateGit(t)
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, branches := range []bool{false, true} {
+		t.Run(fmt.Sprintf("branches %v", branches), func(t *testing.T) {
+			repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+			tu.Git(t, repo, "switch", "-q", "-c", "other")
+			tu.Commit(t, repo, "o.txt", "o\n", "on other")
+			tu.Git(t, repo, "switch", "-q", "main")
+			want := strings.TrimSpace(tu.Git(t, repo, "rev-parse", "main"))
+
+			dir := t.TempDir()
+			mark := filepath.Join(dir, "switched")
+			exe := filepath.Join(dir, "git")
+			script := fmt.Sprintf("#!/bin/sh\ncase \" $* \" in *\" for-each-ref \"*)\n"+
+				"  [ -e '%s' ] || { : > '%s'; '%s' -C '%s' switch -q other; } ;;\nesac\nexec '%s' \"$@\"\n",
+				mark, mark, real, repo, real)
+			if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			c := git.New(exe)
+			in, err := c.Inspect(context.Background(), validate(t, c, repo), git.InspectOptions{Branches: branches})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(mark); err != nil {
+				t.Fatal("the branch was not switched during the inspection")
+			}
+			if in.Head.Value.Branch != "main" || in.LastCommit.Value == nil || in.LastCommit.Value.ID != want {
+				t.Errorf("head %+v, latest commit %+v; want the commit %s of main", in.Head.Value, in.LastCommit.Value, want)
+			}
+		})
+	}
+}
+
 func TestInspectOtherBranches(t *testing.T) {
 	tu.IsolateGit(t)
 	c := git.New("git")
