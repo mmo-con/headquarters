@@ -35,6 +35,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.requestIncoming()
 	m.requestOutgoing()
 	m.syncFocus()
+	m.closeMovedMenu()
 	m.requestCommit()
 	m.requestDiff()
 	m.requestRenderer()
@@ -365,7 +366,7 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 		m.setMessage("reloading configuration and rebuilding inventory")
 		return m.reload()
 	case "e":
-		m.mode, m.overlayIdx = modeError, 0
+		m.openMenu(modeError)
 	case "b":
 		m.openOperations()
 	case "?":
@@ -980,7 +981,63 @@ func (m *Model) openLaunchers() {
 		m.setMessage("no launchers for " + kind + "; add [[launchers]] to the configuration")
 		return
 	}
-	m.mode, m.overlayIdx = modeLaunchers, 0
+	m.openMenu(modeLaunchers)
+}
+
+// openMenu opens the launcher menu, the copy menu, or the error view md and
+// remembers the selection it is opened for.
+func (m *Model) openMenu(md mode) {
+	m.mode, m.overlayIdx = md, 0
+	m.menuAt = m.selection()
+}
+
+// selection is the selected row and the focused item.
+func (m *Model) selection() menuTarget {
+	row := m.currentRow()
+	t := menuTarget{id: row.id}
+	if r := m.repo(row.id); r != nil {
+		t.name = r.Name
+	} else {
+		t.family, t.name = row.family, string(row.family)
+	}
+	if m.focus != nil {
+		t.item = m.focus.key
+	}
+	return t
+}
+
+// closeMovedMenu closes the launcher menu, the copy menu, or the error view,
+// also behind the quit confirmation, once another row or item is selected
+// than the one it was opened for, such as after an inspection removed its
+// repository from a filtered list: its keys would act on the new selection
+// (ADR 0085, ADR 0099).
+func (m *Model) closeMovedMenu() {
+	md := m.coveredMode()
+	if md != modeLaunchers && md != modeCopy && md != modeError {
+		return
+	}
+	now, was := m.selection(), m.menuAt
+	if now.id == was.id && now.family == was.family && now.item == was.item {
+		return
+	}
+	reason := "the selection changed"
+	switch {
+	case now.id == was.id && now.family == was.family && was.name != "":
+		reason = "the focused item of " + was.name + " changed"
+	case was.name != "":
+		reason = was.name + " left the list"
+		if m.focus != nil && now.name != "" {
+			// It replaces the message of moveOn, whose hint it keeps.
+			reason += "; on to " + now.name
+		}
+	}
+	if m.mode == modeConfirmQuit {
+		m.quitReturn = m.focusReturn()
+	} else {
+		m.mode = m.focusReturn()
+	}
+	name := map[mode]string{modeLaunchers: "launcher menu", modeCopy: "copy menu", modeError: "error view"}[md]
+	m.setMessage(name + " closed because " + reason)
 }
 
 func (m *Model) keyLaunchers(key string) tea.Cmd {

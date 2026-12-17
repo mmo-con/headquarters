@@ -38,6 +38,16 @@ launcher menu, and `y` the copy menu.
   ([ADR 0078](0078-copying-to-the-clipboard.md)).
 - **Sort menu:** the first letter of each order.
 
+**A menu keeps its target.** The launcher menu, the copy menu, and the
+error view act on the row they were opened for, a repository or a family.
+If an inspection or a new inventory selects another row while one of them
+is open, such as when its repository leaves a filtered list, it closes
+with a message that names the repository, also behind the quit
+confirmation. Otherwise its keys would start a launcher, copy a value, or
+fetch in the terminal for a repository the user did not choose, while only
+the title of the menu changed; some launchers have side effects, such as
+creating a pull request.
+
 The menus show a key as a keycap in a column before the title, as the
 footer and the help view show keys; an entry without a key leaves the
 column empty, and a launcher menu in which no launcher has a key has none.
@@ -66,6 +76,9 @@ configurations that use it.
   only add a configuration error.
 - The first or the last launcher winning a duplicate key: a silent rule
   would let a key start another program than expected.
+- Keeping a menu open on the row it was opened for once another row is
+  selected: the menu would name a repository that the table no longer
+  shows, while closing it shows that the state has changed.
 - Opening the menu on the launcher chosen last: `o` and a key are as short
   as `o` and `Enter`.
 - Launchers in `headquarters init`: it generates only the inventory

@@ -350,12 +350,12 @@ func (m *Model) keyDetail(key string) tea.Cmd {
 		}
 		return m.openCommitViewer(r)
 	case "y":
-		m.mode, m.overlayIdx = modeCopy, 0
+		m.openMenu(modeCopy)
 	case "o":
 		m.openLaunchers()
 	case "e":
 		// The panel names e for an error, also while it has the focus.
-		m.mode, m.overlayIdx = modeError, 0
+		m.openMenu(modeError)
 	case "f", "u", "d", "b":
 		return m.keyBatchInPanel(r, key)
 	case "?":

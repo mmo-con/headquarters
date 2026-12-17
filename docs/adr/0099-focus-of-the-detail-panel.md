@@ -63,7 +63,12 @@ Every key concerns what is displayed:
 
 Closing a dialog opened in the panel, such as the help, the copy menu, a
 confirmation, or the operations view, returns to the item; if the focus
-left meanwhile, it returns to the table. `Esc` and `c` return to the table.
+left meanwhile, it returns to the table. The copy menu, the launcher menu,
+and the error view opened in the panel close with a message when the focus
+moves to another item or repository while they are open, such as when an
+inspection removes the focused file, since their keys act on the focused
+item ([ADR 0085](0085-keys-in-menus.md)). `Esc` and `c` return to the
+table.
 
 ### The box of the item
 

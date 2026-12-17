@@ -42,6 +42,15 @@ type repoRow struct {
 	count  int // nonzero for a family header
 }
 
+// menuTarget is a selected row, a repository or a family, with the item
+// that has the focus, if any, and the name of the row for messages.
+type menuTarget struct {
+	id     domain.RepositoryID
+	family domain.FamilyID
+	item   string
+	name   string
+}
+
 // historyEntry holds the recent commits of a repository for the detail
 // panel. It stays valid while HEAD points to head and the configured count
 // is n.
@@ -192,6 +201,10 @@ type Model struct {
 	cleanup    *cleanupPreview
 	quitReturn mode
 	visit      *visit
+
+	// menuAt is the selection that the open launcher menu, copy menu, or
+	// error view was opened for.
+	menuAt menuTarget
 
 	// history caches recent commits for the detail panel; only the selected
 	// repository is ever requested, one at a time.

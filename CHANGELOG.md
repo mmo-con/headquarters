@@ -95,6 +95,11 @@ not listed.
   replacement character.
 - The program crashed when the family picker was confirmed after a reload
   with fewer families had arrived behind the quit confirmation.
+- An open launcher menu, copy menu, or error view acted on the next
+  repository or item when an inspection removed its own from a filtered
+  list, such as a launcher started in another repository than the one the
+  menu was opened for. The menu now closes with a message that names the
+  repository.
 - Without colors, as with `NO_COLOR`, the selected entry of a dialog, the
   focused item of the detail panel, and the selected file of a commit could
   not be seen. They are now in reverse video.
