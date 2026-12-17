@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -112,6 +113,52 @@ func TestDetachedLauncher(t *testing.T) {
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("the detached launcher did not run after Start returned")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// sessionHelperOut names the file to which TestSessionHelper writes.
+const sessionHelperOut = "HEADQUARTERS_TEST_SESSION_OUT"
+
+// TestSessionHelper is no test of its own: TestDetachedLauncherLeadsItsSession
+// starts the test binary with it as a launcher, and it writes its session
+// and process ID.
+func TestSessionHelper(t *testing.T) {
+	out := os.Getenv(sessionHelperOut)
+	if out == "" {
+		return
+	}
+	if err := os.WriteFile(out+".tmp", fmt.Appendf(nil, "%d %d\n", sessionID(), os.Getpid()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(out+".tmp", out); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestDetachedLauncherLeadsItsSession checks that a detached launcher runs
+// in a session of its own, so that a browser does not end with the
+// terminal (ADR 0084).
+func TestDetachedLauncherLeadsItsSession(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "session")
+	t.Setenv(sessionHelperOut, out)
+	l := NewCustom([]config.Launcher{{Name: "x", Command: []string{os.Args[0], "-test.run=^TestSessionHelper$"}, Detach: true}})[0]
+	if err := l.Start(Values{Path: t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		data, err := os.ReadFile(out)
+		if err == nil {
+			var sid, pid int
+			if _, err := fmt.Sscan(string(data), &sid, &pid); err != nil || sid != pid || sid == sessionID() {
+				t.Fatalf("the launcher must lead a session of its own: session %d, process %d, test session %d", sid, pid, sessionID())
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the detached launcher did not report its session")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -287,6 +334,7 @@ func TestWaitCommand(t *testing.T) {
 	}{
 		{"finished", "echo out", "\nrest", "out\n\nfinished. Press Enter to return ", false, false},
 		{"failed", "exit 3", "\nrest", "\nexited with status 3. Press Enter to return ", true, false},
+		{"signal", "kill -TERM $$", "\nrest", "\nended: signal: terminated. Press Enter to return ", true, false},
 		{"end of input", "true", "", "\nfinished. Press Enter to return ", false, true},
 		// A program that leaves the terminal raw makes Enter send a carriage
 		// return.
@@ -333,6 +381,30 @@ func TestWaitCommand(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestWaitCommandRestoresTheTerminalBeforeThePrompt checks that the state
+// of the terminal is saved before the program runs and restored after it,
+// before the prompt, since a program killed in raw mode leaves the terminal
+// without line editing.
+func TestWaitCommandRestoresTheTerminalBeforeThePrompt(t *testing.T) {
+	var out bytes.Buffer
+	old := saveTerminal
+	saveTerminal = func(io.Reader) func() {
+		out.WriteString("<saved>")
+		return func() { out.WriteString("<restored>") }
+	}
+	t.Cleanup(func() { saveTerminal = old })
+	w := NewWaitCommand(exec.Command("sh", "-c", "echo out"))
+	w.SetStdin(strings.NewReader("\n"))
+	w.SetStdout(&out)
+	w.SetStderr(&out)
+	if err := w.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if want := "<saved>out\n<restored>\nfinished. Press Enter to return "; out.String() != want {
+		t.Errorf("output = %q, want %q", out.String(), want)
 	}
 }
 

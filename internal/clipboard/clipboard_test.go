@@ -5,8 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+
+	tu "github.com/mmo-con/headquarters/internal/testutil"
 )
 
 func env(vars map[string]string) func(string) string {
@@ -100,6 +103,22 @@ func TestCopyTimesOut(t *testing.T) {
 	}
 	if d := time.Since(start); d > 3*time.Second {
 		t.Fatalf("copy took %v", d)
+	}
+}
+
+// TestCopyKillsTheProcessGroupOfAToolThatTimesOut checks that a timeout
+// ends the children of a tool too, not only the tool (ADR 0078).
+func TestCopyKillsTheProcessGroupOfAToolThatTimesOut(t *testing.T) {
+	pidFile := filepath.Join(t.TempDir(), "pid")
+	hang := tool(t, "hang", "sleep 30 &\necho $! > "+pidFile+"\nwait")
+	_, err := Clipboard{Tools: []Tool{{Name: hang}}, Timeout: 200 * time.Millisecond}.Copy(context.Background(), "x")
+	if err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Fatalf("err = %v", err)
+	}
+	pid := tu.ReadPID(t, pidFile)
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	if !tu.Gone(pid, 2*time.Second) {
+		t.Errorf("the child %d of the tool survived the timeout", pid)
 	}
 }
 
