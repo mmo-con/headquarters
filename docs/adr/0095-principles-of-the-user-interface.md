@@ -47,8 +47,9 @@ never looks empty.
 
 **Emphasis is scarce.** Bold marks only the names of repositories with
 errors or critical states, solid and soft badges, panel titles, and
-section titles; metadata such as ages, paths, and labels stays dim, so
-that errors, critical states, and the active filter stand out.
+section titles; metadata such as ages, paths, and labels stays dim, as do
+the names of healthy repositories, so that errors, critical states, rows
+that need attention, and the active filter stand out.
 
 **Relative ages.** The table, the fetch line, branches, and commit lines
 show ages such as `15 h` or `21 d`, which compare activity across

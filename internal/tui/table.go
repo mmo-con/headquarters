@@ -120,7 +120,10 @@ func columns(iw int, natural []int, ic icons, hideFamily bool, spread int) []col
 // health symbol has its own column at the left edge, so the most important
 // state of every row is in one place and all names start in the same column.
 // Only the names of repositories with errors or critical states are
-// emphasized, so they stand out among rows that merely need attention.
+// emphasized, so they stand out among rows that merely need attention. The
+// names of healthy repositories are dimmed, so that the rows that need
+// attention stand out among many healthy ones; an unknown state is not
+// healthy and keeps the name plain.
 func (m *Model) rowCells(r *domain.Repository, now time.Time) [][]seg {
 	age := seg{"", m.theme.dim}
 	if r.LastCommit.Valid && r.LastCommit.Value != nil {
@@ -128,8 +131,11 @@ func (m *Model) rowCells(r *domain.Repository, now time.Time) [][]seg {
 	}
 	health, _ := m.health(r)
 	name := m.theme.plain
-	if l := m.healthOf(r); l == healthError || l == healthCritical {
+	switch m.healthOf(r) {
+	case healthError, healthCritical:
 		name = m.theme.bold
+	case healthOK:
+		name = m.theme.dim
 	}
 	return append([][]seg{
 		{health},
