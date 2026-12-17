@@ -1,35 +1,52 @@
 package git
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"time"
 
 	"github.com/mmo-con/headquarters/internal/domain"
 )
 
-func exists(path string) bool {
+// exists reports whether path exists. An error other than a missing file is
+// returned, so that a marker that cannot be checked is not taken for none.
+func exists(path string) (bool, error) {
 	if path == "" {
-		return false
+		return false, nil
 	}
 	_, err := os.Lstat(path)
-	return err == nil
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
-// operationInProgress inspects marker files without starting a process.
-func operationInProgress(m domain.Markers) domain.OperationInProgress {
-	switch {
-	case exists(m.RebaseMerge) || exists(m.RebaseApply):
-		return domain.Rebasing
-	case exists(m.MergeHead):
-		return domain.Merging
-	case exists(m.CherryPickHead):
-		return domain.CherryPicking
-	case exists(m.RevertHead):
-		return domain.Reverting
-	case exists(m.BisectLog):
-		return domain.Bisecting
+// operationInProgress inspects marker files without starting a process. If
+// a marker cannot be checked, the operation is unknown and the error says
+// why (ADR 0006).
+func operationInProgress(m domain.Markers) (domain.Known[domain.OperationInProgress], error) {
+	for _, c := range []struct {
+		paths []string
+		op    domain.OperationInProgress
+	}{
+		{[]string{m.RebaseMerge, m.RebaseApply}, domain.Rebasing},
+		{[]string{m.MergeHead}, domain.Merging},
+		{[]string{m.CherryPickHead}, domain.CherryPicking},
+		{[]string{m.RevertHead}, domain.Reverting},
+		{[]string{m.BisectLog}, domain.Bisecting},
+	} {
+		for _, p := range c.paths {
+			ok, err := exists(p)
+			if err != nil {
+				return domain.Known[domain.OperationInProgress]{}, err
+			}
+			if ok {
+				return domain.KnownValue(c.op), nil
+			}
+		}
 	}
-	return domain.NoOperation
+	return domain.KnownValue(domain.NoOperation), nil
 }
 
 // fetchHeadTime returns the modification time of FETCH_HEAD, or nil if the

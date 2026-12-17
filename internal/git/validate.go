@@ -32,12 +32,16 @@ func (c *Client) Validate(ctx context.Context, path string) Validation {
 		return Validation{Availability: domain.Missing, Err: errors.New("configured repository is missing")}
 	}
 	if err != nil {
-		return Validation{Availability: domain.NotARepository, Err: err}
+		// The path may be a repository that cannot be read (ADR 0006).
+		return Validation{Availability: domain.ValidationFailed, Err: err}
 	}
 	if !info.IsDir() {
 		return Validation{Availability: domain.NotARepository, Err: errors.New("path is not a directory")}
 	}
 	if _, err := os.Lstat(filepath.Join(path, ".git")); err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			return Validation{Availability: domain.ValidationFailed, Err: err}
+		}
 		if looksBare(path) {
 			return Validation{Availability: domain.BareRepository, Err: errors.New("bare repositories are not supported")}
 		}

@@ -44,8 +44,8 @@ const (
 	NotWorktreeRoot
 	BareRepository
 	UntrustedOwner
-	// ValidationFailed means that Git did not finish the validation, for
-	// example because it crashed or timed out.
+	// ValidationFailed means that the validation did not finish: Git
+	// crashed or timed out, or the path or its .git entry could not be read.
 	ValidationFailed
 )
 

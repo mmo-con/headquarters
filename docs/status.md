@@ -166,6 +166,10 @@ own `schema` field; there is no `generated_at` and no `summary`.
   shows as Ungrouped and `--filter family:ungrouped` selects.
 - `availability` is `available`, `missing`, `not_a_repository`,
   `not_worktree_root`, `bare`, `untrusted_owner`, or `validation_failed`.
+  `validation_failed` means that the entry may be a repository but could
+  not be checked: Git crashed or timed out, or the directory or its `.git`
+  entry could not be read, such as without permission; `error` names the
+  cause.
 - `head` describes the checked-out branch: `state` is `attached`,
   `detached`, or `unborn`; `branch` is `null` when HEAD is detached, and
   `commit` is `null` when it is unborn. `commit.short_hash` is the
