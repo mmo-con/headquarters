@@ -224,6 +224,29 @@ func TestParseStatusRejectsUnknownEntryType(t *testing.T) {
 	}
 }
 
+// TestParseStatusRejectsOutputItDoesNotUnderstand checks that output the
+// parser does not fully understand is an error, which leaves the state
+// unknown, instead of a worktree that looks clean (ADR 0006, ADR 0081).
+func TestParseStatusRejectsOutputItDoesNotUnderstand(t *testing.T) {
+	const h = "# branch.oid 1234567890abcdef\x00# branch.head main\x00"
+	for name, out := range map[string]string{
+		"empty output":                 "",
+		"no branch.oid header":         "# branch.head main\x00",
+		"no branch.head header":        "# branch.oid 1234567890abcdef\x00",
+		"malformed status letters":     h + "1 M N... 100644 100644 100644 aaa bbb file\x00",
+		"unknown index letter":         h + "1 X. N... 100644 100644 100644 aaa bbb file\x00",
+		"unknown worktree letter":      h + "1 .X N... 100644 100644 100644 aaa bbb file\x00",
+		"unknown conflict letters":     h + "u MM N... 100644 100644 100644 100644 aaa bbb ccc file\x00",
+		"rename without original path": h + "2 R. N... 100644 100644 100644 aaa aaa R100 new\x00",
+		"untracked entry without path": h + "?\x00",
+		"entry without path":           h + "1 .M N... 100644 100644 100644 aaa bbb \x00",
+	} {
+		if st, err := ParseStatus([]byte(out), true); err == nil {
+			t.Errorf("%s: no error, worktree %+v", name, st.Worktree)
+		}
+	}
+}
+
 func TestParseStatusRejectsMalformedStashHeader(t *testing.T) {
 	if _, err := ParseStatus([]byte("# branch.oid abc\x00# stash many\x00"), true); err == nil {
 		t.Fatal("expected an error")

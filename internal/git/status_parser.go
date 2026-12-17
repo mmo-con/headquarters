@@ -108,12 +108,14 @@ func (st *Status) changedSubmodule(path string) {
 }
 
 // ParseStatus parses NUL-delimited porcelain v2 output. Unknown header lines
-// are ignored as required by Git's documentation; unknown entry types are a
-// compatibility error.
+// are ignored as required by Git's documentation. Output that it does not
+// fully understand is an error, so that the state stays unknown instead of
+// looking clean: an unknown entry type, unknown status letters, an entry
+// without its path, and missing branch headers (ADR 0081).
 func ParseStatus(out []byte, untrackedChecked bool) (Status, error) {
 	var st Status
 	st.Worktree.UntrackedChecked = untrackedChecked
-	hasAB := false
+	var seen headers
 	records := bytes.Split(out, []byte{0})
 	for i := 0; i < len(records); i++ {
 		rec := string(records[i])
@@ -122,7 +124,7 @@ func ParseStatus(out []byte, untrackedChecked bool) (Status, error) {
 		}
 		switch rec[0] {
 		case '#':
-			if err := parseHeader(rec, &st, &hasAB); err != nil {
+			if err := parseHeader(rec, &st, &seen); err != nil {
 				return Status{}, err
 			}
 		case '1':
@@ -136,6 +138,9 @@ func ParseStatus(out []byte, untrackedChecked bool) (Status, error) {
 			}
 			path, err := rest(rec, 8)
 			if err != nil {
+				return Status{}, err
+			}
+			if err := checkLetters(rec, xy); err != nil {
 				return Status{}, err
 			}
 			countChange(&st.Worktree, xy)
@@ -165,12 +170,15 @@ func ParseStatus(out []byte, untrackedChecked bool) (Status, error) {
 			if err != nil {
 				return Status{}, err
 			}
+			if err := checkLetters(rec, xy); err != nil {
+				return Status{}, err
+			}
 			// The original path follows as a separate record.
 			i++
-			orig := ""
-			if i < len(records) {
-				orig = string(records[i])
+			if i >= len(records) || len(records[i]) == 0 {
+				return Status{}, fmt.Errorf("git status record %q lacks the original path", rec)
 			}
+			orig := string(records[i])
 			countChange(&st.Worktree, xy)
 			st.Worktree.Renamed++
 			st.addChange(xy, path, orig, strings.HasPrefix(sub, "S"), false)
@@ -187,42 +195,70 @@ func ParseStatus(out []byte, untrackedChecked bool) (Status, error) {
 			if err != nil {
 				return Status{}, err
 			}
+			if !slices.Contains(conflictLetters, xy) {
+				return Status{}, fmt.Errorf("unknown status letters in git status record %q", rec)
+			}
 			st.Worktree.Conflicts++
 			st.addChange(xy, path, "", strings.HasPrefix(sub, "S"), true)
 		case '?':
+			path, err := rest(rec, 1)
+			if err != nil {
+				return Status{}, err
+			}
 			st.Worktree.Untracked++
-			st.addChange("??", rec[min(2, len(rec)):], "", false, false)
+			st.addChange("??", path, "", false, false)
 		case '!':
 		default:
 			return Status{}, fmt.Errorf("unsupported git status record type %q", rec[:1])
 		}
 	}
-	if st.Upstream.Configured && !hasAB {
+	if !seen.oid || !seen.head {
+		return Status{}, fmt.Errorf("git status output lacks the branch headers")
+	}
+	if st.Upstream.Configured && !seen.ab {
 		st.Upstream.Gone = true
 	}
 	return st, nil
 }
 
-// addChange keeps a changed entry; an entry whose status letters are
-// malformed is counted but not listed.
-func (st *Status) addChange(xy, path, origPath string, submodule, conflict bool) {
-	if len(xy) != 2 {
-		return
+// headers records which headers of git status were read.
+type headers struct{ oid, head, ab bool }
+
+// entryLetters are the status letters of ordinary and renamed entries, for
+// the index and the worktree; '.' is unchanged.
+const entryLetters = ".MTADRC"
+
+// conflictLetters are the status letters of unmerged entries.
+var conflictLetters = []string{"DD", "AU", "UD", "UA", "DU", "AA", "UU"}
+
+// checkLetters rejects status letters of an ordinary or renamed entry that
+// it does not know, since such an entry would be counted wrongly or not at
+// all.
+func checkLetters(rec, xy string) error {
+	if len(xy) != 2 || !strings.Contains(entryLetters, xy[:1]) || !strings.Contains(entryLetters, xy[1:]) {
+		return fmt.Errorf("unknown status letters in git status record %q", rec)
 	}
+	return nil
+}
+
+// addChange keeps a changed entry.
+func (st *Status) addChange(xy, path, origPath string, submodule, conflict bool) {
 	st.changes = append(st.changes, domain.Change{Index: xy[0], Worktree: xy[1], Path: path,
 		OrigPath: origPath, Submodule: submodule, Conflict: conflict})
 }
 
-func parseHeader(rec string, st *Status, hasAB *bool) error {
+func parseHeader(rec string, st *Status, seen *headers) error {
 	key, value, _ := strings.Cut(strings.TrimPrefix(rec, "# "), " ")
 	switch key {
 	case "branch.oid":
+		seen.oid = true
 		if value == "(initial)" {
 			st.Head.Unborn = true
 		} else {
 			st.Head.CommitID = value
 		}
 	case "branch.head":
+		seen.head = true
 		if value == "(detached)" {
 			st.Head.Detached = true
 		} else {
@@ -232,7 +268,7 @@ func parseHeader(rec string, st *Status, hasAB *bool) error {
 		st.Upstream.Configured = true
 		st.Upstream.Ref = value
 	case "branch.ab":
-		*hasAB = true
+		seen.ab = true
 		var a, b int
 		parts := strings.Fields(value)
 		if len(parts) != 2 || !strings.HasPrefix(parts[0], "+") || !strings.HasPrefix(parts[1], "-") {
@@ -264,11 +300,11 @@ func field(rec string, n int) (string, error) {
 	return parts[n], nil
 }
 
-// rest returns the record after its first n fields, such as a path,
-// which may contain spaces.
+// rest returns the path of a record after its first n fields, which may
+// contain spaces and is never empty.
 func rest(rec string, n int) (string, error) {
 	parts := strings.SplitN(rec, " ", n+1)
-	if len(parts) <= n {
+	if len(parts) <= n || parts[n] == "" {
 		return "", fmt.Errorf("malformed git status record %q", rec)
 	}
 	return parts[n], nil
