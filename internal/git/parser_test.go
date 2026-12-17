@@ -154,6 +154,10 @@ func TestChangedSubmoduleKeepsAConflict(t *testing.T) {
 	if got := changeLines(st.changeList()); !slices.Equal(got, []string{"UU lib [submodule] [conflict]"}) {
 		t.Errorf("changes = %q", got)
 	}
+	// git status counts only the conflict (ADR 0082).
+	if w := st.Worktree; w.Conflicts != 1 || w.Modified != 0 {
+		t.Errorf("conflicts %d, modified %d; want 1 and 0", w.Conflicts, w.Modified)
+	}
 }
 
 func TestParseStatusListsConflictsFirstAndLimitsTheList(t *testing.T) {
