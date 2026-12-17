@@ -12,8 +12,9 @@ import (
 )
 
 // Inspect reads the state of one worktree with three Git processes; a
-// detached HEAD needs a fourth one for the latest commit, and Git older than
-// 2.35 another one for the stash count.
+// detached HEAD needs a fourth one for the latest commit, as does a branch
+// that another program moves during the inspection, and Git older than 2.35
+// another one for the stash count.
 // Fields that could not be determined stay invalid; the returned error
 // describes the first failure. The configuration is read before git status,
 // which runs no clean filter that the repository configuration defines
@@ -82,7 +83,11 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 			var refs branchRefs
 			refs, err = parseBranches(res.stdout)
 			if err == nil {
-				commit = refs.current
+				// The branch may have moved or changed since git status ran;
+				// the commit must be that of the head it reported.
+				if refs.current != nil && refs.current.ID == st.Head.CommitID {
+					commit = refs.current
+				}
 				if opts.Branches {
 					in.Branches = domain.KnownValue(refs.branches)
 				}
@@ -101,8 +106,10 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 	case commit != nil:
 		in.LastCommit = domain.KnownValue(commit)
 	default:
-		// Detached HEAD, or the branch changed after status ran.
-		res, err := c.run.run(ctx, root, true, "log", "-1", "--no-color", "--no-show-signature", "--format="+commitFormat)
+		// Detached HEAD, or the branch changed after status ran: the commit
+		// is read by the ID that git status reported, not by HEAD.
+		res, err := c.run.run(ctx, root, true, "log", "-1", "--no-color", "--no-show-signature", "--format="+commitFormat,
+			st.Head.CommitID, "--")
 		if err == nil {
 			commit, err = parseCommit(res.stdout)
 			if err == nil {

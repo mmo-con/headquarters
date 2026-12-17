@@ -199,6 +199,9 @@ not listed.
   could not be read, such as without permission, without a warning, so a
   repository there was missing from the dashboard unnoticed. It now warns
   and names the directory, as it does one level higher.
+- If another program switched the branch during an inspection, the
+  latest commit could belong to the new branch while the old one was
+  shown. It is now always the commit of the branch shown.
 - A marker of an operation in progress that could not be checked counted
   as no operation. The inspection now fails with the error, and the
   operation stays unknown.
