@@ -135,14 +135,7 @@ func (w *WaitCommand) SetStderr(e io.Writer) {
 // Ctrl+C nor Ctrl+D ends the read; the state of the terminal is therefore
 // restored before the prompt, and a carriage return ends the line too.
 func (w *WaitCommand) Run() error {
-	var restore func()
-	if f, ok := w.stdin.(*os.File); ok && term.IsTerminal(f.Fd()) {
-		if state, err := term.GetState(f.Fd()); err == nil {
-			// The prompt still works without the restore, with a carriage
-			// return; an error leaves nothing else to do.
-			restore = func() { _ = term.Restore(f.Fd(), state) }
-		}
-	}
+	restore := saveTerminal(w.stdin)
 	err := w.cmd.Run()
 	ps := w.cmd.ProcessState
 	if ps == nil || w.stdin == nil || w.stdout == nil {
@@ -169,6 +162,23 @@ func (w *WaitCommand) Run() error {
 			return err
 		}
 	}
+}
+
+// saveTerminal returns a function that restores the current state of the
+// terminal r, or nil if r is no terminal. It is a variable so that a test
+// can stand in for the terminal.
+var saveTerminal = func(r io.Reader) func() {
+	f, ok := r.(*os.File)
+	if !ok || !term.IsTerminal(f.Fd()) {
+		return nil
+	}
+	state, err := term.GetState(f.Fd())
+	if err != nil {
+		return nil
+	}
+	// The prompt still works without the restore, with a carriage return;
+	// an error leaves nothing else to do.
+	return func() { _ = term.Restore(f.Fd(), state) }
 }
 
 // Start starts a detached launcher without the terminal: in its own
