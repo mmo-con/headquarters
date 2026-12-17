@@ -484,6 +484,27 @@ func messageBody(message string) string {
 	return strings.Join(lines, "\n")
 }
 
+// parentLine names the parents of a commit in Git's order, as git show
+// does, or says that a root commit has none, which is why its changes are
+// all its files.
+func (m *Model) parentLine(parents []string) string {
+	t := m.theme
+	switch len(parents) {
+	case 0:
+		return line(m.label("parent"), seg{"none (root commit)", t.dim})
+	case 1:
+		return line(m.label("parent"), seg{parents[0], t.warn})
+	}
+	ss := []seg{m.label("parents")}
+	for i, p := range parents {
+		if i > 0 {
+			ss = append(ss, seg{" · ", t.dim})
+		}
+		ss = append(ss, seg{p, t.warn})
+	}
+	return line(ss...)
+}
+
 // emailSeg shows an email address in angle brackets after a name, or
 // nothing if it is empty.
 func emailSeg(email string, style lipgloss.Style) []seg {
@@ -832,6 +853,7 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw int) (lines []string, ti
 	}
 	head := []string{
 		line(m.label("commit"), seg{d.ID, t.warn}),
+		m.parentLine(d.Parents),
 		line(append([]seg{m.label("author"), {d.Author, t.bold}}, emailSeg(d.AuthorEmail, t.dim)...)...),
 		when("authored", d.AuthorTime),
 	}
