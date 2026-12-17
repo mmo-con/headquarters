@@ -67,7 +67,7 @@ func (ic icons) healthLegend() []Binding {
 		{ic.ahead, "ahead of upstream"},
 		{ic.attention, "other attention, see State and counts"},
 		{ic.clean, "healthy"},
-		{"(empty)", "not inspected yet"},
+		{"(empty)", "state unknown, see is:unknown"},
 	}
 }
 

@@ -593,7 +593,7 @@ the rest.
 | `↑` | `^` | ahead of the upstream |
 | `!` | `~` | other attention: other branches, stash entries, a remote mismatch, a detached HEAD, a gone upstream, a checked-out branch without upstream in a repository with a remote, or a stale fetch; the State, Stashed, or Branches column shows it |
 | `✓` | `ok` | healthy |
-| empty | empty | not inspected yet |
+| empty | empty | state unknown, as `is:unknown` selects it: not inspected yet, or a last fetch that cannot be read in another worktree |
 
 Sorting by health uses the same priority, most urgent first. Repositories
 whose state is unknown, including those not inspected yet, come after other
@@ -636,4 +636,4 @@ create. State tokens:
 | `is:conflict` | unresolved conflicts; `is:dirty` matches them too |
 | `is:operation` | a merge, rebase, cherry-pick, revert, or bisect is in progress, also with a clean worktree |
 | `is:detached` | detached HEAD; `is:noupstream` does not match it |
-| `is:unknown` | the state is not completely known: not inspected yet, a failed inspection, or an unavailable entry |
+| `is:unknown` | the state is not completely known: not inspected yet, a failed inspection, an unavailable entry, or a last fetch that cannot be read in another worktree of the repository |

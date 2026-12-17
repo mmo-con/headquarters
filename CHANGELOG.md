@@ -42,7 +42,8 @@ not listed.
   `http://git.local:3000`, does not serve.
 - A repository that cannot be read, such as without permission, has the
   `availability` `validation_failed` instead of `not_a_repository` in the
-  report of `headquarters status`; see below.
+  report of `headquarters status`, and a configured path that leads
+  through a file is `missing`; see below.
 
 ### Added
 
