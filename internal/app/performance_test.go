@@ -67,8 +67,9 @@ func measureInspection(t *testing.T, root string) (inventory, total time.Duratio
 	js := app.InspectJobs(a.Git, res.Repositories, 1, cfg.Git.InspectionTimeout)
 	a.Scheduler.Submit(js)
 	done := 0
+	deadline := time.Now().Add(5 * time.Minute)
 	for done < len(js) {
-		for _, e := range a.Scheduler.Events.Next() {
+		for _, e := range tu.Next(t, deadline, "the inspections", a.Scheduler.Events.Next) {
 			if e.Result.Status.Final() {
 				if e.Result.Error != nil {
 					t.Fatal(e.Result.Error)

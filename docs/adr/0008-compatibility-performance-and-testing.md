@@ -46,6 +46,15 @@ deduplication, environment sanitization, scheduler limits, and TUI update
 logic. Drive the TUI model with key messages. Git behavior is tested with
 real temporary repositories, isolated from the user's Git configuration.
 
+A test sets every configuration option to a value other than its default
+and compares the whole configuration, and checks that it does so for every
+field, so that an option that stops taking effect, also one added later,
+fails a test; a reload is tested through every service it derives. Tests
+fail rather than hang: a test that waits for events of the scheduler waits
+through `testutil.Next`, which fails it at a deadline with a message that
+names what it waited for, while the timeout of `go test` would end it only
+with a dump of all goroutines.
+
 Integration tests cover worktree states, operations in progress, HEAD and
 upstream states, remotes, linked worktrees, bare and invalid repositories,
 inventory precedence, symlink loops, case-insensitive deduplication,

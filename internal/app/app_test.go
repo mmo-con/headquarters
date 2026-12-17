@@ -286,8 +286,9 @@ func TestDetailJobsDoNotWaitForInspections(t *testing.T) {
 		}
 		return nil, nil
 	}}})
+	deadline := time.Now().Add(30 * time.Second)
 	for running := false; !running; {
-		for _, e := range a.Scheduler.Events.Next() {
+		for _, e := range tu.Next(t, deadline, "the running inspection", a.Scheduler.Events.Next) {
 			running = running || e.Result.Status == domain.StatusRunning
 		}
 	}
@@ -330,8 +331,9 @@ func runJobs(t *testing.T, js []jobs.Job) []jobs.Event {
 	s := jobs.NewScheduler(map[jobs.Kind]int{jobs.KindFetch: 2, jobs.KindUpdate: 2})
 	s.Submit(js)
 	var final []jobs.Event
+	deadline := time.Now().Add(30 * time.Second)
 	for len(final) < len(js) {
-		for _, e := range s.Events.Next() {
+		for _, e := range tu.Next(t, deadline, "the jobs", s.Events.Next) {
 			if e.Result.Status.Final() {
 				final = append(final, e)
 			}
