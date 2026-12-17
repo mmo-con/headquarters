@@ -68,11 +68,18 @@ files ([ADR 0080](0080-status-report.md)).
 
 ### Commit lines
 
-A commit line shows a symbol that tells a merge from another commit, the
-short ID, the subject, and the age, in the panel, the update confirmation,
-the operations view, and the box of a branch alike, with the age as a
-column at the right edge and the subject cut before it: the subject is what
-a reader scans for, and fixed columns line up. The short ID orients: it
+A commit line shows the short ID, the subject, and the age, in the panel,
+the update confirmation, the operations view, and the box of a branch
+alike, with the age as a column at the right edge and the subject cut
+before it: the subject is what a reader scans for, and fixed columns line
+up. A dim hollow circle stands before the ID of a commit and a diamond
+before that of a merge, in the unicode and nerd sets alike: the two shapes
+belong together like the nodes of a commit graph, the circle steps back,
+and the merge stands out. A dot was hard to make out, the Octicons of the
+nerd set made the list restless, and blank cells for commits left the
+lines without a common start. The circle also marks a branch without
+commits, which appears only in the state column and branch lines, never
+in a commit list. The short ID orients: it
 matches an ID from CI, a colleague, or `git log`, and the parents that the
 box of a commit names, since a list with merges does not put a parent
 below its commit. The lines shown together give the ID the width of the

@@ -2264,18 +2264,18 @@ func TestCommitListsMarkMerges(t *testing.T) {
 		[]domain.CommitSummary{mergeCommit('3', "outgoing merge")},
 		[]domain.CommitSummary{mergeCommit('3', "outgoing merge"), testCommit('4', "recent plain"), mergeCommit('5', "recent merge")})
 	for _, subject := range []string{"incoming merge", "outgoing merge", "recent merge"} {
-		if l := viewLineWith(m, subject); !regexp.MustCompile(`⋔ \S+  ` + subject).MatchString(l) {
+		if l := viewLineWith(m, subject); !regexp.MustCompile(`◆ \S+  ` + subject).MatchString(l) {
 			t.Errorf("the line of %q must mark the merge: %q", subject, l)
 		}
 	}
-	for _, subject := range []string{"incoming plain", "recent plain"} {
-		if l := viewLineWith(m, subject); !regexp.MustCompile(`· \S+  ` + subject).MatchString(l) {
+	for id, subject := range map[string]string{"2222222": "incoming plain", "4444444": "recent plain"} {
+		if l := viewLineWith(m, subject); !strings.Contains(l, "○ "+id+"  "+subject) {
 			t.Errorf("the line of %q must have the symbol of a commit: %q", subject, l)
 		}
 	}
 	offline(m)
 	keys(m, "u")
-	if l := viewLineWith(m, "incoming merge"); !strings.Contains(l, "⋔ 1111111  incoming merge") {
+	if l := viewLineWith(m, "incoming merge"); !strings.Contains(l, "◆ 1111111  incoming merge") {
 		t.Errorf("the update confirmation must mark the merge: %q", l)
 	}
 }
@@ -2286,7 +2286,7 @@ func TestBranchBoxMarksAMerge(t *testing.T) {
 	m, r := itemsModel(t)
 	r.Branches.Value[0].Parents, r.Branches.Value[0].Subject = 2, "merge into wip"
 	focusBranch(t, m)
-	if l := viewLineWith(m, "merge into wip"); !strings.Contains(l, "⋔ 9999999  merge into wip") {
+	if l := viewLineWith(m, "merge into wip"); !strings.Contains(l, "◆ 9999999  merge into wip") {
 		t.Errorf("the box of the branch must mark its merge: %q", l)
 	}
 }
@@ -2402,6 +2402,18 @@ func TestLegendExplainsTheCommitSymbols(t *testing.T) {
 			if !slices.Contains(set.legend(), want) {
 				t.Errorf("%s: the legend lacks %q", name, want)
 			}
+		}
+	}
+}
+
+// TestCommitSymbolsAreACircleAndADiamond checks the symbols of commit lines:
+// a hollow circle for a commit and a diamond for a merge, in the unicode
+// and nerd sets alike, and characters that differ from the other symbols of
+// the ascii set.
+func TestCommitSymbolsAreACircleAndADiamond(t *testing.T) {
+	for name, want := range map[string][2]string{"unicode": {"○", "◆"}, "nerd": {"○", "◆"}, "ascii": {".", "M"}} {
+		if set := iconSets[name]; set.commit != want[0] || set.merge != want[1] {
+			t.Errorf("%s: commit %q and merge %q, want %q and %q", name, set.commit, set.merge, want[0], want[1])
 		}
 	}
 }
@@ -3267,7 +3279,7 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 	if !(status < repository && repository < branches && branches < commits) {
 		t.Fatalf("the sections of a fixed height must come before the lists, in the order of the risk: STATUS, REPOSITORY, BRANCHES, RECENT:\n%s", v)
 	}
-	if i := idx("· c28633b  Ship it"); i <= commits || !regexp.MustCompile(`^· \S+  Ship it +15 h$`).MatchString(ansi.Strip(lines[i])) {
+	if i := idx("○ c28633b  Ship it"); i <= commits || !regexp.MustCompile(`^○ \S+  Ship it +15 h$`).MatchString(ansi.Strip(lines[i])) {
 		t.Errorf("a recent commit must show its short ID and age like an incoming commit:\n%s", v)
 	}
 	if strings.Contains(v, "── Remotes") || strings.Contains(v, "── Linked worktrees") {
@@ -3485,12 +3497,12 @@ func TestDetailSectionsAndCommitLine(t *testing.T) {
 	v := strings.Join(lines, "\n")
 	// The short ID and the subject come first; the age is a column at the
 	// edge of the panel, and the author is left to the box of the commit.
-	if l := lineWith(t, v, "Show delivery"); l != "· c28633b  Show delivery estimate                         5 h" {
+	if l := lineWith(t, v, "Show delivery"); l != "○ c28633b  Show delivery estimate                         5 h" {
 		t.Fatalf("the commit must be one line of symbol, short ID, subject, and age:\n%q", l)
 	}
 	r.LastCommit.Value.Subject = "Show the delivery estimate on the order page and in the confirmation"
 	v = strings.Join(m.detailLines(&r, 61).fit(100), "\n")
-	if l := lineWith(t, v, "Show the delivery"); l != "· c28633b  Show the delivery estimate on the order p…     5 h" {
+	if l := lineWith(t, v, "Show the delivery"); l != "○ c28633b  Show the delivery estimate on the order p…     5 h" {
 		t.Fatalf("a long subject must be cut off before the age:\n%q", l)
 	}
 	lines = m.detailLines(&r, 40).fit(100)
@@ -5825,7 +5837,7 @@ func TestUpdatePreviewShowsIncomingCommitsBelowTheReason(t *testing.T) {
 	incomingFor(m, divergedRepo(), 1)
 	lines = previewLines(m, 96, 0, nil, divergedRepo())
 	l := linesWith(lines, "  change 0")
-	if len(l) != 1 || !regexp.MustCompile(`^· \S+  change 0 +1 h$`).MatchString(l[0]) || runewidth.StringWidth(l[0]) != 96 {
+	if len(l) != 1 || !regexp.MustCompile(`^○ \S+  change 0 +1 h$`).MatchString(l[0]) || runewidth.StringWidth(l[0]) != 96 {
 		t.Fatalf("incoming commit line = %q", l)
 	}
 }
@@ -6017,7 +6029,7 @@ func TestFocusedBranchBox(t *testing.T) {
 	}
 	v := ansi.Strip(m.View())
 	for _, want := range []string{"Branch wip", "branch    wip", "upstream  origin/wip", "2 commits ahead of its upstream, not pushed",
-		"· 9999999  wip work", "1 h"} {
+		"○ 9999999  wip work", "1 h"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("the branch box lacks %q:\n%s", want, v)
 		}

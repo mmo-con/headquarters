@@ -23,7 +23,7 @@ var iconSets = map[string]icons{
 	"unicode": {
 		clean: "✓", staged: "✚", modified: "●", deleted: "−", conflict: "✘", untracked: "?", critical: "▲",
 		ahead: "↑", behind: "↓", upToDate: "✓", detached: "@", noUpstream: "∅",
-		unavailable: "✗", failed: "✗", mark: "■", mismatch: "≠", branch: "", queued: "◌", branches: "⎇", attention: "!", stash: "≡", merge: "⋔", commit: "·",
+		unavailable: "✗", failed: "✗", mark: "■", mismatch: "≠", branch: "", queued: "◌", branches: "⎇", attention: "!", stash: "≡", merge: "◆", commit: "○",
 		operation: "↻", noCommits: "○", gone: "⊘", stale: "◷",
 		cursor: "▌", collapsed: "▸", expanded: "▾", treeItem: "├─ ", treeLast: "└─ ",
 		spinner: []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"},
@@ -32,7 +32,7 @@ var iconSets = map[string]icons{
 	"nerd": {
 		clean: "\uf00c", staged: "\uf067", modified: "\uf111", deleted: "\uf068", conflict: "\uf071", untracked: "\uf128", critical: "\uf071",
 		ahead: "\uf062", behind: "\uf063", upToDate: "\uf00c", detached: "\uf417", noUpstream: "\uf127",
-		unavailable: "\uf00d", failed: "\uf00d", mark: "\uf14a", mismatch: "\uf0ec", branch: "\ue725 ", queued: "\uf252", branches: "\uf126", attention: "\uf12a", stash: "\uf187", merge: "\uf419", commit: "\uf417",
+		unavailable: "\uf00d", failed: "\uf00d", mark: "\uf14a", mismatch: "\uf0ec", branch: "\ue725 ", queued: "\uf252", branches: "\uf126", attention: "\uf12a", stash: "\uf187", merge: "◆", commit: "○",
 		operation: "\uf021", noCommits: "\uf10c", gone: "\uf05e", stale: "\uf017",
 		cursor: "▌", collapsed: "\uf105", expanded: "\uf107", treeItem: "├─ ", treeLast: "└─ ",
 		spinner: []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"},
