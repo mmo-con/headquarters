@@ -750,6 +750,27 @@ func TestFamilyPickerCancelAndClear(t *testing.T) {
 	}
 }
 
+// TestFamilyPickerBehindQuitKeepsItsSelectionInANewInventory checks that a
+// new inventory with fewer families limits the selection of the family
+// picker also while the quit confirmation covers it.
+func TestFamilyPickerBehindQuitKeepsItsSelectionInANewInventory(t *testing.T) {
+	m := newModel(t)
+	fetchBatch(t, m, m.repos[0].ID)
+	setRow(m, 0, domain.StatusRunning, nil)
+	keys(m, "t")
+	m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	if m.mode != modeConfirmQuit {
+		t.Fatalf("a running fetch must ask before quitting: mode %v", m.mode)
+	}
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{repo("api", "Work", true)}}})
+	keys(m, "esc", "enter")
+	if m.mode != modeNormal || m.filter.Family != "Work" {
+		t.Errorf("Enter must choose a family of the new inventory: mode %v, family %q", m.mode, m.filter.Family)
+	}
+}
+
 func TestMarksTargetsAndHiddenCount(t *testing.T) {
 	m := newModel(t)
 	keys(m, " ", " ") // mark api and dotfiles
