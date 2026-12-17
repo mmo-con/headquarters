@@ -486,6 +486,25 @@ func TestReportMatchReasonIsOneSafeLine(t *testing.T) {
 // TestReportCountsAnIncompleteFetchAsStale checks that a repository whose
 // last fetch brought nothing is stale, whatever its age, in the report and
 // in the filter, while the report keeps the time of that fetch.
+// TestReportOfAnUnknownFetchTimeIsUnknown checks that a fetch time that
+// could not be determined, such as that of a store whose linked worktree
+// cannot be read, is not reported as never fetched (ADR 0080).
+func TestReportOfAnUnknownFetchTimeIsUnknown(t *testing.T) {
+	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
+	r := domain.Repository{Name: "r", Availability: domain.Available, Inspected: domain.InspectionInfo{Generation: 1, FinishedAt: now}}
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	r.Operation = domain.KnownValue(domain.NoOperation)
+	r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
+	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main"})
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "https://example.com/r.git"}})
+	s := reportStatus(r)
+	s.now = now
+	rr := NewReport(s, now).Repositories[0]
+	if rr.Known || !slices.Contains(rr.States, "unknown") || rr.Health != "unknown" {
+		t.Errorf("known %v, states %v, health %s; want unknown", rr.Known, rr.States, rr.Health)
+	}
+}
+
 func TestReportCountsAnIncompleteFetchAsStale(t *testing.T) {
 	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
 	fetched := now.Add(-time.Minute)

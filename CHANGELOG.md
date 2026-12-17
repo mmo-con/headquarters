@@ -208,6 +208,11 @@ not listed.
 - A submodule with a conflict and changes in its worktree counted as
   modified besides the conflict, while `git status` reports only the
   conflict.
+- A repository whose main worktree was never fetched counted as never
+  fetched, and as `stale`, also if the fetch time of a linked worktree
+  could not be read, although that one may hold a fetch. Its state is now
+  unknown: the health is unknown, `is:unknown` and `--fail-on unknown`
+  match it, and the report of `headquarters status` has `known: false`.
 - A marker of an operation in progress that could not be checked counted
   as no operation. The inspection now fails with the error, and the
   operation stays unknown.

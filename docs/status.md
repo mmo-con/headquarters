@@ -225,7 +225,8 @@ own `schema` field; there is no `generated_at` and no `summary`.
   Any other `null`, such as `worktree`, `stashes`, `head`, or
   `head.upstream`, comes with `known: false`. With `known: true`,
   `last_fetch` `null` means that the repository was never fetched; a fetch
-  time that cannot be read fails the inspection.
+  time that cannot be read fails the inspection, and leaves the other
+  worktrees of the store with `known: false`.
 - `branches` lists the other local branches that need attention, as in the
   detail panel: pinned branches first, then the others by latest commit.
   `state` is `missing`, `noupstream`, `gone`, `diverged`, `ahead`, or
