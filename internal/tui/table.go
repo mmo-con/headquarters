@@ -68,7 +68,7 @@ var colSpecs = []colSpec{
 	colBranches:  {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.branches }},
 	colAhead:     {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.ahead }},
 	colBehind:    {min: 1, pref: 2, cap: 9, symbol: func(ic icons) string { return ic.behind }},
-	colCommit:    {title: "Commit", min: 6, pref: 6, cap: 6},
+	colCommit:    {title: "Age", min: 6, pref: 6, cap: 6},
 }
 
 // columns sizes the columns of a table of inner width iw to their content.
@@ -195,7 +195,7 @@ func (m *Model) measureTable() repoTable {
 			continue
 		}
 		// The inventory below measures the other cells of the row, which
-		// change only with an inspection, apart from the State and Commit
+		// change only with an inspection, apart from the State and Age
 		// columns, whose widths are fixed. The health symbol also changes
 		// with the latest operation result and with time, and the tree adds
 		// its guides.

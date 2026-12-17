@@ -90,6 +90,9 @@ not listed.
 - The footer of the table offers `d` beside the other keys of marks, and
   `o` on a repository whose launcher menu has entries. Both give way first
   when the footer is too narrow.
+- The last column of the table is titled `Age` instead of `Commit`, since
+  it shows the age of the latest commit. The sort order keeps its name
+  `commit`.
 - Commit lines start with a symbol, `·` for a commit and `⋔` for a merge,
   followed by the short ID, and leave out the author, so that more of the
   subject fits; the boxes of a commit and of a branch name the author. The subjects of the

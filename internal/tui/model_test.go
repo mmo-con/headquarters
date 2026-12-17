@@ -1165,7 +1165,7 @@ func TestAmbiguousSymbolsTakeOneCell(t *testing.T) {
 			t.Fatalf("no line with %q and %q:\n%s", prefix, s, strings.Join(lines, "\n"))
 			return 0
 		}
-		if head, row := col("Repository", "Commit"), col("– ", " now"); row+1 != head {
+		if head, row := col("Repository", "Age"), col("– ", " now"); row+1 != head {
 			t.Errorf("East Asian width %v: the commit age starts at cell %d, its title at %d:\n%s",
 				eastAsian, row+1, head, strings.Join(lines, "\n"))
 		}
@@ -4322,7 +4322,7 @@ func TestSpreadIgnoresTheView(t *testing.T) {
 	// columns in the header.
 	pitch := func() int {
 		for _, l := range strings.Split(ansi.Strip(m.View()), "\n") {
-			if i := strings.Index(l, m.icons.staged); i >= 0 && strings.Contains(l, "Commit") {
+			if i := strings.Index(l, m.icons.staged); i >= 0 && strings.Contains(l, "Age") {
 				return runewidth.StringWidth(l[:strings.Index(l, m.icons.modified)]) - runewidth.StringWidth(l[:i])
 			}
 		}
@@ -8827,7 +8827,7 @@ func TestPanelTitleLine(t *testing.T) {
 	if l := strings.TrimSpace(ansi.Strip(main[1])); l != "" {
 		t.Errorf("a blank line must follow the title line: %q", l)
 	}
-	if l := ansi.Strip(main[2]); !strings.Contains(l, "Repository") || !strings.Contains(l, "Commit") {
+	if l := ansi.Strip(main[2]); !strings.Contains(l, "Repository") || !strings.Contains(l, "Age") {
 		t.Errorf("the table header must follow the blank line: %q", l)
 	}
 }
@@ -9220,7 +9220,7 @@ func TestFamilyRowIsABand(t *testing.T) {
 		switch s := ansi.Strip(l); {
 		case strings.Contains(s, "Work") && family == "":
 			family = l
-		case strings.Contains(s, "Repository") && strings.Contains(s, "Commit"):
+		case strings.Contains(s, "Repository") && strings.Contains(s, "Age"):
 			header = l
 		}
 	}
@@ -9584,8 +9584,10 @@ func badgeAndTableEnd(t *testing.T, m *Model) (badge, table int) {
 	}
 	badge = ansi.StringWidth(title[:i+j+1])
 	for _, l := range lines[1:] {
-		if l = ansi.Strip(l); strings.Contains(l, "Commit") {
-			return badge, ansi.StringWidth(l[:strings.Index(l, "Commit")+len("Commit")])
+		// The table ends with the Age column, whose title is shorter than
+		// the column.
+		if l = ansi.Strip(l); strings.Contains(l, "Age") {
+			return badge, ansi.StringWidth(l[:strings.Index(l, "Age")]) + colSpecs[colCommit].cap
 		}
 	}
 	t.Fatalf("no table header in %q", lines)
