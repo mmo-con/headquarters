@@ -69,19 +69,21 @@ files ([ADR 0080](0080-status-report.md)).
 ### Commit lines
 
 A commit line shows a symbol that tells a merge from another commit, the
-subject, the author, and the age, in the panel, the update confirmation, and
-the operations view alike, with the author and the age as columns at the
-right edge and the subject cut before them: the subject is what a reader
-scans for, and fixed columns line up. The short ID is left out: it is for
-looking a commit up, not for reading a list, and took 9 cells or more from
-the subject. The boxes of a commit and of a branch show it, and `y` copies
-it. When the subject would keep fewer than 37 cells, the author column of
-all lines takes 4 cells and shows the start of the name. The choice depends
-only on the width of the line, not on the commits, so lines never differ
-while browsing. Initials were rejected, since one-word names and bots need
-rules of their own, and a bot is no longer recognizable. Merging the three
-commit lists into one was deferred: in a diverged branch, incoming and
-outgoing commits are parallel lines that separate titles state.
+short ID, the subject, and the age, in the panel, the update confirmation,
+the operations view, and the box of a branch alike, with the age as a
+column at the right edge and the subject cut before it: the subject is what
+a reader scans for, and fixed columns line up. The short ID orients: it
+matches an ID from CI, a colleague, or `git log`, and the parents that the
+box of a commit names, since a list with merges does not put a parent
+below its commit. The lines shown together give the ID the width of the
+longest one, so that their subjects start in one column although Git
+abbreviates an ID further where a shorter one would be ambiguous. The
+author is left to the box of the commit, and for the latest commit of
+another branch, which has no box of its own, to the box of the branch: in
+most repositories it is the same person in every line, and its column took
+14 cells from the subject and a rule of its own for narrow panels. Merging the three commit lists
+into one was deferred: in a diverged branch, incoming and outgoing commits
+are parallel lines that separate titles state.
 
 ### Shown or hidden
 
@@ -106,5 +108,5 @@ its actions as keycaps.
 - The stash line takes a line also for repositories without stash entries,
   and a small panel keeps the status and every title before it shows the
   repository section.
-- On a narrow panel, an author is recognized only by the start of the name;
-  the box of a focused commit names it in full.
+- Who made a commit is visible only in a box, also for incoming commits of
+  other people.

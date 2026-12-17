@@ -168,7 +168,7 @@ conflict as `git status` names it, such as `both modified`, whether it is
 a submodule, and that a file changed in both the index and the worktree is
 partially staged. The box of another branch shows its upstream, why it is
 listed, such as `2 commits ahead of its upstream, not pushed`, and its
-latest commit.
+latest commit with its author.
 
 The commit box shows the selected commit: its short ID, list, and position in the
 title, the full ID, the short IDs of its parents, or `none` for a root
@@ -566,8 +566,8 @@ list their ASCII forms.
 | `⎇` | `br` | title of the Branches column: other local branches that need attention |
 | `≡n` | `$n` | stash entries |
 | `↻` | `%` | operation in progress, such as a rebase; the detail panel names it |
-| `·` | `.` | before the subject of a commit: a commit that is no merge |
-| `⋔` | `M` | before the subject of a commit: a merge, whose diff is everything it brought in |
+| `·` | `.` | before the short ID of a commit: a commit that is no merge |
+| `⋔` | `M` | before the short ID of a commit: a merge, whose diff is everything it brought in |
 | `○` | `0` | the branch has no commits yet |
 | `@` | `@` | detached HEAD |
 | `∅` / `⊘` | `-` / `/` | no upstream / upstream gone |
