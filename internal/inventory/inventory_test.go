@@ -182,6 +182,54 @@ func TestSymlinksAndLoops(t *testing.T) {
 	}
 }
 
+// TestSymlinkDoesNotHideTheDirectPath checks that a symbolic link that
+// reaches a directory before its direct path, in the order of names, does
+// not hide a repository that the direct path finds: through the link, the
+// repository is too deep or does not match include.
+func TestSymlinkDoesNotHideTheDirectPath(t *testing.T) {
+	for _, tc := range []struct {
+		name, repo string
+		depth      int
+		include    []string
+	}{
+		{"depth", "z/x/repo", 3, []string{"**"}},
+		{"include", "z/repo", 6, []string{"z/**"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tu.IsolateGit(t)
+			base := tu.Canonical(t, t.TempDir())
+			tu.InitRepo(t, filepath.Join(base, tc.repo))
+			if err := os.Mkdir(filepath.Join(base, "a"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(filepath.Join("..", "z"), filepath.Join(base, "a", "link")); err != nil {
+				t.Fatal(err)
+			}
+			cfg := config.Default()
+			cfg.Discovery = []config.Discovery{{Root: base, MaxDepth: tc.depth, Include: tc.include, FollowSymlinks: true}}
+			if got := keys(paths(base, build(t, cfg))); strings.Join(got, ",") != tc.repo {
+				t.Errorf("repositories = %v, want %s", got, tc.repo)
+			}
+		})
+	}
+}
+
+// TestDiscoverReturnsARepositoryOnce checks that a repository reached on
+// two paths, directly and through a symbolic link, is returned once, as
+// headquarters init expects.
+func TestDiscoverReturnsARepositoryOnce(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	tu.InitRepo(t, filepath.Join(base, "real/repo"))
+	if err := os.Symlink(filepath.Join(base, "real"), filepath.Join(base, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	got, warnings := inventory.Discover(context.Background(), config.Discovery{Root: base, MaxDepth: 3, Include: []string{"**"}, FollowSymlinks: true})
+	if len(got) != 1 || len(warnings) != 0 {
+		t.Errorf("candidates = %v, warnings = %v, want the repository once", got, warnings)
+	}
+}
+
 func TestExplicitSubdirectoryAndDuplicates(t *testing.T) {
 	tu.IsolateGit(t)
 	base := tu.Canonical(t, t.TempDir())
