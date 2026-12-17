@@ -30,6 +30,8 @@ func TestBrowserURL(t *testing.T) {
 		"https://user:token@example.com/x/y.git":                       "https://example.com/x/y",
 		"http://example.com/x/y/":                                      "http://example.com/x/y",
 		"http://git.local:3000/a/b.git":                                "http://git.local:3000/a/b",
+		"https://example.com/a/b.git?ref=x#frag":                       "https://example.com/a/b",
+		"ext::sh -c foo":                                               "",
 		"git@my-host-alias:example/api.git":                            "https://my-host-alias/example/api",
 		"/srv/git/repo.git":                                            "",
 		"git@github.com:":                                              "",
@@ -172,6 +174,9 @@ func TestCommitURL(t *testing.T) {
 	}
 	if _, ok := CommitURL("/srv/git/api.git", id); ok {
 		t.Error("a local remote has no commit page")
+	}
+	if got, ok := CommitURL("https://example.com/a/b.git?ref=x#frag", id); !ok || got != "https://example.com/a/b/commit/"+id {
+		t.Errorf("query and fragment: got %q %v", got, ok)
 	}
 }
 
