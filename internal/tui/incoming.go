@@ -11,28 +11,26 @@ import (
 	"github.com/mmo-con/headquarters/internal/jobs"
 )
 
-// Widths of the age and author columns of commit lines; "59 min" is the
-// longest age. The author column narrows to commitAuthorNarrow once a
-// subject would keep fewer than commitSubjectRoom cells (ADR 0098). A
+// Widths of the parts of commit lines; "59 min" is the longest age. A
 // subject keeps commitSubjectMin cells on a narrow panel, whose edge then
-// cuts off the age and the author.
+// cuts off the age.
 const (
-	commitAgeWidth     = 6
-	commitSymbolWidth  = 2
-	commitAuthorWidth  = 12
-	commitAuthorNarrow = 4
-	commitSubjectRoom  = 37
-	commitSubjectMin   = 10
+	commitAgeWidth    = 6
+	commitSymbolWidth = 2
+	commitSubjectMin  = 10
 )
 
-// commitAuthorCells returns the width of the author column of commit lines
-// in width cells, which depends only on the width, so that all lines of a
-// width keep one column.
-func commitAuthorCells(width int) int {
-	if width-commitSymbolWidth-2-commitAuthorWidth-2-commitAgeWidth < commitSubjectRoom {
-		return commitAuthorNarrow
+// shortIDWidth returns the width of the widest short ID of the lists, so
+// that the subjects of lines shown together start in one column although
+// Git abbreviates an ID further where a shorter one would be ambiguous.
+func shortIDWidth(lists ...[]domain.CommitSummary) int {
+	w := 0
+	for _, l := range lists {
+		for _, c := range l {
+			w = max(w, runewidth.StringWidth(domain.Printable(c.ShortID)))
+		}
 	}
-	return commitAuthorWidth
+	return w
 }
 
 // incomingCount returns the configured number of listed incoming commits.
@@ -146,22 +144,22 @@ func (m *Model) cachedIncoming(id domain.RepositoryID, rng app.IncomingRange) (i
 }
 
 // commitLine renders a recent, outgoing, or incoming commit in width cells:
-// symbol, subject, author, and age. The symbol tells a merge, so that it
-// reads as the sum of the commits it brought in (#245). The subject takes
-// the room that the author and the age, columns at the right edge, leave,
-// and is cut off before them. The ID is in the box and the copy menu.
-func (m *Model) commitLine(now time.Time, c domain.CommitSummary, width int) string {
+// symbol, short ID in a column of idWidth cells, subject, and age. The
+// symbol tells a merge, so that it reads as the sum of the commits it
+// brought in (#245). The subject takes the room that the age, a column at
+// the right edge, leaves, and is cut off before it. The author is in the
+// box of the commit.
+func (m *Model) commitLine(now time.Time, c domain.CommitSummary, idWidth, width int) string {
 	t := m.theme
 	age := runewidth.FillLeft(commitAge(now, c.Time), commitAgeWidth)
-	aw := commitAuthorCells(width)
-	author := runewidth.FillRight(runewidth.Truncate(domain.Printable(c.Author), aw, "…"), aw)
 	symbol := seg{runewidth.FillRight(m.icons.commit, commitSymbolWidth), t.dim}
 	if c.IsMerge() {
 		symbol = seg{runewidth.FillRight(m.icons.merge, commitSymbolWidth), t.family}
 	}
-	sw := max(width-commitSymbolWidth-2-aw-2-commitAgeWidth, commitSubjectMin)
+	id := runewidth.FillRight(domain.Printable(c.ShortID), idWidth)
+	sw := max(width-commitSymbolWidth-runewidth.StringWidth(id)-2-2-commitAgeWidth, commitSubjectMin)
 	subject := runewidth.FillRight(runewidth.Truncate(domain.Printable(c.Subject), sw, "…"), sw)
-	return line(symbol, seg{subject, t.plain}, seg{"  " + author + "  " + age, t.dim})
+	return line(symbol, seg{id + "  ", t.dim}, seg{subject, t.plain}, seg{"  " + age, t.dim})
 }
 
 // incomingMore renders the line that stands for n commits that are not
@@ -209,8 +207,9 @@ func (m *Model) incomingLines(now time.Time, id domain.RepositoryID, rng app.Inc
 		shown = limit - 1
 	}
 	var out []string
+	idWidth := shortIDWidth(commits[:shown])
 	for _, c := range commits[:shown] {
-		out = append(out, m.commitLine(now, c, width))
+		out = append(out, m.commitLine(now, c, idWidth, width))
 	}
 	if more := rng.Behind - shown; more > 0 {
 		out = append(out, m.incomingMore(more))

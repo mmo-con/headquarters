@@ -91,8 +91,9 @@ not listed.
   `o` on a repository whose launcher menu has entries. Both give way first
   when the footer is too narrow.
 - Commit lines start with a symbol, `·` for a commit and `⋔` for a merge,
-  instead of the short ID, so that more of the subject fits. The box of a
-  commit shows the ID, and `y` copies it.
+  followed by the short ID, and leave out the author, so that more of the
+  subject fits; the boxes of a commit and of a branch name the author. The subjects of the
+  lists start in one column also where Git abbreviated an ID further.
 - The question of the branch cleanup names the repository when all branches
   to delete belong to one, such as `Delete 2 merged branches in api?`.
 - `f` and `F` no longer open the operations view: the table stays active,

@@ -2264,18 +2264,18 @@ func TestCommitListsMarkMerges(t *testing.T) {
 		[]domain.CommitSummary{mergeCommit('3', "outgoing merge")},
 		[]domain.CommitSummary{mergeCommit('3', "outgoing merge"), testCommit('4', "recent plain"), mergeCommit('5', "recent merge")})
 	for _, subject := range []string{"incoming merge", "outgoing merge", "recent merge"} {
-		if l := viewLineWith(m, subject); !strings.Contains(l, "⋔ "+subject) {
+		if l := viewLineWith(m, subject); !regexp.MustCompile(`⋔ \S+  ` + subject).MatchString(l) {
 			t.Errorf("the line of %q must mark the merge: %q", subject, l)
 		}
 	}
 	for _, subject := range []string{"incoming plain", "recent plain"} {
-		if l := viewLineWith(m, subject); !strings.Contains(l, "· "+subject) {
+		if l := viewLineWith(m, subject); !regexp.MustCompile(`· \S+  ` + subject).MatchString(l) {
 			t.Errorf("the line of %q must have the symbol of a commit: %q", subject, l)
 		}
 	}
 	offline(m)
 	keys(m, "u")
-	if l := viewLineWith(m, "incoming merge"); !strings.Contains(l, "⋔ incoming merge") {
+	if l := viewLineWith(m, "incoming merge"); !strings.Contains(l, "⋔ 1111111  incoming merge") {
 		t.Errorf("the update confirmation must mark the merge: %q", l)
 	}
 }
@@ -2286,28 +2286,70 @@ func TestBranchBoxMarksAMerge(t *testing.T) {
 	m, r := itemsModel(t)
 	r.Branches.Value[0].Parents, r.Branches.Value[0].Subject = 2, "merge into wip"
 	focusBranch(t, m)
-	if l := viewLineWith(m, "merge into wip"); !strings.Contains(l, "⋔ merge into wip") {
+	if l := viewLineWith(m, "merge into wip"); !strings.Contains(l, "⋔ 9999999  merge into wip") {
 		t.Errorf("the box of the branch must mark its merge: %q", l)
 	}
 }
 
+// TestCommitListsAlignTheirSubjects checks that the subjects of all commit
+// lists of the panel start in one column, also when Git abbreviated one ID
+// further to keep it unique.
+func TestCommitListsAlignTheirSubjects(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 50})
+	long := testCommit('1', "incoming long")
+	long.ShortID = strings.Repeat("1", 9)
+	commitLists(m, []domain.CommitSummary{long, testCommit('2', "incoming short")},
+		[]domain.CommitSummary{testCommit('3', "outgoing short")},
+		[]domain.CommitSummary{testCommit('3', "outgoing short"), testCommit('4', "recent short")})
+	want := colOf(viewLineWith(m, "incoming long"), "incoming long")
+	for _, subject := range []string{"incoming short", "outgoing short", "recent short"} {
+		if got := colOf(viewLineWith(m, subject), subject); got != want {
+			t.Errorf("%q starts in column %d, want %d like the subject beside the longer ID", subject, got, want)
+		}
+	}
+}
+
+// TestBranchBoxNamesTheAuthor checks that the box of a focused branch names
+// the author of its latest commit, which no commit box shows, since the
+// latest commit of another branch cannot be focused.
+func TestBranchBoxNamesTheAuthor(t *testing.T) {
+	m, r := itemsModel(t)
+	r.Branches.Value[0].Author = "Robin Roe"
+	focusBranch(t, m)
+	if l := viewLineWith(m, "Robin Roe"); !strings.Contains(l, "author") {
+		t.Errorf("the box of the branch must name the author of its latest commit: %q", l)
+	}
+}
+
+// TestBranchBoxShowsTheIDOnce checks that the line of the latest commit of
+// a focused branch names its short ID once, as other commit lines do.
+func TestBranchBoxShowsTheIDOnce(t *testing.T) {
+	m, r := itemsModel(t)
+	b := r.Branches.Value[0]
+	focusBranch(t, m)
+	if l := viewLineWith(m, b.Subject); strings.Count(l, b.ShortID) != 1 {
+		t.Errorf("the line of the latest commit must name %s once: %q", b.ShortID, l)
+	}
+}
+
 // TestCommitLineStartsWithItsSymbol checks that the lines of a merge and of
-// an ordinary commit start with their symbol, without the short ID, and
-// keep their width in every icon set.
+// an ordinary commit start with their symbol and the short ID, and keep
+// their width in every icon set.
 func TestCommitLineStartsWithItsSymbol(t *testing.T) {
 	long := strings.Repeat("subject ", 20)
 	for name, set := range iconSets {
 		m := newModel(t)
 		m.icons = set
 		for _, c := range []domain.CommitSummary{testCommit('1', long), mergeCommit('2', long)} {
-			if w := ansi.StringWidth(m.commitLine(time.Now(), c, 60)); w != 60 {
+			if w := ansi.StringWidth(m.commitLine(time.Now(), c, 7, 60)); w != 60 {
 				t.Errorf("%s, %d parents: width %d, want 60", name, c.Parents, w)
 			}
 		}
-		if l := ansi.Strip(m.commitLine(time.Now(), mergeCommit('2', "short"), 60)); !strings.HasPrefix(l, set.merge+" short ") {
+		if l := ansi.Strip(m.commitLine(time.Now(), mergeCommit('2', "short"), 7, 60)); !strings.HasPrefix(l, set.merge+" 2222222  short ") {
 			t.Errorf("%s: %q must start with the symbol %q", name, l, set.merge)
 		}
-		if l := ansi.Strip(m.commitLine(time.Now(), testCommit('1', "short"), 60)); !strings.HasPrefix(l, set.commit+" short ") {
+		if l := ansi.Strip(m.commitLine(time.Now(), testCommit('1', "short"), 7, 60)); !strings.HasPrefix(l, set.commit+" 1111111  short ") {
 			t.Errorf("%s: %q must start with the symbol %q", name, l, set.commit)
 		}
 	}
@@ -3157,8 +3199,8 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 	if !(status < repository && repository < branches && branches < commits) {
 		t.Fatalf("the sections of a fixed height must come before the lists, in the order of the risk: STATUS, REPOSITORY, BRANCHES, RECENT:\n%s", v)
 	}
-	if i := idx("· Ship it"); i <= commits || !regexp.MustCompile(`Ship it +Ada +15 h$`).MatchString(ansi.Strip(lines[i])) {
-		t.Errorf("a recent commit must show its author and age like an incoming commit:\n%s", v)
+	if i := idx("· c28633b  Ship it"); i <= commits || !regexp.MustCompile(`^· \S+  Ship it +15 h$`).MatchString(ansi.Strip(lines[i])) {
+		t.Errorf("a recent commit must show its short ID and age like an incoming commit:\n%s", v)
 	}
 	if strings.Contains(v, "── Remotes") || strings.Contains(v, "── Linked worktrees") {
 		t.Fatalf("remotes and linked worktrees belong to REPOSITORY:\n%s", v)
@@ -3371,18 +3413,17 @@ func TestDetailSectionsAndCommitLine(t *testing.T) {
 	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main"})
 	r.LastCommit = domain.KnownValue(&domain.CommitSummary{ShortID: "c28633b", Author: "Sam",
 		Time: now.Add(-5 * time.Hour), Subject: "Show delivery estimate"})
-	// 61 cells leave the subject 37 beside the full author column.
 	lines := m.detailLines(&r, 61).fit(100)
 	v := strings.Join(lines, "\n")
-	// The subject comes first; the author and the age are columns at the
-	// edge of the panel.
-	if l := lineWith(t, v, "Show delivery"); l != "· Show delivery estimate                 Sam              5 h" {
-		t.Fatalf("the commit must be one line of symbol, subject, author, and age:\n%q", l)
+	// The short ID and the subject come first; the age is a column at the
+	// edge of the panel, and the author is left to the box of the commit.
+	if l := lineWith(t, v, "Show delivery"); l != "· c28633b  Show delivery estimate                         5 h" {
+		t.Fatalf("the commit must be one line of symbol, short ID, subject, and age:\n%q", l)
 	}
 	r.LastCommit.Value.Subject = "Show the delivery estimate on the order page and in the confirmation"
 	v = strings.Join(m.detailLines(&r, 61).fit(100), "\n")
-	if l := lineWith(t, v, "Show the delivery"); l != "· Show the delivery estimate on the or…  Sam              5 h" {
-		t.Fatalf("a long subject must be cut off before the author:\n%q", l)
+	if l := lineWith(t, v, "Show the delivery"); l != "· c28633b  Show the delivery estimate on the order p…     5 h" {
+		t.Fatalf("a long subject must be cut off before the age:\n%q", l)
 	}
 	lines = m.detailLines(&r, 40).fit(100)
 	v = strings.Join(lines, "\n")
@@ -3419,34 +3460,6 @@ func TestDetailSectionsAndCommitLine(t *testing.T) {
 	m.repos[0].LastCommit = domain.KnownValue(&domain.CommitSummary{Time: now.Add(-21 * 24 * time.Hour)})
 	if v := ansi.Strip(strings.Join(m.reposBox(m.measureTable(), 160, 10, true), "\n")); !strings.Contains(v, "21 d") || strings.Contains(v, "Nov  1") {
 		t.Errorf("the table must show the commit age:\n%s", v)
-	}
-}
-
-// TestNarrowLineShortensTheAuthorColumn checks that the author column of
-// commit lines takes 4 cells once the subject beside a full column would
-// keep fewer than 37 cells, and that a name that fits stays whole.
-func TestNarrowLineShortensTheAuthorColumn(t *testing.T) {
-	m := newModel(t)
-	now := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
-	m.now = func() time.Time { return now }
-	r := repo("svc", "Work", false)
-	r.Availability = domain.Available
-	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
-	for _, c := range []struct {
-		author string
-		width  int
-		want   string
-	}{
-		{"Samantha Smith", 61, "· Show delivery estimate                 Samantha Sm…     5 h"},
-		{"Samantha Smith", 60, "· Show delivery estimate                        Sam…     5 h"},
-		{"Sam", 60, "· Show delivery estimate                        Sam      5 h"},
-	} {
-		r.LastCommit = domain.KnownValue(&domain.CommitSummary{ShortID: "c28633b", Author: c.author,
-			Time: now.Add(-5 * time.Hour), Subject: "Show delivery estimate"})
-		v := strings.Join(m.detailLines(&r, c.width).fit(100), "\n")
-		if l := lineWith(t, v, "Show delivery"); l != c.want {
-			t.Errorf("author %q at %d cells:\n got %q\nwant %q", c.author, c.width, l, c.want)
-		}
 	}
 }
 
@@ -5739,12 +5752,12 @@ func TestUpdatePreviewShowsIncomingCommitsBelowTheReason(t *testing.T) {
 		t.Fatalf("reason at %d, incoming commits at %d:\n%s", reason, incoming, strings.Join(lines, "\n"))
 	}
 
-	// The commit lines are those of the detail panel, with the author and
-	// the age at the edge of the dialog.
+	// The commit lines are those of the detail panel, with the age at the
+	// edge of the dialog.
 	incomingFor(m, divergedRepo(), 1)
 	lines = previewLines(m, 96, 0, nil, divergedRepo())
-	l := linesWith(lines, "· change 0")
-	if len(l) != 1 || !regexp.MustCompile(`^· change 0 +Sam  +1 h$`).MatchString(l[0]) || runewidth.StringWidth(l[0]) != 96 {
+	l := linesWith(lines, "  change 0")
+	if len(l) != 1 || !regexp.MustCompile(`^· \S+  change 0 +1 h$`).MatchString(l[0]) || runewidth.StringWidth(l[0]) != 96 {
 		t.Fatalf("incoming commit line = %q", l)
 	}
 }
@@ -5936,7 +5949,7 @@ func TestFocusedBranchBox(t *testing.T) {
 	}
 	v := ansi.Strip(m.View())
 	for _, want := range []string{"Branch wip", "branch    wip", "upstream  origin/wip", "2 commits ahead of its upstream, not pushed",
-		"9999999  · wip work", "1 h"} {
+		"· 9999999  wip work", "1 h"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("the branch box lacks %q:\n%s", want, v)
 		}
@@ -9849,7 +9862,7 @@ func TestUpdatePreviewPrefersTheListToTheRoomOfCommits(t *testing.T) {
 	}
 
 	m = openMixedPreview(t, 33, 30, 20)
-	if lines, _ := dialogLines(m); len(linesWith(lines, "· change ")) != 3 {
+	if lines, _ := dialogLines(m); len(linesWith(lines, "  change ")) != 3 {
 		t.Errorf("a long list must leave room for three commits:\n%s", strings.Join(lines, "\n"))
 	}
 }

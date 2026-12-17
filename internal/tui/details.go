@@ -536,6 +536,8 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 	}
 
 	cs := m.commitSections(r)
+	// The commit lines of all lists share the column of the short ID.
+	idWidth := shortIDWidth(cs.outgoing.commits, cs.incoming.commits, cs.recent.commits)
 	addRange := func(title string, l commitList, kind detailKind) {
 		switch {
 		case !l.shown:
@@ -549,7 +551,7 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 			d.add(l.status, detailText)
 		}
 		for _, c := range l.commits {
-			m.addCommit(d, now, c, kind)
+			m.addCommit(d, now, c, idWidth, kind)
 		}
 		d.omitted[kind] = l.omitted
 	}
@@ -589,7 +591,7 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 		d.text(seg{"no commits yet", t.dim})
 	}
 	for _, c := range rec.commits {
-		m.addCommit(d, now, c, kind)
+		m.addCommit(d, now, c, idWidth, kind)
 		kind = detailOlderCommit
 	}
 	if rec.err != nil {
@@ -716,9 +718,10 @@ func shortenPath(p string, w int) string {
 	return runewidth.Truncate(name, w, "…")
 }
 
-// addCommit adds the line of a commit, highlighted if it has the focus.
-func (m *Model) addCommit(d *details, now time.Time, c domain.CommitSummary, kind detailKind) {
-	d.add(m.selectLine(d, m.commitLine(now, c, d.width), "commit:"+c.ID), kind)
+// addCommit adds the line of a commit with its short ID in a column of
+// idWidth cells, highlighted if it has the focus.
+func (m *Model) addCommit(d *details, now time.Time, c domain.CommitSummary, idWidth int, kind detailKind) {
+	d.add(m.selectLine(d, m.commitLine(now, c, idWidth, d.width), "commit:"+c.ID), kind)
 }
 
 // commitList is a list of incoming or outgoing commits of the detail panel.

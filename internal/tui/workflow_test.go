@@ -484,7 +484,7 @@ func TestIncomingCommitsWithRealRepositories(t *testing.T) {
 
 	selectRepo(t, m, ids["behind"])
 	s := panelSection(m, "Incoming")
-	for _, want := range []string{"upstream 5", "upstream 4", "upstream 3", "Test", "… and 2 more"} {
+	for _, want := range []string{"upstream 5", "upstream 4", "upstream 3", "… and 2 more"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("a repository behind its upstream must list %q:\n%s", want, s)
 		}
@@ -594,7 +594,7 @@ func TestOutgoingCommitsWithRealRepositories(t *testing.T) {
 
 	selectRepo(t, m, ids["ahead"])
 	s := panelSection(m, "Outgoing")
-	for _, want := range []string{"local 4", "local 3", "local 2", "Test", "… and 1 more"} {
+	for _, want := range []string{"local 4", "local 3", "local 2", "… and 1 more"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("a repository ahead of its upstream must list %q:\n%s", want, s)
 		}
