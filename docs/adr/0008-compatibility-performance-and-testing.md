@@ -53,7 +53,10 @@ fails a test; a reload is tested through every service it derives. Tests
 fail rather than hang: a test that waits for events of the scheduler waits
 through `testutil.Next`, which fails it at a deadline with a message that
 names what it waited for, while the timeout of `go test` would end it only
-with a dump of all goroutines.
+with a dump of all goroutines. Scheduler tests that depend on the order of
+goroutines run in a `testing/synctest` bubble and synchronize with
+`synctest.Wait` instead of sleeping, so that they cannot pass because a job
+has merely not started yet.
 
 Integration tests cover worktree states, operations in progress, HEAD and
 upstream states, remotes, linked worktrees, bare and invalid repositories,
