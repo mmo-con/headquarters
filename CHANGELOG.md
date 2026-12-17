@@ -32,6 +32,7 @@ not listed.
 - A configuration file named with `--config` or `HEADQUARTERS_CONFIG` must
   exist, and `headquarters status` needs a configuration file or a path;
   otherwise they exit with status 2. See below.
+- `max_age` above `"106751d"` is a configuration error; see below.
 
 ### Added
 
@@ -170,6 +171,12 @@ not listed.
   `dirty,unpublished,detached,stashed,operation,unknown`, which with the new
   meaning of `unpublished` also covers those, and stop for an unfinished
   operation. If you copied one of them, use the new list.
+- An invalid duration or age in the configuration, such as
+  `fetch_timeout = "10"`, did not name its option, and the check of the
+  file stopped there. The error now names the option, such as
+  `[git].fetch_timeout`, and comes with the other errors of the file.
+- `max_age` above `"106751d"` overflowed into an arbitrary age, such as
+  about 25 minutes for `"213504d"`. It is now a configuration error.
 
 ## [4.2.0] – 2026-12-15
 
