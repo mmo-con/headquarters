@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/pelletier/go-toml/v2"
@@ -140,11 +141,23 @@ func (b *builder) git(g fileGit) {
 		}
 		cfg.FetchParallelism = *g.FetchParallelism
 	}
-	if g.InspectionTimeout != nil {
-		cfg.InspectionTimeout = g.InspectionTimeout.Duration
-	}
-	if g.FetchTimeout != nil {
-		cfg.FetchTimeout = g.FetchTimeout.Duration
+	for _, d := range []struct {
+		key   string
+		value *string
+		field *time.Duration
+	}{
+		{"inspection_timeout", g.InspectionTimeout, &cfg.InspectionTimeout},
+		{"fetch_timeout", g.FetchTimeout, &cfg.FetchTimeout},
+	} {
+		if d.value == nil {
+			continue
+		}
+		v, err := parseDuration(*d.value)
+		if err != nil {
+			b.errorf("[git].%s %v", d.key, err)
+			continue
+		}
+		*d.field = v
 	}
 	if g.FetchPrune != nil {
 		cfg.FetchPrune = *g.FetchPrune
@@ -175,7 +188,11 @@ func (b *builder) branches(fb fileBranches) {
 	}
 	cfg.Ignore = fb.Ignore
 	if fb.MaxAge != nil {
-		cfg.MaxAge = fb.MaxAge.Duration
+		if age, err := parseAge(*fb.MaxAge); err != nil {
+			b.errorf("[branches].max_age %v", err)
+		} else {
+			cfg.MaxAge = age
+		}
 	}
 }
 

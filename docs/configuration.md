@@ -193,8 +193,8 @@ its own row. The marker is shown in the
 warning color if at least one branch holds unpublished work (no upstream,
 upstream gone, ahead, or missing), otherwise in the behind color.
 
-Ages are a number of days such as `"30d"`, a Go duration such as `"36h"`, or
-`"0"`.
+Ages are a number of days such as `"30d"`, at most `"106751d"`, a Go
+duration such as `"36h"`, or `"0"`.
 
 ## `[git_client]`
 

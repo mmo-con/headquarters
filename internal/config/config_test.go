@@ -911,6 +911,46 @@ func TestBranchesSettings(t *testing.T) {
 	}
 }
 
+func TestDurationAndAgeErrorsNameTheOption(t *testing.T) {
+	tests := map[string]struct{ data, want string }{
+		"fetch timeout":      {"[git]\nfetch_timeout = \"10\"\n", `[git].fetch_timeout must be a positive duration such as "10s", not "10"`},
+		"inspection timeout": {"[git]\ninspection_timeout = \"0s\"\n", `[git].inspection_timeout must be a positive duration such as "10s", not "0s"`},
+		"age":                {"[branches]\nmax_age = \"a month\"\n", `[branches].max_age must be an age such as "30d" or "36h", or "0", not "a month"`},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := Parse([]byte(tt.data), "/x", env(nil))
+			if err == nil || err.Error() != tt.want {
+				t.Fatalf("error = %v; want %s", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestDurationErrorsAreCollected(t *testing.T) {
+	data := "[git]\nfetch_timeout = \"soon\"\n[branches]\nmax_age = \"-3d\"\n[ui]\nview = \"grid\"\n"
+	_, err := Parse([]byte(data), "/x", env(nil))
+	for _, w := range []string{"[git].fetch_timeout", "[branches].max_age", "[ui].view"} {
+		if err == nil || !strings.Contains(err.Error(), w) {
+			t.Errorf("error = %v; want it to contain %s", err, w)
+		}
+	}
+}
+
+func TestAgeMustFitIntoADuration(t *testing.T) {
+	cfg, err := Parse([]byte("[branches]\nmax_age = \"106751d\"\n"), "/x", env(nil))
+	if err != nil || cfg.Branches.MaxAge != 106751*24*time.Hour {
+		t.Fatalf("largest age: %v %v", cfg, err)
+	}
+	for _, age := range []string{"106752d", "213504d"} {
+		_, err := Parse([]byte("[branches]\nmax_age = \""+age+"\"\n"), "/x", env(nil))
+		want := `[branches].max_age must be at most "106751d", not "` + age + `"`
+		if err == nil || err.Error() != want {
+			t.Errorf("error = %v; want %s", err, want)
+		}
+	}
+}
+
 func TestWorkspace(t *testing.T) {
 	data := "[[repositories]]\npath = \"/a\"\nworkspace = \"~/ws\"\n" +
 		"[[discovery]]\nroot = \"/r\"\nworkspace = \"../\"\n"

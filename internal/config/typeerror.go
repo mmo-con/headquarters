@@ -1,7 +1,6 @@
 package config
 
 import (
-	"encoding"
 	"reflect"
 	"regexp"
 	"strings"
@@ -75,9 +74,6 @@ func keyName(key toml.Key) string {
 func tomlType(t reflect.Type) string {
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
-	}
-	if reflect.PointerTo(t).Implements(reflect.TypeFor[encoding.TextUnmarshaler]()) {
-		return "a string"
 	}
 	switch t.Kind() {
 	case reflect.Slice:

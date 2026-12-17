@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -188,44 +189,37 @@ type Launcher struct {
 	Hosts []string
 }
 
-// Duration decodes Go duration strings such as "10s".
-type Duration struct{ time.Duration }
-
-func (d *Duration) UnmarshalText(b []byte) error {
-	v, err := time.ParseDuration(string(b))
-	if err != nil {
-		return fmt.Errorf("invalid duration %q: %w", string(b), err)
+// parseDuration reads a positive Go duration such as "10s". The error
+// completes a sentence that starts with the name of the option.
+func parseDuration(s string) (time.Duration, error) {
+	v, err := time.ParseDuration(s)
+	if err != nil || v <= 0 {
+		return 0, fmt.Errorf("must be a positive duration such as \"10s\", not %q", s)
 	}
-	if v <= 0 {
-		return fmt.Errorf("duration %q must be positive", string(b))
-	}
-	d.Duration = v
-	return nil
+	return v, nil
 }
 
-// Age decodes an age such as "30d", a Go duration such as "12h", or "0".
-type Age struct{ time.Duration }
+// maxAgeDays is the largest number of days that fits into a time.Duration.
+const maxAgeDays = math.MaxInt64 / int64(24*time.Hour)
 
-func (a *Age) UnmarshalText(b []byte) error {
-	s := string(b)
+// parseAge reads an age such as "30d", a Go duration such as "12h", or "0".
+// The error completes a sentence that starts with the name of the option.
+func parseAge(s string) (time.Duration, error) {
 	if s == "0" {
-		a.Duration = 0
-		return nil
+		return 0, nil
 	}
 	if days, ok := strings.CutSuffix(s, "d"); ok {
-		n, err := strconv.Atoi(days)
-		if err != nil || n < 0 {
-			return fmt.Errorf("invalid age %q; use for example \"30d\" or \"0\"", s)
+		n, err := strconv.ParseInt(days, 10, 64)
+		if err == nil && n > maxAgeDays {
+			return 0, fmt.Errorf("must be at most \"%dd\", not %q", maxAgeDays, s)
 		}
-		a.Duration = time.Duration(n) * 24 * time.Hour
-		return nil
+		if err == nil && n >= 0 {
+			return time.Duration(n) * 24 * time.Hour, nil
+		}
+	} else if v, err := time.ParseDuration(s); err == nil && v >= 0 {
+		return v, nil
 	}
-	v, err := time.ParseDuration(s)
-	if err != nil || v < 0 {
-		return fmt.Errorf("invalid age %q; use for example \"30d\" or \"0\"", s)
-	}
-	a.Duration = v
-	return nil
+	return 0, fmt.Errorf("must be an age such as \"30d\" or \"36h\", or \"0\", not %q", s)
 }
 
 // file mirrors the TOML layout. Pointers distinguish absent values.
@@ -295,7 +289,7 @@ type fileBranches struct {
 	Enabled *bool     `toml:"enabled"`
 	Pinned  *[]string `toml:"pinned"`
 	Ignore  []string  `toml:"ignore"`
-	MaxAge  *Age      `toml:"max_age"`
+	MaxAge  *string   `toml:"max_age"`
 }
 
 type fileDiscovery struct {
@@ -310,13 +304,13 @@ type fileDiscovery struct {
 }
 
 type fileGit struct {
-	Executable            string    `toml:"executable"`
-	InspectionParallelism *int      `toml:"inspection_parallelism"`
-	InspectionTimeout     *Duration `toml:"inspection_timeout"`
-	FetchParallelism      *int      `toml:"fetch_parallelism"`
-	FetchTimeout          *Duration `toml:"fetch_timeout"`
-	FetchPrune            *bool     `toml:"fetch_prune"`
-	Untracked             string    `toml:"untracked"`
+	Executable            string  `toml:"executable"`
+	InspectionParallelism *int    `toml:"inspection_parallelism"`
+	InspectionTimeout     *string `toml:"inspection_timeout"`
+	FetchParallelism      *int    `toml:"fetch_parallelism"`
+	FetchTimeout          *string `toml:"fetch_timeout"`
+	FetchPrune            *bool   `toml:"fetch_prune"`
+	Untracked             string  `toml:"untracked"`
 }
 
 type fileGitClient struct {
