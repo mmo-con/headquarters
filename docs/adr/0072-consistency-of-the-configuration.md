@@ -35,7 +35,11 @@ follow them:
   interface, the placeholders, and the status report use.
 - **A missing key means the default, an empty array means none.** Where none
   makes no sense, as for `command`, `include`, and `hosts`, the empty array
-  is an error.
+  is an error. An empty string does not stand for the default either: for
+  an option with fixed values or a format, such as `icons`, `untracked`, a
+  color, a duration, or a launcher `key`, it cannot work and is an error,
+  since taking it for the default would hide a value that went missing,
+  such as an unset variable of a template.
 - **What cannot work is an error**, not a silent no-op: an unknown key, an
   unknown placeholder, a commit viewer without `{commit}`. Only what depends
   on the machine, such as a program that is not installed, is a warning,
@@ -94,6 +98,8 @@ for `[lazygit]` is removed for the same reason.
 - `wait` and `detach` as two booleans: the only invalid combination is
   rejected.
 - Ages such as `"30d"` only for `max_age`: no timeout is counted in days.
+- An empty string in free text, such as `name`, `family`, or
+  `primary_remote`, means not set, as it does in the inventory.
 - Placeholders within an argument only in `[diff_renderer]`, and no check for
   unknown ones there ([ADR 0106](0106-diff-renderer.md)).
 

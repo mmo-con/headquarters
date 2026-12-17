@@ -27,8 +27,11 @@ again. `headquarters --check` validates the file and prints the
 resolved inventory without starting the user interface.
 
 Syntax errors, type errors, unknown fields, and invalid values, such as a
-value out of range or a launcher key used twice, prevent startup. Problems with
-individual entries, such as a missing path, are shown as entry states.
+value out of range or a launcher key used twice, prevent startup. An empty
+string is an invalid value for an option with fixed values or a format, such
+as `icons`, `untracked`, a color, or a duration; leave the option out to get
+the default. Problems with individual entries, such as a missing path, are
+shown as entry states.
 
 A complete example is in [../examples/config.toml](../examples/config.toml).
 
