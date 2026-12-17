@@ -47,6 +47,9 @@ func runInit(args []string, stdout, stderr io.Writer, getenv func(string) string
 	if *maxDepth < 1 {
 		return usageError("--max-depth must be at least 1")
 	}
+	if emptyFlag(flags, "o") != "" {
+		return usageError("-o: empty value")
+	}
 	var roots []string
 	for _, arg := range flags.Args() {
 		if strings.HasPrefix(arg, "-") {

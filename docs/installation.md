@@ -83,13 +83,15 @@ headquarters init [options] DIR...
 |---|---|
 | `headquarters` | start the dashboard with the configuration file, found as [Configuration](configuration.md) describes |
 | `headquarters PATH` | show the repositories below `PATH`, or `PATH` itself if it is a repository, instead of the configured ones; all other settings of the configuration file, such as the theme, the Git client, and launchers, still apply |
-| `--config FILE` | use this configuration file; it must exist |
+| `--config FILE` | use this configuration file; it must exist, and an empty value is an error |
 | `--check` | validate the configuration, print the resolved inventory and the warnings, and exit |
 | `--version` | print the version and exit |
 | `status` | print the status of the repositories as JSON and exit; see [the status reference](status.md) |
 | `init` | print or write a starting configuration for directories; see [Generating a configuration](configuration.md#generating-a-configuration) |
 
-Options must come before the path. `-h` after a command shows its options.
+Options must come before the path. An empty path, as `"$DIR"` gives with
+`DIR` unset, is an error rather than the current directory. `-h` after a
+command shows its options.
 
 | Exit status | Meaning |
 |---|---|

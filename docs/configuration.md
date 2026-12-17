@@ -47,7 +47,7 @@ file, uses `git` from `PATH`, and never changes repositories.
 | Option | Default | Description |
 |---|---|---|
 | `--max-depth N` | `3` | directory levels below each directory that are scanned, as for `headquarters <path>` |
-| `-o FILE` | standard output | write the configuration to `FILE`; missing parent directories are created and the file is replaced atomically |
+| `-o FILE` | standard output | write the configuration to `FILE`; missing parent directories are created and the file is replaced atomically; an empty value is an error |
 | `--force` | off | replace an existing `FILE`; a symbolic link is kept and its target is replaced |
 
 `init` must be the first argument, and options precede the directories. A

@@ -109,6 +109,12 @@ not listed.
 - A change in a submodule whose name is not valid UTF-8 was missed in a
   UTF-8 locale, so that the repository was reported as clean. `.gitmodules`
   is now read without a regular expression.
+- Empty values passed as not given, as an unset variable in a script gives
+  them: `headquarters status --fail-on ""` checked nothing and exited with
+  0, an empty path scanned the current directory, `--config ""` used the
+  default configuration file, and `init -o ""` printed the configuration
+  instead of writing it. Each is now a usage error with exit status 2 that
+  names the option or the empty path.
 - With `follow_symlinks = true`, discovery could lose a repository that it
   finds without: a symbolic link that reached a directory before its direct
   path, in the order of names, hid it there, where the repository was then

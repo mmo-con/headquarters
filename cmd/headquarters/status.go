@@ -51,6 +51,9 @@ func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) stri
 		fmt.Fprintf(stderr, "headquarters status: "+format+"\n", a...)
 		return 2
 	}
+	if name := emptyFlag(flags, "config", "fail-on"); name != "" {
+		return usageError("--%s: empty value", name)
+	}
 	if *format != "json" && *format != "ndjson" {
 		return usageError("unknown format %q; use json or ndjson", *format)
 	}
