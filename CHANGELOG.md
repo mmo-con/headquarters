@@ -36,6 +36,10 @@ not listed.
 - An empty string as the value of `icons`, `view`, `sort`, `untracked`,
   `preset`, or a color of `[ui.theme]` is a configuration error instead of
   the default. Leave the option out for the default.
+- The web address of an `http://` remote, as `{web_url}`, `{commit_url}`,
+  and in the copy menu, starts with `http://` and keeps its port, instead
+  of `https://` on the HTTP port, which a forge in a home network, such as
+  `http://git.local:3000`, does not serve.
 
 ### Added
 

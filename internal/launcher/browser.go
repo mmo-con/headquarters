@@ -19,9 +19,11 @@ func Host(remote string) string {
 	return strings.ToLower(u.Hostname())
 }
 
-// BrowserURL converts a remote URL to an HTTPS URL. HTTPS remotes are used as
-// they are, without credentials and without a ".git" suffix. SSH remotes use
-// the same host and repository path, without the SSH user or port.
+// BrowserURL converts a remote URL to the web address of the repository.
+// HTTP and HTTPS remotes keep their scheme and port, since a forge served
+// over HTTP has no HTTPS address, and lose credentials and a ".git" suffix.
+// SSH remotes become HTTPS with the same host and repository path, without
+// the SSH user or port.
 func BrowserURL(remote string) (string, bool) {
 	remote = strings.TrimSpace(remote)
 	var host, path string
@@ -32,7 +34,6 @@ func BrowserURL(remote string) (string, bool) {
 			return "", false
 		}
 		u.User = nil
-		u.Scheme = "https"
 		u.Path = strings.TrimSuffix(strings.TrimSuffix(u.Path, "/"), ".git")
 		return u.String(), true
 	case strings.HasPrefix(remote, "ssh://"):

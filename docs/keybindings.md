@@ -126,7 +126,7 @@ copied without credentials: HTTPS URLs without user information such as
 as `git@`. Values that contain
 control characters are never copied. The primary remote is the configured
 `primary_remote`, else `origin`, else the alphabetically first remote. The web
-URL is the HTTPS address that launchers get as `{web_url}`, also for SSH
+URL is the address that launchers get as `{web_url}`, also for SSH
 remotes; see [configuration](configuration.md) for how it is derived.
 
 headquarters copies with `pbcopy` on macOS and with `wl-copy` (Wayland),
