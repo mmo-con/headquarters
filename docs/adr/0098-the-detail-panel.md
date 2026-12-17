@@ -68,11 +68,14 @@ files ([ADR 0080](0080-status-report.md)).
 
 ### Commit lines
 
-A commit line shows the short ID, the subject, the author, and the age, in
-the panel, the update confirmation, and the operations view alike, with
-the author and the age as columns at the right edge and the subject cut
-before them: the subject is what a reader scans for, and fixed columns line
-up. When the subject would keep fewer than 30 cells, the author column of
+A commit line shows a symbol that tells a merge from another commit, the
+subject, the author, and the age, in the panel, the update confirmation, and
+the operations view alike, with the author and the age as columns at the
+right edge and the subject cut before them: the subject is what a reader
+scans for, and fixed columns line up. The short ID is left out: it is for
+looking a commit up, not for reading a list, and took 9 cells or more from
+the subject. The boxes of a commit and of a branch show it, and `y` copies
+it. When the subject would keep fewer than 37 cells, the author column of
 all lines takes 4 cells and shows the start of the name. The choice depends
 only on the width of the line, not on the commits, so lines never differ
 while browsing. Initials were rejected, since one-word names and bots need
