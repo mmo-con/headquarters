@@ -320,7 +320,7 @@ func TestCommitDetails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.ID != id || d.Author != "Test" || d.Parents != 1 {
+	if d.ID != id || d.Author != "Test" || len(d.Parents) != 1 {
 		t.Errorf("details = %+v, want the commit by Test with one parent", d)
 	}
 	if want := tu.Git(t, repo, "log", "-1", "--format=%ct"); strconv.FormatInt(d.CommitTime.Unix(), 10) != want {
@@ -395,16 +395,44 @@ func TestCommitDetailsOfMergeAndRootCommits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := fileChanges(d); d.Parents != 2 || got != "side.txt +2-0" {
-		t.Errorf("merge: parents %d, files %q, want 2 parents and the files of the side branch", d.Parents, got)
+	if got := fileChanges(d); len(d.Parents) != 2 || got != "side.txt +2-0" {
+		t.Errorf("merge: parents %q, files %q, want 2 parents and the files of the side branch", d.Parents, got)
 	}
 	d, err = c.CommitDetails(context.Background(), loc, empty)
-	if err != nil || d.ID != empty || d.Parents != 2 || len(d.Files) != 0 || !strings.HasPrefix(d.Message, "Merge") {
+	if err != nil || d.ID != empty || len(d.Parents) != 2 || len(d.Files) != 0 || !strings.HasPrefix(d.Message, "Merge") {
 		t.Errorf("empty merge: %+v %v, want its details without files", d, err)
 	}
 	d, err = c.CommitDetails(context.Background(), loc, root)
-	if got := fileChanges(d); err != nil || d.Parents != 0 || got != "README +1-0" {
-		t.Errorf("root: parents %d, files %q, %v, want all files of the root commit", d.Parents, got, err)
+	if got := fileChanges(d); err != nil || len(d.Parents) != 0 || got != "README +1-0" {
+		t.Errorf("root: parents %q, files %q, %v, want all files of the root commit", d.Parents, got, err)
+	}
+}
+
+// TestCommitDetailsNameTheParents checks that the details name the parents
+// by their abbreviated IDs in Git's order, the first parent first.
+func TestCommitDetailsNameTheParents(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Git(t, repo, "checkout", "-q", "-b", "side")
+	tu.Commit(t, repo, "side.txt", "s\n", "side work")
+	tu.Git(t, repo, "checkout", "-q", "main")
+	tu.Commit(t, repo, "main.txt", "m\n", "main work")
+	tu.Git(t, repo, "merge", "-q", "--no-edit", "side")
+	loc := validate(t, c, repo)
+
+	for rev, want := range map[string]string{
+		"HEAD":   tu.Git(t, repo, "rev-parse", "--short", "HEAD^1") + " " + tu.Git(t, repo, "rev-parse", "--short", "HEAD^2"),
+		"HEAD^1": tu.Git(t, repo, "rev-parse", "--short", "HEAD~2"),
+		"HEAD~2": "",
+	} {
+		d, err := c.CommitDetails(context.Background(), loc, tu.Git(t, repo, "rev-parse", rev))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(d.Parents, " "); got != want {
+			t.Errorf("%s: parents %q, want %q", rev, got, want)
+		}
 	}
 }
 
@@ -473,7 +501,7 @@ func testCommitDetailsInPartialClone(t *testing.T, c *git.Client) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Message != "change a" || d.Author != "Test" || d.Parents != 1 {
+	if d.Message != "change a" || d.Author != "Test" || len(d.Parents) != 1 {
 		t.Errorf("details = %+v, want the header and message", d)
 	}
 	if d.Unread == "" || len(d.Files) != 0 {

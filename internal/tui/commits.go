@@ -857,8 +857,8 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw int) (lines []string, ti
 		}
 		head = append(head, line(refs...))
 	}
-	if d.Parents > 1 {
-		merge := t.rounded(t.badge(fmt.Sprintf("merge · %d parents", d.Parents), tierSoft, t.family))
+	if len(d.Parents) > 1 {
+		merge := t.rounded(t.badge(fmt.Sprintf("merge · %d parents", len(d.Parents)), tierSoft, t.family))
 		head = append(head, line(append(append([]seg{m.label("merge")}, merge...), seg{"  everything the merge brought in, against the first parent", t.dim})...))
 	}
 	head = append(head, "", message)
@@ -892,7 +892,7 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw int) (lines []string, ti
 		return lines, titles
 	}
 	// The diff follows the list of its files (ADR 0104).
-	diff, fileTitles := m.commitDiffLines(r, f.commitID(), d.Parents, iw)
+	diff, fileTitles := m.commitDiffLines(r, f.commitID(), len(d.Parents), iw)
 	lines = append(lines, "")
 	for _, i := range fileTitles {
 		titles = append(titles, len(lines)+i)

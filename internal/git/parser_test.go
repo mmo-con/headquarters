@@ -530,7 +530,7 @@ func TestParseCommitDetailsReadsAuthorAndCommitter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.ID != "c0ffee" || d.Parents != 2 || d.Refs != "tag: v1" || d.Message != "subject" {
+	if d.ID != "c0ffee" || strings.Join(d.Parents, " ") != "p1 p2" || d.Refs != "tag: v1" || d.Message != "subject" {
 		t.Errorf("details = %+v", d)
 	}
 	if d.Author != "Ann" || d.AuthorEmail != "ann@example.com" || d.AuthorTime.Unix() != 1700000000 {

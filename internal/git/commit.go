@@ -17,7 +17,9 @@ import (
 // with one Git process. diff-tree is plumbing: it starts no pager, external
 // diff, or textconv driver of the repository configuration (ADR 0082). A
 // merge is compared with its first parent, a root commit with the empty
-// tree; --always keeps the header of a commit without changes.
+// tree; --always keeps the header of a commit without changes. --abbrev
+// shortens the parents as git log does; it shortens the object IDs of the
+// raw records too, of which only the status is read.
 //
 // The line counts need the blobs of the commit, which a partial clone may
 // lack; Git would fetch them from the promisor remote and run its
@@ -38,7 +40,7 @@ func (c *Client) CommitDetails(ctx context.Context, loc domain.Location, commit 
 			return c.commitHeader(ctx, dir, commit, "changes not read in a partial clone; needs Git 2.44")
 		}
 	}
-	res, err := c.run.run(ctx, dir, true, "diff-tree", "-z", "-r", "--root", "-M", "--raw", "--numstat", "--always",
+	res, err := c.run.run(ctx, dir, true, "diff-tree", "-z", "-r", "--root", "-M", "--raw", "--numstat", "--always", "--abbrev",
 		"--diff-merges=first-parent", "--no-color", "--no-ext-diff", "--no-textconv",
 		"--format="+commitHeaderFormat, commit, "--")
 	if err != nil && ctx.Err() == nil && c.noLazyFetch {
@@ -58,7 +60,7 @@ func (c *Client) CommitDetails(ctx context.Context, loc domain.Location, commit 
 
 // commitHeaderFormat lists the header fields of CommitDetails, each
 // terminated by NUL.
-const commitHeaderFormat = "%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%D%x00%B%x00"
+const commitHeaderFormat = "%H%x00%p%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%D%x00%B%x00"
 
 // commitHeader reads the details of commit without its changes, which
 // needs only the commit object, never a tree or blob.
@@ -97,7 +99,7 @@ func parseCommitDetails(out []byte) (domain.CommitDetails, error) {
 	}
 	d := domain.CommitDetails{
 		ID:             string(fields[0]),
-		Parents:        len(strings.Fields(string(fields[1]))),
+		Parents:        strings.Fields(string(fields[1])),
 		Author:         string(fields[2]),
 		AuthorEmail:    string(fields[3]),
 		AuthorTime:     time.Unix(at, 0),
