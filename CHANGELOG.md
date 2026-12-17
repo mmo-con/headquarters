@@ -184,6 +184,11 @@ not listed.
   `[git].fetch_timeout`, and comes with the other errors of the file.
 - `max_age` above `"106751d"` overflowed into an arbitrary age, such as
   about 25 minutes for `"213504d"`. It is now a configuration error.
+- A remote with a query or a fragment, such as `https://host/a/b.git?x=1`,
+  gave a `{commit_url}` with `/commit/…` after the query, and a remote of a
+  remote helper, such as `ext::sh -c …`, was read as `host:path` and gave a
+  web address. The query and fragment are now dropped, and such a remote
+  has no web address.
 
 ## [4.2.0] – 2026-12-15
 
