@@ -47,10 +47,10 @@ not listed.
 
 ### Added
 
-- The commit lists mark a merge with `⋔` (`M` with the `ascii` icon set),
-  and the box of a merge says that its diff is everything the merge brought
-  in, so that it is not taken for a separate change beside the commits it
-  merged.
+- The commit lists mark a merge with `◆` and other commits with a dim `○`
+  (`M` and `.` with the `ascii` icon set), and the box of a merge says that
+  its diff is everything the merge brought in, so that it is not taken for
+  a separate change beside the commits it merged.
 - The box of a commit names its parents by their short IDs, in Git's
   order, so that the first parent of a merge, against which its diff is
   read, and the merged commit can be told apart; a root commit says that
@@ -96,9 +96,8 @@ not listed.
 - The last column of the table is titled `Age` instead of `Commit`, since
   it shows the age of the latest commit. The sort order keeps its name
   `commit`.
-- Commit lines start with a symbol, `·` for a commit and `⋔` for a merge,
-  followed by the short ID, and leave out the author, so that more of the
-  subject fits; the boxes of a commit and of a branch name the author. The subjects of the
+- Commit lines leave out the author, so that more of the subject fits; the
+  boxes of a commit and of a branch name the author. The subjects of the
   lists start in one column also where Git abbreviated an ID further.
 - The question of the branch cleanup names the repository when all branches
   to delete belong to one, such as `Delete 2 merged branches in api?`.
