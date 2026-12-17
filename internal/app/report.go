@@ -11,8 +11,8 @@ import (
 
 // ReportSchema is the version of the status report. Adding fields keeps it;
 // renaming, removing, or changing the meaning of a field increments it.
-// 3: unpublished includes the checked-out branch, and noupstream no longer
-// matches a detached HEAD.
+// 3: unpublished includes the checked-out branch, noupstream no longer
+// matches a detached HEAD, and gone is null for a branch without commits.
 const ReportSchema = 3
 
 // Report is the machine-readable status of the selected repositories. All
@@ -108,16 +108,17 @@ type HeadReport struct {
 
 // UpstreamReport is the upstream of a branch. Name is null if no upstream
 // is configured. Ahead and Behind are null unless the upstream exists, so
-// that 0 always means a known zero.
+// that 0 always means a known zero. For a branch without commits, which Git
+// compares with nothing, Gone, Ahead, and Behind are null.
 type UpstreamReport struct {
 	Name   *string `json:"name"`
-	Gone   bool    `json:"gone"`
+	Gone   *bool   `json:"gone"`
 	Ahead  *int    `json:"ahead"`
 	Behind *int    `json:"behind"`
 }
 
 func upstreamReport(name string, gone bool, ahead, behind int) *UpstreamReport {
-	u := &UpstreamReport{Gone: gone}
+	u := &UpstreamReport{Gone: ptr(gone)}
 	if name != "" {
 		u.Name = ptr(clean(name))
 		if !gone {
@@ -259,6 +260,9 @@ func repositoryReport(s *Status, r *domain.Repository) RepositoryReport {
 				ref = u.Ref
 			}
 			hr.Upstream = upstreamReport(ref, u.Gone, u.Ahead, u.Behind)
+			if h.Unborn {
+				hr.Upstream.Gone, hr.Upstream.Ahead, hr.Upstream.Behind = nil, nil, nil
+			}
 		}
 		rr.Head = hr
 	}

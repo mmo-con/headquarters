@@ -215,7 +215,9 @@ func ParseStatus(out []byte, untrackedChecked bool) (Status, error) {
 	if !seen.oid || !seen.head {
 		return Status{}, fmt.Errorf("git status output lacks the branch headers")
 	}
-	if st.Upstream.Configured && !seen.ab {
+	// Git writes no branch.ab header for a gone upstream, and none for a
+	// branch without commits, which it compares with nothing.
+	if st.Upstream.Configured && !seen.ab && !st.Head.Unborn {
 		st.Upstream.Gone = true
 	}
 	return st, nil

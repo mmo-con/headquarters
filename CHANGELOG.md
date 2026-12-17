@@ -26,6 +26,8 @@ not listed.
 - `noupstream` no longer matches a detached HEAD; `detached` selects it.
 - The `schema` of the status report is 3, since both states changed their
   meaning. Scripts that check the number need the new one.
+- `gone` of the upstream of a branch without commits is `null`, as are
+  `ahead` and `behind`; see below.
 - `r` refreshes all repositories instead of the visible ones; see below.
 - A configuration file named with `--config` or `HEADQUARTERS_CONFIG` must
   exist, and `headquarters status` needs a configuration file or a path;
@@ -111,6 +113,13 @@ not listed.
   as empty output of a `git.executable` or a status letter of a newer Git,
   could yield a clean worktree. It now fails the inspection, and the state
   stays unknown.
+- A branch without commits whose upstream is configured, such as in a
+  clone of an empty remote, counted as having a gone upstream: as
+  `noupstream`, with the health `attention`, and with `"gone": true` in the
+  report of `headquarters status`, also after someone had pushed to it.
+  Git compares such a branch with nothing, so `gone`, `ahead`, and `behind`
+  are now `null` for it, and the sort order by upstream puts it with the
+  repositories without an upstream.
 - Without colors, as with `NO_COLOR`, the selected entry of a dialog, the
   focused item of the detail panel, and the selected file of a commit could
   not be seen. They are now in reverse video.

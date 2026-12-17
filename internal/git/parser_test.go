@@ -218,6 +218,20 @@ func TestParseStatusSpecialHeads(t *testing.T) {
 	}
 }
 
+// TestParseStatusUnbornBranchIsNotGone checks that the upstream of a branch
+// without commits does not count as gone: Git writes no branch.ab header
+// for it, also when the upstream exists.
+func TestParseStatusUnbornBranchIsNotGone(t *testing.T) {
+	out := "# branch.oid (initial)\x00# branch.head main\x00# branch.upstream origin/main\x00"
+	st, err := ParseStatus([]byte(out), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Head.Unborn || !st.Upstream.Configured || st.Upstream.Gone {
+		t.Errorf("head = %+v, upstream = %+v, want unborn with an upstream that is not gone", st.Head, st.Upstream)
+	}
+}
+
 func TestParseStatusRejectsUnknownEntryType(t *testing.T) {
 	if _, err := ParseStatus([]byte("# branch.oid abc\x00X something\x00"), true); err == nil {
 		t.Fatal("expected a compatibility error")

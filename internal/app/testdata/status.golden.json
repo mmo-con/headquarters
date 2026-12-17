@@ -2,12 +2,12 @@
   "schema": 3,
   "generated_at": "2026-11-23T17:00:00Z",
   "summary": {
-    "total": 3,
+    "total": 4,
     "states": {
       "ahead": 0,
       "behind": 1,
       "branches": 1,
-      "clean": 0,
+      "clean": 1,
       "conflict": 1,
       "detached": 1,
       "dirty": 2,
@@ -30,7 +30,7 @@
       "critical": 0,
       "dirty": 1,
       "error": 2,
-      "ok": 0,
+      "ok": 1,
       "unknown": 0
     }
   },
@@ -225,6 +225,57 @@
         "status": "failed",
         "error": "git exited with status 128: fatal: repository not found"
       },
+      "error": null
+    },
+    {
+      "name": "scratch",
+      "path": "/home/me/scratch",
+      "store": "/home/me/scratch/.git",
+      "linked": false,
+      "family": null,
+      "availability": "available",
+      "known": true,
+      "health": "ok",
+      "states": [
+        "clean"
+      ],
+      "head": {
+        "state": "unborn",
+        "branch": "main",
+        "commit": null,
+        "upstream": {
+          "name": "origin/main",
+          "gone": null,
+          "ahead": null,
+          "behind": null
+        }
+      },
+      "worktree": {
+        "operation": "none",
+        "staged": 0,
+        "modified": 0,
+        "submodule_commits": 0,
+        "deleted": 0,
+        "renamed": 0,
+        "conflicts": 0,
+        "untracked": 0,
+        "untracked_mode": "normal"
+      },
+      "stashes": 0,
+      "branches": [],
+      "remote": {
+        "name": "origin",
+        "url": "https://example.com/scratch.git"
+      },
+      "remotes": [
+        {
+          "name": "origin",
+          "url": "https://example.com/scratch.git"
+        }
+      ],
+      "expected_remote": null,
+      "last_fetch": "2026-11-23T16:58:00Z",
+      "fetch_result": null,
       "error": null
     },
     {
