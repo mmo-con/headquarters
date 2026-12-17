@@ -651,7 +651,8 @@ func expandVars(v string, getenv func(string) string) (string, error) {
 	return expanded, nil
 }
 
-// validVarSyntax accepts only ${NAME} forms.
+// validVarSyntax accepts only ${NAME} forms. ${} has no name, which
+// os.Expand would drop without a lookup, so that "${}/src" became "/src".
 func validVarSyntax(v string) bool {
 	for i := 0; i < len(v); i++ {
 		if v[i] != '$' {
@@ -661,7 +662,7 @@ func validVarSyntax(v string) bool {
 			return false
 		}
 		end := strings.IndexByte(v[i:], '}')
-		if end < 0 {
+		if end < 0 || end == 2 {
 			return false
 		}
 		i += end

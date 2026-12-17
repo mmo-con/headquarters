@@ -77,6 +77,7 @@ func TestRejectsInvalidConfiguration(t *testing.T) {
 		"bad parallelism":     "[git]\ninspection_parallelism = 0\n",
 		"undefined variable":  "[[repositories]]\npath = \"${NOPE}/x\"\n",
 		"plain variable":      "[[repositories]]\npath = \"$HOME/x\"\n",
+		"nameless variable":   "[[discovery]]\nroot = \"${}/src\"\n",
 		"partial {path}":      "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={path}\"]\n",
 		"partial {workspace}": "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={workspace}\"]\n",
 		"empty launcher":      "[[launchers]]\nname = \"x\"\ncommand = []\n",

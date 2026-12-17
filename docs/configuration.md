@@ -84,7 +84,8 @@ first element of every `command`) support:
 
 - `~` and `~/` at the beginning;
 - environment variables in the form `${NAME}`; an undefined or empty
-  variable is an error. `$NAME` without braces is rejected.
+  variable is an error. `$NAME` without braces and `${}` without a name are
+  rejected.
 
 Relative paths are resolved against the directory of the configuration file,
 except that of `workspace`, which is resolved against the repository.
