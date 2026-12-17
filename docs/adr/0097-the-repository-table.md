@@ -52,7 +52,7 @@ incompletely has a stale fetch, in the State column, as a header counter, and as
 `is:stale`, so that the table never shows outdated counts without a hint;
 an unknown fetch time is not reported.
 
-The Commit column shows the age of the latest commit. The Family column is
+The Age column shows the age of the latest commit. The Family column is
 hidden in the tree and under a family filter, where it would repeat one
 family.
 
@@ -107,7 +107,7 @@ and an expanded one none ([ADR 0077](0077-families-in-the-tree.md)).
   gains the rest.
 - Titles no longer explain themselves; a new user reads the legend once.
 - The narrowest table needs about 73 columns, so narrower terminals cut the
-  end of the Commit column.
+  end of the Age column.
 - A repository that no view shows can still keep the table from spreading
   or abbreviate cells, since all repositories are measured.
 - A freshly cloned repository has a stale fetch until its first fetch,
