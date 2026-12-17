@@ -34,13 +34,14 @@ Placeholders are replaced only when they form a complete argument; an
 argument that looks like an unknown placeholder is a configuration error.
 They are listed in [the configuration reference](../configuration.md).
 
-- `{web_url}` and `{commit_url}` give the HTTPS address of the primary
-  remote and of a commit on it, for an SSH remote from its host and path,
-  assuming that the web interface uses them; SSH host aliases are not
+- `{web_url}` and `{commit_url}` give the web address of the primary
+  remote and of a commit on it. An HTTP(S) remote keeps scheme and port,
+  as its forge serves them; an SSH remote becomes HTTPS from its host and
+  path, assuming that the web interface uses them; SSH host aliases are not
   resolved. No placeholder holds the raw remote URL: it comes from the
   repository configuration, which is untrusted
   ([ADR 0082](0082-untrusted-repository-configuration.md)), and could start
-  with `-`, while these always start with `https://`.
+  with `-`, while these always start with `http://` or `https://`.
 - `{file}` is the absolute path of a focused changed file, or of the file of
   a focused commit selected with `l` and `h`
   ([ADR 0104](0104-reading-diffs.md)), so that a file name that starts

@@ -463,10 +463,12 @@ such as `{ name }` instead of `{name}` for `jq`:
 - `{workspace}` is replaced by the repository's `workspace`, or the worktree
   root if none is configured. Use it to open a directory that contains the
   repository, for example `hsm1` for the repository `hsm1/src`.
-- `{web_url}` is replaced by the HTTPS address of the primary remote. For
-  SSH remotes it uses the remote host and repository path, dropping the
-  SSH user and port. This assumes the web interface is available on that
-  host at the same path; SSH host aliases are not resolved.
+- `{web_url}` is replaced by the web address of the primary remote. An
+  HTTP or HTTPS remote keeps its scheme and port and loses credentials and
+  `.git`. For SSH remotes it is the HTTPS address of the remote host and
+  repository path, dropping the SSH user and port. This assumes the web
+  interface is available on that host at the same path; SSH host aliases
+  are not resolved.
 - `{commit}` is replaced by the full ID of the focused commit, and
   `{commit_url}` by its page on the host, `{web_url}/commit/{commit}`, the
   path of GitHub, GitLab, and Gitea.
