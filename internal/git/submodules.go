@@ -111,12 +111,12 @@ func (c *Client) readGitmodules(ctx context.Context, root string) ([]gitmodule, 
 	case !fi.Mode().IsRegular():
 		return nil, nil
 	}
-	res, err := c.run.run(ctx, root, true, "config", "-z", "--file", ".gitmodules", "--get-regexp", `^submodule\..+\.(path|ignore)$`)
-	switch {
-	case err == nil:
-	case res.exitCode == 1:
-		return nil, nil
-	default:
+	// All entries rather than --get-regexp: how a regular expression treats
+	// bytes that are invalid in the locale depends on the C library, and a
+	// submodule that is not found is lost, since git status ignores the
+	// worktrees of submodules (ADR 0082).
+	res, err := c.run.run(ctx, root, true, "config", "-z", "--file", ".gitmodules", "--list")
+	if err != nil {
 		return nil, fmt.Errorf("reading .gitmodules failed: %w", err)
 	}
 	var subs []gitmodule
@@ -126,8 +126,11 @@ func (c *Client) readGitmodules(ctx context.Context, root string) ([]gitmodule, 
 		if !ok {
 			continue
 		}
-		dot := strings.LastIndexByte(key, '.')
-		name, variable := key[len("submodule."):dot], strings.ToLower(key[dot+1:])
+		// Git rejects an empty name, and a key without one is no submodule.
+		section, name, variable := splitConfigKey(key)
+		if section != "submodule" || name == "" || variable != "path" && variable != "ignore" {
+			continue
+		}
 		i, seen := index[name]
 		if !seen {
 			i = len(subs)

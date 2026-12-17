@@ -104,6 +104,9 @@ not listed.
   `SIGTERM`, such as a credential helper or an SSH wrapper, without a
   limit. The rest of its process group is now killed after the grace
   period of 3 seconds, as for Git itself.
+- A change in a submodule whose name is not valid UTF-8 was missed in a
+  UTF-8 locale, so that the repository was reported as clean. `.gitmodules`
+  is now read without a regular expression.
 - Without colors, as with `NO_COLOR`, the selected entry of a dialog, the
   focused item of the detail panel, and the selected file of a commit could
   not be seen. They are now in reverse video.

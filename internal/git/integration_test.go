@@ -979,6 +979,24 @@ func TestInspectionIgnoresFiltersWithUnusualNames(t *testing.T) {
 	}
 }
 
+// TestInspectionFindsSubmodulesWithUnusualNames checks that a change in a
+// submodule makes the repository dirty whatever the name of the submodule
+// is: a name that is not valid UTF-8 matches no regular expression in a
+// UTF-8 locale, and git status ignores the worktrees of submodules.
+func TestInspectionFindsSubmodulesWithUnusualNames(t *testing.T) {
+	repo, sub := submoduleFixture(t)
+	t.Setenv("LC_ALL", "C.UTF-8")
+	tu.WriteFile(t, filepath.Join(repo, ".gitmodules"), "[submodule \"l\xff\"]\n\tpath = lib\n\turl = ../lib\n")
+	tu.Git(t, repo, "commit", "-q", "-am", "rename the submodule")
+	tu.WriteFile(t, filepath.Join(sub, "l.txt"), "changed\n")
+	c := git.New("git")
+
+	in := inspect(t, c, validate(t, c, repo))
+	if w := in.Worktree.Value; w.Modified != 1 {
+		t.Errorf("worktree = %+v, want the submodule modified", w)
+	}
+}
+
 // filteredClone returns a clone with the object filter of a repository whose
 // last commit renames and edits a file. A fetch from its promisor remote
 // would create marker.
