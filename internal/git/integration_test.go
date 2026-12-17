@@ -715,6 +715,32 @@ func TestInspectReadsTheCommitOfTheReportedHead(t *testing.T) {
 	}
 }
 
+// TestInspectKeepsTheFirstError checks that a failed stash count, which
+// needs a process of its own before Git 2.35, does not replace an earlier
+// error of the inspection.
+func TestInspectKeepsTheFirstError(t *testing.T) {
+	tu.IsolateGit(t)
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	exe := filepath.Join(t.TempDir(), "git")
+	script := fmt.Sprintf("#!/bin/sh\ncase \" $* \" in *\" rev-list \"*) exit 1 ;; esac\nexec '%s' \"$@\"\n", real)
+	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Without CheckVersion, the client counts stash entries with rev-list.
+	c := git.New(exe)
+	loc := validate(t, c, repo)
+	// A path below a regular file cannot be checked.
+	loc.Markers.FetchHead = filepath.Join(repo, "README", "FETCH_HEAD")
+	_, err = c.Inspect(context.Background(), loc, git.InspectOptions{})
+	if err == nil || !strings.Contains(err.Error(), "reading the fetch time failed") {
+		t.Fatalf("error = %v; want the failed fetch time, the first error", err)
+	}
+}
+
 func TestInspectOtherBranches(t *testing.T) {
 	tu.IsolateGit(t)
 	c := git.New("git")

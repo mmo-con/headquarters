@@ -202,6 +202,9 @@ not listed.
 - If another program switched the branch during an inspection, the
   latest commit could belong to the new branch while the old one was
   shown. It is now always the commit of the branch shown.
+- With Git older than 2.35, a failed count of stash entries replaced an
+  earlier error of the same inspection, such as one reading the fetch
+  time. The first error is now kept.
 - A marker of an operation in progress that could not be checked counted
   as no operation. The inspection now fails with the error, and the
   operation stays unknown.

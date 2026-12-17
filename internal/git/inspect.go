@@ -66,7 +66,7 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 				in.Stashes = domain.KnownValue(n)
 			}
 		}
-		if err != nil {
+		if err != nil && firstErr == nil {
 			firstErr = fmt.Errorf("reading stash entries failed: %w", err)
 		}
 	}
