@@ -67,8 +67,14 @@ first root supplies defaults and a warning is reported.
 - Doublestar patterns match slash-separated paths relative to the root,
   case-sensitively. Excluded directories are pruned; a pattern ending in
   `/**` also matches the directory itself.
-- Symlinks are followed only when enabled; previously visited directories
-  are skipped by device and inode.
+- Symlinks are followed only when enabled. A link to a directory on the
+  current path, by device and inode, is a loop and is not followed; any
+  other directory is read on every path that reaches it, which `max_depth`
+  and the deadline bound. Skipping every directory visited before would
+  depend on the order of names: a link that reaches a directory first,
+  where a repository is too deep or does not match `include`, would hide
+  the repository from its direct path. A repository reached on several
+  paths is a candidate once.
 
 Validation outcomes:
 

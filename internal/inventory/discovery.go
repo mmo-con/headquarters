@@ -25,7 +25,10 @@ func keyOf(fi os.FileInfo) (fileKey, bool) {
 // Discover walks a discovery root and returns the absolute paths of all
 // directories that contain a .git entry and pass the include and exclude
 // patterns. Excluded directories are pruned, and the walk never descends into
-// a repository.
+// a repository. A symbolic link to one of the directories above it is a loop
+// and is not followed; any other directory is read on every path that
+// reaches it, since a link that reaches it first may be too deep or not
+// match include. A repository reached on several paths is returned once.
 func Discover(ctx context.Context, d config.Discovery) (candidates []string, warnings []string) {
 	info, err := os.Stat(d.Root)
 	if err != nil {
@@ -35,10 +38,13 @@ func Discover(ctx context.Context, d config.Discovery) (candidates []string, war
 		return nil, []string{fmt.Sprintf("discovery root %s is not a directory", d.Root)}
 	}
 	m := matcher{include: d.Include, exclude: d.Exclude}
-	visited := map[fileKey]bool{}
+	// ancestors holds the directories of the current path, the root
+	// included.
+	ancestors := map[fileKey]bool{}
 	if k, ok := keyOf(info); ok {
-		visited[k] = true
+		ancestors[k] = true
 	}
+	found := map[fileKey]bool{}
 	if hasGitEntry(d.Root) {
 		return []string{d.Root}, nil
 	}
@@ -80,22 +86,31 @@ func Discover(ctx context.Context, d config.Discovery) (candidates []string, war
 			if m.excluded(childRel) {
 				continue
 			}
+			k, ok := fileKey{}, false
 			if fi, err := os.Stat(full); err == nil {
-				if k, ok := keyOf(fi); ok {
-					if visited[k] {
-						continue
-					}
-					visited[k] = true
-				}
+				k, ok = keyOf(fi)
 			}
 			if hasGitEntry(full) {
-				if m.included(childRel) {
+				if m.included(childRel) && !(ok && found[k]) {
 					candidates = append(candidates, full)
+					if ok {
+						found[k] = true
+					}
 				}
 				continue
 			}
-			if depth+1 < d.MaxDepth {
-				walk(full, childRel, depth+1)
+			if depth+1 >= d.MaxDepth {
+				continue
+			}
+			if ok {
+				if ancestors[k] {
+					continue
+				}
+				ancestors[k] = true
+			}
+			walk(full, childRel, depth+1)
+			if ok {
+				delete(ancestors, k)
 			}
 		}
 	}

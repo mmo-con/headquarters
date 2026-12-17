@@ -109,6 +109,11 @@ not listed.
 - A change in a submodule whose name is not valid UTF-8 was missed in a
   UTF-8 locale, so that the repository was reported as clean. `.gitmodules`
   is now read without a regular expression.
+- With `follow_symlinks = true`, discovery could lose a repository that it
+  finds without: a symbolic link that reached a directory before its direct
+  path, in the order of names, hid it there, where the repository was then
+  deeper than `max_depth` or did not match `include`. Only links to a
+  directory above them now count as loops.
 - Output of `git status` that headquarters does not fully understand, such
   as empty output of a `git.executable` or a status letter of a newer Git,
   could yield a clean worktree. It now fails the inspection, and the state
