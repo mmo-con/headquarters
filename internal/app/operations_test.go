@@ -11,6 +11,7 @@ import (
 	"github.com/mmo-con/headquarters/internal/domain"
 	"github.com/mmo-con/headquarters/internal/git"
 	"github.com/mmo-con/headquarters/internal/jobs"
+	tu "github.com/mmo-con/headquarters/internal/testutil"
 )
 
 // offlineOperations returns operations whose batches never run; finish
@@ -161,9 +162,11 @@ func TestUpdateResultBelongsToItsWorktree(t *testing.T) {
 }
 
 // drain hands the events of the scheduler to o until its batch is finished.
-func drain(o *Operations) {
+func drain(t *testing.T, o *Operations) {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
 	for !o.Batch().Done() {
-		for _, e := range o.app.Scheduler.Events.Next() {
+		for _, e := range tu.Next(t, deadline, "the batch to finish", o.app.Scheduler.Events.Next) {
 			o.Handle(e)
 		}
 	}
@@ -196,7 +199,7 @@ func TestRetryAndCancelBatch(t *testing.T) {
 	if _, ok := o.Retry(); ok {
 		t.Fatal("retry must wait until the batch is finished")
 	}
-	drain(o)
+	drain(t, o)
 	if s := o.Batch().Rows[0].Result.Status; s != domain.StatusFailed {
 		t.Fatalf("first run: %s", s)
 	}
@@ -210,14 +213,14 @@ func TestRetryAndCancelBatch(t *testing.T) {
 	if update, batch := o.Cancel(); update || !batch {
 		t.Fatalf("cancel: update=%v batch=%v", update, batch)
 	}
-	drain(o)
+	drain(t, o)
 	if s := o.Batch().Rows[0].Result.Status; s != domain.StatusCancelled {
 		t.Fatalf("cancelled batch: %s", s)
 	}
 	close(release)
 
 	o.Retry()
-	drain(o)
+	drain(t, o)
 	if s := o.Batch().Rows[0].Result.Status; s != domain.StatusSucceeded {
 		t.Fatalf("cancelled jobs must be retried too: %s", s)
 	}

@@ -29,10 +29,7 @@ func pump(t *testing.T, m *Model) {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
 	for m.pendingInspect() > 0 || m.ops.Running() || m.cleanupLoading() {
-		if time.Now().After(deadline) {
-			t.Fatal("timed out waiting for jobs")
-		}
-		m.Update(eventsMsg{events: m.app.Scheduler.Events.Next()})
+		m.Update(eventsMsg{events: tu.Next(t, deadline, "jobs", m.app.Scheduler.Events.Next)})
 	}
 }
 
@@ -324,8 +321,9 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 	if m.historyRead.pending == nil && len(m.history) == 0 {
 		t.Fatal("the selected repository's history must be requested")
 	}
+	deadline := time.Now().Add(30 * time.Second)
 	for m.historyRead.pending != nil {
-		m.Update(eventsMsg{events: m.app.Scheduler.Events.Next()})
+		m.Update(eventsMsg{events: tu.Next(t, deadline, "the recent commits", m.app.Scheduler.Events.Next)})
 	}
 	r := m.current()
 	v := strings.Join(m.detailLines(r, 80).fit(100), "\n")
@@ -360,8 +358,9 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 	if m.historyRead.pending == nil {
 		t.Fatal("the recent commits must be read while the detail panel is hidden")
 	}
+	deadline = time.Now().Add(30 * time.Second)
 	for m.historyRead.pending != nil {
-		m.Update(eventsMsg{events: m.app.Scheduler.Events.Next()})
+		m.Update(eventsMsg{events: tu.Next(t, deadline, "the recent commits", m.app.Scheduler.Events.Next)})
 	}
 	keys(m, "i")
 
@@ -396,10 +395,7 @@ func drainIncoming(t *testing.T, m *Model) {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
 	for m.incomingRead.pending != nil || m.outgoingRead.pending != nil || m.historyRead.pending != nil {
-		if time.Now().After(deadline) {
-			t.Fatal("timed out waiting for commit lists")
-		}
-		m.Update(eventsMsg{events: m.app.Scheduler.Events.Next()})
+		m.Update(eventsMsg{events: tu.Next(t, deadline, "commit lists", m.app.Scheduler.Events.Next)})
 	}
 }
 
@@ -1104,10 +1100,7 @@ func TestCommitBoxWithRealRepository(t *testing.T) {
 	keys(m, "c")
 	deadline := time.Now().Add(30 * time.Second)
 	for m.commitRead.pending != nil {
-		if time.Now().After(deadline) {
-			t.Fatal("timed out waiting for the commit details")
-		}
-		m.Update(eventsMsg{events: m.app.Scheduler.Events.Next()})
+		m.Update(eventsMsg{events: tu.Next(t, deadline, "the commit details", m.app.Scheduler.Events.Next)})
 	}
 	v := ansi.Strip(m.View())
 	for _, want := range []string{"Write the guide", "The body explains why", "long enough to be", "box.", "Test",
@@ -1179,10 +1172,7 @@ func TestCommitBoxShowsRefsMovedBeforeARefresh(t *testing.T) {
 		t.Helper()
 		deadline := time.Now().Add(30 * time.Second)
 		for m.commitRead.pending != nil || m.pendingInspect() > 0 {
-			if time.Now().After(deadline) {
-				t.Fatal("timed out waiting for the commit details")
-			}
-			m.Update(eventsMsg{events: m.app.Scheduler.Events.Next()})
+			m.Update(eventsMsg{events: tu.Next(t, deadline, "the commit details", m.app.Scheduler.Events.Next)})
 		}
 	}
 
