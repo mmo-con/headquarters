@@ -1816,6 +1816,27 @@ func TestInspectTellsAnIncompleteFetch(t *testing.T) {
 	}
 }
 
+// TestInspectionOfAnUnbornBranchWhoseUpstreamExists checks a clone of an
+// empty remote to which someone else pushed: its branch has no commits, and
+// its upstream exists after the fetch, so it is not gone.
+func TestInspectionOfAnUnbornBranchWhoseUpstreamExists(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	tu.Git(t, base, "init", "-q", "--bare", "-b", "main", "up.git")
+	tu.Git(t, base, "clone", "-q", "up.git", "unborn")
+	tu.Git(t, base, "clone", "-q", "up.git", "other")
+	tu.Commit(t, filepath.Join(base, "other"), "a", "a\n", "first")
+	tu.Git(t, filepath.Join(base, "other"), "push", "-q", "origin", "HEAD:main")
+	unborn := filepath.Join(base, "unborn")
+	tu.Git(t, unborn, "fetch", "-q")
+	c := git.New("git")
+
+	in := inspect(t, c, validate(t, c, unborn))
+	if h, u := in.Head.Value, in.Upstream.Value; !h.Unborn || !u.Configured || u.Gone {
+		t.Errorf("head = %+v, upstream = %+v, want unborn with an upstream that is not gone", h, u)
+	}
+}
+
 func TestSwitchBranch(t *testing.T) {
 	clone := pinnedBehindFixture(t)
 	c := git.New("git")

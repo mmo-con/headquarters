@@ -171,7 +171,10 @@ own `schema` field; there is no `generated_at` and no `summary`.
 - `upstream`, in `head` and in each entry of `branches`, has the same
   fields: `name` is `null` when no upstream is configured, `gone` reports an
   upstream that no longer exists, and `ahead` and `behind` are `null` unless
-  the upstream exists.
+  the upstream exists. For a branch without commits, `head.state`
+  `unborn`, `gone`, `ahead`, and `behind` are `null`: Git compares such a
+  branch with nothing, so whether its upstream exists is not known, and
+  it is neither `noupstream` nor `gone`.
 - `worktree` counts the changed entries of the worktree; its `operation` is
   `none` or the operation in progress: `merging`, `rebasing`,
   `cherry_picking`, `reverting`, or `bisecting`. `untracked_mode` is
@@ -198,7 +201,8 @@ own `schema` field; there is no `generated_at` and no `summary`.
   | `family` | the repository has no family; the dashboard shows it as Ungrouped |
   | `head.branch`, `head.commit` | `head.state` `detached` or `unborn` |
   | `name` of an upstream | no upstream is configured; for a branch, its `state` `noupstream` |
-  | `ahead`, `behind` of an upstream | its `name` `null` (no upstream) or `gone` |
+  | `gone` of an upstream | `head.state` `unborn` |
+  | `ahead`, `behind` of an upstream | its `name` `null` (no upstream), `gone`, or `head.state` `unborn` |
   | `upstream`, `commit` of an entry of `branches` | its `state` `missing` |
   | `store`, `linked`, and the inspected state | `availability` other than `available` |
   | `worktree.untracked` | `worktree.untracked_mode` `no` |

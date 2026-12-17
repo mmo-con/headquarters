@@ -369,6 +369,8 @@ func worktreeRank(r *domain.Repository) int {
 }
 
 // upstreamRank orders diverged, behind, ahead, missing upstream, up to date.
+// A branch without commits is not up to date, since Git compares it with
+// nothing; it ranks with a missing upstream.
 func upstreamRank(r *domain.Repository) int {
 	if !r.IsAvailable() || !r.Upstream.Valid {
 		return 0
@@ -381,7 +383,7 @@ func upstreamRank(r *domain.Repository) int {
 		return 2
 	case u.Ahead > 0:
 		return 3
-	case !u.Configured || u.Gone:
+	case !u.Configured || u.Gone || r.Head.Valid && r.Head.Value.Unborn:
 		return 4
 	}
 	return 5

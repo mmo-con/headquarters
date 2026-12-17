@@ -253,10 +253,26 @@ func goldenStatus() *Status {
 		ShortID: "9ebb42d", Author: "Jane Doe", Subject: "wip", Time: at("2026-11-21T12:00:00Z")})
 	notes.Branches = domain.KnownValue([]domain.BranchState{})
 
+	// A clone of an empty remote: its branch has no commits yet.
+	scratch := domain.Repository{ID: "/home/me/scratch", Name: "scratch", Path: "/home/me/scratch",
+		Family: domain.UngroupedFamily, Inspected: inspected,
+		StoreID: "/home/me/scratch/.git", Location: domain.Location{WorktreeRoot: "/home/me/scratch",
+			GitDir: "/home/me/scratch/.git", CommonDir: "/home/me/scratch/.git"}}
+	scratch.Head = domain.KnownValue(domain.HeadState{Branch: "main", Unborn: true})
+	scratch.Operation = domain.KnownValue(domain.NoOperation)
+	scratch.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
+	scratch.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main"})
+	scratch.Stashes = domain.KnownValue(0)
+	scratch.Remotes = remotes("https://example.com/scratch.git")
+	scratch.PrimaryRemote = &scratch.Remotes.Value[0]
+	scratch.LastFetch = domain.KnownValue(ptr(at("2026-11-23T16:58:00Z")))
+	scratch.LastCommit = domain.KnownValue[*domain.CommitSummary](nil)
+	scratch.Branches = domain.KnownValue([]domain.BranchState{})
+
 	missing := domain.Repository{ID: "/home/me/old", Name: "old", Path: "/home/me/old", Family: "archive",
 		Availability: domain.Missing, ExpectedRemote: &domain.ExpectedRemote{URL: "git@github.com:me/old.git"}, EntryError: errors.New("stat /home/me/old: no such file or directory")}
 
-	s := &Status{Repositories: []domain.Repository{hq, notes, missing},
+	s := &Status{Repositories: []domain.Repository{hq, notes, scratch, missing},
 		ops: NewOperations(nil, nil, time.Now), now: at("2026-11-23T17:00:00Z")}
 	s.ops.last[notes.ID] = domain.OperationResult{RepositoryID: notes.ID, Operation: domain.OperationFetch,
 		Status: domain.StatusFailed, Error: errors.New("git exited with status 128: fatal: repository not found")}
@@ -334,6 +350,39 @@ func TestReportStatesAndHealthUseTheSameTime(t *testing.T) {
 	}
 }
 
+// TestUnbornBranchWithUpstream checks a branch without commits whose
+// upstream is configured: Git compares no commits for it, so it is neither
+// without upstream nor in need of attention for that reason, the report
+// leaves gone, ahead, and behind null, and it sorts with the repositories
+// without an upstream rather than with those that are up to date.
+func TestUnbornBranchWithUpstream(t *testing.T) {
+	now := time.Now()
+	r := domain.Repository{Name: "new", Availability: domain.Available, Inspected: domain.InspectionInfo{Generation: 1, FinishedAt: now}}
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main", Unborn: true})
+	r.Operation = domain.KnownValue(domain.NoOperation)
+	r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
+	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main"})
+	r.Stashes = domain.KnownValue(0)
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "https://example.com/r.git"}})
+	r.LastFetch = domain.KnownValue(&now)
+	s := reportStatus(r)
+	if s.Is(&r, "noupstream") || s.Health(&r) != HealthOK {
+		t.Errorf("noupstream %v, health %s, want neither noupstream nor attention", s.Is(&r, "noupstream"), s.Health(&r))
+	}
+	data, err := json.Marshal(repositoryReport(s, &r).Head.Upstream)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"name":"origin/main","gone":null,"ahead":null,"behind":null}`; string(data) != want {
+		t.Errorf("upstream = %s, want %s", data, want)
+	}
+	without := r
+	without.Upstream = domain.KnownValue(domain.UpstreamState{})
+	if got, want := upstreamRank(&r), upstreamRank(&without); got != want {
+		t.Errorf("upstream rank %d, want %d as without an upstream", got, want)
+	}
+}
+
 // nullExplanations maps every field that can be null in an entry with known
 // true, with array indices written as [], to the check that the entry
 // explains the null (ADR 0080). up holds the enclosing objects, the nearest
@@ -344,6 +393,7 @@ var nullExplanations = map[string]func(up []map[string]any) bool{
 	"head.branch":                func(up []map[string]any) bool { return up[0]["state"] == "detached" },
 	"head.commit":                func(up []map[string]any) bool { return up[0]["state"] == "unborn" },
 	"head.upstream.name":         func([]map[string]any) bool { return true },
+	"head.upstream.gone":         func(up []map[string]any) bool { return up[1]["state"] == "unborn" },
 	"head.upstream.ahead":        upstreamMissing,
 	"head.upstream.behind":       upstreamMissing,
 	"worktree.untracked":         func(up []map[string]any) bool { return up[0]["untracked_mode"] == "no" },
@@ -368,8 +418,10 @@ var nullExplanations = map[string]func(up []map[string]any) bool{
 }
 
 // upstreamMissing explains a null ahead or behind: the upstream has no name
-// or is gone.
-func upstreamMissing(up []map[string]any) bool { return up[0]["name"] == nil || up[0]["gone"] == true }
+// or is gone, or the branch has no commits.
+func upstreamMissing(up []map[string]any) bool {
+	return up[0]["name"] == nil || up[0]["gone"] == true || len(up) > 1 && up[1]["state"] == "unborn"
+}
 
 // TestReportExplainsEveryNull checks the rule of ADR 0080 on the golden
 // report: in an entry with known true, every null is listed in
