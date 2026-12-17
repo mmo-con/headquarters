@@ -2864,11 +2864,11 @@ func TestIncompleteFetchIsNamed(t *testing.T) {
 	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
 	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
 	r.LastFetch, r.LastFetchEmpty = domain.KnownValue(&at), true
-	if got := plain(m.fetchSegs(now, &r)); got != "◷ not completed, 5 min ago" {
+	if got := plain(m.fetchSegs(now, &r)); got != "◷ not completed, 5m ago" {
 		t.Errorf("fetch line = %q", got)
 	}
 	r.LastFetchEmpty = false
-	if got := plain(m.fetchSegs(now, &r)); got != "5 min ago" {
+	if got := plain(m.fetchSegs(now, &r)); got != "5m ago" {
 		t.Errorf("fetch line of a complete fetch = %q", got)
 	}
 }
@@ -3271,7 +3271,7 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 	if status != 0 || strings.Contains(v, "── Branch ") || strings.Contains(v, "── Worktree") {
 		t.Fatalf("branch and worktree must form the first section, STATUS:\n%s", v)
 	}
-	for _, want := range []string{"branch    main → origin/main", "relation  [✓ up to date]", "fetched   2 h ago", "worktree  [✓ clean]", "remote    ≠ expected origin: git@a:c.git"} {
+	for _, want := range []string{"branch    main → origin/main", "relation  [✓ up to date]", "fetched   2h ago", "worktree  [✓ clean]", "remote    ≠ expected origin: git@a:c.git"} {
 		if i := idx(want); i <= status || i >= repository {
 			t.Errorf("STATUS must contain the line %q:\n%s", want, v)
 		}
@@ -3279,7 +3279,7 @@ func TestDetailPanelGroupsStatusAndRepository(t *testing.T) {
 	if !(status < repository && repository < branches && branches < commits) {
 		t.Fatalf("the sections of a fixed height must come before the lists, in the order of the risk: STATUS, REPOSITORY, BRANCHES, RECENT:\n%s", v)
 	}
-	if i := idx("○ c28633b  Ship it"); i <= commits || !regexp.MustCompile(`^○ \S+  Ship it +15 h$`).MatchString(ansi.Strip(lines[i])) {
+	if i := idx("○ c28633b  Ship it"); i <= commits || !regexp.MustCompile(`^○ \S+  Ship it +15h$`).MatchString(ansi.Strip(lines[i])) {
 		t.Errorf("a recent commit must show its short ID and age like an incoming commit:\n%s", v)
 	}
 	if strings.Contains(v, "── Remotes") || strings.Contains(v, "── Linked worktrees") {
@@ -3483,6 +3483,34 @@ func TestOtherBranchesCountAndDetails(t *testing.T) {
 	}
 }
 
+// TestAgeColumnIsFourCellsWide checks that the Age column of the table
+// takes four cells, as many as its widest value, such as "23mo".
+func TestAgeColumnIsFourCellsWide(t *testing.T) {
+	m := newModel(t)
+	if w := columns(200, m.measureTable().natural, m.icons, false, 0)[colCommit].width; w != 4 {
+		t.Errorf("the Age column is %d cells wide, want 4", w)
+	}
+}
+
+// TestAgoUsesTheScaleOfCommitAge checks that the ages of fetches and
+// branches use the scale of the commit ages, with "ago", also beyond two
+// months, instead of switching to a date.
+func TestAgoUsesTheScaleOfCommitAge(t *testing.T) {
+	now := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
+	for d, want := range map[time.Duration]string{
+		10 * time.Second:     "just now",
+		5 * time.Minute:      "5m ago",
+		2 * time.Hour:        "2h ago",
+		21 * 24 * time.Hour:  "21d ago",
+		90 * 24 * time.Hour:  "3mo ago",
+		800 * 24 * time.Hour: "2y ago",
+	} {
+		if got := ago(now, now.Add(-d)); got != want {
+			t.Errorf("ago(-%v) = %q, want %q", d, got, want)
+		}
+	}
+}
+
 func TestDetailSectionsAndCommitLine(t *testing.T) {
 	m := newModel(t)
 	now := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
@@ -3497,12 +3525,12 @@ func TestDetailSectionsAndCommitLine(t *testing.T) {
 	v := strings.Join(lines, "\n")
 	// The short ID and the subject come first; the age is a column at the
 	// edge of the panel, and the author is left to the box of the commit.
-	if l := lineWith(t, v, "Show delivery"); l != "○ c28633b  Show delivery estimate                         5 h" {
+	if l := lineWith(t, v, "Show delivery"); l != "○ c28633b  Show delivery estimate                          5h" {
 		t.Fatalf("the commit must be one line of symbol, short ID, subject, and age:\n%q", l)
 	}
 	r.LastCommit.Value.Subject = "Show the delivery estimate on the order page and in the confirmation"
 	v = strings.Join(m.detailLines(&r, 61).fit(100), "\n")
-	if l := lineWith(t, v, "Show the delivery"); l != "○ c28633b  Show the delivery estimate on the order p…     5 h" {
+	if l := lineWith(t, v, "Show the delivery"); l != "○ c28633b  Show the delivery estimate on the order pag…    5h" {
 		t.Fatalf("a long subject must be cut off before the age:\n%q", l)
 	}
 	lines = m.detailLines(&r, 40).fit(100)
@@ -3525,11 +3553,11 @@ func TestDetailSectionsAndCommitLine(t *testing.T) {
 		age string
 	}{
 		{10 * time.Second, "now"},
-		{45 * time.Minute, "45 min"},
-		{15 * time.Hour, "15 h"},
-		{21 * 24 * time.Hour, "21 d"},
-		{100 * 24 * time.Hour, "3 mo"},
-		{800 * 24 * time.Hour, "2 y"},
+		{45 * time.Minute, "45m"},
+		{15 * time.Hour, "15h"},
+		{21 * 24 * time.Hour, "21d"},
+		{100 * 24 * time.Hour, "3mo"},
+		{800 * 24 * time.Hour, "2y"},
 	} {
 		if got := commitAge(now, now.Add(-c.d)); got != c.age {
 			t.Errorf("commitAge(-%v) = %q, want %q", c.d, got, c.age)
@@ -3538,7 +3566,7 @@ func TestDetailSectionsAndCommitLine(t *testing.T) {
 
 	// The table shows the age of the latest commit.
 	m.repos[0].LastCommit = domain.KnownValue(&domain.CommitSummary{Time: now.Add(-21 * 24 * time.Hour)})
-	if v := ansi.Strip(strings.Join(m.reposBox(m.measureTable(), 160, 10, true), "\n")); !strings.Contains(v, "21 d") || strings.Contains(v, "Nov  1") {
+	if v := ansi.Strip(strings.Join(m.reposBox(m.measureTable(), 160, 10, true), "\n")); !strings.Contains(v, "21d") || strings.Contains(v, "Nov  1") {
 		t.Errorf("the table must show the commit age:\n%s", v)
 	}
 }
@@ -4287,9 +4315,9 @@ func TestColumnsFollowContent(t *testing.T) {
 	// columns have their symbols as titles even with space left over, so the
 	// layout does not depend on the space.
 	ic := iconSet("unicode")
-	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 6}
+	natural := []int{0, 1, 24, 13, 18, 7, 1, 1, 1, 1, 1, 2, 1, 4}
 	cols := columns(166, natural, ic, false, 0)
-	for i, want := range []int{3, 1, 24, 13, 18, 7, 2, 2, 2, 2, 2, 2, 2, 6} {
+	for i, want := range []int{3, 1, 24, 13, 18, 7, 2, 2, 2, 2, 2, 2, 2, 4} {
 		if cols[i].width != want {
 			t.Errorf("%s: width %d, want %d", cols[i].title, cols[i].width, want)
 		}
@@ -5470,11 +5498,11 @@ func TestCleanupPreviewShowsServerMergeAndAge(t *testing.T) {
 		t.Fatalf("header = %q", l)
 	}
 	for branch, want := range map[string]string{
-		"feature/tier-badges": `│ loyalty\s+feature/tier-badges\s+gone\s+by content\s+5 d`,
-		"chore/old-script":    `│ loyalty\s+chore/old-script\s+none\s+merged\s+2 y`,
-		"release/2026.08":     `│ loyalty\s+release/2026.08\s+exists\s+merged\s+3 mo\s+on server$`,
-		"feature/abandoned":   `│ loyalty\s+feature/abandoned\s+gone\s+not merged\s+3 h\s+changes left$`,
-		"feature/old-git":     `│ loyalty\s+feature/old-git\s+gone\s+unchecked\s+10 min\s+needs Git 2.38$`,
+		"feature/tier-badges": `│ loyalty\s+feature/tier-badges\s+gone\s+by content\s+5d`,
+		"chore/old-script":    `│ loyalty\s+chore/old-script\s+none\s+merged\s+2y`,
+		"release/2026.08":     `│ loyalty\s+release/2026.08\s+exists\s+merged\s+3mo\s+on server$`,
+		"feature/abandoned":   `│ loyalty\s+feature/abandoned\s+gone\s+not merged\s+3h\s+changes left$`,
+		"feature/old-git":     `│ loyalty\s+feature/old-git\s+gone\s+unchecked\s+10m\s+needs Git 2.38$`,
 	} {
 		if l := strings.TrimRight(cleanupLine(t, m, branch), " │"); !regexp.MustCompile(want).MatchString(l) {
 			t.Errorf("%s: %q does not match %s", branch, l, want)
@@ -5593,9 +5621,9 @@ func TestCleanupPreviewDetailDescribesTheSelectedBranch(t *testing.T) {
 	m := cleanupModel(t, 120, 40, cleanupDetailRows()...)
 	wantDetail(t, m, map[string]string{
 		"feature/tier-badges in loyalty": "feature/tier-badges in loyalty",
-		"upstream  ":                     "gone as of the last fetch (2 h ago): origin/feature/tier-badges",
+		"upstream  ":                     "gone as of the last fetch (2h ago): origin/feature/tier-badges",
 		"default   ":                     "origin/main had all its changes at 9b1e2d4, by content (squash or rebase merge)",
-		"commit    ":                     "5 d · 3f2a91c Show badges in the header",
+		"commit    ":                     "5d · 3f2a91c Show badges in the header",
 		"decision  ":                     "delete: compare-and-delete at 3f2a91c",
 	})
 }
@@ -5607,12 +5635,12 @@ func TestCleanupPreviewDetailFollowsTheSelection(t *testing.T) {
 		"chore/old-script in loyalty": "chore/old-script in loyalty",
 		"upstream  ":                  "none",
 		"default   ":                  "origin/main contains the branch",
-		"commit    ":                  "3 h · a1b2c3d Add an import script",
+		"commit    ":                  "3h · a1b2c3d Add an import script",
 		"decision  ":                  "delete: git branch -d",
 	})
 	keys(m, "j")
 	wantDetail(t, m, map[string]string{
-		"upstream  ": "exists as of the last fetch (2 h ago): origin/feature/partner-api",
+		"upstream  ": "exists as of the last fetch (2h ago): origin/feature/partner-api",
 		"decision  ": "keep: has commits not pushed to origin/feature/partner-api",
 	})
 	keys(m, "k")
@@ -5634,7 +5662,7 @@ func TestCleanupPreviewKeepsItsHeight(t *testing.T) {
 func TestCleanupPreviewDetailDescribesARepositoryRow(t *testing.T) {
 	m := cleanupModel(t, 120, 40, app.CleanupCandidate{
 		Reason: "default branch unknown: refs/remotes/origin/HEAD is not set; run git remote set-head origin --auto"})
-	wantDetail(t, m, map[string]string{"remote    ": "origin", "fetched   ": "2 h ago", "decision  ": "keep: default branch unknown"})
+	wantDetail(t, m, map[string]string{"remote    ": "origin", "fetched   ": "2h ago", "decision  ": "keep: default branch unknown"})
 	// The decision wraps below its label, so the remedy is shown in full;
 	// a hyphen may end a line.
 	if l := cleanupLine(t, m, "decision  ") + cleanupLine(t, m, "--auto"); !strings.Contains(l, "run git remote") ||
@@ -5837,7 +5865,7 @@ func TestUpdatePreviewShowsIncomingCommitsBelowTheReason(t *testing.T) {
 	incomingFor(m, divergedRepo(), 1)
 	lines = previewLines(m, 96, 0, nil, divergedRepo())
 	l := linesWith(lines, "  change 0")
-	if len(l) != 1 || !regexp.MustCompile(`^○ \S+  change 0 +1 h$`).MatchString(l[0]) || runewidth.StringWidth(l[0]) != 96 {
+	if len(l) != 1 || !regexp.MustCompile(`^○ \S+  change 0 +1h$`).MatchString(l[0]) || runewidth.StringWidth(l[0]) != 96 {
 		t.Fatalf("incoming commit line = %q", l)
 	}
 }
@@ -6029,7 +6057,7 @@ func TestFocusedBranchBox(t *testing.T) {
 	}
 	v := ansi.Strip(m.View())
 	for _, want := range []string{"Branch wip", "branch    wip", "upstream  origin/wip", "2 commits ahead of its upstream, not pushed",
-		"○ 9999999  wip work", "1 h"} {
+		"○ 9999999  wip work", "1h"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("the branch box lacks %q:\n%s", want, v)
 		}
@@ -10033,7 +10061,7 @@ func TestConfirmationRowsLookLikeTheTable(t *testing.T) {
 	m.mode, m.overlayIdx = modeUpdatePreview, 1
 	_, lines := m.viewUpdatePreview(96, 40)
 	row := strings.Join(linesWith(lines, "api"), "")
-	if in(row, th.behind, "api") || !in(row, th.behind, "↓2") || !in(row, th.dim, "2 h ago") {
+	if in(row, th.behind, "api") || !in(row, th.behind, "↓2") || !in(row, th.dim, "2h ago") {
 		t.Errorf("update row = %q", row)
 	}
 	m = cleanupModel(t, 120, 40, cleanupDetailRows()...)
@@ -10041,7 +10069,7 @@ func TestConfirmationRowsLookLikeTheTable(t *testing.T) {
 	m.overlayIdx = 2
 	_, lines = m.viewCleanupPreview(116, 36)
 	row = strings.Join(linesWith(lines, "chore/old-script"), "")
-	if in(row, th.key, "loyalty") || !in(row, th.branch, "chore/old-script") || !in(row, th.dim, "3 h") {
+	if in(row, th.key, "loyalty") || !in(row, th.branch, "chore/old-script") || !in(row, th.dim, "3h") {
 		t.Errorf("cleanup row = %q", row)
 	}
 }

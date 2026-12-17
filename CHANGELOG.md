@@ -80,6 +80,11 @@ not listed.
 
 ### Changed
 
+- Relative ages have no blank between number and unit and write minutes
+  as `m`, such as `45m`, `15h`, `21d`, or `3mo`, so that the Age column and
+  the ages of commit lines take four cells instead of six. The ages of
+  fetches and branches use the same scale, such as `3mo ago`, where they
+  showed a date after two months.
 - An argument of `[git_client]` that looks like a placeholder, such as
   `{path}`, is a configuration error, as for launchers; the Git client has
   no placeholders and got it as text.

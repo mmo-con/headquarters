@@ -52,8 +52,11 @@ the names of healthy repositories, so that errors, critical states, rows
 that need attention, and the active filter stand out.
 
 **Relative ages.** The table, the fetch line, branches, and commit lines
-show ages such as `15 h` or `21 d`, which compare activity across
-repositories; the periodic redraw of
+show ages on one scale, such as `45m`, `15h`, `21d`, `3mo`, or `2y`, also
+with `ago` and beyond two months, which compare activity across
+repositories. Number and unit have no blank between them, as in other
+terminal tools: a value reads as one, and the widest takes four cells.
+The periodic redraw of
 [ADR 0012](0012-no-persistent-state-and-no-automatic-activity.md) keeps them
 current without a process. The absolute time stands only in the box of a
 focused commit.

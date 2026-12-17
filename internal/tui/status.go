@@ -471,19 +471,13 @@ func (m *Model) spinnerFrame() string {
 	return f[m.frame%len(f)]
 }
 
+// ago is the age of a fetch or of the latest commit of a branch, on the
+// scale of commitAge, so that all relative times compare.
 func ago(now, t time.Time) string {
-	d := now.Sub(t)
-	switch {
-	case d < time.Minute:
+	if now.Sub(t) < time.Minute {
 		return "just now"
-	case d < time.Hour:
-		return fmt.Sprintf("%d min ago", int(d.Minutes()))
-	case d < 48*time.Hour:
-		return fmt.Sprintf("%d h ago", int(d.Hours()))
-	case d < 60*24*time.Hour:
-		return fmt.Sprintf("%d d ago", int(d.Hours()/24))
 	}
-	return t.Format("2006-01-02")
+	return commitAge(now, t) + " ago"
 }
 
 // commitAge is the age of a commit in the table and commit lists: "now", minutes, hours up to
@@ -495,15 +489,15 @@ func commitAge(now, t time.Time) string {
 	case d < time.Minute:
 		return "now"
 	case d < time.Hour:
-		return fmt.Sprintf("%d min", int(d.Minutes()))
+		return fmt.Sprintf("%dm", int(d.Minutes()))
 	case d < 48*time.Hour:
-		return fmt.Sprintf("%d h", int(d.Hours()))
+		return fmt.Sprintf("%dh", int(d.Hours()))
 	case days < 60:
-		return fmt.Sprintf("%d d", days)
+		return fmt.Sprintf("%dd", days)
 	case days < 730:
-		return fmt.Sprintf("%d mo", days/30)
+		return fmt.Sprintf("%dmo", days/30)
 	}
-	return fmt.Sprintf("%d y", days/365)
+	return fmt.Sprintf("%dy", days/365)
 }
 
 // followUp describes the current state of a row of a finished update batch

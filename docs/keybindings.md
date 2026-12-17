@@ -541,7 +541,7 @@ when the page is longer than the screen, the lines shown.
 | `≡` Stashed | number of stash entries of the repository; linked worktrees share them |
 | `⎇` Branches | other local branches that need attention, in the warning color if one holds unpublished work; empty if other branches are not read (`[branches] enabled = false`) |
 | `↑` Ahead / `↓` Behind | commits ahead of / behind the upstream as of the last fetch; both in the error color if the branch diverged |
-| Age | age of the latest commit: `now`, minutes, hours up to two days, days up to two months, then months and years, such as `15 h` or `21 d`; the commit lists of the detail panel show the same age |
+| Age | age of the latest commit: `now`, minutes, hours up to two days, days up to two months, then months and years, such as `15h` or `21d`; the commit lists of the detail panel show the same age |
 
 In the count columns, `–` is a known zero and `?` an unknown value. A cell
 is empty while the repository loads and where the count does not apply:
@@ -574,7 +574,7 @@ list their ASCII forms.
 | `≠` | `!=` | remote URL differs from the configured `remote` |
 | `⠋` | `\|` | fetch, update, or branch cleanup running, or the repository still loading; the symbol spins |
 | `◌` | `...` | fetch, update, or branch cleanup queued |
-| `◷` | `t` | stale fetch: a repository with remotes that was never fetched, not within seven days, or incompletely the last time, such as `not completed, 5 min ago` after a failure |
+| `◷` | `t` | stale fetch: a repository with remotes that was never fetched, not within seven days, or incompletely the last time, such as `not completed, 5m ago` after a failure |
 | `✗` | `x` | unavailable entry or failed fetch |
 | `■` | `#` | marked for batch operations, in the color of the cursor |
 | `▸` / `▾` | `[+]` / `[-]` | collapsed / expanded family in the tree |
