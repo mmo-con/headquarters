@@ -93,6 +93,8 @@ not listed.
   which an installation does not have. It now names `headquarters init`.
 - Errors of SSH, such as `Permission denied (publickey).`, ended with a
   replacement character.
+- The program crashed when the family picker was confirmed after a reload
+  with fewer families had arrived behind the quit confirmation.
 - Without colors, as with `NO_COLOR`, the selected entry of a dialog, the
   focused item of the detail panel, and the selected file of a commit could
   not be seen. They are now in reverse video.

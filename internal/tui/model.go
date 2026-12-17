@@ -678,9 +678,19 @@ func (m *Model) rebuildFamilies() {
 			m.familyIdx = i + 1
 		}
 	}
-	if m.mode == modeFamily {
+	if m.coveredMode() == modeFamily {
 		m.overlayIdx = min(m.overlayIdx, max(len(m.familyChoices())-1, 0))
 	}
+}
+
+// coveredMode is the mode that the quit confirmation covers and returns to,
+// or the mode itself without one: an open picker or menu behind the
+// confirmation must follow a change of the lists as an active one does.
+func (m *Model) coveredMode() mode {
+	if m.mode == modeConfirmQuit {
+		return m.quitReturn
+	}
+	return m.mode
 }
 
 func (m *Model) familyLabel(i int) string {
