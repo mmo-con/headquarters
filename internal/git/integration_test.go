@@ -813,6 +813,8 @@ func TestValidateClassification(t *testing.T) {
 		{filepath.Join(base, "bare.git"), domain.BareRepository},
 		{filepath.Join(base, "plain"), domain.NotARepository},
 		{filepath.Join(base, "missing"), domain.Missing},
+		// Git, too, takes a path through a file for one that does not exist.
+		{filepath.Join(repo, "README", "repo"), domain.Missing},
 	}
 	for _, tc := range tests {
 		v := c.Validate(context.Background(), tc.path)

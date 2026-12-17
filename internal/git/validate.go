@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/mmo-con/headquarters/internal/domain"
 )
@@ -28,7 +29,8 @@ var markerNames = []string{
 // process. path must already be absolute.
 func (c *Client) Validate(ctx context.Context, path string) Validation {
 	info, err := os.Stat(path)
-	if errors.Is(err, fs.ErrNotExist) {
+	// A path through a file does not exist either, as for Git.
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 		return Validation{Availability: domain.Missing, Err: errors.New("configured repository is missing")}
 	}
 	if err != nil {
