@@ -49,9 +49,13 @@ headquarters status --fetch --fail-on behind            # fetch the matching rep
   fetch. Add `unknown` to checks such as `--fail-on dirty`, so that a
   repository whose state cannot be read does not pass unnoticed.
   `headquarters status -h` lists all states. Each matching repository is
-  named on standard error; see [Exit status](#exit-status).
+  named on standard error; see [Exit status](#exit-status). An empty value,
+  as `--fail-on "$STATES"` gives with `STATES` unset, is a usage error
+  rather than a check of nothing.
 - A path argument replaces the configured repositories as in the dashboard.
-  Options must come before it.
+  Options must come before it. An empty path, and an empty value of
+  `--config`, are usage errors rather than the current directory or the
+  default configuration file.
 
 The report follows the configured sort order.
 

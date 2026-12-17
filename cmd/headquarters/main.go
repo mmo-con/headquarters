@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"time"
 
@@ -81,6 +82,11 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 	if *showVersion {
 		fmt.Fprintln(stdout, "headquarters", appVersion)
 		return 0
+	}
+
+	if name := emptyFlag(flags, "config"); name != "" {
+		fmt.Fprintf(stderr, "headquarters: --%s: empty value\n", name)
+		return 2
 	}
 
 	if a := flags.Arg(0); a == "init" || a == "status" {
@@ -216,8 +222,26 @@ func scanRootArg(args []string) (string, error) {
 	return directoryArg(args[0])
 }
 
+// emptyFlag returns the first of the named flags that was given with an
+// empty value, as an unset variable in "$VAR" gives it: the default of such
+// a flag is empty too, so it would pass as not given (ADR 0079).
+func emptyFlag(flags *flag.FlagSet, names ...string) string {
+	found := ""
+	flags.Visit(func(f *flag.Flag) {
+		if found == "" && slices.Contains(names, f.Name) && f.Value.String() == "" {
+			found = f.Name
+		}
+	})
+	return found
+}
+
 // directoryArg returns arg as an absolute path of an existing directory.
+// An empty arg, as an unset variable in "$DIR" gives it, is an error rather
+// than the current directory.
 func directoryArg(arg string) (string, error) {
+	if arg == "" {
+		return "", errors.New("empty path")
+	}
 	root, err := filepath.Abs(arg)
 	if err != nil {
 		return "", err

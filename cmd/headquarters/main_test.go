@@ -280,6 +280,10 @@ func TestInvalidScanPathExitsWithTwo(t *testing.T) {
 		{[]string{file}, "is not a directory"},
 		{[]string{dir, dir}, "at most one path"},
 		{[]string{dir, "--check"}, "options must precede the path"},
+		// An unset variable in "$DIR" must not scan the current directory.
+		{[]string{""}, "empty path"},
+		{[]string{"--check", ""}, "empty path"},
+		{[]string{"status", ""}, "empty path"},
 	} {
 		if code, _, errOut := runCLI(t, nil, tc.args...); code != 2 || !strings.Contains(errOut, tc.want) {
 			t.Errorf("%v: code=%d stderr=%q", tc.args, code, errOut)
@@ -341,6 +345,8 @@ func TestInitErrors(t *testing.T) {
 		{[]string{"init", "--config", file, dir}, 2, "flag provided but not defined"},
 		{[]string{"--check", "init", dir}, 2, "init must be the first argument"},
 		{[]string{"init", "-o", out, dir}, 1, "no repositories found"},
+		{[]string{"init", ""}, 2, "empty path"},
+		{[]string{"init", "-o", "", dir}, 2, "-o: empty value"},
 	} {
 		if code, _, errOut := runCLI(t, nil, tc.args...); code != tc.code || !strings.Contains(errOut, tc.want) {
 			t.Errorf("%v: code=%d stderr=%q", tc.args, code, errOut)
@@ -807,6 +813,22 @@ func TestStatusFailOn(t *testing.T) {
 	statusJSON(t, 0, "--config", config, "--fail-on", "dirty,unknown", "--filter", "family:personal")
 	if code, _, errOut := runCLI(t, nil, "status", "--config", config, "--fail-on", "dirty,bogus"); code != 2 || !strings.Contains(errOut, "bogus") {
 		t.Errorf("invalid state: code=%d stderr=%q", code, errOut)
+	}
+	// An unset variable in --fail-on "$STATES" must not check nothing.
+	if code, _, errOut := runCLI(t, nil, "status", "--config", config, "--fail-on", ""); code != 2 || !strings.Contains(errOut, "--fail-on: empty value") {
+		t.Errorf("empty --fail-on: code=%d stderr=%q", code, errOut)
+	}
+}
+
+// TestEmptyConfigOptionExitsWithTwo checks that --config with an empty
+// value, as an unset variable in --config "$FILE" gives, is an error
+// instead of the default location.
+func TestEmptyConfigOptionExitsWithTwo(t *testing.T) {
+	env := map[string]string{"HOME": t.TempDir()}
+	for _, args := range [][]string{{"--check", "--config", ""}, {"status", "--config", "", t.TempDir()}} {
+		if code, _, errOut := runCLI(t, env, args...); code != 2 || !strings.Contains(errOut, "--config: empty value") {
+			t.Errorf("%q: code=%d stderr=%q", args, code, errOut)
+		}
 	}
 }
 
