@@ -565,6 +565,7 @@ list their ASCII forms.
 | `⎇` | `br` | title of the Branches column: other local branches that need attention |
 | `≡n` | `$n` | stash entries |
 | `↻` | `%` | operation in progress, such as a rebase; the detail panel names it |
+| `·` | `.` | before the subject of a commit: a commit that is no merge |
 | `⋔` | `M` | before the subject of a commit: a merge, whose diff is everything it brought in |
 | `○` | `0` | the branch has no commits yet |
 | `@` | `@` | detached HEAD |

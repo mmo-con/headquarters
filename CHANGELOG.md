@@ -35,10 +35,10 @@ not listed.
 
 ### Added
 
-- The commit lists mark a merge with `⋔` before its subject (`M` with the
-  `ascii` icon set), and the box of a merge says that its diff is
-  everything the merge brought in, so that it is not taken for a separate
-  change beside the commits it merged.
+- The commit lists mark a merge with `⋔` (`M` with the `ascii` icon set),
+  and the box of a merge says that its diff is everything the merge brought
+  in, so that it is not taken for a separate change beside the commits it
+  merged.
 - The copy menu of a commit offers its web page (`w`), and the copy menu of
   a branch its upstream (`u`) and the full ID of its latest commit (`c`);
   without a value, they name the reason, as the launcher menu does.
@@ -74,6 +74,9 @@ not listed.
 - The footer of the table offers `d` beside the other keys of marks, and
   `o` on a repository whose launcher menu has entries. Both give way first
   when the footer is too narrow.
+- Commit lines start with a symbol, `·` for a commit and `⋔` for a merge,
+  instead of the short ID, so that more of the subject fits. The box of a
+  commit shows the ID, and `y` copies it.
 - The question of the branch cleanup names the repository when all branches
   to delete belong to one, such as `Delete 2 merged branches in api?`.
 - `f` and `F` no longer open the operations view: the table stays active,

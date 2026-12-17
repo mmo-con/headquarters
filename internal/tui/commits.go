@@ -762,8 +762,9 @@ func (m *Model) branchBoxLines(b domain.BranchState, iw int) []string {
 	}
 	out = append(out, line(m.label("state"), seg{branchReasonText(b), t.warn}))
 	if !b.Missing {
-		out = append(out, "", m.commitLine(now, domain.CommitSummary{ID: b.CommitID, ShortID: b.ShortID, Author: b.Author,
-			Time: b.CommitTime, Subject: b.Subject, Parents: b.Parents}, iw))
+		id := line(seg{b.ShortID, t.warn}, seg{"  ", t.plain})
+		out = append(out, "", id+m.commitLine(now, domain.CommitSummary{ID: b.CommitID, ShortID: b.ShortID, Author: b.Author,
+			Time: b.CommitTime, Subject: b.Subject, Parents: b.Parents}, iw-runewidth.StringWidth(b.ShortID)-2))
 	}
 	return out
 }
