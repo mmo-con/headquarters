@@ -83,6 +83,12 @@ func (st *Status) forgetSubmodule(path string) {
 // submodule with changes in its worktree, as git status does without
 // --ignore-submodules=dirty.
 func (st *Status) changedSubmodule(path string) {
+	i := st.changeIndex(path)
+	if i >= 0 && st.changes[i].Conflict {
+		// git status reports an unmerged entry as a conflict only, without
+		// a worktree letter or a count of its own (ADR 0082).
+		return
+	}
 	rec, ok := st.submodules[path]
 	switch {
 	case !ok || len(rec.xy) != 2 || rec.xy[1] != 'M':
@@ -90,21 +96,18 @@ func (st *Status) changedSubmodule(path string) {
 	case rec.commitOnly:
 		st.Worktree.SubmoduleCommits--
 	}
-	if i := st.changeIndex(path); i >= 0 {
-		// An unmerged entry has no worktree letter of its own.
-		if !st.changes[i].Conflict {
-			st.changes[i].Worktree = 'M'
-		}
+	if i >= 0 {
+		st.changes[i].Worktree = 'M'
 		return
 	}
 	// git status did not report the submodule, because only its worktree
 	// changed; it takes the place that git status without
 	// --ignore-submodules=dirty gives it, among the tracked entries by path.
-	i := slices.IndexFunc(st.changes, func(c domain.Change) bool { return c.Index == '?' || c.Path > path })
-	if i < 0 {
-		i = len(st.changes)
+	at := slices.IndexFunc(st.changes, func(c domain.Change) bool { return c.Index == '?' || c.Path > path })
+	if at < 0 {
+		at = len(st.changes)
 	}
-	st.changes = slices.Insert(st.changes, i, domain.Change{Index: '.', Worktree: 'M', Path: path, Submodule: true})
+	st.changes = slices.Insert(st.changes, at, domain.Change{Index: '.', Worktree: 'M', Path: path, Submodule: true})
 }
 
 // ParseStatus parses NUL-delimited porcelain v2 output. Unknown header lines

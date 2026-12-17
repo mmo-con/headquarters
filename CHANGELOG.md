@@ -205,6 +205,9 @@ not listed.
 - With Git older than 2.35, a failed count of stash entries replaced an
   earlier error of the same inspection, such as one reading the fetch
   time. The first error is now kept.
+- A submodule with a conflict and changes in its worktree counted as
+  modified besides the conflict, while `git status` reports only the
+  conflict.
 - A marker of an operation in progress that could not be checked counted
   as no operation. The inspection now fails with the error, and the
   operation stays unknown.
