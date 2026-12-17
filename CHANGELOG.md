@@ -90,6 +90,9 @@ not listed.
 - The footer of the table offers `d` beside the other keys of marks, and
   `o` on a repository whose launcher menu has entries. Both give way first
   when the footer is too narrow.
+- The names of healthy repositories in the table are dim, so that the rows
+  that need attention stand out. A repository whose state is unknown keeps
+  its name plain.
 - The last column of the table is titled `Age` instead of `Commit`, since
   it shows the age of the latest commit. The sort order keeps its name
   `commit`.

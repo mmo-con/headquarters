@@ -2746,6 +2746,72 @@ func TestOnlyErrorsAndCriticalStatesEmphasizeNames(t *testing.T) {
 	}
 }
 
+// healthyRepo returns a repository whose state is fully known and healthy.
+func healthyRepo(t *testing.T, m *Model) domain.Repository {
+	t.Helper()
+	r := repo("x", "", false)
+	r.Availability = domain.Available
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	r.Operation = domain.KnownValue(domain.NoOperation)
+	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main"})
+	r.Stashes = domain.KnownValue(0)
+	if l := m.healthOf(&r); l != healthOK {
+		t.Fatalf("setup: health %v, want healthy", l)
+	}
+	return r
+}
+
+// nameDimmed reports whether the name of r is dimmed in its row.
+func nameDimmed(m *Model, r *domain.Repository) bool {
+	return m.rowCells(r, time.Now())[1][0].style.GetForeground() == m.theme.dim.GetForeground()
+}
+
+// TestHealthyNamesAreDimmed checks that the name of a healthy repository is
+// dimmed, so that the rows that need attention stand out.
+func TestHealthyNamesAreDimmed(t *testing.T) {
+	m := newModel(t)
+	r := healthyRepo(t, m)
+	if !nameDimmed(m, &r) {
+		t.Error("the name of a healthy repository must be dimmed")
+	}
+}
+
+// TestUnknownNamesAreNotDimmed checks that a repository whose state is
+// unknown is not dimmed like a healthy one: unknown is not healthy.
+func TestUnknownNamesAreNotDimmed(t *testing.T) {
+	m := newModel(t)
+	r := healthyRepo(t, m)
+	r.Worktree = domain.Known[domain.WorktreeState]{}
+	if l := m.healthOf(&r); l != healthUnknown {
+		t.Fatalf("setup: health %v, want unknown", l)
+	}
+	if nameDimmed(m, &r) {
+		t.Error("the name of a repository with an unknown state must not be dimmed")
+	}
+}
+
+// TestNamesThatNeedAttentionAreNotDimmed checks that the names of dirty,
+// behind, ahead, and other repositories that need attention keep their
+// color.
+func TestNamesThatNeedAttentionAreNotDimmed(t *testing.T) {
+	m := newModel(t)
+	for name, change := range map[string]func(*domain.Repository){
+		"dirty":     func(r *domain.Repository) { r.Worktree.Value.Modified = 1 },
+		"behind":    func(r *domain.Repository) { r.Upstream.Value.Behind = 1 },
+		"ahead":     func(r *domain.Repository) { r.Upstream.Value.Ahead = 1 },
+		"attention": func(r *domain.Repository) { r.Stashes = domain.KnownValue(1) },
+	} {
+		r := healthyRepo(t, m)
+		change(&r)
+		if m.healthOf(&r) == healthOK {
+			t.Fatalf("%s: setup: still healthy", name)
+		}
+		if nameDimmed(m, &r) {
+			t.Errorf("%s: the name must not be dimmed", name)
+		}
+	}
+}
+
 func TestFilterDoesNotMoveTheColumns(t *testing.T) {
 	m := newModel(t)
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{

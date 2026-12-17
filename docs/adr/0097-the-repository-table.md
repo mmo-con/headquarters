@@ -25,7 +25,11 @@ character ([#113](https://github.com/mmo-con/headquarters/issues/113)).
 
 A health symbol stands in its own left column, by priority: errors,
 critical states, dirty, behind, ahead, other attention, healthy. Only the
-names of repositories with errors or critical states are bold.
+names of repositories with errors or critical states are bold. The names of
+healthy repositories are dim, so that in a collection of mostly healthy
+repositories the rows that need attention stand out; a repository whose
+state is unknown is not healthy and keeps its name plain
+([ADR 0006](0006-domain-state-and-errors.md)).
 
 Each count has its own column, local work first and the relation to the
 upstream last: staged, modified, untracked, stashed, other branches,
