@@ -2315,7 +2315,7 @@ func TestCommitLineStartsWithItsSymbol(t *testing.T) {
 
 // TestMergeBoxNamesItsDiffAsTheSum checks the header of the box of a merge.
 func TestMergeBoxNamesItsDiffAsTheSum(t *testing.T) {
-	m, _, _, _ := focusCommit(t, domain.CommitDetails{Parents: 2, Message: "merge topic"})
+	m, _, _, _ := focusCommit(t, domain.CommitDetails{Parents: []string{"aaaaaaa", "bbbbbbb"}, Message: "merge topic"})
 	if l := viewLineWith(m, "merge · 2 parents"); !strings.Contains(l, "everything the merge brought in") {
 		t.Errorf("header = %q", l)
 	}
@@ -7499,7 +7499,7 @@ func commitFileModel(t *testing.T, files []domain.FileChange, ls ...config.Launc
 	t.Helper()
 	m, r := launcherModel(t, ls...)
 	keys(m, "c")
-	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Parents: 1,
+	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Parents: []string{"aaaaaaa"},
 		Message: "outgoing work\n\nbody\n", Author: "Ann", AuthorEmail: "ann@example.com", Files: files}}
 	if m.focus.commitID() != out1.ID {
 		t.Fatalf("focus %q, want the commit %s", focusedKey(m), out1.ID)
@@ -10513,7 +10513,7 @@ func commitDiffModel(t *testing.T) (*Model, *domain.Repository) {
 		t.Fatalf("c must focus the outgoing commit: %q", focusedKey(m))
 	}
 	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann",
-		Message: "outgoing work", Parents: 1, Added: 2, Files: []domain.FileChange{{Path: "a.txt", Status: "M", Added: 1},
+		Message: "outgoing work", Parents: []string{"aaaaaaa"}, Added: 2, Files: []domain.FileChange{{Path: "a.txt", Status: "M", Added: 1},
 			{Path: "b.txt", Status: "A", Added: 1}}}}
 	return m, r
 }
@@ -10644,7 +10644,7 @@ func TestCommitDiffStates(t *testing.T) {
 		}
 	}
 	e := m.commits[commitKey{r.StoreID, out1.ID}]
-	e.details.Parents = 2
+	e.details.Parents = []string{"aaaaaaa", "bbbbbbb"}
 	m.commits[commitKey{r.StoreID, out1.ID}] = e
 	setDiff(m, k, diffEntry{diff: domain.Diff{}})
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "no changes against the first parent") {
@@ -11124,7 +11124,7 @@ func TestDiffRendererIsRequestedForTheBox(t *testing.T) {
 		t.Fatalf("a commit whose diff is not read yet must not request the renderer: %+v", m.rendererRead.pending)
 	}
 	m.commits[commitKey{r.StoreID, out1.ID}] = commitEntry{details: domain.CommitDetails{ID: out1.ID, Author: "Ann", Message: "outgoing work",
-		Parents: 1, Files: []domain.FileChange{{Path: "a.txt", Status: "M", Added: 1}}}}
+		Parents: []string{"aaaaaaa"}, Files: []domain.FileChange{{Path: "a.txt", Status: "M", Added: 1}}}}
 	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: twoFileDiff}})
 	m.diffRead.pending = nil
 	m.Update(tickMsg{})

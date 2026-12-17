@@ -221,7 +221,9 @@ type CommitDetails struct {
 	// "HEAD -> main, tag: v1.0".
 	Refs    string
 	Message string
-	Parents int
+	// Parents are the abbreviated IDs of the parents in Git's order; the
+	// first is the one the changes are read against.
+	Parents []string
 	// Added and Deleted count the lines of all text files.
 	Added, Deleted int
 	Files          []FileChange
