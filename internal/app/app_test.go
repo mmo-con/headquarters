@@ -25,9 +25,11 @@ import (
 )
 
 func behindRepo() domain.Repository {
+	fetched := time.Now()
 	return domain.Repository{
 		ID: "r", StoreID: "s", Name: "r", Availability: domain.Available,
 		Inspected: domain.InspectionInfo{FinishedAt: time.Now()},
+		LastFetch: domain.KnownValue(&fetched),
 		Inspection: domain.Inspection{
 			Head:      domain.KnownValue(domain.HeadState{Branch: "main", CommitID: "abc"}),
 			Operation: domain.KnownValue(domain.NoOperation),
@@ -425,6 +427,28 @@ func TestRefreshStoreFetchTimes(t *testing.T) {
 	}
 	if repos[3].LastFetch.Valid {
 		t.Fatal("unknown must stay unknown")
+	}
+}
+
+// TestRefreshStoreFetchTimesWithAnUnknownTime checks that a fetch time that
+// could not be read leaves "never fetched" unknown, since it may hold a
+// fetch, while a known time is kept as the newest that is known (ADR 0080).
+func TestRefreshStoreFetchTimesWithAnUnknownTime(t *testing.T) {
+	at := time.Unix(100, 0)
+	repos := []domain.Repository{
+		{StoreID: "never", Inspection: domain.Inspection{FetchHead: domain.KnownValue[*time.Time](nil)}},
+		{StoreID: "never"},
+		{StoreID: "fetched", Inspection: domain.Inspection{FetchHead: domain.KnownValue(&at)}},
+		{StoreID: "fetched"},
+	}
+	RefreshStoreFetchTimes(repos)
+	if repos[0].LastFetch.Valid || repos[1].LastFetch.Valid {
+		t.Errorf("never fetched with an unknown time: %+v %+v; want unknown", repos[0].LastFetch, repos[1].LastFetch)
+	}
+	for _, r := range repos[2:] {
+		if !r.LastFetch.Valid || r.LastFetch.Value == nil || !r.LastFetch.Value.Equal(at) {
+			t.Errorf("fetched with an unknown time: %+v; want %v", r.LastFetch, at)
+		}
 	}
 }
 

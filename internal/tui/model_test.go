@@ -35,6 +35,7 @@ func repo(name string, family domain.FamilyID, dirty bool) domain.Repository {
 	if dirty {
 		w.Modified = 1
 	}
+	fetched := time.Now()
 	return domain.Repository{
 		ID: domain.RepositoryID("/r/" + name), StoreID: domain.StoreID("/r/" + name + "/.git"),
 		Name: name, Path: "/r/" + name, Family: family,
@@ -43,6 +44,8 @@ func repo(name string, family domain.FamilyID, dirty bool) domain.Repository {
 		Availability: domain.NotARepository,
 		Inspected:    domain.InspectionInfo{FinishedAt: time.Now(), Generation: 1},
 		Inspection:   domain.Inspection{Worktree: domain.KnownValue(w)},
+		// RefreshStoreFetchTimes sets it for every inspected entry.
+		LastFetch: domain.KnownValue(&fetched),
 	}
 }
 
@@ -2875,6 +2878,13 @@ func TestStaleFetchNeedsAttention(t *testing.T) {
 		s, healthy := m.health(&r)
 		if got := strings.TrimSpace(m.stateText(&r)); got != c.want {
 			t.Errorf("%s: state = %q, want %q", c.name, got, c.want)
+		}
+		if !c.fetch.Valid {
+			// Not stale, but not known to be up to date either (ADR 0080).
+			if l := m.healthOf(&r); l != healthUnknown {
+				t.Errorf("%s: health %s, want %s", c.name, l, healthUnknown)
+			}
+			continue
 		}
 		if c.want == "" && !healthy {
 			t.Errorf("%s: the repository must stay healthy, got %q", c.name, s.text)

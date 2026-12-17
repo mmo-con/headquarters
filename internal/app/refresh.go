@@ -115,15 +115,22 @@ func (s *Inspections) Forget() []uint64 {
 
 // RefreshStoreFetchTimes sets LastFetch of every entry to the newest
 // FETCH_HEAD time among all entries of the same store, and LastFetchEmpty
-// to whether that file is empty.
+// to whether that file is empty. A store is never fetched only if that is
+// known of all its entries; a time that could not be read may hold a fetch
+// (ADR 0080).
 func RefreshStoreFetchTimes(repos []domain.Repository) {
 	type fetch struct {
 		at    domain.Known[*time.Time]
 		empty bool
 	}
 	newest := map[domain.StoreID]fetch{}
+	unknown := map[domain.StoreID]bool{}
 	for _, r := range repos {
-		if r.StoreID == "" || !r.FetchHead.Valid {
+		if r.StoreID == "" {
+			continue
+		}
+		if !r.FetchHead.Valid {
+			unknown[r.StoreID] = true
 			continue
 		}
 		cur, ok := newest[r.StoreID]
@@ -134,6 +141,9 @@ func RefreshStoreFetchTimes(repos []domain.Repository) {
 	for i := range repos {
 		// Without a known time, both are unknown.
 		last := newest[repos[i].StoreID]
+		if last.at.Value == nil && unknown[repos[i].StoreID] {
+			last = fetch{}
+		}
 		repos[i].LastFetch, repos[i].LastFetchEmpty = last.at, last.empty
 	}
 }

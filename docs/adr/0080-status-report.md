@@ -43,7 +43,10 @@ walks the report of every known entry and checks each `null` against it.
 Unknown state is never reported as clean or up to date
 ([ADR 0006](0006-domain-state-and-errors.md)). A fetch time that cannot be
 read, other than a missing `FETCH_HEAD`, is an inspection error, so that
-`last_fetch` `null` with `known: true` means never fetched.
+`last_fetch` `null` with `known: true` means never fetched. Since the
+worktrees of a store share the newest fetch time, an entry whose own time
+is known but whose store time is not, because another worktree of the
+store cannot be read, has `known: false`.
 
 **URLs in fields stay usable.** The URLs of `remote`, `remotes`, and
 `expected_remote` lose the user information of HTTP(S) URLs and the
