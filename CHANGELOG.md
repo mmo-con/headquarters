@@ -107,6 +107,10 @@ not listed.
 - A change in a submodule whose name is not valid UTF-8 was missed in a
   UTF-8 locale, so that the repository was reported as clean. `.gitmodules`
   is now read without a regular expression.
+- Output of `git status` that headquarters does not fully understand, such
+  as empty output of a `git.executable` or a status letter of a newer Git,
+  could yield a clean worktree. It now fails the inspection, and the state
+  stays unknown.
 - Without colors, as with `NO_COLOR`, the selected entry of a dialog, the
   focused item of the detail panel, and the selected file of a commit could
   not be seen. They are now in reverse video.
