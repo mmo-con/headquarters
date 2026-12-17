@@ -236,9 +236,9 @@ type file struct {
 }
 
 type fileUI struct {
-	Icons            string    `toml:"icons"`
-	View             string    `toml:"view"`
-	Sort             string    `toml:"sort"`
+	Icons            *string   `toml:"icons"`
+	View             *string   `toml:"view"`
+	Sort             *string   `toml:"sort"`
 	DetailPanel      *bool     `toml:"detail_panel"`
 	RecentCommits    *int      `toml:"recent_commits"`
 	IncomingCommits  *int      `toml:"incoming_commits"`
@@ -248,39 +248,39 @@ type fileUI struct {
 }
 
 type fileTheme struct {
-	Preset             string `toml:"preset"`
-	Focus              string `toml:"focus"`
-	Rule               string `toml:"rule"`
-	Family             string `toml:"family"`
-	SelectedBackground string `toml:"selected_background"`
-	SelectedForeground string `toml:"selected_foreground"`
-	SelectedAccent     string `toml:"selected_accent"`
-	HeaderBackground   string `toml:"header_background"`
-	HeaderForeground   string `toml:"header_foreground"`
-	Key                string `toml:"key"`
-	Branch             string `toml:"branch"`
-	Clean              string `toml:"clean"`
-	Dirty              string `toml:"dirty"`
-	Ahead              string `toml:"ahead"`
-	Behind             string `toml:"behind"`
-	Success            string `toml:"success"`
-	Error              string `toml:"error"`
-	Warning            string `toml:"warning"`
-	Dim                string `toml:"dim"`
-	Surface            string `toml:"surface"`
-	Band               string `toml:"band"`
-	Foreground         string `toml:"foreground"`
+	Preset             *string `toml:"preset"`
+	Focus              *string `toml:"focus"`
+	Rule               *string `toml:"rule"`
+	Family             *string `toml:"family"`
+	SelectedBackground *string `toml:"selected_background"`
+	SelectedForeground *string `toml:"selected_foreground"`
+	SelectedAccent     *string `toml:"selected_accent"`
+	HeaderBackground   *string `toml:"header_background"`
+	HeaderForeground   *string `toml:"header_foreground"`
+	Key                *string `toml:"key"`
+	Branch             *string `toml:"branch"`
+	Clean              *string `toml:"clean"`
+	Dirty              *string `toml:"dirty"`
+	Ahead              *string `toml:"ahead"`
+	Behind             *string `toml:"behind"`
+	Success            *string `toml:"success"`
+	Error              *string `toml:"error"`
+	Warning            *string `toml:"warning"`
+	Dim                *string `toml:"dim"`
+	Surface            *string `toml:"surface"`
+	Band               *string `toml:"band"`
+	Foreground         *string `toml:"foreground"`
 }
 
 type fileRepository struct {
-	Path          string `toml:"path"`
-	Name          string `toml:"name"`
-	Family        string `toml:"family"`
-	Workspace     string `toml:"workspace"`
-	Enabled       *bool  `toml:"enabled"`
-	PrimaryRemote string `toml:"primary_remote"`
-	ExpectedURL   string `toml:"expected_url"`
-	Untracked     string `toml:"untracked"`
+	Path          string  `toml:"path"`
+	Name          string  `toml:"name"`
+	Family        string  `toml:"family"`
+	Workspace     string  `toml:"workspace"`
+	Enabled       *bool   `toml:"enabled"`
+	PrimaryRemote string  `toml:"primary_remote"`
+	ExpectedURL   string  `toml:"expected_url"`
+	Untracked     *string `toml:"untracked"`
 	// A pointer distinguishes an absent list from an empty one.
 	PinnedBranches *[]string `toml:"pinned_branches"`
 }
@@ -310,7 +310,7 @@ type fileGit struct {
 	FetchParallelism      *int    `toml:"fetch_parallelism"`
 	FetchTimeout          *string `toml:"fetch_timeout"`
 	FetchPrune            *bool   `toml:"fetch_prune"`
-	Untracked             string  `toml:"untracked"`
+	Untracked             *string `toml:"untracked"`
 }
 
 type fileGitClient struct {

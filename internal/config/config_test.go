@@ -937,6 +937,26 @@ func TestDurationErrorsAreCollected(t *testing.T) {
 	}
 }
 
+func TestRejectsEmptyValuesOfFixedValueOptions(t *testing.T) {
+	tests := map[string]struct{ data, want string }{
+		"icons":                {"[ui]\nicons = \"\"\n", `[ui].icons must be one of unicode, nerd, ascii, not ""`},
+		"view":                 {"[ui]\nview = \"\"\n", `[ui].view must be one of list, tree, not ""`},
+		"sort":                 {"[ui]\nsort = \"\"\n", `[ui].sort must be one of name, family, commit, worktree, upstream, health, not ""`},
+		"untracked":            {"[git]\nuntracked = \"\"\n", `[git].untracked must be one of normal, no, not ""`},
+		"repository untracked": {"[[repositories]]\npath = \"/a\"\nuntracked = \"\"\n", `repositories[0].untracked must be one of normal, no, not ""`},
+		"preset":               {"[ui.theme]\npreset = \"\"\n", `[ui.theme].preset must be one of `},
+		"color":                {"[ui.theme]\nfocus = \"\"\n", `[ui.theme].focus: invalid color ""`},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := Parse([]byte(tt.data), "/x", env(nil))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v; want %s", err, tt.want)
+			}
+		})
+	}
+}
+
 func TestAgeMustFitIntoADuration(t *testing.T) {
 	cfg, err := Parse([]byte("[branches]\nmax_age = \"106751d\"\n"), "/x", env(nil))
 	if err != nil || cfg.Branches.MaxAge != 106751*24*time.Hour {

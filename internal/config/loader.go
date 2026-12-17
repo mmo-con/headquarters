@@ -162,11 +162,8 @@ func (b *builder) git(g fileGit) {
 	if g.FetchPrune != nil {
 		cfg.FetchPrune = *g.FetchPrune
 	}
-	if g.Untracked != "" {
-		if !validUntracked(g.Untracked) {
-			b.errorf("[git].untracked must be \"normal\" or \"no\", not %q", g.Untracked)
-		}
-		cfg.Untracked = g.Untracked
+	if g.Untracked != nil && b.oneOf("[git].untracked", *g.Untracked, untrackedModes) {
+		cfg.Untracked = *g.Untracked
 	}
 }
 
@@ -269,8 +266,9 @@ func (b *builder) repository(i int, r fileRepository) {
 		b.errorf("repositories[%d].path: %v", i, err)
 		return
 	}
-	if r.Untracked != "" && !validUntracked(r.Untracked) {
-		b.errorf("repositories[%d].untracked must be \"normal\" or \"no\", not %q", i, r.Untracked)
+	untracked := ""
+	if r.Untracked != nil && b.oneOf(fmt.Sprintf("repositories[%d].untracked", i), *r.Untracked, untrackedModes) {
+		untracked = *r.Untracked
 	}
 	var pinned []string
 	if r.PinnedBranches != nil {
@@ -289,7 +287,7 @@ func (b *builder) repository(i int, r fileRepository) {
 	}
 	b.cfg.Repositories = append(b.cfg.Repositories, Repository{
 		Path: p, Name: strings.TrimSpace(r.Name), Family: r.Family, Workspace: ws, Enabled: enabled,
-		PrimaryRemote: r.PrimaryRemote, ExpectedURL: r.ExpectedURL, Untracked: r.Untracked, PinnedBranches: pinned,
+		PrimaryRemote: r.PrimaryRemote, ExpectedURL: r.ExpectedURL, Untracked: untracked, PinnedBranches: pinned,
 	})
 }
 
@@ -334,27 +332,18 @@ func (b *builder) discovery(i int, d fileDiscovery) {
 
 func (b *builder) ui(u fileUI) {
 	cfg := &b.cfg.UI
-	if u.Icons != "" {
-		switch u.Icons {
-		case "unicode", "nerd", "ascii":
-			cfg.Icons = u.Icons
-		default:
-			b.errorf("[ui].icons must be \"unicode\", \"nerd\", or \"ascii\", not %q", u.Icons)
-		}
-	}
-	if u.View != "" {
-		switch u.View {
-		case "list", "tree":
-			cfg.View = u.View
-		default:
-			b.errorf("[ui].view must be \"list\" or \"tree\", not %q", u.View)
-		}
-	}
-	if u.Sort != "" {
-		if slices.Contains(SortOrders, u.Sort) {
-			cfg.Sort = u.Sort
-		} else {
-			b.errorf("[ui].sort must be one of %s, not %q", strings.Join(SortOrders, ", "), u.Sort)
+	for _, o := range []struct {
+		key     string
+		value   *string
+		allowed []string
+		field   *string
+	}{
+		{"icons", u.Icons, []string{"unicode", "nerd", "ascii"}, &cfg.Icons},
+		{"view", u.View, []string{"list", "tree"}, &cfg.View},
+		{"sort", u.Sort, SortOrders, &cfg.Sort},
+	} {
+		if o.value != nil && b.oneOf("[ui]."+o.key, *o.value, o.allowed) {
+			*o.field = *o.value
 		}
 	}
 	for _, f := range u.ExpandedFamilies {
@@ -389,14 +378,13 @@ func (b *builder) ui(u fileUI) {
 
 func (b *builder) theme(t fileTheme) {
 	ui := &b.cfg.UI
-	if t.Preset != "" {
-		if p, ok := ThemePresets[t.Preset]; ok {
+	if t.Preset != nil && b.oneOf("[ui.theme].preset", *t.Preset, ThemePresetNames()) {
+		if p, ok := ThemePresets[*t.Preset]; ok {
 			ui.Theme, ui.LightTheme = p, nil
-		} else if f, ok := ThemeFamilies[t.Preset]; ok {
+		} else {
+			f := ThemeFamilies[*t.Preset]
 			light := ThemePresets[f.Light]
 			ui.Theme, ui.LightTheme = ThemePresets[f.Dark], &light
-		} else {
-			b.errorf("[ui.theme].preset must be one of %s, not %q", strings.Join(ThemePresetNames(), ", "), t.Preset)
 		}
 	}
 	themes := []*Theme{&ui.Theme}
@@ -405,7 +393,7 @@ func (b *builder) theme(t fileTheme) {
 	}
 	for _, c := range []struct {
 		key   string
-		val   string
+		val   *string
 		field func(*Theme) *string
 	}{
 		{"focus", t.Focus, func(t *Theme) *string { return &t.Focus }},
@@ -430,15 +418,15 @@ func (b *builder) theme(t fileTheme) {
 		{"band", t.Band, func(t *Theme) *string { return &t.Band }},
 		{"foreground", t.Foreground, func(t *Theme) *string { return &t.Foreground }},
 	} {
-		if c.val == "" {
+		if c.val == nil {
 			continue
 		}
-		if err := validateColor(c.val); err != nil {
+		if err := validateColor(*c.val); err != nil {
 			b.errorf("[ui.theme].%s: %v", c.key, err)
 			continue
 		}
 		for _, th := range themes {
-			*c.field(th) = c.val
+			*c.field(th) = *c.val
 		}
 	}
 }
@@ -583,7 +571,19 @@ func (b *builder) launcherKeys(ls []fileLauncher) {
 	}
 }
 
-func validUntracked(v string) bool { return v == "normal" || v == "no" }
+// untrackedModes are the values of untracked in [git] and [[repositories]].
+var untrackedModes = []string{"normal", "no"}
+
+// oneOf reports whether value is one of allowed and records an error that
+// names the option at where otherwise. An empty value is no exception: a
+// left-out option means the default (ADR 0072).
+func (b *builder) oneOf(where, value string, allowed []string) bool {
+	if slices.Contains(allowed, value) {
+		return true
+	}
+	b.errorf("%s must be one of %s, not %q", where, strings.Join(allowed, ", "), value)
+	return false
+}
 
 // expandCommand expands a command that is either a bare executable name,
 // looked up in PATH later, or a path. Variables are expanded first, as in

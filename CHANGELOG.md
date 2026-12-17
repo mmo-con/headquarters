@@ -33,6 +33,9 @@ not listed.
   exist, and `headquarters status` needs a configuration file or a path;
   otherwise they exit with status 2. See below.
 - `max_age` above `"106751d"` is a configuration error; see below.
+- An empty string as the value of `icons`, `view`, `sort`, `untracked`,
+  `preset`, or a color of `[ui.theme]` is a configuration error instead of
+  the default. Leave the option out for the default.
 
 ### Added
 
