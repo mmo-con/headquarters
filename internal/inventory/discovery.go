@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -45,7 +46,9 @@ func Discover(ctx context.Context, d config.Discovery) (candidates []string, war
 		ancestors[k] = true
 	}
 	found := map[fileKey]bool{}
-	if hasGitEntry(d.Root) {
+	if isRepo, err := hasGitEntry(d.Root); err != nil {
+		return nil, []string{fmt.Sprintf("discovery: %v", err)}
+	} else if isRepo {
 		return []string{d.Root}, nil
 	}
 
@@ -90,7 +93,14 @@ func Discover(ctx context.Context, d config.Discovery) (candidates []string, war
 			if fi, err := os.Stat(full); err == nil {
 				k, ok = keyOf(fi)
 			}
-			if hasGitEntry(full) {
+			isRepo, err := hasGitEntry(full)
+			if err != nil {
+				// The directory may be a repository; it is neither left out
+				// silently nor read (ADR 0002).
+				warnings = append(warnings, fmt.Sprintf("discovery: %v", err))
+				continue
+			}
+			if isRepo {
 				if m.included(childRel) && !(ok && found[k]) {
 					candidates = append(candidates, full)
 					if ok {
@@ -118,7 +128,12 @@ func Discover(ctx context.Context, d config.Discovery) (candidates []string, war
 	return candidates, warnings
 }
 
-func hasGitEntry(dir string) bool {
+// hasGitEntry reports whether dir contains a .git entry. An error other than
+// a missing entry is returned, so that it is not taken for none.
+func hasGitEntry(dir string) (bool, error) {
 	_, err := os.Lstat(filepath.Join(dir, ".git"))
-	return err == nil
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
 }
