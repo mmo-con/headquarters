@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -32,15 +33,23 @@ func collect(t *testing.T, s *Scheduler, n int) []Event {
 	return final
 }
 
+// The tests that depend on the order of the goroutines of the scheduler
+// run in a synctest bubble: its clock advances only when every goroutine
+// is blocked, so that the work that the jobs simulate with time.Sleep takes
+// no time, and synctest.Wait returns once every job has run as far as it
+// can.
+
 func TestParallelismLimit(t *testing.T) {
-	s := NewScheduler(map[Kind]int{KindFetch: 2})
-	if peak := runConcurrent(t, s, 8); peak > 2 {
-		t.Fatalf("peak parallelism %d exceeds limit 2", peak)
-	}
-	s.SetLimits(map[Kind]int{KindFetch: 1})
-	if peak := runConcurrent(t, s, 4); peak != 1 {
-		t.Fatalf("peak parallelism %d after lowering the limit to 1", peak)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		s := NewScheduler(map[Kind]int{KindFetch: 2})
+		if peak := runConcurrent(t, s, 8); peak != 2 {
+			t.Fatalf("peak parallelism %d, want the limit 2", peak)
+		}
+		s.SetLimits(map[Kind]int{KindFetch: 1})
+		if peak := runConcurrent(t, s, 4); peak != 1 {
+			t.Fatalf("peak parallelism %d after lowering the limit to 1", peak)
+		}
+	})
 }
 
 // TestJobsUseTheirParallelism verifies that jobs actually run concurrently up
@@ -101,55 +110,72 @@ func runConcurrent(t *testing.T, s *Scheduler, n int) int32 {
 }
 
 func TestStoreLockSerializesMutatingJobs(t *testing.T) {
-	s := NewScheduler(map[Kind]int{KindFetch: 4})
-	var running, peak atomic.Int32
-	job := Job{Kind: KindFetch, StoreID: "same", Mutating: true, Run: func(context.Context) (any, error) {
-		if n := running.Add(1); n > peak.Load() {
-			peak.Store(n)
+	synctest.Test(t, func(t *testing.T) {
+		s := NewScheduler(map[Kind]int{KindFetch: 4})
+		var running, peak atomic.Int32
+		job := Job{Kind: KindFetch, StoreID: "same", Mutating: true, Run: func(context.Context) (any, error) {
+			if n := running.Add(1); n > peak.Load() {
+				peak.Store(n)
+			}
+			time.Sleep(20 * time.Millisecond)
+			running.Add(-1)
+			return nil, nil
+		}}
+		s.Submit([]Job{job, job, job})
+		collect(t, s, 3)
+		if peak.Load() != 1 {
+			t.Fatalf("jobs of the same store ran concurrently: %d", peak.Load())
 		}
-		time.Sleep(20 * time.Millisecond)
-		running.Add(-1)
-		return nil, nil
-	}}
-	s.Submit([]Job{job, job, job})
-	collect(t, s, 3)
-	if peak.Load() != 1 {
-		t.Fatalf("jobs of the same store ran concurrently: %d", peak.Load())
-	}
+	})
 }
 
+// TestHandoverLockBlocksJobs checks that a mutating job waits for the store
+// that a handover holds: once every goroutine is blocked, the job has been
+// queued but has not started.
 func TestHandoverLockBlocksJobs(t *testing.T) {
-	s := NewScheduler(map[Kind]int{KindFetch: 1})
-	if !s.Locks.TryLock("store") {
-		t.Fatal("lock must be free")
-	}
-	var ran atomic.Bool
-	s.Submit([]Job{{Kind: KindFetch, StoreID: "store", Mutating: true, Run: func(context.Context) (any, error) {
-		ran.Store(true)
-		return nil, nil
-	}}})
-	time.Sleep(50 * time.Millisecond)
-	if ran.Load() {
-		t.Fatal("job ran during the handover")
-	}
-	if s.Locks.TryLock("store") {
-		t.Fatal("TryLock must fail while the store is locked")
-	}
-	s.Locks.Unlock("store")
-	collect(t, s, 1)
-	if !ran.Load() {
-		t.Fatal("job did not run after the handover")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		s := NewScheduler(map[Kind]int{KindFetch: 1})
+		if !s.Locks.TryLock("store") {
+			t.Fatal("lock must be free")
+		}
+		var ran atomic.Bool
+		s.Submit([]Job{{Kind: KindFetch, StoreID: "store", Mutating: true, Run: func(context.Context) (any, error) {
+			ran.Store(true)
+			return nil, nil
+		}}})
+		synctest.Wait()
+		for _, e := range s.Events.Next() {
+			if e.Result.Status != domain.StatusQueued {
+				t.Fatalf("the job must wait for the store during the handover: %s", e.Result.Status)
+			}
+		}
+		if ran.Load() {
+			t.Fatal("job ran during the handover")
+		}
+		if s.Locks.TryLock("store") {
+			t.Fatal("TryLock must fail while the store is locked")
+		}
+		s.Locks.Unlock("store")
+		collect(t, s, 1)
+		if !ran.Load() {
+			t.Fatal("job did not run after the handover")
+		}
+	})
 }
 
 func TestCancelTimeoutSkipAndFailure(t *testing.T) {
+	synctest.Test(t, testCancelTimeoutSkipAndFailure)
+}
+
+func testCancelTimeoutSkipAndFailure(t *testing.T) {
 	s := NewScheduler(map[Kind]int{KindFetch: 1})
 	block := Job{Kind: KindFetch, Run: func(ctx context.Context) (any, error) {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}}
 	id := s.Submit([]Job{block, block})
-	time.Sleep(20 * time.Millisecond)
+	// The first job runs, and the second waits for the slot of the first.
+	synctest.Wait()
 	s.Cancel(id)
 	for _, e := range collect(t, s, 2) {
 		if e.Result.Status != domain.StatusCancelled {
