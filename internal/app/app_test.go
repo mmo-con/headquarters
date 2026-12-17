@@ -1135,6 +1135,14 @@ func TestHealthOfCheckedOutBranchWithoutUpstream(t *testing.T) {
 	}
 }
 
+func TestHealthOfUnknownOperationIsUnknown(t *testing.T) {
+	r := behindRepo()
+	r.Operation = domain.Known[domain.OperationInProgress]{}
+	if got := HealthOf(&r, nil, time.Now()); got != HealthUnknown {
+		t.Errorf("health %s, want %s", got, HealthUnknown)
+	}
+}
+
 func TestHealthCountsOnlyFailedOperationsAsErrors(t *testing.T) {
 	now := time.Now()
 	r := behindRepo()

@@ -491,6 +491,7 @@ func TestReportCountsAnIncompleteFetchAsStale(t *testing.T) {
 	fetched := now.Add(-time.Minute)
 	r := domain.Repository{Name: "r", Inspected: domain.InspectionInfo{Generation: 1, FinishedAt: now}}
 	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	r.Operation = domain.KnownValue(domain.NoOperation)
 	r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
 	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main"})
 	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "https://example.com/r.git"}})

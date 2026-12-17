@@ -33,7 +33,7 @@ func HealthOf(r *domain.Repository, last *domain.OperationResult, now time.Time)
 	if !r.IsAvailable() || r.EntryError != nil || r.Inspected.Err != nil || (last != nil && last.Status == domain.StatusFailed) {
 		return HealthError
 	}
-	if r.Inspected.FinishedAt.IsZero() || !r.Worktree.Valid || !r.Head.Valid || !r.Upstream.Valid {
+	if !Known(r) {
 		return HealthUnknown
 	}
 	w, h, u := r.Worktree.Value, r.Head.Value, r.Upstream.Value

@@ -40,6 +40,9 @@ not listed.
   and in the copy menu, starts with `http://` and keeps its port, instead
   of `https://` on the HTTP port, which a forge in a home network, such as
   `http://git.local:3000`, does not serve.
+- A repository that cannot be read, such as without permission, has the
+  `availability` `validation_failed` instead of `not_a_repository` in the
+  report of `headquarters status`; see below.
 
 ### Added
 
@@ -189,6 +192,12 @@ not listed.
   remote helper, such as `ext::sh -c …`, was read as `host:path` and gave a
   web address. The query and fragment are now dropped, and such a remote
   has no web address.
+- A configured repository or its `.git` entry that could not be read, such
+  as without permission, was reported as `not a repository` without the
+  cause. It is now `validation failed` with the error.
+- A marker of an operation in progress that could not be checked counted
+  as no operation. The inspection now fails with the error, and the
+  operation stays unknown.
 
 ## [4.2.0] – 2026-12-15
 

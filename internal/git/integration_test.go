@@ -792,6 +792,32 @@ func TestValidateWithoutGitResult(t *testing.T) {
 	}
 }
 
+// TestValidateReportsAnUnreadablePath checks that a path that cannot be
+// read is a failed validation with its cause, not a path that is no
+// repository (ADR 0006).
+func TestValidateReportsAnUnreadablePath(t *testing.T) {
+	tu.IsolateGit(t)
+	if os.Getuid() == 0 {
+		t.Skip("permissions are not enforced for root")
+	}
+	base := tu.Canonical(t, t.TempDir())
+	locked := tu.InitRepo(t, filepath.Join(base, "locked"))
+	inside := tu.InitRepo(t, filepath.Join(base, "parent", "repo"))
+	for _, dir := range []string{locked, filepath.Dir(inside)} {
+		if err := os.Chmod(dir, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(dir, 0o755) })
+	}
+	c := git.New("git")
+	for name, path := range map[string]string{".git entry": locked, "directory": inside} {
+		v := c.Validate(context.Background(), path)
+		if v.Availability != domain.ValidationFailed || v.Err == nil || !strings.Contains(v.Err.Error(), "permission denied") {
+			t.Errorf("%s: got %v (%v), want %v with the cause", name, v.Availability, v.Err, domain.ValidationFailed)
+		}
+	}
+}
+
 func TestLinkedWorktreesShareStore(t *testing.T) {
 	tu.IsolateGit(t)
 	c := git.New("git")

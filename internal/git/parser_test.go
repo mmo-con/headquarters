@@ -625,3 +625,20 @@ func TestCommandErrorText(t *testing.T) {
 		}
 	}
 }
+
+// TestOperationOfAnUnreadableMarker checks that a marker that cannot be
+// checked makes the operation unknown instead of none (ADR 0006).
+func TestOperationOfAnUnreadableMarker(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	op, err := operationInProgress(domain.Markers{MergeHead: filepath.Join(file, "MERGE_HEAD")})
+	if op.Valid || err == nil {
+		t.Fatalf("operation = %+v, error %v; want unknown with an error", op, err)
+	}
+	op, err = operationInProgress(domain.Markers{MergeHead: filepath.Join(t.TempDir(), "MERGE_HEAD")})
+	if !op.Valid || op.Value != domain.NoOperation || err != nil {
+		t.Fatalf("missing marker: operation = %+v, error %v; want none", op, err)
+	}
+}

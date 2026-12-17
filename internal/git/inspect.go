@@ -22,7 +22,8 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 	var in domain.Inspection
 	root := loc.WorktreeRoot
 
-	in.Operation = domain.KnownValue(operationInProgress(loc.Markers))
+	operation, operationErr := operationInProgress(loc.Markers)
+	in.Operation = operation
 	fetchHead, fetchEmpty, fetchErr := fetchHeadTime(loc.Markers.FetchHead)
 	in.FetchHead, in.FetchHeadEmpty = fetchHead, fetchEmpty
 
@@ -46,7 +47,10 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 	in.Upstream = domain.KnownValue(st.Upstream)
 
 	var firstErr error
-	if fetchErr != nil {
+	if operationErr != nil {
+		firstErr = fmt.Errorf("checking for an operation in progress failed: %w", operationErr)
+	}
+	if fetchErr != nil && firstErr == nil {
 		firstErr = fmt.Errorf("reading the fetch time failed: %w", fetchErr)
 	}
 	if c.stashHeader {
