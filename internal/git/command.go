@@ -142,15 +142,20 @@ func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOpt
 		stop, cancel = context.WithTimeout(context.WithoutCancel(ctx), localChangeLimit)
 		defer cancel()
 	}
-	done := make(chan struct{})
+	done, finished := make(chan struct{}), make(chan struct{})
+	// killAt is set once the group was asked to exit; finished orders the
+	// write before the read below.
+	var killAt time.Time
 	grace := terminationGrace
 	go func() {
+		defer close(finished)
 		select {
 		case <-stop.Done():
 		case <-done:
 			return
 		}
 		terminateGroup(cmd)
+		killAt = time.Now().Add(grace)
 		t := time.NewTimer(grace)
 		defer t.Stop()
 		select {
@@ -161,6 +166,12 @@ func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOpt
 	}()
 	err := cmd.Wait()
 	close(done)
+	<-finished
+	if !killAt.IsZero() {
+		// Wait returns when Git has exited, while a child of it, such as a
+		// credential helper, may ignore SIGTERM.
+		reapGroup(cmd, killAt)
+	}
 	if errors.Is(err, exec.ErrWaitDelay) {
 		// Git exited successfully; only a grandchild kept the pipes open.
 		err = nil
@@ -189,6 +200,18 @@ func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOpt
 	}
 	res.exitCode = -1
 	return res, &CommandError{Args: args, ExitCode: -1, Stderr: res.stderr, Err: err}
+}
+
+// reapGroup waits until no process of the group of cmd is left, and kills
+// the group at killAt if one is.
+func reapGroup(cmd *exec.Cmd, killAt time.Time) {
+	for groupAlive(cmd) {
+		if !time.Now().Before(killAt) {
+			killGroup(cmd)
+			return
+		}
+		time.Sleep(min(50*time.Millisecond, time.Until(killAt)))
+	}
 }
 
 // headBuffer keeps the first limit bytes written to it, or all of them if
