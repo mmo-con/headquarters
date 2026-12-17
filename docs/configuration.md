@@ -135,6 +135,8 @@ Rules:
 - Discovery never descends into a repository. Nested repositories, including
   submodules, must be configured explicitly.
 - Bare repositories are never discovered.
+- A directory that cannot be read, such as without permission, produces a
+  warning that names it, also at the depth limit, and is skipped.
 - If several discovery entries find the same repository, the first entry in
   the file supplies the family, and a warning is shown. A repository listed
   twice under `[[repositories]]` uses the first entry, with a warning too.

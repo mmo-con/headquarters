@@ -195,6 +195,10 @@ not listed.
 - A configured repository or its `.git` entry that could not be read, such
   as without permission, was reported as `not a repository` without the
   cause. It is now `validation failed` with the error.
+- Discovery skipped a directory at the depth limit whose `.git` entry
+  could not be read, such as without permission, without a warning, so a
+  repository there was missing from the dashboard unnoticed. It now warns
+  and names the directory, as it does one level higher.
 - A marker of an operation in progress that could not be checked counted
   as no operation. The inspection now fails with the error, and the
   operation stays unknown.

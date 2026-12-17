@@ -160,6 +160,26 @@ func TestExcludedDirectoriesAreNotTraversed(t *testing.T) {
 	}
 }
 
+// TestWarnsAboutAnUnreadableDirectoryAtTheDepthLimit checks that a
+// directory whose .git entry cannot be checked is reported, also where the
+// walk would not read the directory itself (ADR 0002).
+func TestWarnsAboutAnUnreadableDirectoryAtTheDepthLimit(t *testing.T) {
+	tu.IsolateGit(t)
+	if os.Getuid() == 0 {
+		t.Skip("permissions are not enforced for root")
+	}
+	base := tu.Canonical(t, t.TempDir())
+	locked := tu.InitRepo(t, filepath.Join(base, "locked"))
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(locked, 0o755) })
+	_, warnings := inventory.Discover(context.Background(), config.Discovery{Root: base, MaxDepth: 1, Include: []string{"**"}})
+	if len(warnings) != 1 || !strings.Contains(warnings[0], locked) || !strings.Contains(warnings[0], "permission denied") {
+		t.Fatalf("warnings = %q; want one that names %s and the cause", warnings, locked)
+	}
+}
+
 func TestSymlinksAndLoops(t *testing.T) {
 	tu.IsolateGit(t)
 	base := tu.Canonical(t, t.TempDir())
