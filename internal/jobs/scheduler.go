@@ -95,6 +95,13 @@ func (s *Scheduler) SetLimits(limits map[Kind]int) {
 	}
 }
 
+// Limit returns the parallelism of the jobs of kind k, 0 if it has none.
+func (s *Scheduler) Limit(k Kind) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return cap(s.pools[k])
+}
+
 func (s *Scheduler) pool(k Kind) chan struct{} {
 	s.mu.Lock()
 	defer s.mu.Unlock()
