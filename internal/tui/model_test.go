@@ -2359,21 +2359,18 @@ func TestCommitLineStartsWithItsSymbol(t *testing.T) {
 // parent names it by its short ID.
 func TestCommitBoxNamesTheParent(t *testing.T) {
 	m, _, _, _ := focusCommit(t, domain.CommitDetails{Parents: []string{"a1b2c3d"}, Message: "work"})
-	if l := viewLineWith(m, "a1b2c3d"); !strings.Contains(l, "parent ") || strings.Contains(l, "parents") {
-		t.Errorf("parent line = %q, want it labeled parent", l)
+	if l := viewLineWith(m, "a1b2c3d"); !strings.Contains(l, "parent ") || strings.Contains(l, "parents") || strings.Contains(l, "merge") {
+		t.Errorf("parent line = %q, want it labeled parent and not marked as a merge", l)
 	}
 }
 
 // TestMergeBoxNamesBothParentsInOrder checks that the box of a merge names
 // its parents in Git's order, the first parent, against which the changes
-// are read, first, and keeps the line on the diff.
+// are read, first.
 func TestMergeBoxNamesBothParentsInOrder(t *testing.T) {
 	m, _, _, _ := focusCommit(t, domain.CommitDetails{Parents: []string{"a1b2c3d", "4e5f6a7"}, Message: "merge topic"})
 	if l := viewLineWith(m, "a1b2c3d"); !strings.Contains(l, "parents") || !strings.Contains(l, "a1b2c3d · 4e5f6a7") {
 		t.Errorf("parents line = %q, want both parents in Git's order", l)
-	}
-	if viewLineWith(m, "everything the merge brought in") == "" {
-		t.Error("the line on the diff of a merge is missing")
 	}
 }
 
@@ -2386,11 +2383,16 @@ func TestRootCommitBoxSaysItHasNoParent(t *testing.T) {
 	}
 }
 
-// TestMergeBoxNamesItsDiffAsTheSum checks the header of the box of a merge.
+// TestMergeBoxNamesItsDiffAsTheSum checks that the parent line of a merge
+// marks it and says that its diff is all it brought in, so that it is not
+// taken for a change of its own, and that no other line repeats it.
 func TestMergeBoxNamesItsDiffAsTheSum(t *testing.T) {
 	m, _, _, _ := focusCommit(t, domain.CommitDetails{Parents: []string{"aaaaaaa", "bbbbbbb"}, Message: "merge topic"})
-	if l := viewLineWith(m, "merge · 2 parents"); !strings.Contains(l, "everything the merge brought in") {
-		t.Errorf("header = %q", l)
+	if l := viewLineWith(m, "aaaaaaa · bbbbbbb"); !strings.Contains(l, "merge") || !strings.Contains(l, "shows all it brought in") {
+		t.Errorf("parents line = %q, want the merge marked with its diff", l)
+	}
+	if v := ansi.Strip(m.View()); strings.Count(v, "brought in") != 1 || strings.Contains(v, "2 parents") {
+		t.Errorf("the merge must be stated once, on the parents line:\n%s", v)
 	}
 }
 

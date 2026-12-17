@@ -486,7 +486,9 @@ func messageBody(message string) string {
 
 // parentLine names the parents of a commit in Git's order, as git show
 // does, or says that a root commit has none, which is why its changes are
-// all its files.
+// all its files. A merge is marked there, with the note that its diff
+// against the first parent is all it brought in, so that it is not taken
+// for a change of its own beside the commits it merged (#245).
 func (m *Model) parentLine(parents []string) string {
 	t := m.theme
 	switch len(parents) {
@@ -502,6 +504,8 @@ func (m *Model) parentLine(parents []string) string {
 		}
 		ss = append(ss, seg{p, t.warn})
 	}
+	ss = append(append(append(ss, seg{"  ", t.plain}), t.rounded(t.badge("merge", tierSoft, t.family))...),
+		seg{" shows all it brought in", t.dim})
 	return line(ss...)
 }
 
@@ -881,10 +885,6 @@ func (m *Model) commitBoxLines(r *domain.Repository, iw int) (lines []string, ti
 			refs = append(refs, t.rounded(t.badge(ref, tierQuiet, style))...)
 		}
 		head = append(head, line(refs...))
-	}
-	if len(d.Parents) > 1 {
-		merge := t.rounded(t.badge(fmt.Sprintf("merge · %d parents", len(d.Parents)), tierSoft, t.family))
-		head = append(head, line(append(append([]seg{m.label("merge")}, merge...), seg{"  everything the merge brought in, against the first parent", t.dim})...))
 	}
 	head = append(head, "", message)
 
