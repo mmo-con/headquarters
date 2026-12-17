@@ -100,6 +100,10 @@ not listed.
   list, such as a launcher started in another repository than the one the
   menu was opened for. The menu now closes with a message that names the
   repository.
+- A cancelled or timed-out Git process left a child behind that ignores
+  `SIGTERM`, such as a credential helper or an SSH wrapper, without a
+  limit. The rest of its process group is now killed after the grace
+  period of 3 seconds, as for Git itself.
 - Without colors, as with `NO_COLOR`, the selected entry of a dialog, the
   focused item of the detail panel, and the selected file of a commit could
   not be seen. They are now in reverse video.

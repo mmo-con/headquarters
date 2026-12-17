@@ -6,8 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+
+	tu "github.com/mmo-con/headquarters/internal/testutil"
 )
 
 // fakeGit writes a shell script that stands in for the Git executable.
@@ -122,6 +125,27 @@ func TestCancelKillsAfterGrace(t *testing.T) {
 	}
 	if d := time.Since(start); d > 5*time.Second {
 		t.Fatalf("process ignoring SIGTERM was not killed; took %v", d)
+	}
+}
+
+// TestCancelKillsAGrandchildIgnoringSIGTERM checks that a cancellation
+// ends the whole process group also when Git obeys SIGTERM but a child of
+// it, such as a credential helper, ignores it: SIGKILL follows at the end
+// of the grace period, although Wait has returned before.
+func TestCancelKillsAGrandchildIgnoringSIGTERM(t *testing.T) {
+	old := terminationGrace
+	terminationGrace = 300 * time.Millisecond
+	t.Cleanup(func() { terminationGrace = old })
+	r, out := fakeGit(t, "(trap '' TERM; exec sleep 30) >/dev/null 2>&1 &\necho $! > $OUT.pid\necho started >> $OUT\nwait\n")
+	ctx, cancel := context.WithCancel(context.Background())
+	go cancelWhenStarted(out, cancel)
+	if _, err := r.run(ctx, "", false, "fetch"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	pid := tu.ReadPID(t, out+".pid")
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	if !tu.Gone(pid, terminationGrace+2*time.Second) {
+		t.Errorf("the grandchild %d ignoring SIGTERM survived the grace period", pid)
 	}
 }
 

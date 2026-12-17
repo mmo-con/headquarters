@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -1548,39 +1547,9 @@ func TestTimeoutTerminatesProcessGroup(t *testing.T) {
 	if time.Since(start) > 10*time.Second {
 		t.Fatal("timeout was not enforced")
 	}
-	data, err := os.ReadFile(pidFile)
-	if err != nil {
-		t.Fatal(err)
+	if pid := tu.ReadPID(t, pidFile); !tu.Gone(pid, 5*time.Second) {
+		t.Fatalf("grandchild process %d survived the timeout", pid)
 	}
-	pid, _ := strconv.Atoi(strings.TrimSpace(string(data)))
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if !running(pid) {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("grandchild process %d survived the timeout", pid)
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-}
-
-// running reports whether pid is a live process. Zombies count as terminated:
-// in containers whose PID 1 does not reap orphans, such as GitHub Actions job
-// containers, a killed grandchild stays a zombie indefinitely.
-func running(pid int) bool {
-	if err := syscall.Kill(pid, 0); err != nil {
-		return false
-	}
-	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
-	if err != nil {
-		return true // no procfs, for example on macOS
-	}
-	// The state follows the command name, which is enclosed in parentheses.
-	if i := strings.LastIndexByte(string(stat), ')'); i >= 0 && i+2 < len(stat) {
-		return stat[i+2] != 'Z'
-	}
-	return true
 }
 
 // pinnedBehindFixture returns a clone that has feature checked out while
