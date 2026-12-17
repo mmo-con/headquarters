@@ -39,20 +39,15 @@ type Application struct {
 	generation atomic.Uint64
 }
 
-// New creates the application services for a loaded configuration.
+// New creates the application services for a loaded configuration. The
+// services derived from the configuration come from Activate, so that a
+// reload replaces each of them.
 func New(configPath string, cfg *config.Config, client *git.Client) *Application {
-	s := jobs.NewScheduler(limits(cfg))
+	s := jobs.NewScheduler(nil)
 	s.Detail = func(err error) (*int, string) { return git.ExitCode(err), git.Stderr(err) }
-	return &Application{
-		ConfigPath:   configPath,
-		Config:       cfg,
-		Git:          client,
-		Scheduler:    s,
-		GitClient:    launcher.NewGitClient(cfg.GitClient, cfg.File),
-		CommitViewer: launcher.NewCommitViewer(cfg.CommitViewer),
-		DiffRenderer: launcher.NewDiffRenderer(cfg.DiffRenderer),
-		Launchers:    launcher.NewCustom(cfg.Launchers),
-	}
+	a := &Application{ConfigPath: configPath, Scheduler: s}
+	a.Activate(&Loaded{Config: cfg, Git: client})
+	return a
 }
 
 // limits returns the parallelism per kind of job. The reads for the

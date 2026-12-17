@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -1730,6 +1731,41 @@ func TestCommitViewerWithoutTheDiffRenderer(t *testing.T) {
 		}
 		if slices.ContainsFunc(cmd.Env, func(kv string) bool { return strings.HasPrefix(kv, "GIT_PAGER=") }) {
 			t.Errorf("%s: the renderer must not become the pager", name)
+		}
+	}
+}
+
+// TestActivateDerivesEveryService checks that a loaded configuration, as R
+// reloads it, replaces every service derived from the configuration, not
+// only the configuration itself.
+func TestActivateDerivesEveryService(t *testing.T) {
+	a := New("", config.Default(), git.New("git"))
+	t.Cleanup(a.Close)
+	cfg := config.Default()
+	cfg.Git.InspectionParallelism, cfg.Git.FetchParallelism = 3, 2
+	cfg.GitClient = config.GitClient{Command: []string{"tig"}}
+	cfg.CommitViewer = []string{"tig", "show", "{commit}"}
+	cfg.DiffRenderer = config.DiffRenderer{Command: []string{"delta"}}
+	cfg.Launchers = []config.Launcher{{Name: "Shell", Command: []string{"sh"}}}
+	client := git.New("/opt/git/bin/git")
+	a.Activate(&Loaded{Config: cfg, Git: client})
+
+	if a.Config != cfg || a.Git != client {
+		t.Error("the configuration and the Git client must be the loaded ones")
+	}
+	for kind, want := range map[jobs.Kind]int{jobs.KindInspect: 3, jobs.KindDetail: 3, jobs.KindFetch: 2, jobs.KindUpdate: 2} {
+		if got := a.Scheduler.Limit(kind); got != want {
+			t.Errorf("limit of %v = %d, want %d", kind, got, want)
+		}
+	}
+	for name, c := range map[string]struct{ got, want any }{
+		"git client":    {a.GitClient, launcher.NewGitClient(cfg.GitClient, cfg.File)},
+		"commit viewer": {a.CommitViewer, launcher.NewCommitViewer(cfg.CommitViewer)},
+		"diff renderer": {a.DiffRenderer, launcher.NewDiffRenderer(cfg.DiffRenderer)},
+		"launchers":     {a.Launchers, launcher.NewCustom(cfg.Launchers)},
+	} {
+		if !reflect.DeepEqual(c.got, c.want) {
+			t.Errorf("%s = %+v, want %+v", name, c.got, c.want)
 		}
 	}
 }
