@@ -335,9 +335,11 @@ var ErrNoRepositories = errors.New("no repositories found")
 
 // WriteFile writes data to path through a temporary file and a rename, and
 // creates missing parent directories. An existing file is replaced only with
-// force; if path is a symbolic link, its target is replaced.
+// force and keeps its mode; if path is a symbolic link, its target is
+// replaced.
 func WriteFile(path string, data []byte, force bool) error {
 	target := path
+	mode := fs.FileMode(0o644)
 	if fi, err := os.Lstat(path); err == nil {
 		if !force {
 			return fmt.Errorf("%s: %w; use --force to replace it", path, os.ErrExist)
@@ -346,7 +348,11 @@ func WriteFile(path string, data []byte, force bool) error {
 			if target, err = filepath.EvalSymlinks(path); err != nil {
 				return err
 			}
+			if fi, err = os.Stat(target); err != nil {
+				return err
+			}
 		}
+		mode = fi.Mode().Perm()
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -363,7 +369,7 @@ func WriteFile(path string, data []byte, force bool) error {
 		tmp.Close()
 		return err
 	}
-	if err := tmp.Chmod(0o644); err != nil {
+	if err := tmp.Chmod(mode); err != nil {
 		tmp.Close()
 		return err
 	}

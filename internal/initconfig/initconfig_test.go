@@ -513,3 +513,27 @@ func TestHomeBehindSymbolicLinkIsShortened(t *testing.T) {
 		t.Fatalf("discovery = %+v", f.Discovery)
 	}
 }
+
+func TestWriteFileKeepsModeOfReplacedFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link.toml")
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{path, link} {
+		if err := initconfig.WriteFile(p, []byte("new"), true); err != nil {
+			t.Fatal(err)
+		}
+		fi, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fi.Mode().Perm() != 0o600 {
+			t.Fatalf("after replacing %s: mode = %v", p, fi.Mode().Perm())
+		}
+	}
+}
