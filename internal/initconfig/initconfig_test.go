@@ -128,7 +128,7 @@ func TestRootThatIsARepositoryBecomesExplicitEntry(t *testing.T) {
 }
 
 // resolve returns the sorted repository paths and families of an inventory
-// together with all configuration and inventory warnings.
+// together with its warnings.
 func resolve(t *testing.T, cfg *config.Config) (map[string]string, []string) {
 	t.Helper()
 	res := inventory.Build(context.Background(), cfg, git.New("git"))
@@ -136,7 +136,7 @@ func resolve(t *testing.T, cfg *config.Config) (map[string]string, []string) {
 	for _, r := range res.Repositories {
 		repos[r.Path] = string(r.Family)
 	}
-	return repos, append(append([]string{}, cfg.Warnings...), res.Warnings...)
+	return repos, res.Warnings
 }
 
 func load(t *testing.T, data []byte) *config.Config {

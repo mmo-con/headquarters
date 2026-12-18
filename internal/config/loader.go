@@ -92,10 +92,6 @@ func (b *builder) errorf(format string, args ...any) {
 	b.errs = append(b.errs, fmt.Errorf(format, args...))
 }
 
-func (b *builder) warnf(format string, args ...any) {
-	b.cfg.Warnings = append(b.cfg.Warnings, fmt.Sprintf(format, args...))
-}
-
 func build(f *file, baseDir string, getenv func(string) string) (*Config, error) {
 	b := &builder{cfg: Default(), baseDir: baseDir, getenv: getenv}
 	b.git(f.Git)

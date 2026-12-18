@@ -24,7 +24,6 @@ type Config struct {
 	DiffRenderer DiffRenderer
 	Launchers    []Launcher
 	UI           UI
-	Warnings     []string
 }
 
 // DiffRenderer is the configured [diff_renderer]: a program that reads a diff

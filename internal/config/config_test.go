@@ -47,18 +47,12 @@ func TestParseExample(t *testing.T) {
 	if cfg.Git.FetchTimeout != 120*time.Second || cfg.Git.InspectionTimeout != 10*time.Second || !cfg.Git.FetchPrune {
 		t.Errorf("git: %+v", cfg.Git)
 	}
-	if len(cfg.Warnings) != 0 {
-		t.Errorf("the example must not cause warnings: %q", cfg.Warnings)
-	}
 }
 
 func TestDefaultsWhenEmpty(t *testing.T) {
 	cfg, err := Parse(nil, "/x", env(nil))
 	if err != nil {
 		t.Fatal(err)
-	}
-	if len(cfg.Warnings) != 0 {
-		t.Errorf("an empty file needs no warning: %q", cfg.Warnings)
 	}
 	if cfg.Git.Executable != "git" || cfg.Git.InspectionParallelism != 8 || cfg.Git.FetchParallelism != 4 ||
 		!cfg.Git.FetchPrune || !slices.Equal(cfg.GitClient.Command, []string{"lazygit"}) || cfg.Git.Untracked != "normal" {
@@ -281,9 +275,6 @@ func TestGitClient(t *testing.T) {
 	}
 	if want := (GitClient{Command: []string{"/h/bin/tig", "--all"}}); !reflect.DeepEqual(cfg.GitClient, want) {
 		t.Errorf("git client = %+v; want %+v", cfg.GitClient, want)
-	}
-	if len(cfg.Warnings) != 0 {
-		t.Errorf("warnings = %q; want none", cfg.Warnings)
 	}
 }
 
