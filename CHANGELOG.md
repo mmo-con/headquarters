@@ -280,8 +280,8 @@ not listed.
   It now says that nothing is left to update.
 - The open launcher menu of a file of a commit looked for the file in the
   worktree in every frame, so that a hanging network mount blocked the
-  interface. It now looks once, when the menu opens, and again when a
-  launcher starts.
+  interface. It now looks when the menu opens or its repository is
+  inspected again, and when a launcher starts.
 - Messages about an update or a branch cleanup to try again named the key
   that starts it for the selection, such as `press u to try again`, also
   after `U` or `D`. They now name the action instead, such as

@@ -7853,6 +7853,26 @@ func TestLauncherMenuChecksTheFileWhenItOpens(t *testing.T) {
 	}
 }
 
+// TestLauncherMenuFollowsAnInspection checks that the open launcher menu
+// takes the result of an inspection of its repository, which can give a
+// placeholder the value it lacked when the menu opened.
+func TestLauncherMenuFollowsAnInspection(t *testing.T) {
+	branch := config.Launcher{Name: "Branch", Key: "b", Command: []string{"true", "{branch}"}, Detach: true}
+	m, r := launcherModel(t, branch)
+	r.Head.Valid = false
+	_, reason := branchValue(r)
+	keys(m, "o")
+	if v := ansi.Strip(m.View()); m.mode != modeLaunchers || reason == "" || !strings.Contains(v, reason) {
+		t.Fatalf("before the inspection, the menu must name why {branch} has no value (%q):\n%s", reason, v)
+	}
+	r.Head.Valid = true
+	r.Inspected.Generation++
+	m.Update(tickMsg{})
+	if v := ansi.Strip(m.View()); strings.Contains(v, reason) {
+		t.Errorf("after the inspection, the menu must offer the launcher:\n%s", v)
+	}
+}
+
 // TestCopyTheWebAddressOfACommit checks that the copy menu of a commit
 // offers its web page, the value of {commit_url}, or the reason of the
 // launcher menu.
