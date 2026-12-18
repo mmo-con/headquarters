@@ -209,8 +209,10 @@ type Model struct {
 	// error view was opened for.
 	menuAt menuTarget
 	// menuMissing is why placeholders have no value, read when the
-	// launcher menu opened; see openMenu.
+	// launcher menu opened or its repository was inspected again, which
+	// menuGen names; see openMenu.
 	menuMissing map[string]string
+	menuGen     uint64
 
 	// history caches recent commits for the detail panel; only the selected
 	// repository is ever requested, one at a time.

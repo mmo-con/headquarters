@@ -36,6 +36,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.requestOutgoing()
 	m.syncFocus()
 	m.closeMovedMenu()
+	m.followMenuInspection()
 	m.requestCommit()
 	m.requestDiff()
 	m.requestRenderer()
@@ -995,7 +996,27 @@ func (m *Model) openMenu(md mode) {
 	m.menuAt = m.selection()
 	m.menuMissing = nil
 	if r := m.current(); md == modeLaunchers && r != nil {
-		_, m.menuMissing = m.launcherValues(r)
+		m.readMenuValues(r)
+	}
+}
+
+// readMenuValues reads why the placeholders of the launcher menu of r have
+// no value, and the inspection they were read for.
+func (m *Model) readMenuValues(r *domain.Repository) {
+	_, m.menuMissing = m.launcherValues(r)
+	m.menuGen = r.Inspected.Generation
+}
+
+// followMenuInspection reads the values of the open launcher menu again
+// once its repository was inspected again, which can give a placeholder the
+// value it lacked, such as {branch} after the first inspection; only then,
+// so that the frames do not look into the file system.
+func (m *Model) followMenuInspection() {
+	if m.coveredMode() != modeLaunchers {
+		return
+	}
+	if r := m.current(); r != nil && r.Inspected.Generation != m.menuGen {
+		m.readMenuValues(r)
 	}
 }
 
