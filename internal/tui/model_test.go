@@ -828,7 +828,7 @@ func TestBatchEventsAreApplied(t *testing.T) {
 	}
 	m.Update(eventsMsg{events: []jobs.Event{{BatchID: b.ID, JobID: 0, Repositories: []domain.RepositoryID{r.ID},
 		Result: domain.OperationResult{RepositoryID: r.ID, Operation: domain.OperationFetch, Status: domain.StatusFailed}}}})
-	if !b.Done() || m.ops.StoreBusy(r.StoreID) || m.routes[b.ID] != nil {
+	if !b.Done() || m.ops.StoreActivity(r.StoreID) != "" || m.routes[b.ID] != nil {
 		t.Fatal("batch must be finished")
 	}
 	if got := plain(m.fetchSegs(m.now(), m.repo(r.ID))); !strings.Contains(got, "✗ fetch failed") {

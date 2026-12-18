@@ -250,11 +250,11 @@ func TestHandoverLocksStore(t *testing.T) {
 	if _, ok := o.BeginHandover("s"); !ok {
 		t.Fatal("a free store must be handed over")
 	}
-	if busy, ok := o.BeginHandover("s"); ok || busy != "an interactive session" || !o.StoreBusy("s") {
+	if busy, ok := o.BeginHandover("s"); ok || busy != "an interactive session" || o.StoreActivity("s") == "" {
 		t.Fatalf("a second handover must be refused: %q", busy)
 	}
 	o.EndHandover("s")
-	if o.StoreBusy("s") || !o.app.Scheduler.Locks.TryLock("s") {
+	if o.StoreActivity("s") != "" || !o.app.Scheduler.Locks.TryLock("s") {
 		t.Fatal("the end of a handover must release the store")
 	}
 }
