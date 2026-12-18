@@ -133,7 +133,7 @@ func (m *Model) panels(h int) []string {
 		// The way into the depth leads to the right: the repositories, the
 		// items of the selected one, and the focused item. One column of
 		// the band, or a rule, separates the panels.
-		bw, _, dw := m.layout(t, h)
+		bw, _, dw := m.layout(func() repoTable { return t }, h)
 		beside := func(lines []string) []string {
 			for i := range lines {
 				lines[i] = m.panelSeparator() + lines[i]
@@ -151,7 +151,7 @@ func (m *Model) panels(h int) []string {
 		}
 		return m.reposBox(t, w, h, active)
 	}
-	lw, lh, dw := m.layout(t, h)
+	lw, lh, dw := m.layout(func() repoTable { return t }, h)
 	if !m.detailsShown() {
 		return left(lw, lh)
 	}
@@ -189,7 +189,9 @@ func (m *Model) railShown() bool { return m.focus != nil && !m.zoom && m.width >
 // focused item, in a main area of height h, and the width of the detail
 // panel beside it in the wide layout, including the column that separates
 // it. Beside the rail, the box gives another column to its separator.
-func (m *Model) layout(t repoTable, h int) (w, lh, dw int) {
+// table returns the measured table; only the wide layout calls it, since
+// measuring reads every row.
+func (m *Model) layout(table func() repoTable, h int) (w, lh, dw int) {
 	switch {
 	case m.railShown():
 		dw = min(m.width*30/100, maxFocusedDetailWidth)
@@ -200,7 +202,7 @@ func (m *Model) layout(t repoTable, h int) (w, lh, dw int) {
 		return m.width, h, 0
 	case m.width >= wideLayout:
 		dw = min(m.width*40/100, maxDetailWidth)
-		if need := m.tableNeed(t, m.width-dw); need < m.width-dw {
+		if need := m.tableNeed(table(), m.width-dw); need < m.width-dw {
 			dw = m.width - need
 		}
 		return m.width - dw, h, dw
