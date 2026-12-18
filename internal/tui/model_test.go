@@ -7824,6 +7824,35 @@ func TestFileLauncherOnAFileOfACommitNeedsTheWorktreeFile(t *testing.T) {
 	}
 }
 
+// TestLauncherMenuChecksTheFileWhenItOpens checks that the launcher menu
+// looks for the worktree file of a file of a commit when it opens, not in
+// every frame, where a hanging network mount would block the interface, and
+// that starting the launcher checks it again.
+func TestLauncherMenuChecksTheFileWhenItOpens(t *testing.T) {
+	exe, _ := recorder(t)
+	rec := config.Launcher{Name: "Rec", Key: "r", Command: []string{exe, "{file}"}, Detach: true}
+	m, r := commitFileModel(t, []domain.FileChange{{Path: "app.go", Status: "M"}}, rec)
+	path := filepath.Join(r.Location.WorktreeRoot, "app.go")
+	if err := os.WriteFile(path, []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	keys(m, "l", "o")
+	const missing = "the file is not in the worktree"
+	if v := ansi.Strip(m.View()); m.mode != modeLaunchers || strings.Contains(v, missing) {
+		t.Fatalf("the menu must offer the launcher:\n%s", v)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if v := ansi.Strip(m.View()); strings.Contains(v, missing) {
+		t.Errorf("drawing the menu must not look into the file system:\n%s", v)
+	}
+	keys(m, "r")
+	if !m.messageErr || m.message != "Rec: "+missing {
+		t.Errorf("starting the launcher must check the file again: %q", m.message)
+	}
+}
+
 // TestCopyTheWebAddressOfACommit checks that the copy menu of a commit
 // offers its web page, the value of {commit_url}, or the reason of the
 // launcher menu.

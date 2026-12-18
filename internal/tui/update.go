@@ -986,10 +986,17 @@ func (m *Model) openLaunchers() {
 }
 
 // openMenu opens the launcher menu, the copy menu, or the error view md and
-// remembers the selection it is opened for.
+// remembers the selection it is opened for. The launcher menu keeps why a
+// placeholder has no value: the file of a commit needs a look into the
+// worktree, which the frames of the menu must not repeat, since a hanging
+// network mount would block the interface.
 func (m *Model) openMenu(md mode) {
 	m.mode, m.overlayIdx = md, 0
 	m.menuAt = m.selection()
+	m.menuMissing = nil
+	if r := m.current(); md == modeLaunchers && r != nil {
+		_, m.menuMissing = m.launcherValues(r)
+	}
 }
 
 // selection is the selected row and the focused item.

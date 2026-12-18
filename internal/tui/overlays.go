@@ -1205,7 +1205,7 @@ func (m *Model) viewLaunchers(iw, rows int) (string, []string) {
 	} else {
 		title += " ─ " + r.Name
 	}
-	_, missing := m.launcherValues(r)
+	missing := m.menuMissing
 	ls := m.menuLaunchers()
 	// Without any key, the menu needs no column for them.
 	keyed := slices.ContainsFunc(ls, func(l launcher.Custom) bool { return l.Key != "" })
