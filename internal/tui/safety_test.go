@@ -195,17 +195,17 @@ func TestQuitAsksWhileBatchRuns(t *testing.T) {
 	if cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")}); cmd != nil || m.mode != modeNormal {
 		t.Fatal("q in the operations view closes the view")
 	}
-	if isQuit(m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})) || m.mode != modeConfirmQuit {
+	if isQuit(m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})) || !m.confirmQuit {
 		t.Fatal("q must ask while a batch runs")
 	}
 	if !strings.Contains(m.View(), "1 unfinished") {
 		t.Fatal("the confirmation must explain what quitting cancels")
 	}
 	keys(m, "esc")
-	if m.mode != modeNormal {
+	if m.confirmQuit || m.mode != modeNormal {
 		t.Fatal("Esc must keep the program running")
 	}
-	if isQuit(m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlC})) || m.mode != modeConfirmQuit {
+	if isQuit(m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlC})) || !m.confirmQuit {
 		t.Fatal("Ctrl+C must ask while a batch runs")
 	}
 	if !isQuit(m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlC})) {
@@ -220,7 +220,7 @@ func TestKeySafeguards(t *testing.T) {
 	runningFetch := func(t *testing.T, m *Model) {
 		fetchBatch(t, m, m.repos[0].ID)
 		setRow(m, 0, domain.StatusRunning, nil)
-		m.mode, m.quitReturn = modeConfirmQuit, modeNormal
+		m.mode, m.confirmQuit = modeNormal, true
 	}
 	for _, tc := range []struct {
 		name  string

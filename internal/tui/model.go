@@ -32,7 +32,6 @@ const (
 	modeCleanupPreview
 	modeLaunchers
 	modeCopy
-	modeConfirmQuit
 	modeDetail
 )
 
@@ -200,10 +199,12 @@ type Model struct {
 	// clipboardLines is clipboard for text of several lines.
 	clipboardLines func(ctx context.Context, text string) (string, error)
 
-	preview    *updatePreview
-	cleanup    *cleanupPreview
-	quitReturn mode
-	visit      *visit
+	preview *updatePreview
+	cleanup *cleanupPreview
+	// confirmQuit is the quit confirmation, which covers the mode instead
+	// of replacing it: behind it, the mode keeps following the events.
+	confirmQuit bool
+	visit       *visit
 
 	// menuAt is the selection that the open launcher menu, copy menu, or
 	// error view was opened for.
@@ -699,19 +700,9 @@ func (m *Model) rebuildFamilies() {
 			m.familyIdx = i + 1
 		}
 	}
-	if m.coveredMode() == modeFamily {
+	if m.mode == modeFamily {
 		m.overlayIdx = min(m.overlayIdx, max(len(m.familyChoices())-1, 0))
 	}
-}
-
-// coveredMode is the mode that the quit confirmation covers and returns to,
-// or the mode itself without one: an open picker or menu behind the
-// confirmation must follow a change of the lists as an active one does.
-func (m *Model) coveredMode() mode {
-	if m.mode == modeConfirmQuit {
-		return m.quitReturn
-	}
-	return m.mode
 }
 
 func (m *Model) familyLabel(i int) string {

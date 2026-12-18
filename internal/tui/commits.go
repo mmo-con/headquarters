@@ -154,15 +154,12 @@ func (m *Model) focusableRow(start, step int) int {
 }
 
 // leaveFocus returns the focus to the table, also from an overlay opened in
-// the focused panel or from the quit dialog opened there.
+// the focused panel.
 func (m *Model) leaveFocus() {
 	m.focus = nil
 	m.zoom, m.boxTop, m.boxFile, m.boxAnchored = false, 0, 0, false
 	if m.mode == modeDetail || m.mode == modeCopy || m.mode == modeLaunchers || m.mode == modeHelp {
 		m.mode = modeNormal
-	}
-	if m.quitReturn == modeDetail || m.quitReturn == modeCopy || m.quitReturn == modeLaunchers || m.quitReturn == modeHelp {
-		m.quitReturn = modeNormal
 	}
 }
 

@@ -764,7 +764,7 @@ func TestFamilyPickerBehindQuitKeepsItsSelectionInANewInventory(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyDown})
 	m.Update(tea.KeyMsg{Type: tea.KeyDown})
 	m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
-	if m.mode != modeConfirmQuit {
+	if !m.confirmQuit {
 		t.Fatalf("a running fetch must ask before quitting: mode %v", m.mode)
 	}
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{repo("api", "Work", true)}}})
@@ -1590,7 +1590,7 @@ var footerModes = []struct {
 	{modeOperations, func(t *testing.T, m *Model) { fetchBatch(t, m, "a") }, "close"},
 	{modeUpdatePreview, nil, "cancel"},
 	{modeCleanupPreview, func(_ *testing.T, m *Model) { m.cleanup = &cleanupPreview{} }, "close"},
-	{modeConfirmQuit, nil, "keep running"},
+	{modeNormal, func(_ *testing.T, m *Model) { m.confirmQuit = true }, "keep running"},
 	{modeSort, nil, "close"},
 	{modeLaunchers, nil, "close"},
 	{modeCopy, nil, "close"},
@@ -2197,12 +2197,15 @@ func TestNewInventoryKeepsTheQuitConfirmationOfThePanel(t *testing.T) {
 	m, r := focusModel(t)
 	keys(m, "c", "d")
 	panelCleanup(m, r)
-	m.mode, m.quitReturn = modeConfirmQuit, modeCleanupPreview
+	m.mode, m.confirmQuit = modeCleanupPreview, true
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: slices.Clone(m.repos)}})
-	if m.mode != modeConfirmQuit || m.cleanup != nil {
+	if !m.confirmQuit || m.cleanup != nil {
 		t.Fatalf("mode %v, cleanup %v, want the quit dialog without the preview", m.mode, m.cleanup)
 	}
 	keys(m, "esc")
+	if m.confirmQuit {
+		t.Fatal("Esc must close the quit dialog")
+	}
 	if (m.focus != nil) != (m.mode == modeDetail) || (m.mode != modeDetail && m.mode != modeNormal) {
 		t.Errorf("after Esc: mode %v with focus %v", m.mode, m.focus != nil)
 	}
@@ -4250,18 +4253,17 @@ func TestClosedCleanupPreviewNamesItsKey(t *testing.T) {
 
 func TestNewInventoryKeepsQuitConfirmation(t *testing.T) {
 	m := cleanupModel(t, 120, 30)
-	m.mode = modeConfirmQuit
-	m.quitReturn = modeCleanupPreview
+	m.mode, m.confirmQuit = modeCleanupPreview, true
 	m.Update(inventoryMsg{result: inventory.Result{Repositories: slices.Clone(m.repos)}})
-	if m.mode != modeConfirmQuit || m.cleanup != nil {
+	if !m.confirmQuit || m.cleanup != nil {
 		t.Fatalf("inventory must close cleanup but preserve quit confirmation: mode=%v cleanup=%v", m.mode, m.cleanup)
 	}
 	// Esc must not return to the closed preview, whose keys need m.cleanup.
-	if m.quitReturn != modeNormal {
-		t.Fatalf("quitReturn = %v, want modeNormal", m.quitReturn)
+	if m.mode != modeNormal {
+		t.Fatalf("mode behind the quit dialog = %v, want modeNormal", m.mode)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if m.mode != modeNormal {
+	if m.confirmQuit || m.mode != modeNormal {
 		t.Fatalf("mode after Esc = %v, want modeNormal", m.mode)
 	}
 }
@@ -6350,7 +6352,7 @@ func TestMenusCloseWhenTheirRepositoryLeavesTheList(t *testing.T) {
 		m := stepModel(t)
 		m.app.Launchers = launcher.NewCustom([]config.Launcher{shellLauncher})
 		keys(m, "1", tc.key)
-		if m.coveredMode() == modeNormal || m.current().ID != "/r/api" {
+		if m.mode == modeNormal || m.current().ID != "/r/api" {
 			t.Fatalf("%s: setup: mode %v, %q", tc.name, m.mode, m.current().ID)
 		}
 		cleanRepo(m, "/r/api")
@@ -6427,19 +6429,93 @@ func TestMenuBehindTheQuitDialogClosesWhenItsRepositoryLeavesTheList(t *testing.
 	setRow(m, 0, domain.StatusRunning, nil)
 	keys(m, "1", "o")
 	m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
-	if m.mode != modeConfirmQuit || m.quitReturn != modeLaunchers {
-		t.Fatalf("setup: mode %v, return %v", m.mode, m.quitReturn)
+	if !m.confirmQuit || m.mode != modeLaunchers {
+		t.Fatalf("setup: quit dialog %v, mode %v", m.confirmQuit, m.mode)
 	}
 	cleanRepo(m, "/r/api")
-	if m.mode != modeConfirmQuit {
+	if !m.confirmQuit {
 		t.Fatalf("the quit confirmation must stay open: mode %v", m.mode)
 	}
 	keys(m, "esc")
-	if m.mode != modeNormal {
+	if m.confirmQuit || m.mode != modeNormal {
 		t.Errorf("Esc must return to the table: mode %v", m.mode)
 	}
 	if want := "launcher menu closed because api left the list"; m.message != want {
 		t.Errorf("message %q, want %q", m.message, want)
+	}
+}
+
+// TestFilterBeingTypedBehindTheQuitDialogKeepsTheRows checks that a filter
+// token being typed takes no part behind the quit confirmation either: an
+// inspection must not apply is:d and so empty the table (ADR 0076).
+func TestFilterBeingTypedBehindTheQuitDialogKeepsTheRows(t *testing.T) {
+	m := stepModel(t)
+	fetchBatch(t, m, "/r/dotfiles")
+	setRow(m, 0, domain.StatusRunning, nil)
+	keys(m, "/", "i", "s", ":", "d")
+	want := names(m)
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	cleanRepo(m, "/r/dotfiles")
+	if got := names(m); got != want {
+		t.Errorf("behind the quit dialog, rows %q, want %q", got, want)
+	}
+	keys(m, "esc")
+	if got := names(m); m.mode != modeFilter || m.filter.Text != "is:d" || got != want {
+		t.Errorf("Esc must return to the filter being typed: mode %v, filter %q, rows %q", m.mode, m.filter.Text, got)
+	}
+}
+
+// TestUpdateStartingBehindTheQuitDialogSelectsItsFirstRow checks that an
+// operations view behind the quit confirmation shows a confirmed update
+// that starts meanwhile as an uncovered one does, from its first row.
+func TestUpdateStartingBehindTheQuitDialogSelectsItsFirstRow(t *testing.T) {
+	m := stepModel(t)
+	offline(m)
+	m.preview = &updatePreview{targets: []domain.RepositoryID{"/r/api", "/r/dotfiles", "/r/frontend"}}
+	m.startUpdate()
+	keys(m, "j", "j")
+	if m.mode != modeOperations || m.opSelected == m.firstOpRow() {
+		t.Fatalf("setup: mode %v, selected %d", m.mode, m.opSelected)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	for i := range 3 {
+		setRow(m, i, domain.StatusFailed, errors.New("remote unavailable"))
+	}
+	m.advanceUpdate()
+	keys(m, "esc")
+	if m.mode != modeOperations || m.ops.Batch().Op != domain.OperationUpdate {
+		t.Fatalf("Esc must return to the operations view of the update: mode %v, op %s", m.mode, m.ops.Batch().Op)
+	}
+	if m.opSelected != m.firstOpRow() {
+		t.Errorf("selected row %d, want the first row %d of the update", m.opSelected, m.firstOpRow())
+	}
+}
+
+// TestIncomingCommitsBehindTheQuitDialogFollowThePreview checks that the
+// incoming commits read behind the quit confirmation stay those of the
+// selected row of the update confirmation, not of the selected repository.
+func TestIncomingCommitsBehindTheQuitDialogFollowThePreview(t *testing.T) {
+	m := newModel(t)
+	fetchBatch(t, m, "/r/api")
+	setRow(m, 0, domain.StatusRunning, nil)
+	previewLines(m, 96, 1, nil, updatable("api"), divergedRepo())
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	if id, _, ok := m.incomingTarget(); !ok || id != divergedRepo().ID {
+		t.Errorf("incoming target %q (%v), want %q", id, ok, divergedRepo().ID)
+	}
+}
+
+// TestFooterShowsTheProgressBehindTheQuitDialog checks that the footer shows
+// the progress of the batch while the quit confirmation covers the
+// operations view, which then no longer shows it.
+func TestFooterShowsTheProgressBehindTheQuitDialog(t *testing.T) {
+	m := newModel(t)
+	fetchBatch(t, m, "/r/api", "/r/frontend")
+	setRow(m, 0, domain.StatusSucceeded, nil)
+	keys(m, "b")
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	if f := hintText(m.footerLine()); !strings.Contains(f, "keep running") || !strings.Contains(f, "1/2") {
+		t.Errorf("the footer must show the quit hints and the progress of the batch: %q", f)
 	}
 }
 
@@ -7418,13 +7494,13 @@ func TestQuitDialogReturnsToTheTableWhenTheFocusIsGone(t *testing.T) {
 			keys(m, overlay)
 		}
 		m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
-		if m.mode != modeConfirmQuit {
+		if !m.confirmQuit {
 			t.Fatalf("a running fetch must ask before quitting: mode %v", m.mode)
 		}
 		r.Availability = domain.NotARepository
 		m.Update(tickMsg{})
 		keys(m, "esc")
-		if m.mode != modeNormal || m.focus != nil {
+		if m.confirmQuit || m.mode != modeNormal || m.focus != nil {
 			t.Errorf("overlay %q: closing the dialog must return to the table: mode %v", overlay, m.mode)
 		}
 	}
@@ -11915,7 +11991,7 @@ func TestBatchCountsBranchesApart(t *testing.T) {
 		t.Errorf("the title must count branches:\n%s", v)
 	}
 	keys(m, "q", "q")
-	if v := ansi.Strip(m.View()); m.mode != modeConfirmQuit || !strings.Contains(v, "has 2 unfinished branches.") {
+	if v := ansi.Strip(m.View()); !m.confirmQuit || !strings.Contains(v, "has 2 unfinished branches.") {
 		t.Errorf("the quit confirmation must count branches:\n%s", v)
 	}
 }

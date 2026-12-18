@@ -286,6 +286,14 @@ not listed.
   that starts it for the selection, such as `press u to try again`, also
   after `U` or `D`. They now name the action instead, such as
   `update again`.
+- Behind the quit confirmation opened while a filter was typed, such as
+  `is:d`, the next inspection applied the unfinished filter and emptied
+  the table, which stayed empty after `Esc`. The filter being typed now
+  keeps its rows behind the confirmation too.
+- An update that started behind the quit confirmation, opened in the
+  operations view during the fetch of the update, kept the row selected
+  before. The view now selects the first row of the update, as it does
+  without the confirmation.
 
 ## [4.2.0] – 2026-12-15
 
