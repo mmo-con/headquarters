@@ -97,17 +97,20 @@ func (m *Model) opIncoming() (domain.RepositoryID, app.IncomingRange, bool) {
 
 // requestIncoming reads the incoming commits of the incoming target in the
 // background unless they are cached. Like the recent commits, a request for
-// another target is cancelled, so moving through a list starts at most one
-// Git process at a time; it reads local objects only and never fetches.
+// another target is cancelled, and so is a pending one when the target
+// needs none, so moving through a list starts at most one Git process at a
+// time; it reads local objects only and never fetches.
 func (m *Model) requestIncoming() {
 	n := m.incomingCount()
 	id, rng, ok := m.incomingTarget()
 	r := m.repo(id)
 	if n < 1 || !ok || !rng.Listable() || r == nil || !r.IsAvailable() {
+		m.incomingRead.end(m)
 		return
 	}
 	key := incomingKey{repo: id, rng: rng}
 	if e, ok := m.incoming[key]; ok && e.n == n {
+		m.incomingRead.end(m)
 		return
 	}
 	job := app.IncomingJob(m.app.Git, *r, rng, n, m.app.Config.Git.InspectionTimeout)

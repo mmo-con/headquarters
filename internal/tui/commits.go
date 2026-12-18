@@ -231,15 +231,17 @@ func (m *Model) moveOn(f *detailFocus) {
 
 // requestCommit reads the details of the focused commit unless they are
 // cached. Like the commit lists, a request for another commit is
-// cancelled, so moving through the lines starts at most one Git process at
-// a time.
+// cancelled, and so is a pending one when the focus needs none, so moving
+// through the lines starts at most one Git process at a time.
 func (m *Model) requestCommit() {
 	f, r := m.focus, m.current()
 	if f.commitID() == "" || r == nil || !r.IsAvailable() {
+		m.commitRead.end(m)
 		return
 	}
 	key := commitKey{store: r.StoreID, commit: f.commitID()}
 	if e, ok := m.commits[key]; ok && !e.stale {
+		m.commitRead.end(m)
 		return
 	}
 	job := app.CommitJob(m.app.Git, *r, f.commitID(), m.app.Config.Git.InspectionTimeout)

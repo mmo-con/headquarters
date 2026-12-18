@@ -257,6 +257,10 @@ not listed.
   unreported: `--version` and `--check` exited with 0, and `init` with 1
   without a message. All three now exit with 1 and name the error, as
   `headquarters status` does.
+- After `J` or `K` onto a repository whose commit lists were already read,
+  the focus kept waiting for a read of the repository left, up to the
+  inspection timeout, before it followed a change of the lists. Moving on
+  now cancels such a read, also of the details and the diff of a commit.
 
 ## [4.2.0] – 2026-12-15
 

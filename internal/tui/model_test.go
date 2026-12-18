@@ -6219,11 +6219,82 @@ func TestStepToTheNextRepositoryWaitsForItsLists(t *testing.T) {
 	if m.current().ID != "/r/frontend" || focusedKey(m) != "change:f.go" {
 		t.Fatalf("while its lists are read, J must rest on the first item of frontend: %q %q", m.current().ID, focusedKey(m))
 	}
-	m.historyRead.pending, m.incomingRead.pending, m.outgoingRead.pending = nil, nil, nil
 	commitLists(m, nil, []domain.CommitSummary{o2}, []domain.CommitSummary{o2})
 	m.Update(tickMsg{})
 	if focusedKey(m) != "commit:"+o2.ID {
 		t.Errorf("once the lists are read, the focus must move to the outgoing commit of frontend: %q", focusedKey(m))
+	}
+}
+
+// TestStepAwayEndsThePendingReadsOfTheRepositoryLeft checks that J cancels
+// the reads of the repository it leaves when the lists of the next one are
+// cached (ADR 0102), so that the focus never waits for a read of another
+// repository when these lists change.
+func TestStepAwayEndsThePendingReadsOfTheRepositoryLeft(t *testing.T) {
+	m := stepModel(t)
+	m.repo("/r/dotfiles").Availability = domain.NotARepository
+	o1, o2 := testCommit('6', "api work"), testCommit('7', "frontend work")
+	row := func(id domain.RepositoryID) int {
+		return slices.IndexFunc(m.rows, func(r repoRow) bool { return r.id == id })
+	}
+	m.moveRepoCursor(row("/r/frontend"))
+	commitLists(m, nil, []domain.CommitSummary{o2}, []domain.CommitSummary{o2})
+	m.moveRepoCursor(row("/r/api"))
+	commitLists(m, nil, []domain.CommitSummary{o1}, []domain.CommitSummary{o1})
+	keys(m, "c", "]")
+	// The lists of api are read again, as after an inspection.
+	delete(m.history, "/r/api")
+	for k := range m.outgoing {
+		if k.repo == "/r/api" {
+			delete(m.outgoing, k)
+		}
+	}
+	m.Update(tickMsg{})
+	if m.historyRead.pending == nil || m.outgoingRead.pending == nil {
+		t.Fatal("the lists of api must be read")
+	}
+	keys(m, "J")
+	if m.current().ID != "/r/frontend" {
+		t.Fatalf("J must select frontend: %q", m.current().ID)
+	}
+	if m.historyRead.pending != nil || m.incomingRead.pending != nil || m.outgoingRead.pending != nil {
+		t.Errorf("J must cancel the reads of api")
+	}
+}
+
+// TestFocusOnACachedItemEndsThePendingRead checks that moving the focus to
+// an item whose details or diff are cached cancels the read of the item
+// left, as moving to one that is read does.
+func TestFocusOnACachedItemEndsThePendingRead(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		cache   func(m *Model, r *domain.Repository, id string)
+		pending func(m *Model) bool
+	}{
+		{"details", func(m *Model, r *domain.Repository, id string) {
+			m.commits[commitKey{store: r.StoreID, commit: id}] = commitEntry{}
+		}, func(m *Model) bool { return m.commitRead.pending != nil }},
+		{"diff", func(m *Model, r *domain.Repository, id string) {
+			m.diffs[commitDiffKey(r, id)] = diffEntry{}
+		}, func(m *Model) bool { return m.diffRead.pending != nil }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m, r := focusModel(t)
+			keys(m, "c")
+			listed := m.panelItems(r)
+			if len(listed) < 2 || !listed[1].isCommit() || !c.pending(m) {
+				t.Fatalf("the focused commit %q must be read, and another follow it", focusedKey(m))
+			}
+			next := listed[1].commit.ID
+			c.cache(m, r, next)
+			keys(m, "j")
+			if focusedKey(m) != "commit:"+next {
+				t.Fatalf("j must focus the next commit: %q", focusedKey(m))
+			}
+			if c.pending(m) {
+				t.Errorf("the read of the commit left must be cancelled")
+			}
+		})
 	}
 }
 
@@ -6786,7 +6857,7 @@ func TestCutBoxPointsAtPgDn(t *testing.T) {
 		t.Errorf("the zoomed box must not point at PgDn:\n%s", v)
 	}
 	keys(m, "i")
-	setDiff(m, m.diffRead.pending.key, diffEntry{diff: domain.Diff{Lines: []string{"+line 00", "+line 01"}}})
+	setDiff(m, diffKeyOf(m.current(), *m.focus.change()), diffEntry{diff: domain.Diff{Lines: []string{"+line 00", "+line 01"}}})
 	if v, f := ansi.Strip(m.View()), hintText(m.footerLine()); strings.Contains(v, "more lines") || strings.Contains(f, "PgDn/PgUp") {
 		t.Errorf("a box that fits must not point at PgDn: footer %q\n%s", f, v)
 	}

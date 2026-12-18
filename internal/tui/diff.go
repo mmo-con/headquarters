@@ -51,11 +51,12 @@ const commitDiffPrefix = "commit:"
 
 // requestDiff reads the diff of the focused change or commit unless it is
 // cached. Like the commit details, a request for another item is
-// cancelled, so moving through the items starts at most one Git process
-// for a diff at a time.
+// cancelled, and so is a pending one when the focus needs none, so moving
+// through the items starts at most one Git process for a diff at a time.
 func (m *Model) requestDiff() {
 	f, r := m.focus, m.current()
 	if f == nil || r == nil || !r.IsAvailable() {
+		m.diffRead.end(m)
 		return
 	}
 	var key diffKey
@@ -81,6 +82,7 @@ func (m *Model) requestDiff() {
 		return
 	}
 	if _, ok := m.diffs[key]; ok {
+		m.diffRead.end(m)
 		return
 	}
 	m.diffRead.start(m, key, job, m.applyDiff)
