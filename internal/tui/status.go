@@ -460,12 +460,6 @@ func (m *Model) branchSegs(r *domain.Repository, symbol bool) []seg {
 	return []seg{{prefix + h.Branch, m.theme.branch}}
 }
 
-func (m *Model) stateText(r *domain.Repository) string { return plain(m.stateSegs(r)) }
-func (m *Model) upstreamText(r *domain.Repository) string {
-	s, _, _ := m.relation(r)
-	return s.text
-}
-
 func (m *Model) spinnerFrame() string {
 	f := m.icons.spinner
 	return f[m.frame%len(f)]

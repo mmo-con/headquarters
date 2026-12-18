@@ -246,8 +246,8 @@ func (k keep) listed(kind detailKind) int {
 	return k.incoming
 }
 
-// fit returns at most n lines. At most maxBranchLines other branches are
-// listed. If the panel is too small, the sections of giveWay, the static
+// fitTitled returns at most n lines and whether each is a section title. At
+// most maxBranchLines other branches are listed. If the panel is too small, the sections of giveWay, the static
 // repository section, give way first. Then the lists are shortened in the
 // reverse order of the risk of losing work, down to one entry each: older
 // recent commits, incoming commits, other branches, outgoing commits, and
@@ -255,12 +255,6 @@ func (k keep) listed(kind detailKind) int {
 // latest commit are shortened down to their title and the line that counts
 // the rest. Section titles and the lines of unknown sections are never
 // dropped; if they do not fit either, the end is cut off.
-func (d *details) fit(n int) []string {
-	lines, _ := d.fitTitled(n)
-	return lines
-}
-
-// fitTitled returns the lines of fit and whether each is a section title.
 func (d *details) fitTitled(n int) ([]string, []bool) {
 	if out, titles, ok := d.fitSections(n, false); ok {
 		return out, titles

@@ -146,6 +146,21 @@ func setRow(m *Model, i int, s domain.OperationStatus, err error) {
 			Operation: b.Op, Status: s, Error: err}})
 }
 
+// stateText is the state column of r without colors.
+func (m *Model) stateText(r *domain.Repository) string { return plain(m.stateSegs(r)) }
+
+// upstreamText is the relation of r to its upstream without colors.
+func (m *Model) upstreamText(r *domain.Repository) string {
+	s, _, _ := m.relation(r)
+	return s.text
+}
+
+// fit returns the lines of fitTitled without the marks of the titles.
+func (d *details) fit(n int) []string {
+	lines, _ := d.fitTitled(n)
+	return lines
+}
+
 func names(m *Model) string {
 	var out []string
 	for _, id := range m.visible {
