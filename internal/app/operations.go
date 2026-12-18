@@ -133,10 +133,6 @@ func (o *Operations) ForgetResults(ids []domain.RepositoryID) {
 	}
 }
 
-// StoreBusy reports whether a mutating job or a handover is active or queued
-// for the store.
-func (o *Operations) StoreBusy(id domain.StoreID) bool { return o.StoreActivity(id) != "" }
-
 // StoreActivity names the mutating job or handover that is active or queued
 // for the store with its article, such as "a fetch" or "an interactive
 // session", or returns "".

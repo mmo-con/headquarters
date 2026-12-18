@@ -236,7 +236,7 @@ func TestActionsOnUnavailableRepositories(t *testing.T) {
 		}
 	}
 	for _, r := range m.repos {
-		if m.ops.StoreBusy(r.StoreID) {
+		if m.ops.StoreActivity(r.StoreID) != "" {
 			t.Fatalf("store of %s must stay free", r.Name)
 		}
 	}
@@ -703,8 +703,8 @@ func TestInteractiveFetchRetry(t *testing.T) {
 	}
 	m.Update(handoverDoneMsg{label: "git fetch", repo: r.ID, store: r.StoreID, fetch: true})
 	pump(t, m)
-	if m.message != "git fetch finished" || m.ops.StoreBusy(r.StoreID) {
-		t.Fatalf("message = %q, busy = %v", m.message, m.ops.StoreBusy(r.StoreID))
+	if m.message != "git fetch finished" || m.ops.StoreActivity(r.StoreID) != "" {
+		t.Fatalf("message = %q, activity = %q", m.message, m.ops.StoreActivity(r.StoreID))
 	}
 	if _, ok := m.ops.LastResult(r.ID); ok {
 		t.Fatal("a fetch in the terminal must replace the failed result")
@@ -759,7 +759,7 @@ func TestFailedTerminalRestoreQuits(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("the program must quit")
 	}
-	if _, ok := cmd().(tea.QuitMsg); !ok || m.ops.StoreBusy(store) {
+	if _, ok := cmd().(tea.QuitMsg); !ok || m.ops.StoreActivity(store) != "" {
 		t.Fatal("the program must quit and release the store")
 	}
 }

@@ -25,10 +25,8 @@ type Status struct {
 	// in the configured sort order.
 	Repositories []domain.Repository
 	Warnings     []string
-	// Fetched reports whether a fetch ran.
-	Fetched bool
-	ops     *Operations
-	now     time.Time
+	ops          *Operations
+	now          time.Time
 }
 
 // Health classifies r like the health column of the dashboard, including a
@@ -138,7 +136,6 @@ func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) (St
 	st := Status{Warnings: inv.Warnings, ops: ops}
 	if opts.Fetch {
 		if _, ok := ops.Fetch(repos, selectRepos(repos, opts.Filter, ops.LastResult)); ok {
-			st.Fetched = true
 			d.wait(ops.Batch().Done)
 			if err := ctx.Err(); err != nil {
 				return Status{Warnings: inv.Warnings}, err
