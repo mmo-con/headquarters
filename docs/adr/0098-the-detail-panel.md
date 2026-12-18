@@ -1,6 +1,7 @@
 # ADR 0098: The detail panel
 
-Status: Accepted
+Status: Accepted, amended by
+[ADR 0107](0107-unpublished-commits-of-the-checked-out-branch.md)
 
 This record replaces, together with
 [ADR 0095](0095-principles-of-the-user-interface.md) and the records it
@@ -36,10 +37,12 @@ The sections stand in the same order for every repository:
    names, and the source of the entry, which `--check` prints, are not
    listed.
 4. The lists, in the order of the risk of losing work: **Changes**,
-   **Outgoing**, **Branches**, **Incoming**, **Recent**. Uncommitted
-   changes are lost with the worktree, outgoing commits with the machine,
-   other branches hold unpublished work, incoming commits only wait for an
-   update, and recent commits are information.
+   **Outgoing** or **Unpublished**
+   ([ADR 0107](0107-unpublished-commits-of-the-checked-out-branch.md)),
+   **Branches**, **Incoming**, **Recent**. Uncommitted changes are lost
+   with the worktree, outgoing commits with the machine, other branches
+   hold unpublished work, incoming commits only wait for an update, and
+   recent commits are information.
 
 A list that the configuration turns off is left out for every repository,
 and Recent when all its commits are listed as outgoing. A list known to be

@@ -186,7 +186,8 @@ func (m *Model) syncFocus() {
 		m.moveOn(f)
 		return
 	}
-	if m.historyRead.pending != nil || m.incomingRead.pending != nil || m.outgoingRead.pending != nil {
+	if m.historyRead.pending != nil || m.incomingRead.pending != nil || m.outgoingRead.pending != nil ||
+		m.unpublishedRead.pending != nil {
 		return
 	}
 	listed := m.panelItems(r)
@@ -819,8 +820,12 @@ func branchReasonText(b domain.BranchState) string {
 // focusPosition names the list of the focused commit and its position in
 // it, such as "incoming · 2 of 5".
 func (m *Model) focusPosition(r *domain.Repository) string {
-	name := map[detailKind]string{detailChange: "changes", detailOutgoing: "outgoing", detailBranch: "branches",
+	name := map[detailKind]string{detailChange: "changes", detailBranch: "branches",
 		detailIncoming: "incoming", sectionRecent: "recent"}[m.focus.section]
+	if m.focus.section == detailOutgoing {
+		// Outgoing or unpublished commits, whichever stands there.
+		name = m.commitSections(r).outgoing.title
+	}
 	n, at := 0, 0
 	for _, it := range m.panelItems(r) {
 		if it.section != m.focus.section {

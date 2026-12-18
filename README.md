@@ -55,7 +55,8 @@ shortcuts.
   The detail panel has its sections in the same order for every
   repository, by the risk of losing work: the changed files with their
   status letters, as `git status --short` shows them (up to 50, conflicts
-  first), the outgoing commits that the upstream lacks, other branches,
+  first), the outgoing commits that the upstream lacks, or, for a branch
+  without upstream, the unpublished ones that no remote has, other branches,
   the incoming upstream commits as of the last fetch, and the most recent
   commits (three by default); a list without entries is left out, and one
   whose state is unknown is named, such as `Changes ?`. `c` focuses these items: a file

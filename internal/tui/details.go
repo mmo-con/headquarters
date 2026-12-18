@@ -109,10 +109,14 @@ type details struct {
 	kinds []detailKind
 	// more renders the line that replaces n hidden other branches.
 	more func(n int) string
-	// listMore renders the line that stands for n commits of an outgoing or
-	// incoming list that are not shown; omitted of them were not read.
+	// listMore renders the line that stands for n commits of an outgoing,
+	// unpublished, or incoming list that are not shown; omitted of them were
+	// not read.
 	listMore func(n int) string
 	omitted  map[detailKind]int
+	// uncounted holds, for a list whose commits beyond those read were not
+	// counted, the line that stands for them.
+	uncounted map[detailKind]string
 	// title renders a section title across the panel, whose content is
 	// width cells wide.
 	title func(title string, style lipgloss.Style) string
@@ -362,7 +366,12 @@ func (d *details) render(k keep, total int, drop ...detailKind) (out []string, t
 			if seen[kind] <= limit {
 				add(l, kind)
 			}
-			if hidden := listTotal[kind] - min(limit, listTotal[kind]) + d.omitted[kind]; seen[kind] == listTotal[kind] && hidden > 0 {
+			hidden := listTotal[kind] - min(limit, listTotal[kind]) + d.omitted[kind]
+			switch more, uncounted := d.uncounted[kind]; {
+			case seen[kind] != listTotal[kind]:
+			case uncounted:
+				add(more, kind)
+			case hidden > 0:
 				add(d.listMore(hidden), kind)
 			}
 		case detailChange:
@@ -420,7 +429,7 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 	t := m.theme
 	now := m.now()
 	d := &details{more: func(n int) string { return line(seg{fmt.Sprintf("+%d more", n), t.dim}) },
-		listMore: m.incomingMore, omitted: map[detailKind]int{}, width: width,
+		listMore: m.incomingMore, omitted: map[detailKind]int{}, uncounted: map[detailKind]string{}, width: width,
 		title: func(title string, style lipgloss.Style) string { return t.section(title, style, width) }}
 
 	inspected := r.IsAvailable() && loaded(r)
@@ -532,7 +541,8 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 	cs := m.commitSections(r)
 	// The commit lines of all lists share the column of the short ID.
 	idWidth := shortIDWidth(cs.outgoing.commits, cs.incoming.commits, cs.recent.commits)
-	addRange := func(title string, l commitList, kind detailKind) {
+	addRange := func(l commitList, kind detailKind) {
+		title := l.title
 		switch {
 		case !l.shown:
 			return
@@ -548,8 +558,11 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 			m.addCommit(d, now, c, idWidth, kind)
 		}
 		d.omitted[kind] = l.omitted
+		if l.uncounted != "" {
+			d.uncounted[kind] = line(seg{"… and more; " + l.uncounted, t.dim})
+		}
 	}
-	addRange("outgoing", cs.outgoing, detailOutgoing)
+	addRange(cs.outgoing, detailOutgoing)
 
 	if r.BranchPolicy.Enabled {
 		switch bs := m.otherBranchLines(r); {
@@ -563,7 +576,7 @@ func (m *Model) addLists(d *details, r *domain.Repository, now time.Time) {
 		}
 	}
 
-	addRange("incoming", cs.incoming, detailIncoming)
+	addRange(cs.incoming, detailIncoming)
 
 	rec := cs.recent
 	switch {
@@ -718,8 +731,11 @@ func (m *Model) addCommit(d *details, now time.Time, c domain.CommitSummary, idW
 	d.add(m.selectLine(d, m.commitLine(now, c, idWidth, d.width), "commit:"+c.ID), kind)
 }
 
-// commitList is a list of incoming or outgoing commits of the detail panel.
+// commitList is a list of incoming, outgoing, or unpublished commits of the
+// detail panel.
 type commitList struct {
+	// title names the list: incoming, outgoing, or unpublished.
+	title string
 	// shown reports whether the panel has the section: not if the
 	// configuration turns it off, nor for a range that is known to be empty
 	// or does not apply.
@@ -731,6 +747,9 @@ type commitList struct {
 	commits []domain.CommitSummary
 	// omitted counts the commits of the range that were not read.
 	omitted int
+	// uncounted says why the commits beyond those read were not counted;
+	// omitted is 1 then, since there is at least one more.
+	uncounted string
 }
 
 // recentList is the section of recent commits of the detail panel.
@@ -748,8 +767,9 @@ type recentList struct {
 }
 
 // commitSections are the commit lists of the detail panel of r, in the
-// order of the panel and without rendering it. Recent commits that are
-// listed as outgoing are not repeated.
+// order of the panel and without rendering it. outgoing holds the
+// unpublished commits for a branch without an existing upstream, which has
+// no outgoing ones. Recent commits that are listed there are not repeated.
 type commitSections struct {
 	incoming, outgoing commitList
 	recent             recentList
@@ -764,31 +784,44 @@ func (m *Model) commitSections(r *domain.Repository) commitSections {
 		rng, ok := app.IncomingOf(r)
 		switch {
 		case !ok:
-			cs.incoming = commitList{shown: true, unknown: true}
+			cs.incoming = commitList{title: "incoming", shown: true, unknown: true}
 		case rng.Behind > 0:
 			status, commits := m.incomingStatus(r.ID, rng)
-			cs.incoming = commitList{shown: true, status: status}
+			cs.incoming = commitList{title: "incoming", shown: true, status: status}
 			if status == "" {
 				cs.incoming.commits, cs.incoming.omitted = commits, max(rng.Behind-len(commits), 0)
 			}
 		}
 	}
-	var outgoing map[string]bool
 	rng, ok := app.OutgoingOf(r)
+	head, known := app.UnpublishedOf(r)
 	switch {
 	case m.outgoingCount() == 0:
 	case !ok:
-		cs.outgoing = commitList{shown: true, unknown: true}
+		cs.outgoing = commitList{title: "outgoing", shown: true, unknown: true}
 	case rng.Ahead > 0:
 		status, commits := m.outgoingStatus(r.ID, rng)
-		cs.outgoing = commitList{shown: true, status: status}
+		cs.outgoing = commitList{title: "outgoing", shown: true, status: status}
 		if status == "" {
 			cs.outgoing.commits, cs.outgoing.omitted = commits, max(rng.Ahead-len(commits), 0)
-			outgoing = map[string]bool{}
-			for _, c := range commits {
-				outgoing[c.ID] = true
+		}
+	case !known:
+		cs.outgoing = commitList{title: "unpublished", shown: true, unknown: true}
+	case head != "":
+		status, e := m.unpublishedStatus(r.ID, head)
+		// A list known to be empty is left out, as an outgoing one.
+		if status != "" || len(e.commits) > 0 {
+			cs.outgoing = commitList{title: "unpublished", shown: true, status: status,
+				commits: e.commits, omitted: max(e.total-len(e.commits), 0)}
+			if e.countErr != nil {
+				cs.outgoing.omitted = 1
+				cs.outgoing.uncounted = firstLine(e.countErr.Error())
 			}
 		}
+	}
+	outgoing := map[string]bool{}
+	for _, c := range cs.outgoing.commits {
+		outgoing[c.ID] = true
 	}
 	switch {
 	case m.historyCount() == 0:

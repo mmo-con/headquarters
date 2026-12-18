@@ -351,7 +351,7 @@ words are those that the renderer draws.
 | `detail_panel` | boolean | `true` | show the detail panel at startup; `false` gives its space to the table. `i` hides and shows it at runtime. After `R`, a changed value takes effect, otherwise the current state is kept |
 | `recent_commits` | integer, 0–50 | `3` | recent commits of the selected repository in the detail panel; with `1`, only the latest commit is shown and no extra Git process runs. With `0`, the detail panel has no Recent section |
 | `incoming_commits` | integer, 0–50 | `10` | incoming upstream commits listed as of the last fetch in the detail panel, the update confirmation, and the operations view; more are summarized as `… and n more`. With `0`, only the counts are shown, the detail panel has no Incoming section, and no extra Git process runs |
-| `outgoing_commits` | integer, 0–50 | `10` | outgoing commits, which the upstream lacks, listed in the detail panel for a branch that is ahead or diverged; more are summarized as `… and n more`. Recent commits listed here are not repeated. With `0`, only the counts are shown, the detail panel has no Outgoing section, and no extra Git process runs |
+| `outgoing_commits` | integer, 0–50 | `10` | outgoing commits, which the upstream lacks, listed in the detail panel for a branch that is ahead or diverged, and in their place the unpublished commits, which no remote has, for a checked-out branch without an existing upstream; more are summarized as `… and n more`. Recent commits listed here are not repeated. With `0`, only the counts are shown, the detail panel has neither section, and no extra Git process runs |
 
 ## `[ui.theme]`
 
