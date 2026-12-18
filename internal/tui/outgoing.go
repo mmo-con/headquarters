@@ -27,17 +27,20 @@ func (m *Model) outgoingTarget() (*domain.Repository, app.OutgoingRange, bool) {
 
 // requestOutgoing reads the outgoing commits of the selected repository in
 // the background unless they are cached. Like the incoming commits, a
-// request for another repository is cancelled, so moving through the list
-// starts at most one such Git process at a time; it reads local objects
-// only and never fetches.
+// request for another repository is cancelled, and so is a pending one when
+// the repository needs none, so moving through the list starts at most one
+// such Git process at a time; it reads local objects only and never
+// fetches.
 func (m *Model) requestOutgoing() {
 	n := m.outgoingCount()
 	r, rng, ok := m.outgoingTarget()
 	if n < 1 || !ok || !rng.Listable() || !r.IsAvailable() {
+		m.outgoingRead.end(m)
 		return
 	}
 	key := outgoingKey{repo: r.ID, rng: rng}
 	if e, ok := m.outgoing[key]; ok && e.n == n {
+		m.outgoingRead.end(m)
 		return
 	}
 	job := app.OutgoingJob(m.app.Git, *r, rng, n, m.app.Config.Git.InspectionTimeout)

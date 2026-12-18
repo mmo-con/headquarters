@@ -918,17 +918,21 @@ func (m *Model) historyCount() int { return m.app.Config.UI.RecentCommits }
 
 // requestHistory reads the recent commits of the selected repository in the
 // background unless they are cached for its current HEAD. A request for
-// another repository is cancelled, so moving through the list starts at
-// most one Git process at a time. A count of 1 needs no process, because
-// inspection already reads the latest commit.
+// another repository is cancelled, and so is a pending one when the
+// selection needs none, so moving through the list starts at most one Git
+// process at a time and waits for no other repository (ADR 0102). A count
+// of 1 needs no process, because inspection already reads the latest
+// commit.
 func (m *Model) requestHistory() {
 	n := m.historyCount()
 	r := m.current()
 	if n <= 1 || r == nil || !r.IsAvailable() || !r.Head.Valid || r.Head.Value.Unborn || r.Head.Value.CommitID == "" {
+		m.historyRead.end(m)
 		return
 	}
 	head := r.Head.Value.CommitID
 	if e, ok := m.history[r.ID]; ok && e.head == head && e.n == n {
+		m.historyRead.end(m)
 		return
 	}
 	job := app.HistoryJob(m.app.Git, *r, n, m.app.Config.Git.InspectionTimeout)
