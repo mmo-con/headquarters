@@ -11,10 +11,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/mmo-con/headquarters/internal/config"
+	tu "github.com/mmo-con/headquarters/internal/testutil"
 )
 
 func TestBrowserURL(t *testing.T) {
@@ -609,5 +611,37 @@ func TestDiffRendererOutputIsLimited(t *testing.T) {
 	out, cut, err := f.Run(t.Context(), nil, DiffRendererRun{})
 	if err != nil || !cut || len(out) != 10_000 || !bytes.HasSuffix(out, []byte(line+"\n")) {
 		t.Errorf("%d bytes, cut %v, error %v; want 100 whole lines and the cut reported", len(out), cut, err)
+	}
+}
+
+// TestDiffRendererKillsItsProcessGroupAtTheDeadline checks that a deadline
+// ends the children of a renderer too, such as those of a wrapper script,
+// not only the renderer (ADR 0106).
+func TestDiffRendererKillsItsProcessGroupAtTheDeadline(t *testing.T) {
+	pidFile := filepath.Join(t.TempDir(), "pid")
+	f := rendererScript(t, "sleep 30 &\necho $! > "+pidFile+"\nwait\n", nil, nil)
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	if _, _, err := f.Run(ctx, []byte("x\n"), DiffRendererRun{}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v", err)
+	}
+	pid := tu.ReadPID(t, pidFile)
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	if !tu.Gone(pid, 2*time.Second) {
+		t.Errorf("the child %d of the renderer survived the deadline", pid)
+	}
+}
+
+// TestDiffRendererOutputSurvivesABackgroundChild checks that a renderer that
+// exits successfully keeps its output while a child it left behind holds
+// its standard output open.
+func TestDiffRendererOutputSurvivesABackgroundChild(t *testing.T) {
+	old := rendererWaitDelay
+	rendererWaitDelay = 100 * time.Millisecond
+	t.Cleanup(func() { rendererWaitDelay = old })
+	f := rendererScript(t, "cat\nsleep 5 &\n", nil, nil)
+	out, _, err := f.Run(t.Context(), []byte("+a\n"), DiffRendererRun{})
+	if err != nil || string(out) != "+a\n" {
+		t.Fatalf("output %q, error %v", out, err)
 	}
 }

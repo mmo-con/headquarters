@@ -74,8 +74,11 @@ its pager in a linked worktree, are unset as well.
 
 **Running.** The renderer runs as a job in the detail pool with the timeout
 of an inspection, once the diff of the focused item is read, and again for
-another width or diff; a request for another one cancels it. Its output is
-kept up to 8 MiB, for the diff shown last. Until the first output, the box
+another width or diff; a request for another one cancels it. It runs in a
+session of its own, away from the terminal of the TUI, and a timeout or a
+cancellation kills its process group, so that the children of a wrapper
+script end with it. Its output is kept up to 8 MiB, for the diff shown
+last. Until the first output, the box
 shows `loading diff…`; while it runs for another width, the old output
 stays.
 
