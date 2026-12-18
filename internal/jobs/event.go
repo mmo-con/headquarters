@@ -27,7 +27,7 @@ type Queue struct {
 	closed bool
 }
 
-func NewQueue() *Queue {
+func newQueue() *Queue {
 	q := &Queue{}
 	q.cond = sync.NewCond(&q.mu)
 	return q

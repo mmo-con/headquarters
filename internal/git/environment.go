@@ -23,21 +23,21 @@ var redirectingVars = []string{
 // linked worktree.
 func RedirectingVariables() []string { return slices.Clone(redirectingVars) }
 
-// SanitizedEnvironment returns the process environment without
+// sanitizedEnvironment returns the process environment without
 // repository-redirecting GIT_* variables. It is the environment of every
 // child process; one that starts in a directory of its own gets
 // SanitizedEnvironmentIn.
-func SanitizedEnvironment() []string {
+func sanitizedEnvironment() []string {
 	return sanitize(os.Environ())
 }
 
-// SanitizedEnvironmentIn returns SanitizedEnvironment for a child process
+// SanitizedEnvironmentIn returns sanitizedEnvironment for a child process
 // that starts in dir, with PWD naming dir. os/exec updates PWD only for a
 // child that inherits the whole environment, so the inherited PWD would
 // name the directory headquarters was started in, and a program that trusts
 // PWD, such as yazi, would start there.
 func SanitizedEnvironmentIn(dir string) []string {
-	env := slices.DeleteFunc(SanitizedEnvironment(), func(kv string) bool {
+	env := slices.DeleteFunc(sanitizedEnvironment(), func(kv string) bool {
 		return strings.HasPrefix(kv, "PWD=")
 	})
 	return append(env, "PWD="+dir)
@@ -65,7 +65,7 @@ outer:
 // GIT_ALLOW_PROTOCOL forbids every transport in every supported Git version;
 // GIT_NO_LAZY_FETCH, which Git 2.44 honors, does not even try the fetch.
 func backgroundEnvironment(readOnly bool) []string {
-	env := withOverrides(SanitizedEnvironment(), map[string]string{
+	env := withOverrides(sanitizedEnvironment(), map[string]string{
 		"GIT_TERMINAL_PROMPT": "0",
 		"GIT_PAGER":           "cat",
 		"PAGER":               "cat",

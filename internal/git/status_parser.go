@@ -110,12 +110,12 @@ func (st *Status) changedSubmodule(path string) {
 	st.changes = slices.Insert(st.changes, at, domain.Change{Index: '.', Worktree: 'M', Path: path, Submodule: true})
 }
 
-// ParseStatus parses NUL-delimited porcelain v2 output. Unknown header lines
+// parseStatus parses NUL-delimited porcelain v2 output. Unknown header lines
 // are ignored as required by Git's documentation. Output that it does not
 // fully understand is an error, so that the state stays unknown instead of
 // looking clean: an unknown entry type, unknown status letters, an entry
 // without its path, and missing branch headers (ADR 0081).
-func ParseStatus(out []byte, untrackedChecked bool) (Status, error) {
+func parseStatus(out []byte, untrackedChecked bool) (Status, error) {
 	var st Status
 	st.Worktree.UntrackedChecked = untrackedChecked
 	var seen headers

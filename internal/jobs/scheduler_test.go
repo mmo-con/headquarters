@@ -236,7 +236,7 @@ func TestFinishedJobFailureAfterCancelIsFailed(t *testing.T) {
 }
 
 func TestQueueNeverBlocksProducers(t *testing.T) {
-	q := NewQueue()
+	q := newQueue()
 	done := make(chan struct{})
 	go func() {
 		for i := 0; i < 10000; i++ {

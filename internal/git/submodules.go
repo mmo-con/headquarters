@@ -43,7 +43,7 @@ func (c *Client) status(ctx context.Context, root string, cfg repositoryConfig, 
 	if err != nil {
 		return Status{}, err
 	}
-	st, err := ParseStatus(res.stdout, untracked != domain.UntrackedNo)
+	st, err := parseStatus(res.stdout, untracked != domain.UntrackedNo)
 	if err != nil {
 		return Status{}, err
 	}

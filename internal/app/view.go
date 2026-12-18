@@ -248,7 +248,7 @@ func matchState(tok string, r *domain.Repository, marked, lastFailed bool, now t
 	case "is:detached":
 		return r.Head.Valid && r.Head.Value.Detached
 	case "is:unknown":
-		return !Known(r)
+		return !known(r)
 	}
 	return false
 }
@@ -301,7 +301,7 @@ func Sort(repos []*domain.Repository, key SortKey, health func(*domain.Repositor
 	if key == SortHealth {
 		if health == nil {
 			now := time.Now()
-			health = func(r *domain.Repository) Health { return HealthOf(r, nil, now) }
+			health = func(r *domain.Repository) Health { return healthOf(r, nil, now) }
 		}
 		ranks = make(map[*domain.Repository]int, len(repos))
 		for _, r := range repos {

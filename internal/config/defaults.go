@@ -3,49 +3,49 @@ package config
 import "time"
 
 const (
-	DefaultGitExecutable         = "git"
-	DefaultInspectionParallelism = 8
+	defaultGitExecutable         = "git"
+	defaultInspectionParallelism = 8
 	DefaultInspectionTimeout     = 10 * time.Second
-	DefaultFetchParallelism      = 4
-	DefaultFetchTimeout          = 120 * time.Second
+	defaultFetchParallelism      = 4
+	defaultFetchTimeout          = 120 * time.Second
 	DefaultMaxDepth              = 3
-	DefaultGitClientCommand      = "lazygit"
-	DefaultUntracked             = "normal"
-	DefaultBranchesMaxAge        = 30 * 24 * time.Hour
-	DefaultRecentCommits         = 3
-	DefaultIncomingCommits       = 10
-	DefaultOutgoingCommits       = 10
-	// MaxListedCommits bounds the commit lists of [ui], such as
+	defaultGitClientCommand      = "lazygit"
+	defaultUntracked             = "normal"
+	defaultBranchesMaxAge        = 30 * 24 * time.Hour
+	defaultRecentCommits         = 3
+	defaultIncomingCommits       = 10
+	defaultOutgoingCommits       = 10
+	// maxListedCommits bounds the commit lists of [ui], such as
 	// recent_commits; the detail panel is not a history browser, and
 	// reviewing longer lists is left to the Git client.
-	MaxListedCommits = 50
+	maxListedCommits = 50
 )
 
-// DefaultPinnedBranches are evaluated in every repository, regardless of age
+// defaultPinnedBranches are evaluated in every repository, regardless of age
 // and ignore patterns.
-var DefaultPinnedBranches = []string{"main", "master"}
+var defaultPinnedBranches = []string{"main", "master"}
 
 // Default returns the configuration used when no file exists.
 func Default() *Config {
 	return &Config{
 		Git: Git{
-			Executable:            DefaultGitExecutable,
-			InspectionParallelism: DefaultInspectionParallelism,
+			Executable:            defaultGitExecutable,
+			InspectionParallelism: defaultInspectionParallelism,
 			InspectionTimeout:     DefaultInspectionTimeout,
-			FetchParallelism:      DefaultFetchParallelism,
-			FetchTimeout:          DefaultFetchTimeout,
+			FetchParallelism:      defaultFetchParallelism,
+			FetchTimeout:          defaultFetchTimeout,
 			FetchPrune:            true,
-			Untracked:             DefaultUntracked,
+			Untracked:             defaultUntracked,
 		},
 		Branches: Branches{
 			Enabled: true,
-			Pinned:  append([]string(nil), DefaultPinnedBranches...),
-			MaxAge:  DefaultBranchesMaxAge,
+			Pinned:  append([]string(nil), defaultPinnedBranches...),
+			MaxAge:  defaultBranchesMaxAge,
 		},
-		GitClient: GitClient{Command: []string{DefaultGitClientCommand}},
-		UI: UI{Icons: "unicode", View: "list", Sort: "name", DetailPanel: true, RecentCommits: DefaultRecentCommits,
-			IncomingCommits: DefaultIncomingCommits,
-			OutgoingCommits: DefaultOutgoingCommits, Theme: DefaultTheme(), LightTheme: new(DefaultLightTheme())},
+		GitClient: GitClient{Command: []string{defaultGitClientCommand}},
+		UI: UI{Icons: "unicode", View: "list", Sort: "name", DetailPanel: true, RecentCommits: defaultRecentCommits,
+			IncomingCommits: defaultIncomingCommits,
+			OutgoingCommits: defaultOutgoingCommits, Theme: DefaultTheme(), LightTheme: new(defaultLightTheme())},
 	}
 }
 
@@ -63,9 +63,9 @@ func DefaultTheme() Theme {
 	}
 }
 
-// DefaultLightTheme returns the colors of the headquarters theme for light
+// defaultLightTheme returns the colors of the headquarters theme for light
 // terminal backgrounds.
-func DefaultLightTheme() Theme {
+func defaultLightTheme() Theme {
 	return Theme{
 		Focus: "#2f5fd0", Rule: "#1d2130", Family: "#6b3fc4",
 		SelectedBackground: "#dde3f3", SelectedForeground: "#1d2130", SelectedAccent: "#2f5fd0",
@@ -77,9 +77,9 @@ func DefaultLightTheme() Theme {
 	}
 }
 
-// AnsiTheme returns the colors of the ansi preset, which follow the
+// ansiTheme returns the colors of the ansi preset, which follow the
 // terminal's palette; they were the defaults before 2.0.
-func AnsiTheme() Theme {
+func ansiTheme() Theme {
 	return Theme{
 		Focus:              "green",
 		Rule:               "gray",

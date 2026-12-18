@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 )
 
-// CommitPlaceholder is replaced by the full commit ID when it forms a
+// commitPlaceholder is replaced by the full commit ID when it forms a
 // complete argument of [commit_viewer].command.
-const CommitPlaceholder = "{commit}"
+const commitPlaceholder = "{commit}"
 
 // CommitViewer shows one commit in the terminal. Without a configured
 // command, the caller runs git show instead.
@@ -26,7 +26,7 @@ func NewCommitViewer(command []string) *CommitViewer {
 		return &CommitViewer{name: "git show"}
 	}
 	v := &CommitViewer{Args: command[1:], name: filepath.Base(command[0])}
-	path, err := Resolve(command[0])
+	path, err := resolve(command[0])
 	if err != nil {
 		v.Err = errors.New("cannot start the commit viewer: " + err.Error() + "; check [commit_viewer].command")
 	}
@@ -45,7 +45,7 @@ func (v *CommitViewer) Name() string { return v.name }
 func (v *CommitViewer) Command(worktreeRoot, commit string) *exec.Cmd {
 	args := make([]string, len(v.Args))
 	for i, a := range v.Args {
-		if a == CommitPlaceholder {
+		if a == commitPlaceholder {
 			a = commit
 		}
 		args[i] = a

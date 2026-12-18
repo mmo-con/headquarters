@@ -27,7 +27,7 @@ type GitClient struct {
 // NewGitClient resolves the configured client executable once at startup.
 func NewGitClient(cfg config.GitClient, configFile string) *GitClient {
 	name := filepath.Base(cfg.Command[0])
-	path, err := Resolve(cfg.Command[0])
+	path, err := resolve(cfg.Command[0])
 	if err != nil {
 		where := "[git_client].command"
 		if configFile != "" {

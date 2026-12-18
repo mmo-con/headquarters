@@ -11,8 +11,8 @@ import (
 // dark and a light variant.
 var ThemePresets = map[string]Theme{
 	"headquarters-dark":  DefaultTheme(),
-	"headquarters-light": DefaultLightTheme(),
-	"ansi":               AnsiTheme(),
+	"headquarters-light": defaultLightTheme(),
+	"ansi":               ansiTheme(),
 	"high-contrast": {
 		Focus: "bright-cyan", Rule: "default", Family: "bright-cyan",
 		SelectedBackground: "bright-black", SelectedForeground: "bright-white", SelectedAccent: "bright-yellow",
@@ -194,9 +194,9 @@ var ThemePresets = map[string]Theme{
 // terminal backgrounds.
 type ThemeVariants struct{ Dark, Light string }
 
-// ThemeFamilies are the preset names that select a variant by the terminal
+// themeFamilies are the preset names that select a variant by the terminal
 // background.
-var ThemeFamilies = map[string]ThemeVariants{
+var themeFamilies = map[string]ThemeVariants{
 	"catppuccin":       {Dark: "catppuccin-mocha", Light: "catppuccin-latte"},
 	"headquarters":     {Dark: "headquarters-dark", Light: "headquarters-light"},
 	"gruvbox":          {Dark: "gruvbox-dark", Light: "gruvbox-light"},
@@ -206,10 +206,10 @@ var ThemeFamilies = map[string]ThemeVariants{
 	"tokyonight":       {Dark: "tokyonight-night", Light: "tokyonight-day"},
 }
 
-// ThemePresetNames returns the preset and family names in alphabetical
+// themePresetNames returns the preset and family names in alphabetical
 // order.
-func ThemePresetNames() []string {
-	names := slices.AppendSeq(slices.Collect(maps.Keys(ThemePresets)), maps.Keys(ThemeFamilies))
+func themePresetNames() []string {
+	names := slices.AppendSeq(slices.Collect(maps.Keys(ThemePresets)), maps.Keys(themeFamilies))
 	slices.Sort(names)
 	return names
 }

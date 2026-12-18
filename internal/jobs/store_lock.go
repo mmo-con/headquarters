@@ -14,7 +14,7 @@ type StoreLocks struct {
 	locks map[domain.StoreID]chan struct{}
 }
 
-func NewStoreLocks() *StoreLocks {
+func newStoreLocks() *StoreLocks {
 	return &StoreLocks{locks: map[domain.StoreID]chan struct{}{}}
 }
 

@@ -17,8 +17,8 @@ import (
 	"unicode/utf8"
 )
 
-// DefaultTimeout bounds one clipboard tool.
-const DefaultTimeout = 2 * time.Second
+// defaultTimeout bounds one clipboard tool.
+const defaultTimeout = 2 * time.Second
 
 // Tool is a clipboard command that reads the text from stdin.
 type Tool struct {
@@ -26,9 +26,9 @@ type Tool struct {
 	Args []string
 }
 
-// Candidates returns the clipboard tools for the platform and environment in
+// candidates returns the clipboard tools for the platform and environment in
 // the order they are tried.
-func Candidates(goos string, getenv func(string) string) []Tool {
+func candidates(goos string, getenv func(string) string) []Tool {
 	if goos == "darwin" {
 		return []Tool{{Name: "pbcopy"}}
 	}
@@ -47,13 +47,13 @@ func Candidates(goos string, getenv func(string) string) []Tool {
 // Clipboard copies text with the first usable tool.
 type Clipboard struct {
 	Tools []Tool
-	// Timeout bounds each tool; zero means DefaultTimeout.
+	// Timeout bounds each tool; zero means defaultTimeout.
 	Timeout time.Duration
 }
 
 // System returns the clipboard of the current platform and environment.
 func System() Clipboard {
-	return Clipboard{Tools: Candidates(runtime.GOOS, os.Getenv), Timeout: DefaultTimeout}
+	return Clipboard{Tools: candidates(runtime.GOOS, os.Getenv), Timeout: defaultTimeout}
 }
 
 // Check reports why text must not be copied. Control characters, including
@@ -133,7 +133,7 @@ func (c Clipboard) write(ctx context.Context, text string) (string, error) {
 func (c Clipboard) run(ctx context.Context, path string, args []string, text string) error {
 	timeout := c.Timeout
 	if timeout <= 0 {
-		timeout = DefaultTimeout
+		timeout = defaultTimeout
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

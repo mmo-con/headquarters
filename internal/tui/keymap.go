@@ -29,8 +29,8 @@ type BindingGroup struct {
 	Bindings []Binding
 }
 
-// Bindings lists every key binding of the application.
-var Bindings = []BindingGroup{
+// bindings lists every key binding of the application.
+var bindings = []BindingGroup{
 	{Title: "Navigation", Context: contextTable, Bindings: []Binding{
 		{"j / ↓", "next row"},
 		{"k / ↑", "previous row"},

@@ -9,10 +9,10 @@ import (
 	"github.com/mmo-con/headquarters/internal/jobs"
 )
 
-// FetchJobs creates one fetch job per repository store among the targets.
+// fetchJobs creates one fetch job per repository store among the targets.
 // Each job lists every entry of its store, including worktrees that are not
 // targeted, so that all of them are reinspected afterward.
-func FetchJobs(client git.Interface, all, targets []domain.Repository, opts git.FetchOptions, timeout time.Duration) []jobs.Job {
+func fetchJobs(client git.Interface, all, targets []domain.Repository, opts git.FetchOptions, timeout time.Duration) []jobs.Job {
 	var out []jobs.Job
 	seen := map[domain.StoreID]bool{}
 	for _, t := range targets {

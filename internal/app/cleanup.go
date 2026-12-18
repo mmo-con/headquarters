@@ -137,9 +137,9 @@ func CleanupTargets(all, targets []domain.Repository) (read []domain.Repository,
 	return read, blocked
 }
 
-// PlanCleanup decides for every local branch of the store of r, as read by
+// planCleanup decides for every local branch of the store of r, as read by
 // st, whether it is deleted, listed with a reason, or not listed.
-func PlanCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
+func planCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 	switch {
 	case st.Remote == "":
 		return []CleanupCandidate{{Repository: r, Reason: "no remote; the default branch is unknown"}}
@@ -337,7 +337,7 @@ func cleanupMerge(b git.CleanupBranch, containmentChecked bool) CleanupMerge {
 }
 
 // CleanupReadJob reads the branches of the store of r for the preview and
-// plans them; its payload is the []CleanupCandidate of PlanCleanup. It is
+// plans them; its payload is the []CleanupCandidate of planCleanup. It is
 // read-only, runs in the detail pool, and takes no lock.
 func CleanupReadJob(client git.Interface, r domain.Repository, timeout time.Duration) jobs.Job {
 	return jobs.Job{
@@ -350,7 +350,7 @@ func CleanupReadJob(client git.Interface, r domain.Repository, timeout time.Dura
 			if err != nil {
 				return nil, err
 			}
-			return PlanCleanup(r, st), nil
+			return planCleanup(r, st), nil
 		},
 	}
 }
@@ -382,14 +382,14 @@ func operationName(op domain.OperationInProgress) string {
 	return op.String()
 }
 
-// CleanupJobs creates one job per deletable branch. Each job reads the
+// cleanupJobs creates one job per deletable branch. Each job reads the
 // branches again while holding the store lock and skips the branch if it is
 // gone, moved since the preview, or no longer deletable. The recheck checks
 // the containment of this branch only, at the commit the preview found. A
 // branch that the preview finishes has its worktree inspected again too;
 // the job fast-forwards the local default branch, switches the worktree to
 // it, and then deletes the branch (ADR 0094).
-func CleanupJobs(client git.Interface, all []domain.Repository, deletable []CleanupCandidate, timeout time.Duration) []jobs.Job {
+func cleanupJobs(client git.Interface, all []domain.Repository, deletable []CleanupCandidate, timeout time.Duration) []jobs.Job {
 	var out []jobs.Job
 	for _, c := range deletable {
 		r, name, commit, finishes := c.Repository, c.Branch, c.CommitID, c.Finishes()
@@ -422,7 +422,7 @@ func CleanupJobs(client git.Interface, all []domain.Repository, deletable []Clea
 					}
 					cur.ApplyInspection(cur.Inspected.Generation, in, nil, time.Now())
 				}
-				fresh := PlanCleanup(cur, st)
+				fresh := planCleanup(cur, st)
 				j := slices.IndexFunc(fresh, func(c CleanupCandidate) bool { return c.Branch == name })
 				switch {
 				case j < 0:

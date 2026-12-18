@@ -66,7 +66,7 @@ func NewDiffRenderer(c config.DiffRenderer) *DiffRenderer {
 		return &DiffRenderer{}
 	}
 	d := &DiffRenderer{Args: c.Command[1:], FileArgs: c.FileArgs, FullscreenArgs: c.FullscreenArgs, name: filepath.Base(c.Command[0])}
-	path, err := Resolve(c.Command[0])
+	path, err := resolve(c.Command[0])
 	if err != nil {
 		d.Err = errors.New("cannot start the diff renderer: " + err.Error() + "; check [diff_renderer].command")
 	}

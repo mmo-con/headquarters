@@ -37,7 +37,7 @@ func TestCandidates(t *testing.T) {
 		{"linux", nil, ""},
 	}
 	for _, tc := range cases {
-		if got := names(Candidates(tc.goos, env(tc.env))); got != tc.want {
+		if got := names(candidates(tc.goos, env(tc.env))); got != tc.want {
 			t.Errorf("%s %v: got %q, want %q", tc.goos, tc.env, got, tc.want)
 		}
 	}
