@@ -40,7 +40,7 @@ headquarters init -o ~/.config/headquarters/config.toml ~/src
 
 Use `j` / `k` to navigate, `Enter` to open a repository in the Git client,
 `f` to fetch, and `u` for a safe update after confirmation. Press `?` for
-help or `q` to quit. See [key bindings](docs/keybindings.md) for all
+help or `q` to quit. See [using the dashboard](docs/usage.md) for all
 shortcuts.
 
 ## Features
@@ -266,7 +266,7 @@ update any environment variable or scripts that refer to the old name.
 
 Start with [examples/config.toml](examples/config.toml). All options are
 described in [docs/configuration.md](docs/configuration.md), and all keys in
-[docs/keybindings.md](docs/keybindings.md).
+[docs/usage.md](docs/usage.md).
 
 ## Changelog
 

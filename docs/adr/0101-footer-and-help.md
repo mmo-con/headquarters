@@ -41,7 +41,7 @@ stays. A message is shortened so that this key keeps its room, and beyond a
 short minimum the keys of marks; with less room it is left out. With marks,
 their keys lead and keep their room beside a message and the progress of a
 batch, so that `A`, which clears them, is not cut off. The order is in
-[the key binding reference](../keybindings.md).
+[the usage reference](../usage.md).
 
 ### Help
 
@@ -71,4 +71,4 @@ condition per key instead of per group, and the entries say `tree:`.
   scrolling; in one of 80×24, the first page still scrolls.
 - A new group of keys has to state its context, or it is listed on the
   page of all keys alone; a test checks that every key of the help is in
-  the key binding reference.
+  the usage reference.

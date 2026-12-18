@@ -31,7 +31,7 @@ launcher menu, and `y` the copy menu.
 - **Launchers:** `key` is optional, one letter `a` to `z` or digit `0` to
   `9`; a launcher without one is chosen with the cursor.
 - **Copy menus:** fixed keys per item, listed in
-  [the key binding reference](../keybindings.md). A key keeps its meaning
+  [the usage reference](../usage.md). A key keeps its meaning
   across menus where it can, such as `w` for a web address; an entry that
   appears once the details of a commit are read keeps its key, and no two
   entries of one menu share one

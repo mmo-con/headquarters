@@ -30,7 +30,7 @@ not gone is kept as `not merged` without upstream, as `unpushed` when it is
 ahead of its upstream, and otherwise as `on server`, since the cleanup never
 deletes a branch whose upstream exists; being behind is a state, not a
 reason. The full wording of each reason is in
-[the key binding reference](../keybindings.md).
+[the usage reference](../usage.md).
 
 The preview reads its branches itself, and applies the branch policy of the
 repository (`[branches]`: `enabled`, `ignore`, `max_age`, and the pinned

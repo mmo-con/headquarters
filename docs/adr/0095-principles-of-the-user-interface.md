@@ -28,7 +28,7 @@ needed to decide what to do in a repository; acting happens in the Git
 client ([ADR 0060](0060-reading-in-headquarters-acting-in-the-git-client.md)).
 Layout and colors are not part of the public interface, the keys are
 (`CHANGELOG.md`). Concrete keys, symbols, columns, and filters are in
-[the key binding reference](../keybindings.md).
+[the usage reference](../usage.md).
 
 ## Decision
 
