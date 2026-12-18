@@ -258,7 +258,7 @@ func planFinish(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 	i := slices.IndexFunc(st.Branches, func(l git.CleanupBranch) bool { return l.Name == local })
 	switch {
 	case r.Inspected.Err != nil || !r.Head.Valid || !r.Worktree.Valid || !r.Operation.Valid || r.Head.Value.Branch != b.Name:
-		keep("checked out; the state of the worktree is unknown; press r, then d again")
+		keep("checked out; the state of the worktree is unknown; inspect it, then clean up again")
 	case r.Operation.Value != domain.NoOperation:
 		keep("checked out, " + operationName(r.Operation.Value) + " in progress; finish or abort it first")
 	case st.InProgress != domain.NoOperation:
@@ -412,7 +412,7 @@ func CleanupJobs(client git.Interface, all []domain.Repository, deletable []Clea
 					return nil, &jobs.SkipError{Reason: "branch no longer exists"}
 				}
 				if st.Branches[i].CommitID != commit {
-					return nil, &jobs.SkipError{Reason: "branch moved since the preview; press d to try again"}
+					return nil, &jobs.SkipError{Reason: "branch moved since the preview; clean up again"}
 				}
 				cur := r
 				if finishes {
@@ -432,7 +432,7 @@ func CleanupJobs(client git.Interface, all []domain.Repository, deletable []Clea
 				case fresh[j].Finishes() && !finishes:
 					// The worktree was not inspected again, because the
 					// preview did not switch it.
-					return nil, &jobs.SkipError{Reason: "checked out since the preview; press d to try again"}
+					return nil, &jobs.SkipError{Reason: "checked out since the preview; clean up again"}
 				}
 				if sw := fresh[j].Switch; sw.Branch != "" {
 					if sw.From != sw.To {

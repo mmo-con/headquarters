@@ -322,7 +322,7 @@ func (o *Operations) Advance(repos []domain.Repository, inspecting func(batch ui
 		switch row.Result.Status {
 		case domain.StatusCancelled:
 			o.update = nil
-			return info("update cancelled during the fetch; press u to try again"), false
+			return info("update cancelled during the fetch; update again"), false
 		case domain.StatusFailed:
 			reason := Reason{Label: labelFetchFailed, Text: "fetch failed"}
 			if row.Result.Error != nil {
@@ -563,7 +563,7 @@ func (b *Batch) summary() Notice {
 		}
 	}
 	if counts[domain.StatusFailed] > 0 {
-		return failure("%s (press b for details)", msg)
+		return failure("%s (details in the operations view)", msg)
 	}
 	return Notice{Text: msg}
 }

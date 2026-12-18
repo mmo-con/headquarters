@@ -1502,7 +1502,7 @@ func TestFooterKeepsTheHelpKeyWhenHintsDoNotFit(t *testing.T) {
 }
 
 // footerMessage is the error message of footerVariants.
-const footerMessage = "fetch finished: 0 succeeded, 1 failed (press b for details)"
+const footerMessage = "fetch finished: 0 succeeded, 1 failed (details in the operations view)"
 
 // footerHints returns the footer without the error message of
 // footerVariants, which starts with its icon.

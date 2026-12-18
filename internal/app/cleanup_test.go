@@ -172,10 +172,10 @@ func TestPlanCleanupFinishesCheckedOutBranch(t *testing.T) {
 		}, keep: "merging in progress", kind: KeepCheckedOut},
 		{name: "worktree state unknown", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
 			r.Worktree.Valid = false
-		}, keep: "state of the worktree is unknown", kind: KeepCheckedOut},
+		}, keep: "the state of the worktree is unknown; inspect it, then clean up again", kind: KeepCheckedOut},
 		{name: "inspected with another branch", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
 			r.Head.Value.Branch = "other"
-		}, keep: "state of the worktree is unknown", kind: KeepCheckedOut},
+		}, keep: "the state of the worktree is unknown; inspect it, then clean up again", kind: KeepCheckedOut},
 		{name: "no local main", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.Branches = st.Branches[1:]
 		}, keep: "no local branch main", kind: KeepCheckedOut},
@@ -584,7 +584,7 @@ func TestCleanupJobRechecksBeforeDeleting(t *testing.T) {
 	}{
 		{"deleted", cleanupState(a), nil, domain.StatusSucceeded, ""},
 		{"gone", cleanupState(), nil, domain.StatusSkipped, "branch no longer exists"},
-		{"moved", cleanupState(func() git.CleanupBranch { b := a; b.CommitID = "c2"; return b }()), nil, domain.StatusSkipped, "branch moved since the preview"},
+		{"moved", cleanupState(func() git.CleanupBranch { b := a; b.CommitID = "c2"; return b }()), nil, domain.StatusSkipped, "branch moved since the preview; clean up again"},
 		{"checked out meanwhile", cleanupState(func() git.CleanupBranch { b := a; b.Worktree = "/w/other"; return b }()), nil, domain.StatusSkipped, "checked out in /w/other"},
 		{"refused by Git", cleanupState(a), errors.New("not fully merged"), domain.StatusFailed, "not fully merged"},
 		{"squash-merged", cleanupState(func() git.CleanupBranch {
@@ -709,7 +709,7 @@ func TestCleanupJobSkipsBranchCheckedOutSinceThePreview(t *testing.T) {
 	}
 	f := &fakeGit{inspection: domain.Inspection{Head: r.Head, Operation: r.Operation, Worktree: r.Worktree}, cleanup: finishState()}
 	ev := runJobs(t, CleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result
-	if ev.Status != domain.StatusSkipped || ev.Error == nil || !strings.HasPrefix(ev.Error.Error(), "checked out since the preview") {
+	if ev.Status != domain.StatusSkipped || ev.Error == nil || !strings.HasPrefix(ev.Error.Error(), "checked out since the preview; clean up again") {
 		t.Fatalf("result = %v %v", ev.Status, ev.Error)
 	}
 	if len(f.ff) != 0 || len(f.switched) != 0 || len(f.deleted) != 0 {

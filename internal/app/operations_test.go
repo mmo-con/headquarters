@@ -118,7 +118,7 @@ func TestFetchOutcomeDecidesUpdate(t *testing.T) {
 		{"failed fetch outweighs an up-to-date state", upToDate, domain.StatusFailed, nil,
 			true, "nothing to update; 1 blocked repository listed", "fetch failed"},
 		{"cancelled fetch cancels the update", behindRepo(), domain.StatusCancelled, nil,
-			false, "update cancelled during the fetch; press u to try again", ""},
+			false, "update cancelled during the fetch; update again", ""},
 		{"up to date after the fetch", upToDate, domain.StatusSucceeded, nil,
 			false, "1 repository is up to date", ""},
 	}
@@ -441,7 +441,7 @@ func TestPlanNamesTheStoreActivity(t *testing.T) {
 		t.Fatal("handover must start")
 	}
 	defer o.EndHandover(r.StoreID)
-	const want = "an interactive session is active for this repository; press u again when it is done"
+	const want = "an interactive session is active for this repository; update again when it is done"
 	_, skip := o.Plan([]domain.Repository{r})
 	if len(skip) != 1 || skip[0].Verdict.Label() != "store busy" || skip[0].Verdict.Text() != want {
 		t.Fatalf("skip = %+v", skip)

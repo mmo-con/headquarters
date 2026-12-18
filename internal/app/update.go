@@ -121,7 +121,7 @@ func Eligibility(r domain.Repository, activity string) Verdict {
 	case r.Inspected.Err != nil:
 		return Blocked(labelStateUnknown, "state is unknown: "+r.Inspected.Err.Error())
 	case !r.Head.Valid || !r.Worktree.Valid || !r.Upstream.Valid || !r.Operation.Valid:
-		return Blocked(labelStateUnknown, "state is not fully known; press r to inspect again")
+		return Blocked(labelStateUnknown, "state is not fully known; inspect it again")
 	case r.Operation.Value != domain.NoOperation:
 		return Blocked(r.Operation.Value.String(), operationName(r.Operation.Value)+" in progress; finish or abort it first")
 	case r.Worktree.Value.OnlySubmoduleCommits():
@@ -157,7 +157,7 @@ func Eligibility(r domain.Repository, activity string) Verdict {
 // busy is the verdict of a store that activity, a phrase such as "a fetch",
 // keeps busy.
 func busy(activity string) Verdict {
-	return Blocked(labelStoreBusy, activity+" is active for this repository; press u again when it is done")
+	return Blocked(labelStoreBusy, activity+" is active for this repository; update again when it is done")
 }
 
 // divergedText describes a branch that has local commits besides the
@@ -248,7 +248,7 @@ func UpdateJobs(client git.Interface, all []domain.Repository, eligible []Update
 					return nil, &SkipError{v.Reason()}
 				}
 				if change := changedSincePreview(r, fresh); change != "" {
-					return nil, &SkipError{Reason{change, change + " since the update was planned; press u to try again"}}
+					return nil, &SkipError{Reason{change, change + " since the update was planned; update again"}}
 				}
 				return nil, client.MergeFastForwardOnly(ctx, r.Location, r.Upstream.Value.CommitID)
 			},
@@ -412,9 +412,9 @@ func BranchUpdateJobs(client git.Interface, all []domain.Repository, eligible []
 					// checked out.
 					return nil, skip(tip.InProgress.String(), operationName(tip.InProgress)+" in progress; finish or abort it first")
 				case tip.CommitID != b.CommitID:
-					return nil, skip(labelBranchMoved, "branch moved since the update was planned; press u to try again")
+					return nil, skip(labelBranchMoved, "branch moved since the update was planned; update again")
 				case tip.Upstream != b.UpstreamRef:
-					return nil, skip(labelUpstreamChanged, "upstream changed since the update was planned; press u to try again")
+					return nil, skip(labelUpstreamChanged, "upstream changed since the update was planned; update again")
 				case tip.UpstreamID == "":
 					return nil, skip(labelUpstreamGone, "upstream "+b.Upstream+" gone")
 				case tip.UpstreamID == tip.CommitID:
@@ -433,7 +433,7 @@ func BranchUpdateJobs(client git.Interface, all []domain.Repository, eligible []
 				// branch after the recheck; Git reports that only in its
 				// message, so the branch is read again instead.
 				if now, rerr := client.ReadBranchTip(ctx, r.Location, b.Branch, b.UpstreamRef); rerr == nil && now.CommitID != tip.CommitID {
-					return nil, skip(labelBranchMoved, "branch moved since the update was planned; press u to try again")
+					return nil, skip(labelBranchMoved, "branch moved since the update was planned; update again")
 				}
 				return nil, err
 			},

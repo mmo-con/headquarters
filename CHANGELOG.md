@@ -282,6 +282,10 @@ not listed.
   worktree in every frame, so that a hanging network mount blocked the
   interface. It now looks once, when the menu opens, and again when a
   launcher starts.
+- Messages about an update or a branch cleanup to try again named the key
+  that starts it for the selection, such as `press u to try again`, also
+  after `U` or `D`. They now name the action instead, such as
+  `update again`.
 
 ## [4.2.0] – 2026-12-15
 
