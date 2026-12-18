@@ -267,6 +267,14 @@ not listed.
 - A change of the line end alone, such as `foo␍` to `foo`, showed two
   lines that look the same when the old version of the file ended without
   a newline. It is now marked with `␍`, as elsewhere.
+- The last operation of a repository in the error view was green when it
+  was cancelled, as if it had succeeded. It now has the color of its
+  status, as in the operations view.
+- The operations view and the quit confirmation counted the branches of a
+  branch cleanup, and the pinned branches of an update, as repositories.
+  They now count them as branches.
+- Each failed reload of the configuration added its error to the
+  warnings again. The warnings now hold the error of the last one.
 
 ## [4.2.0] – 2026-12-15
 

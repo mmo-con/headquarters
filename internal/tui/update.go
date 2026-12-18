@@ -112,7 +112,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case reloadFailedMsg:
 		m.loadingInventory = false
 		m.setError("configuration not reloaded: " + firstLine(msg.err.Error()))
-		m.warnings = append(m.warnings, msg.err.Error())
+		m.reloadErr = msg.err.Error()
 		return m, nil
 	case eventsMsg:
 		m.applyEvents(msg.events)
@@ -153,6 +153,7 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 	m.restyle()
 	m.repos = msg.result.Repositories
 	m.warnings = append(slices.Clone(msg.result.Warnings), m.app.ExpandedFamilyWarnings(msg.result.Repositories)...)
+	m.reloadErr = ""
 	m.index = make(map[domain.RepositoryID]int, len(m.repos))
 	for i, r := range m.repos {
 		m.index[r.ID] = i

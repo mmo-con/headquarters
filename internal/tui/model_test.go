@@ -11829,3 +11829,87 @@ func TestListOfFilesStaysInPlaceBetweenFiles(t *testing.T) {
 		t.Errorf("the box of a commit that fits must not be scrolled, the list is in row %d, was in %d:\n%s", changesRow(m), whole, v)
 	}
 }
+
+// TestLastOperationIsColoredByItsStatus checks that the error view colors
+// the last operation of a repository as the operations view does, so that
+// a cancelled one does not look like a success.
+func TestLastOperationIsColoredByItsStatus(t *testing.T) {
+	old := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+	m := newModel(t)
+	th := m.theme
+	if th.dim.Render("x") == th.success.Render("x") {
+		t.Fatal("the test needs colors")
+	}
+	r := m.repos[0]
+	fetchBatch(t, m, r.ID)
+	setRow(m, 0, domain.StatusCancelled, nil)
+	want := renderLines(th.dim, "", "last fetch: cancelled", 80)
+	if got := m.errorLines(m.repo(r.ID), 80); !slices.Contains(got, want[0]) {
+		t.Errorf("a cancelled operation must be dim:\n%q\nwant %q", got, want[0])
+	}
+}
+
+// TestBatchCountsBranchesApart checks that the operations view and the quit
+// confirmation count the rows of branches as branches.
+func TestBatchCountsBranchesApart(t *testing.T) {
+	m := newModel(t)
+	offline(m)
+	r := m.repos[0]
+	if n, ok := m.ops.ConfirmCleanup(m.repos, []app.CleanupCandidate{
+		{Repository: r, Branch: "old", CommitID: "c1"}, {Repository: r, Branch: "older", CommitID: "c2"}}); !ok {
+		t.Fatal(n.Text)
+	}
+	m.mode = modeOperations
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "branch cleanup ─ 2 branches ─") {
+		t.Errorf("the title must count branches:\n%s", v)
+	}
+	keys(m, "q", "q")
+	if v := ansi.Strip(m.View()); m.mode != modeConfirmQuit || !strings.Contains(v, "has 2 unfinished branches.") {
+		t.Errorf("the quit confirmation must count branches:\n%s", v)
+	}
+}
+
+// TestRowCountNamesRepositoriesAndBranches checks the count of a batch
+// with both kinds of rows, as an update with a pinned branch has.
+func TestRowCountNamesRepositoriesAndBranches(t *testing.T) {
+	rows := []app.BatchRow{{}, {Branch: "release"}, {Branch: "next"}}
+	for _, c := range []struct {
+		rows []app.BatchRow
+		adj  string
+		want string
+	}{
+		{rows, "", "1 repository and 2 branches"},
+		{rows, "unfinished ", "1 unfinished repository and 2 branches"},
+		{rows[:1], "", "1 repository"},
+		{rows[1:], "unfinished ", "2 unfinished branches"},
+		{nil, "unfinished ", "0 unfinished repositories"},
+	} {
+		if got := rowCount(c.rows, c.adj); got != c.want {
+			t.Errorf("rowCount(%d rows, %q) = %q, want %q", len(c.rows), c.adj, got, c.want)
+		}
+	}
+}
+
+// TestRepeatedReloadFailureShowsOneError checks that a failed reload
+// replaces the error of an earlier one, and that a successful reload
+// removes it.
+func TestRepeatedReloadFailureShowsOneError(t *testing.T) {
+	m := newModel(t)
+	m.Update(reloadFailedMsg{err: errors.New("first error")})
+	m.Update(reloadFailedMsg{err: errors.New("second error")})
+	m.Update(reloadFailedMsg{err: errors.New("second error")})
+	// The toast names the error too; only the warnings are checked.
+	warnings := func() string {
+		_, body := m.viewError(100, 30)
+		return ansi.Strip(strings.Join(body, "\n"))
+	}
+	if v := warnings(); strings.Contains(v, "first error") || strings.Count(v, "second error") != 1 {
+		t.Errorf("the warnings must hold the last error of a reload once:\n%s", v)
+	}
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: slices.Clone(m.repos)}})
+	if v := warnings(); strings.Contains(v, "second error") {
+		t.Errorf("a successful reload must remove the error:\n%s", v)
+	}
+}

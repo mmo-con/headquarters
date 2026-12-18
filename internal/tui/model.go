@@ -178,8 +178,11 @@ type Model struct {
 	// inspections runs the inspection batches of the current inventory.
 	inspections *app.Inspections
 	warnings    []string
-	message     string
-	messageErr  bool
+	// reloadErr is the error of the last reload that failed since the
+	// inventory was loaded; a later failure replaces it.
+	reloadErr  string
+	message    string
+	messageErr bool
 
 	// ops runs the fetch and update batches.
 	ops *app.Operations
