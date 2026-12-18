@@ -647,7 +647,7 @@ func (m *Model) clampBox() {
 func (m *Model) boxSize() (w, rows int) {
 	w, h := m.width, m.panelsHeight()
 	if !m.zoom {
-		w, h, _ = m.layout(m.measureTable(), h)
+		w, h, _ = m.layout(m.measureTable, h)
 	}
 	return w, max(h-1-panelGap(h), 1)
 }
