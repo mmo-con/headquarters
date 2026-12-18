@@ -238,6 +238,9 @@ not listed.
 - `headquarters init` wrote the submodules of a linked worktree as nested
   repositories, commented out. It now skips them, as it does the
   submodules of the main worktree.
+- `headquarters init` wrote absolute paths instead of `~/…` when `HOME`
+  leads through a symbolic link, such as `/home` to `/var/home` on Fedora
+  Silverblue.
 
 ## [4.2.0] – 2026-12-15
 

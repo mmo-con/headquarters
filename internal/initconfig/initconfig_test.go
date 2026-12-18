@@ -499,3 +499,17 @@ func TestSubmodulesOfLinkedWorktreeAreSkipped(t *testing.T) {
 		t.Fatalf("submodules must not appear as nested repositories:\n%s", res.Config)
 	}
 }
+
+func TestHomeBehindSymbolicLinkIsShortened(t *testing.T) {
+	home := newRoot(t)
+	link := filepath.Join(t.TempDir(), "home")
+	if err := os.Symlink(home, link); err != nil {
+		t.Fatal(err)
+	}
+	tu.InitRepo(t, filepath.Join(home, "src", "a"))
+
+	_, f := generate(t, initconfig.Options{Roots: []string{filepath.Join(link, "src")}, Home: link})
+	if len(f.Discovery) != 1 || f.Discovery[0].Root != "~/src" {
+		t.Fatalf("discovery = %+v", f.Discovery)
+	}
+}

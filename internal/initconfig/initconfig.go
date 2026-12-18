@@ -61,6 +61,11 @@ type repositoryEntry struct {
 func Generate(ctx context.Context, opts Options, v inventory.Validator) (Result, error) {
 	var res Result
 	var plans []rootPlan
+	if opts.Home != "" {
+		// The roots are canonical, so home must be too for shorten to find
+		// them below it.
+		opts.Home = inventory.Canonical(opts.Home)
+	}
 	roots, warns := distinctRoots(opts.Roots)
 	res.Warnings = append(res.Warnings, warns...)
 	for _, root := range roots {
