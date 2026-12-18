@@ -81,6 +81,11 @@ func Generate(ctx context.Context, opts Options, v inventory.Validator) (Result,
 	for i, w := range res.Warnings {
 		res.Warnings[i] = domain.Printable(w)
 	}
+	// A cancelled scan is incomplete, and an empty one did not show that
+	// the roots contain no repository.
+	if err := ctx.Err(); err != nil {
+		return Result{Warnings: res.Warnings}, err
+	}
 	if res.Repositories == 0 {
 		return Result{Warnings: res.Warnings}, ErrNoRepositories
 	}
