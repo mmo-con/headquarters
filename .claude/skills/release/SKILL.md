@@ -128,7 +128,7 @@ reasons with each proposal.
    below it. Commit `docs: prepare the changelog for X.Y.Z`, with a body
    that names the corrections.
 4. Run what the CI runs, and stop on any failure: `make lint`,
-   `go test -race ./...`, `make test-installer`, `make test-release-notes`,
+   `make staticcheck`, `go test -race ./...`, `make test-installer`, `make test-release-notes`,
    `make shellcheck`, `make vuln`. Then `sh scripts/release-notes.sh X.Y.Z`
    must print the notes, and `make release VERSION=vX.Y.Z` must build;
    remove `dist/` afterwards with `make clean`.
