@@ -269,9 +269,10 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	if key == "ctrl+c" {
 		return m.quit()
 	}
-	switch m.mode {
-	case modeConfirmQuit:
+	if m.confirmQuit {
 		return m.keyConfirmQuit(key)
+	}
+	switch m.mode {
 	case modeFilter:
 		return m.keyFilter(msg)
 	case modeFamily:
@@ -469,11 +470,10 @@ func (m *Model) keyNormal(key string) tea.Cmd {
 // quit ends the program. While a batch runs, it asks first,
 // because quitting cancels the batch.
 func (m *Model) quit() tea.Cmd {
-	if m.mode == modeConfirmQuit || !m.ops.Running() {
+	if m.confirmQuit || !m.ops.Running() {
 		return tea.Quit
 	}
-	m.quitReturn = m.mode
-	m.mode = modeConfirmQuit
+	m.confirmQuit = true
 	return nil
 }
 
@@ -482,7 +482,7 @@ func (m *Model) keyConfirmQuit(key string) tea.Cmd {
 	case "enter", "y", "q":
 		return tea.Quit
 	case "esc", "n":
-		m.mode = m.quitReturn
+		m.confirmQuit = false
 	}
 	return nil
 }
@@ -1012,7 +1012,7 @@ func (m *Model) readMenuValues(r *domain.Repository) {
 // value it lacked, such as {branch} after the first inspection; only then,
 // so that the frames do not look into the file system.
 func (m *Model) followMenuInspection() {
-	if m.coveredMode() != modeLaunchers {
+	if m.mode != modeLaunchers {
 		return
 	}
 	if r := m.current(); r != nil && r.Inspected.Generation != m.menuGen {
@@ -1041,7 +1041,7 @@ func (m *Model) selection() menuTarget {
 // repository from a filtered list: its keys would act on the new selection
 // (ADR 0085, ADR 0099).
 func (m *Model) closeMovedMenu() {
-	md := m.coveredMode()
+	md := m.mode
 	if md != modeLaunchers && md != modeCopy && md != modeError {
 		return
 	}
@@ -1060,11 +1060,7 @@ func (m *Model) closeMovedMenu() {
 			reason += "; on to " + now.name
 		}
 	}
-	if m.mode == modeConfirmQuit {
-		m.quitReturn = m.focusReturn()
-	} else {
-		m.mode = m.focusReturn()
-	}
+	m.mode = m.focusReturn()
 	name := map[mode]string{modeLaunchers: "launcher menu", modeCopy: "copy menu", modeError: "error view"}[md]
 	m.setMessage(name + " closed because " + reason)
 }

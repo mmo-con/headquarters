@@ -124,7 +124,7 @@ func (m *Model) repoPosition() (at, n int) {
 // maxDetailWidth columns; if the table needs less than the rest, the panel
 // moves left to the table and takes the remaining width.
 func (m *Model) panels(h int) []string {
-	active := m.mode == modeNormal || m.mode == modeFilter
+	active := !m.confirmQuit && (m.mode == modeNormal || m.mode == modeFilter)
 	if m.zoom && m.focus != nil {
 		return m.itemBox(m.width, h)
 	}
@@ -405,8 +405,9 @@ func (m *Model) activity() string {
 	switch {
 	case m.loadingInventory:
 		return t.key.Render(m.spinnerFrame()) + " loading inventory"
-	case m.ops.Batch() != nil && !m.ops.Batch().Done() && m.mode != modeOperations:
-		// The operations view shows the progress itself.
+	case m.ops.Batch() != nil && !m.ops.Batch().Done() && (m.mode != modeOperations || m.confirmQuit):
+		// The operations view shows the progress itself, unless the quit
+		// confirmation covers it.
 		b, done := m.ops.Batch(), 0
 		counts := map[domain.OperationStatus]int{}
 		for _, r := range b.Rows {
@@ -425,29 +426,29 @@ func (m *Model) activity() string {
 
 func (m *Model) footerLine() string {
 	var pairs, dropOrder, kept []string
-	switch m.mode {
-	case modeFilter:
+	switch {
+	case m.confirmQuit:
+		pairs = []string{"Enter/y", "quit", "Esc/n", "keep running"}
+	case m.mode == modeFilter:
 		// The prompt needs the whole line; a toast shows again afterward.
 		return m.theme.paintOn(fitANSI(m.filterPrompt(), m.width), m.theme.band)
-	case modeFamily:
+	case m.mode == modeFamily:
 		pairs = []string{"↑/↓", "move", "Enter", "choose", "Ctrl+U", "erase search", "Esc", "cancel"}
-	case modeOperations:
+	case m.mode == modeOperations:
 		pairs = m.operationHints()
-	case modeUpdatePreview:
+	case m.mode == modeUpdatePreview:
 		pairs = []string{"Enter/y", "fetch and update", "j/k", "move", "Esc/n", "cancel"}
-	case modeCleanupPreview:
+	case m.mode == modeCleanupPreview:
 		if m.cleanupLoading() || slices.ContainsFunc(m.cleanup.rows(), app.CleanupCandidate.Deletable) {
 			pairs = []string{"Enter/y", "delete", "j/k", "move", "Esc/n", "cancel"}
 		} else {
 			pairs = []string{"j/k", "move", "Esc/n", "close"}
 		}
-	case modeConfirmQuit:
-		pairs = []string{"Enter/y", "quit", "Esc/n", "keep running"}
-	case modeSort:
+	case m.mode == modeSort:
 		pairs = []string{"j/k", "move", "Enter", "choose", "n…h", "sort at once", "Esc", "close"}
-	case modeLaunchers, modeCopy:
+	case m.mode == modeLaunchers || m.mode == modeCopy:
 		pairs = []string{"j/k", "move", "Enter", "choose", "Esc", "close"}
-	case modeError:
+	case m.mode == modeError:
 		if m.dialogScrolls() {
 			pairs = append(pairs, "j/k", "scroll")
 		}
@@ -455,13 +456,13 @@ func (m *Model) footerLine() string {
 			pairs = append(pairs, "t", "fetch in terminal")
 		}
 		pairs = append(pairs, "Esc", "close")
-	case modeHelp:
+	case m.mode == modeHelp:
 		if m.dialogScrolls() {
 			pairs = append(pairs, "j/k", "scroll", "PgDn/PgUp", "page")
 		}
 		pages := m.helpPages()
 		pairs = append(pairs, "Tab", pages[(m.helpPage+1)%len(pages)].name, "Esc", "close")
-	case modeDetail:
+	case m.mode == modeDetail:
 		if m.zoom {
 			pairs = []string{"j/k", "scroll", "PgDn/PgUp", "page", "J/K", "repository", "Enter", m.enterName(), "i/Esc/q", "back"}
 			dropOrder = []string{"PgDn/PgUp", "J/K"}

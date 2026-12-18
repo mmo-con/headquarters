@@ -23,10 +23,11 @@ func (m *Model) modal(h int) []string {
 		return nil
 	}
 	footer := ""
-	if m.mode == modeHelp {
+	scrolls := !m.confirmQuit && (m.mode == modeHelp || m.mode == modeError)
+	if !m.confirmQuit && m.mode == modeHelp {
 		footer = "headquarters " + m.version
 	}
-	if m.mode == modeHelp || m.mode == modeError {
+	if scrolls {
 		// A resized terminal can leave the offset past the end.
 		start := min(m.overlayIdx, max(len(lines)-rows, 0))
 		if len(lines) > rows {
@@ -48,8 +49,9 @@ func (m *Model) modal(h int) []string {
 }
 
 // dialog returns the width, the rows for lines, the title, and all lines of
-// the dialog for the current mode in h lines of the main area; ok is false
-// without a dialog.
+// the dialog for the current mode, or of the quit confirmation, which takes
+// the place of the dialog it covers, in h lines of the main area; ok is
+// false without a dialog.
 func (m *Model) dialog(h int) (mw, rows int, title string, lines []string, ok bool) {
 	type spec struct {
 		width int
@@ -65,13 +67,15 @@ func (m *Model) dialog(h int) (mw, rows int, title string, lines []string, ok bo
 		modeCleanupPreview: {100, m.viewCleanupPreview},
 		modeLaunchers:      {70, m.viewLaunchers},
 		modeCopy:           {70, m.viewCopy},
-		modeConfirmQuit:    {72, m.viewConfirmQuit},
 	}
 	s, ok := specs[m.mode]
+	if m.confirmQuit {
+		s, ok = spec{72, m.viewConfirmQuit}, true
+	}
 	if !ok {
 		return 0, 0, "", nil, false
 	}
-	if m.mode == modeHelp {
+	if !m.confirmQuit && m.mode == modeHelp {
 		s.width = m.helpWidth()
 	}
 	mw = min(s.width, m.width-4)
