@@ -80,3 +80,41 @@ func TestStoppedRootKeepsItsRepositories(t *testing.T) {
 		t.Fatalf("warnings = %v, want an incomplete warning", warnings)
 	}
 }
+
+// TestDiscoverRootsReturnsOnCancellation checks that a cancellation ends the
+// wait for a stalled root at once, not at the deadline, as with Ctrl+C in
+// headquarters status.
+func TestDiscoverRootsReturnsOnCancellation(t *testing.T) {
+	roots := []config.Discovery{{Root: "/slow"}, {Root: "/fast"}}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	done := make(chan []string, 1)
+	go func() {
+		_, warnings := flatten(discoverRootResults(ctx, roots, time.Hour, stalled(t, "/slow")))
+		done <- warnings
+	}()
+	select {
+	case warnings := <-done:
+		if len(warnings) != 0 {
+			t.Errorf("warnings = %v, want none after a cancellation", warnings)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("a cancellation did not end the wait for the stalled root")
+	}
+}
+
+// TestCancelledDiscoveryDoesNotWarnAboutTheDeadline checks that a walk that
+// stops because the caller cancelled is not reported as stopped at the
+// deadline.
+func TestCancelledDiscoveryDoesNotWarnAboutTheDeadline(t *testing.T) {
+	roots := []config.Discovery{{Root: "/big"}}
+	walk := func(ctx context.Context, d config.Discovery) ([]string, []string) {
+		<-ctx.Done()
+		return []string{"/big/a"}, nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, warnings := flatten(discoverRootResults(ctx, roots, time.Hour, walk)); len(warnings) != 0 {
+		t.Fatalf("warnings = %v, want none after a cancellation", warnings)
+	}
+}
