@@ -400,9 +400,13 @@ func (m *Model) viewError(iw, rows int) (string, []string) {
 	if len(body) == 0 {
 		body = append(body, t.success.Render(m.icons.clean+" no errors"))
 	}
-	if len(m.warnings) > 0 {
+	warnings := m.warnings
+	if m.reloadErr != "" {
+		warnings = append(slices.Clone(warnings), m.reloadErr)
+	}
+	if len(warnings) > 0 {
 		body = append(body, "", t.section("Warnings", t.warn, iw))
-		for _, w := range m.warnings {
+		for _, w := range warnings {
 			body = append(body, renderLines(t.warn, "  ", w, iw)...)
 		}
 	}
@@ -428,11 +432,7 @@ func (m *Model) errorLines(r *domain.Repository, iw int) []string {
 		if last.Error != nil {
 			l += ": " + firstLine(last.Error.Error())
 		}
-		style := t.success
-		if last.Status == domain.StatusFailed {
-			style = t.err
-		}
-		out = append(out, renderLines(style, "", l, iw)...)
+		out = append(out, renderLines(t.statusStyle(last.Status), "", l, iw)...)
 		if s := strings.TrimSpace(last.Stderr); s != "" {
 			out = append(out, renderLines(t.dim, "  ", s, iw)...)
 		}
@@ -658,7 +658,7 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 	body := append(head, groupWindow(list, group, selLine, avail)...)
 	body = append(body, reason...)
 	body = append(body, incoming...)
-	return fmt.Sprintf("%s ─ %d %s ─ %s", op, total, plural(total, "repository", "repositories"), state), append(body, detail...)
+	return fmt.Sprintf("%s ─ %s ─ %s", op, rowCount(b.Rows, ""), state), append(body, detail...)
 }
 
 // causeLine is the first line of the stderr of a failed operation, where Git
@@ -764,14 +764,15 @@ func groupWindow(list []string, group []int, selected, rows int) []string {
 
 func (m *Model) viewConfirmQuit(iw, rows int) (string, []string) {
 	t := m.theme
-	b, open := m.ops.Batch(), 0
+	b := m.ops.Batch()
+	var open []app.BatchRow
 	for _, r := range b.Rows {
 		if !r.Result.Status.Final() {
-			open++
+			open = append(open, r)
 		}
 	}
-	head := fmt.Sprintf("The %s batch has %d unfinished %s.", b.Op, open, plural(open, "repository", "repositories"))
-	if open == 0 && m.ops.UpdatePending() {
+	head := fmt.Sprintf("The %s batch has %s.", b.Op, rowCount(open, "unfinished "))
+	if len(open) == 0 && m.ops.UpdatePending() {
 		head = "The update has not started yet; its fetch is being checked."
 	}
 	return "Quit", []string{
@@ -1217,4 +1218,27 @@ func (m *Model) viewLaunchers(iw, rows int) (string, []string) {
 		body = append(body, m.menuLine("  ", l.Key, keyed, text, i == m.overlayIdx, iw, style))
 	}
 	return title, body
+}
+
+// rowCount counts the rows of a batch, with adj before the first noun: the
+// repositories, and apart from them the branches of a cleanup and the
+// pinned branches of an update, such as "1 repository and 2 branches".
+func rowCount(rows []app.BatchRow, adj string) string {
+	repos, branches := 0, 0
+	for _, r := range rows {
+		if r.Branch != "" {
+			branches++
+		} else {
+			repos++
+		}
+	}
+	var parts []string
+	if repos > 0 || branches == 0 {
+		parts = append(parts, fmt.Sprintf("%d %s%s", repos, adj, plural(repos, "repository", "repositories")))
+		adj = ""
+	}
+	if branches > 0 {
+		parts = append(parts, fmt.Sprintf("%d %s%s", branches, adj, plural(branches, "branch", "branches")))
+	}
+	return strings.Join(parts, " and ")
 }

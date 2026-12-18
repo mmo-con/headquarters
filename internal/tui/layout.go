@@ -208,11 +208,7 @@ func (m *Model) progressBar(counts map[domain.OperationStatus]int, w int) string
 		case domain.StatusQueued:
 			b.WriteString(m.barTrack(cells))
 		default:
-			style := map[domain.OperationStatus]lipgloss.Style{
-				domain.StatusSucceeded: t.success, domain.StatusFailed: t.err, domain.StatusSkipped: t.warn,
-				domain.StatusCancelled: t.dim,
-			}[s]
-			b.WriteString(style.Render(strings.Repeat(m.icons.barFull, cells)))
+			b.WriteString(t.statusStyle(s).Render(strings.Repeat(m.icons.barFull, cells)))
 		}
 	}
 	return b.String()

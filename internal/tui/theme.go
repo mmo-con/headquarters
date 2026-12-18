@@ -195,6 +195,23 @@ func (t theme) onSelected(s lipgloss.Style) lipgloss.Style {
 	return s
 }
 
+// statusStyle is the color of a finished operation of status s, in the
+// bars of the operations view and in the line of the last operation; other
+// statuses have none.
+func (t theme) statusStyle(s domain.OperationStatus) lipgloss.Style {
+	switch s {
+	case domain.StatusSucceeded:
+		return t.success
+	case domain.StatusFailed:
+		return t.err
+	case domain.StatusSkipped:
+		return t.warn
+	case domain.StatusCancelled:
+		return t.dim
+	}
+	return lipgloss.NewStyle()
+}
+
 // paint puts a rendered line on the surface color in the foreground color:
 // both are set at the start and after every reset, so that the background
 // also shows behind text that has its own style, and text without a color
