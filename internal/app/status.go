@@ -85,12 +85,17 @@ func (s *Status) Is(r *domain.Repository, state string) bool {
 // the matching ones and inspects their stores again.
 // It consumes the events of the scheduler until its batches are finished, so
 // it must not run while another frontend of a consumes them. Cancelling ctx
-// cancels the running jobs; their entries keep the state determined so far.
+// cancels the running jobs and returns the error of ctx with a Status that
+// holds only the warnings, since every state it would report is incomplete.
 // A "family:" token of the filter that no entry belongs to is an error,
 // reported before any Git process runs; the Status then holds only the
 // warnings of the inventory.
 func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) (Status, error) {
 	inv := a.LoadInventory(ctx)
+	// A cancelled inventory can lack the family that the filter names.
+	if err := ctx.Err(); err != nil {
+		return Status{Warnings: inv.Warnings}, err
+	}
 	repos := inv.Repositories
 	if err := checkFamilies(opts.Filter.Text, repos); err != nil {
 		return Status{Warnings: inv.Warnings}, err
@@ -127,19 +132,25 @@ func (a *Application) CollectStatus(ctx context.Context, opts StatusOptions) (St
 	}), time.Now)
 
 	inspect(repos)
+	if err := ctx.Err(); err != nil {
+		return Status{Warnings: inv.Warnings}, err
+	}
 	st := Status{Warnings: inv.Warnings, ops: ops}
-	if opts.Fetch && ctx.Err() == nil {
+	if opts.Fetch {
 		if _, ok := ops.Fetch(repos, selectRepos(repos, opts.Filter, ops.LastResult)); ok {
 			st.Fetched = true
 			d.wait(ops.Batch().Done)
-			if ctx.Err() != nil {
-				return st, nil
+			if err := ctx.Err(); err != nil {
+				return Status{Warnings: inv.Warnings}, err
 			}
 			var ids []domain.RepositoryID
 			for id := range reinspect {
 				ids = append(ids, id)
 			}
 			inspect(lookup(repos, ids))
+			if err := ctx.Err(); err != nil {
+				return Status{Warnings: inv.Warnings}, err
+			}
 		}
 	}
 

@@ -1803,3 +1803,67 @@ func TestActivateDerivesEveryService(t *testing.T) {
 		}
 	}
 }
+
+// hangingGit returns a Git executable that runs the real Git, except for a
+// process with the argument hang: that one creates the file marker and
+// sleeps until it is killed.
+func hangingGit(t *testing.T, hang string) (exe, marker string) {
+	t.Helper()
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	marker = filepath.Join(dir, "started")
+	exe = filepath.Join(dir, "git")
+	script := fmt.Sprintf("#!/bin/sh\nfor a in \"$@\"; do\n\tif [ \"$a\" = '%s' ]; then : > '%s'; exec sleep 30; fi\ndone\nexec '%s' \"$@\"\n", hang, marker, real)
+	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return exe, marker
+}
+
+// TestCollectStatusReturnsTheErrorOfACancellation checks that a cancelled
+// status is not reported as complete, whichever phase the cancellation hits.
+func TestCollectStatusReturnsTheErrorOfACancellation(t *testing.T) {
+	for _, phase := range []string{"start", "status", "fetch"} {
+		t.Run(phase, func(t *testing.T) {
+			tu.IsolateGit(t)
+			exe, marker := hangingGit(t, phase)
+			base := tu.Canonical(t, t.TempDir())
+			remote := filepath.Join(base, "remote.git")
+			tu.Git(t, "", "init", "-q", "--bare", remote)
+			repo := tu.InitRepo(t, filepath.Join(base, "repo"))
+			tu.Git(t, repo, "remote", "add", "origin", remote)
+			cfg := config.Default()
+			cfg.Repositories = []config.Repository{{Path: repo, Family: "Work", Enabled: true}}
+			a := New("", cfg, git.New(exe))
+			t.Cleanup(a.Close)
+
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if phase == "start" {
+				cancel()
+			} else {
+				go func() {
+					for range 1000 {
+						if _, err := os.Stat(marker); err == nil {
+							break
+						}
+						time.Sleep(10 * time.Millisecond)
+					}
+					cancel()
+				}()
+			}
+			st, err := a.CollectStatus(ctx, StatusOptions{Fetch: true})
+			if !errors.Is(err, context.Canceled) || len(st.Repositories) != 0 {
+				t.Fatalf("err = %v, repositories = %d", err, len(st.Repositories))
+			}
+			if phase != "start" {
+				if _, err := os.Stat(marker); err != nil {
+					t.Fatalf("the cancellation did not hit %s: %v", phase, err)
+				}
+			}
+		})
+	}
+}
