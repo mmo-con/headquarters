@@ -56,4 +56,6 @@ govulncheck is not a module dependency; `make vuln` runs it with
 staticcheck is not a module dependency either; `make staticcheck` runs it
 with `go run`. Its version is pinned and raised by hand: a new release can
 add checks that would fail CI without a change to the code, while a new
-advisory must fail it.
+advisory must fail it. CI runs it with the Go of `go.mod`, since an older
+staticcheck can fail on a newer Go; it is checked when `go.mod` is
+raised.
