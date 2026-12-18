@@ -275,6 +275,9 @@ not listed.
   They now count them as branches.
 - Each failed reload of the configuration added its error to the
   warnings again. The warnings now hold the error of the last one.
+- An update whose repositories all left the inventory during its fetch,
+  such as after a reload, reported "all 0 repositories are up to date".
+  It now says that nothing is left to update.
 
 ## [4.2.0] – 2026-12-15
 

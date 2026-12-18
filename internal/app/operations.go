@@ -401,6 +401,11 @@ func (o *Operations) NotUpdated(repos []domain.Repository) ([]domain.Repository,
 func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.StoreID]Reason) (Notice, bool) {
 	targets := lookup(repos, o.update.targets)
 	o.update = nil
+	if len(targets) == 0 {
+		// The targets left the inventory, such as after a reload during
+		// the fetch.
+		return info("nothing left to update"), false
+	}
 	ok, skip := o.Plan(targets)
 	var eligible, blocked []UpdateCandidate
 	for _, c := range append(ok, skip...) {

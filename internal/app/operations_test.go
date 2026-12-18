@@ -51,6 +51,22 @@ func TestConfirmedUpdateWaitsForFetchAndInspections(t *testing.T) {
 	}
 }
 
+// TestUpdateWithoutTargetsSaysNothingIsLeft checks that an update whose
+// targets all left the inventory during its fetch, such as after a reload,
+// says so instead of counting zero repositories as up to date.
+func TestUpdateWithoutTargetsSaysNothingIsLeft(t *testing.T) {
+	o := offlineOperations(t)
+	repos := []domain.Repository{behindRepo()}
+	if _, ok := o.ConfirmUpdate(repos, []domain.RepositoryID{"r"}); !ok {
+		t.Fatal("a confirmed update must fetch first")
+	}
+	finish(o, 0, domain.StatusSucceeded, nil)
+	n, ok := o.Advance(nil, func(uint64) bool { return false })
+	if ok || n.Text != "nothing left to update" {
+		t.Fatalf("notice = %q, started = %v", n.Text, ok)
+	}
+}
+
 // TestUpdateRowsKeepTheirPlannedIncomingRange checks that every update row,
 // also a blocked one, keeps the range planned from the fetched state, so the
 // operations view can list it after HEAD has moved.
