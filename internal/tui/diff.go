@@ -108,8 +108,9 @@ func (m *Model) applyDiff(ev jobs.Event, _ map[domain.RepositoryID]bool) {
 	m.storeDiff(key, diffEntry{diff: payload.Diff, err: ev.Result.Error})
 }
 
-// storeDiff keeps the read diff of a changed file under k, numbered so
-// that its rendered lines are not mistaken for those of an earlier read.
+// storeDiff keeps the read diff of a changed file or a commit under k,
+// numbered so that its rendered lines are not mistaken for those of an
+// earlier read.
 func (m *Model) storeDiff(k diffKey, e diffEntry) {
 	if strings.HasPrefix(k.item, commitDiffPrefix) {
 		// Commit diffs are kept for one repository: unlike the diffs of

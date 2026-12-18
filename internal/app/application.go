@@ -1,6 +1,6 @@
-// Package app contains the application services used by the TUI. It
-// coordinates configuration, inventory, the Git client, the scheduler, and the
-// launchers without depending on the TUI.
+// Package app contains the application services used by the TUI and the
+// status command. It coordinates configuration, inventory, the Git client,
+// the scheduler, and the launchers without depending on the TUI.
 package app
 
 import (

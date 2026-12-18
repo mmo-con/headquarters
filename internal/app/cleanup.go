@@ -28,17 +28,17 @@ type CleanupCandidate struct {
 	// ContainedIn is the commit of the default branch that has all changes
 	// of a branch merged by content; the recheck checks only this commit.
 	ContainedIn string
-	// Server, Merge, Upstream, CommitTime, and Subject describe the branch;
-	// they are zero for a repository row without Branch. Default is the
-	// short name of the default branch, such as origin/main, or "" if it is
-	// unknown.
 	// Keep is the kind of Reason of a kept branch; it is KeepNone for a
 	// deleted branch and for a repository row.
 	Keep CleanupKeep
 	// Switch is set for a checked-out branch that is finished: its worktree
 	// switches to the local default branch before the branch is deleted
 	// (ADR 0094).
-	Switch     CleanupSwitch
+	Switch CleanupSwitch
+	// Server, Merge, Upstream, CommitTime, and Subject describe the branch;
+	// they are zero for a repository row without Branch. Default is the
+	// short name of the default branch, such as origin/main, or "" if it is
+	// unknown.
 	Server     CleanupServer
 	Merge      CleanupMerge
 	Upstream   string
