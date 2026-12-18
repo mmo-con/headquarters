@@ -179,8 +179,10 @@ func validate(ctx context.Context, v inventory.Validator, path string) (val git.
 // at dir, which lies depth levels below its root, down to maxDepth levels
 // below the root. It does not descend into nested repositories and skips
 // submodules, whose Git data lives in the modules directory of the parent.
+// That directory belongs to each worktree, so it lies below the Git directory
+// of a linked worktree, not below the common directory.
 func findNested(ctx context.Context, v inventory.Validator, parent domain.Location, dir string, depth, maxDepth int) (nested, warnings []string) {
-	modules := filepath.Join(parent.CommonDir, "modules") + string(filepath.Separator)
+	modules := filepath.Join(parent.GitDir, "modules") + string(filepath.Separator)
 	var walk func(dir string, depth int)
 	walk = func(dir string, depth int) {
 		if depth >= maxDepth || ctx.Err() != nil {

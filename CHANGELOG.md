@@ -235,6 +235,9 @@ not listed.
 - `headquarters init` left out a repository inside another repository
   without a word when Git failed to validate it, such as after a timeout.
   It now names it in a warning, as it does for the other repositories.
+- `headquarters init` wrote the submodules of a linked worktree as nested
+  repositories, commented out. It now skips them, as it does the
+  submodules of the main worktree.
 
 ## [4.2.0] – 2026-12-15
 
