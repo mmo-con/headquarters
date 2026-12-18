@@ -83,6 +83,7 @@ func runInit(args []string, stdout, stderr io.Writer, getenv func(string) string
 	}
 	if *output == "" {
 		if _, err := stdout.Write(res.Config); err != nil {
+			fmt.Fprintln(stderr, "headquarters init:", err)
 			return 1
 		}
 		return 0

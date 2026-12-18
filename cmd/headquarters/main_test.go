@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -1203,5 +1204,31 @@ func TestCloseExplainsAWait(t *testing.T) {
 	closeWithNotice(func() { time.Sleep(100 * time.Millisecond) }, &slow)
 	if !strings.Contains(slow.String(), "waiting for running Git processes") {
 		t.Errorf("slow close printed %q", slow.String())
+	}
+}
+
+// failingWriter fails every write, as standard output on a full disk does.
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("no space left on device") }
+
+// TestFailedWriteToStandardOutputIsReported checks that a command whose
+// output cannot be written fails with a message, as status does.
+func TestFailedWriteToStandardOutputIsReported(t *testing.T) {
+	tu.IsolateGit(t)
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "api"))
+	cfg := writeConfig(t, "[[repositories]]\npath = \""+repo+"\"\nfamily = \"Work\"\n")
+	for name, args := range map[string][]string{
+		"version": {"--version"},
+		"check":   {"--config", cfg, "--check"},
+		"init":    {"init", filepath.Dir(repo)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var stderr bytes.Buffer
+			code := run(args, failingWriter{}, &stderr, func(string) string { return "" })
+			if code != 1 || !strings.Contains(stderr.String(), "no space left on device") {
+				t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+			}
+		})
 	}
 }
