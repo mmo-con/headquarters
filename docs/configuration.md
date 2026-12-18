@@ -135,6 +135,9 @@ Rules:
 - Discovery never descends into a repository. Nested repositories, including
   submodules, must be configured explicitly.
 - Bare repositories are never discovered.
+- A linked worktree is an entry of its own, found and configured like a
+  repository. Worktrees of the same repository share their fetch and are
+  never changed by two operations at once.
 - A directory that cannot be read, such as without permission, produces a
   warning that names it, also at the depth limit, and is skipped.
 - If several discovery entries find the same repository, the first entry in
