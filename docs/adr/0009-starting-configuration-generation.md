@@ -44,4 +44,5 @@ explicit entry for every repository, later clones would still be
   that contain `$` or invalid UTF-8 are skipped or stay `Ungrouped`, with a
   warning in the output and in the file.
 - An existing file is replaced only with `--force`, atomically through a
-  temporary file; a symbolic link keeps pointing to the replaced target.
+  temporary file that takes over its mode; a symbolic link keeps pointing
+  to the replaced target.

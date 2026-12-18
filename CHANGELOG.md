@@ -241,6 +241,8 @@ not listed.
 - `headquarters init` wrote absolute paths instead of `~/…` when `HOME`
   leads through a symbolic link, such as `/home` to `/var/home` on Fedora
   Silverblue.
+- `headquarters init --force` replaced a file with mode `0600` by one that
+  every user can read. The replaced file now keeps its mode.
 
 ## [4.2.0] – 2026-12-15
 
