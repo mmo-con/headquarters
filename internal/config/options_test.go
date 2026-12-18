@@ -136,8 +136,8 @@ func TestEveryOptionTakesEffect(t *testing.T) {
 	def := parse(minimalOptions)
 	w, d := reflect.ValueOf(*want), reflect.ValueOf(*def)
 	for i := range w.NumField() {
-		// File and Warnings are no options.
-		if name := w.Type().Field(i).Name; name != "File" && name != "Warnings" {
+		// File is no option.
+		if name := w.Type().Field(i).Name; name != "File" {
 			assertEveryFieldDiffers(t, name, w.Field(i), d.Field(i))
 		}
 	}

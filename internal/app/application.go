@@ -78,9 +78,7 @@ func (a *Application) LoadInventory(ctx context.Context) inventory.Result {
 // BuildInventory resolves the inventory of cfg. It does not access the
 // Application and may therefore run concurrently with the user interface.
 func BuildInventory(ctx context.Context, cfg *config.Config, client *git.Client) inventory.Result {
-	res := inventory.Build(ctx, cfg, client)
-	res.Warnings = append(append([]string{}, cfg.Warnings...), res.Warnings...)
-	return res
+	return inventory.Build(ctx, cfg, client)
 }
 
 // Loaded is a configuration that has been read and checked but is not active
