@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -80,7 +81,10 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 	info, ok := debug.ReadBuildInfo()
 	appVersion := resolveVersion(version, info, ok)
 	if *showVersion {
-		fmt.Fprintln(stdout, "headquarters", appVersion)
+		if _, err := fmt.Fprintln(stdout, "headquarters", appVersion); err != nil {
+			fmt.Fprintln(stderr, "headquarters:", err)
+			return 1
+		}
 		return 0
 	}
 
@@ -106,7 +110,7 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 	defer closeWithNotice(a.Close, stderr)
 
 	if *checkConfig {
-		return check(a, stdout)
+		return check(a, stdout, stderr)
 	}
 
 	model := tui.New(a, appVersion)
@@ -168,8 +172,10 @@ func openApp(configFlag, scanRoot string, requireConfig bool, stderr io.Writer, 
 	return a, 0
 }
 
-// check prints the resolved inventory without starting the TUI.
-func check(a *app.Application, out io.Writer) int {
+// check prints the resolved inventory without starting the TUI. It writes
+// the report in one piece, so that a failed write is caught in one place.
+func check(a *app.Application, stdout, stderr io.Writer) int {
+	out := &bytes.Buffer{}
 	if a.Config.File == "" {
 		fmt.Fprintf(out, "no configuration file at %s\n", a.ConfigPath)
 	} else {
@@ -205,6 +211,10 @@ func check(a *app.Application, out io.Writer) int {
 		}
 	}
 	fmt.Fprintf(out, "%d repositories\n", len(res.Repositories))
+	if _, err := stdout.Write(out.Bytes()); err != nil {
+		fmt.Fprintln(stderr, "headquarters:", err)
+		return 1
+	}
 	return 0
 }
 

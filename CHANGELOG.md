@@ -253,6 +253,10 @@ not listed.
   owned it. The renderer now runs in a session of its own, and a timeout
   kills its whole process group. A renderer that exited successfully while
   a child of it kept its output open no longer loses that output.
+- A failed write to standard output, such as to a full disk, went
+  unreported: `--version` and `--check` exited with 0, and `init` with 1
+  without a message. All three now exit with 1 and name the error, as
+  `headquarters status` does.
 
 ## [4.2.0] – 2026-12-15
 

@@ -76,9 +76,9 @@ skipped. Every warning is printed to standard error and repeated as a
 `# warning:` comment at the top of the generated file.
 
 The exit status is `0` on success, also with warnings; `1` if Git is
-unusable, no repository is found (nothing is written), or the file cannot
-be written, including an existing file without `--force`; and `2` for usage
-errors such as a missing directory.
+unusable, no repository is found (nothing is written), or the file or
+standard output cannot be written, including an existing file without
+`--force`; and `2` for usage errors such as a missing directory.
 
 ## Paths
 
