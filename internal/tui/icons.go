@@ -13,7 +13,10 @@ type icons struct {
 	operation, noCommits, gone, stale, critical           string
 	cursor, collapsed, expanded, treeItem, treeLast       string
 	spinner                                               []string
-	barFull, barEmpty                                     string
+	// barRunning draws the running rows of a progress bar without
+	// colors, between the full symbol of finished rows and the empty one
+	// of queued rows.
+	barFull, barEmpty, barRunning string
 	// capLeft and capRight round the ends of badges, pills, and keycaps;
 	// only Nerd Fonts have them.
 	capLeft, capRight string
@@ -27,7 +30,7 @@ var iconSets = map[string]icons{
 		operation: "↻", noCommits: "○", gone: "⊘", stale: "◷",
 		cursor: "▌", collapsed: "▸", expanded: "▾", treeItem: "├─ ", treeLast: "└─ ",
 		spinner: []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"},
-		barFull: "▉", barEmpty: "░",
+		barFull: "▉", barEmpty: "░", barRunning: "▒",
 	},
 	"nerd": {
 		clean: "\uf00c", staged: "\uf067", modified: "\uf111", deleted: "\uf068", conflict: "\uf071", untracked: "\uf128", critical: "\uf071",
@@ -36,7 +39,7 @@ var iconSets = map[string]icons{
 		operation: "\uf021", noCommits: "\uf10c", gone: "\uf05e", stale: "\uf017",
 		cursor: "▌", collapsed: "\uf105", expanded: "\uf107", treeItem: "├─ ", treeLast: "└─ ",
 		spinner: []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"},
-		barFull: "▉", barEmpty: "░",
+		barFull: "▉", barEmpty: "░", barRunning: "▒",
 		capLeft: "\ue0b6", capRight: "\ue0b4",
 	},
 	"ascii": {
@@ -46,7 +49,7 @@ var iconSets = map[string]icons{
 		operation: "%", noCommits: "0", gone: "/", stale: "t",
 		cursor: ">", collapsed: "[+]", expanded: "[-]", treeItem: "|- ", treeLast: "`- ",
 		spinner: []string{"|", "/", "-", "\\"},
-		barFull: "#", barEmpty: ".",
+		barFull: "#", barEmpty: ".", barRunning: ":",
 	},
 }
 

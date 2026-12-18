@@ -195,6 +195,12 @@ func (m *Model) progressBar(counts map[domain.OperationStatus]int, w int) string
 		}
 		switch s := barOrder[i]; s {
 		case domain.StatusRunning:
+			if t.noColor {
+				// Dim and the light are colors, so the full symbol would
+				// make the running rows look finished.
+				b.WriteString(strings.Repeat(m.icons.barRunning, cells))
+				continue
+			}
 			// The light pauses for a few frames before it starts over, so
 			// that a single running cell blinks instead of glowing.
 			light := m.frame % (cells + 3)

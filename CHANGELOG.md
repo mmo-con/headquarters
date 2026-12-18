@@ -118,6 +118,10 @@ not listed.
 
 ### Fixed
 
+- Without colors (`NO_COLOR`), the progress bar of a batch that had just
+  started looked finished, since running rows differed only by color. They
+  are now drawn with `▒` (`:` with the `ascii` set), between finished and
+  queued rows.
 - After a failed fetch, a new start showed the repository as just fetched,
   since Git touches `FETCH_HEAD` then too. Its fetch is now stale, in the
   dashboard, for `is:stale`, and in the report of `headquarters status`, and

@@ -466,8 +466,9 @@ The head of the view shows a progress bar and counts the finished rows,
 such as `5/12 · 41%`. The bar shows completed, failed, skipped, and
 cancelled rows in their colors, then the running rows dim with a light
 running over them, then the queued rows as a faint track; every status with rows
-takes at least one cell. The footer shows the same bar while the view is
-closed.
+takes at least one cell. Without colors, finished rows are `▉`, running
+rows `▒`, and queued rows `░` (`#`, `:`, and `.` with the `ascii` set). The
+footer shows the same bar while the view is closed.
 
 A skipped or failed row shows a short reason: the label from the update
 confirmation, such as `diverged`, `fetch failed`, or `branch moved`, or

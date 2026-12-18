@@ -10541,6 +10541,27 @@ func TestProgressBarWithoutColorsShowsTheTrack(t *testing.T) {
 	}
 }
 
+// TestProgressBarWithoutColorsTellsRunningRows checks that without colors
+// the running rows have a symbol of their own, distinct from finished and
+// queued rows, in every icon set, so that a batch that has just started
+// does not look finished (#338).
+func TestProgressBarWithoutColorsTellsRunningRows(t *testing.T) {
+	old := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.Ascii)
+	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+	m := newModel(t)
+	for name, ic := range iconSets {
+		if ic.barRunning == "" || ic.barRunning == ic.barFull || ic.barRunning == ic.barEmpty {
+			t.Errorf("%s: running symbol %q must differ from %q and %q", name, ic.barRunning, ic.barFull, ic.barEmpty)
+		}
+		m.icons = ic
+		want := strings.Repeat(ic.barFull, 3) + strings.Repeat(ic.barRunning, 2) + strings.Repeat(ic.barEmpty, 7)
+		if got := m.progressBar(barStatuses(3, 0, 0, 2, 7), 12); got != want {
+			t.Errorf("%s: bar = %q, want %q", name, got, want)
+		}
+	}
+}
+
 // TestOperationsHeadShowsPositionAndPercentage checks that the head of the
 // operations view counts the finished rows and leaves the counts per status
 // to the group titles.
