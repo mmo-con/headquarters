@@ -16,7 +16,9 @@ not listed.
 
 ## [Unreleased]
 
-### Upgrading from 4.2
+## [5.0.0] – 2026-12-18
+
+### Upgrading from 4.x
 
 - `unpublished`, as `is:unpublished` and in `--fail-on` and `states`, also
   matches the checked-out branch: without an upstream in a repository with a
@@ -33,9 +35,15 @@ not listed.
   exist, and `headquarters status` needs a configuration file or a path;
   otherwise they exit with status 2. See below.
 - `max_age` above `"106751d"` is a configuration error; see below.
+- An empty value of an option or argument, such as `--fail-on ""`, an
+  empty path, or `init -o ""`, is a usage error with exit status 2 instead
+  of being taken as not given. A script that passes an unset variable must
+  leave the option out instead; see below.
 - An empty string as the value of `icons`, `view`, `sort`, `untracked`,
   `preset`, or a color of `[ui.theme]` is a configuration error instead of
   the default. Leave the option out for the default.
+- An argument of `[git_client]` that looks like a placeholder, such as
+  `{path}`, is a configuration error; see below.
 - The web address of an `http://` remote, as `{web_url}`, `{commit_url}`,
   and in the copy menu, starts with `http://` and keeps its port, instead
   of `https://` on the HTTP port, which a forge in a home network, such as
@@ -288,10 +296,6 @@ not listed.
 - An update whose repositories all left the inventory during its fetch,
   such as after a reload, reported "all 0 repositories are up to date".
   It now says that nothing is left to update.
-- The open launcher menu of a file of a commit looked for the file in the
-  worktree in every frame, so that a hanging network mount blocked the
-  interface. It now looks when the menu opens or its repository is
-  inspected again, and when a launcher starts.
 - Messages about an update or a branch cleanup to try again named the key
   that starts it for the selection, such as `press u to try again`, also
   after `U` or `D`. They now name the action instead, such as
@@ -1325,7 +1329,8 @@ status overview, families, list and tree views, filters and sorting,
 concurrent fetch, safe fast-forward updates after one confirmation, and
 handover to lazygit.
 
-[Unreleased]: https://github.com/mmo-con/headquarters/compare/v4.2.0...HEAD
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v5.0.0...HEAD
+[5.0.0]: https://github.com/mmo-con/headquarters/compare/v4.2.0...v5.0.0
 [4.2.0]: https://github.com/mmo-con/headquarters/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/mmo-con/headquarters/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/mmo-con/headquarters/compare/v3.0.1...v4.0.0
