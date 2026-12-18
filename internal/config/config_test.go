@@ -805,7 +805,7 @@ func TestGruvboxMaterialNightfoxAndPosterpolePresets(t *testing.T) {
 }
 
 func TestThemeFamilyFollowsBackground(t *testing.T) {
-	for family, v := range ThemeFamilies {
+	for family, v := range themeFamilies {
 		cfg, err := Parse([]byte("[ui.theme]\npreset = \""+family+"\"\n"), "/x", env(nil))
 		if err != nil {
 			t.Errorf("family %s: %v", family, err)
@@ -815,13 +815,13 @@ func TestThemeFamilyFollowsBackground(t *testing.T) {
 			t.Errorf("family %s must use %s on dark and %s on light backgrounds", family, v.Dark, v.Light)
 		}
 	}
-	if len(ThemeFamilies) == 0 {
+	if len(themeFamilies) == 0 {
 		t.Error("no theme families")
 	}
 }
 
 func TestThemeFamilyVariantsArePresets(t *testing.T) {
-	for family, v := range ThemeFamilies {
+	for family, v := range themeFamilies {
 		for _, name := range []string{v.Dark, v.Light} {
 			if _, ok := ThemePresets[name]; !ok {
 				t.Errorf("family %s: no preset %q", family, name)

@@ -84,8 +84,8 @@ const (
 	verdictBlocked
 )
 
-// Blocked returns a verdict that keeps a repository from being updated.
-func Blocked(label, text string) Verdict {
+// blockedVerdict returns a verdict that keeps a repository from being updated.
+func blockedVerdict(label, text string) Verdict {
 	return Verdict{kind: verdictBlocked, reason: Reason{Label: label, Text: text}}
 }
 
@@ -117,37 +117,37 @@ func Eligibility(r domain.Repository, activity string) Verdict {
 		if r.EntryError != nil {
 			text += ": " + r.EntryError.Error()
 		}
-		return Blocked(labelUnavailable, text)
+		return blockedVerdict(labelUnavailable, text)
 	case r.Inspected.Err != nil:
-		return Blocked(labelStateUnknown, "state is unknown: "+r.Inspected.Err.Error())
+		return blockedVerdict(labelStateUnknown, "state is unknown: "+r.Inspected.Err.Error())
 	case !r.Head.Valid || !r.Worktree.Valid || !r.Upstream.Valid || !r.Operation.Valid:
-		return Blocked(labelStateUnknown, "state is not fully known; inspect it again")
+		return blockedVerdict(labelStateUnknown, "state is not fully known; inspect it again")
 	case r.Operation.Value != domain.NoOperation:
-		return Blocked(r.Operation.Value.String(), operationName(r.Operation.Value)+" in progress; finish or abort it first")
+		return blockedVerdict(r.Operation.Value.String(), operationName(r.Operation.Value)+" in progress; finish or abort it first")
 	case r.Worktree.Value.OnlySubmoduleCommits():
 		n := r.Worktree.Value.SubmoduleCommits
 		if n == 1 {
-			return Blocked(labelSubmodules, "1 submodule is not at the commit that HEAD records; run git submodule update")
+			return blockedVerdict(labelSubmodules, "1 submodule is not at the commit that HEAD records; run git submodule update")
 		}
-		return Blocked(labelSubmodules, fmt.Sprintf("%d submodules are not at the commits that HEAD records; run git submodule update", n))
+		return blockedVerdict(labelSubmodules, fmt.Sprintf("%d submodules are not at the commits that HEAD records; run git submodule update", n))
 	case r.Worktree.Value.HasTrackedChanges():
-		return Blocked(labelLocalChanges, "local changes to tracked files: "+changeCounts(r.Worktree.Value)+"; commit or stash them first")
+		return blockedVerdict(labelLocalChanges, "local changes to tracked files: "+changeCounts(r.Worktree.Value)+"; commit or stash them first")
 	case h.Detached:
-		return Blocked(labelDetached, "HEAD is detached at "+shortCommit(h.CommitID)+"; switch to a branch to update it")
+		return blockedVerdict(labelDetached, "HEAD is detached at "+shortCommit(h.CommitID)+"; switch to a branch to update it")
 	case h.Unborn:
-		return Blocked(labelNoCommits, "branch "+h.Branch+" has no commits yet")
+		return blockedVerdict(labelNoCommits, "branch "+h.Branch+" has no commits yet")
 	case !u.Configured:
-		return Blocked(labelNoUpstream, "branch "+h.Branch+" has no upstream; set one with git branch --set-upstream-to")
+		return blockedVerdict(labelNoUpstream, "branch "+h.Branch+" has no upstream; set one with git branch --set-upstream-to")
 	case u.Gone:
-		return Blocked(labelUpstreamGone, "upstream "+u.Ref+" no longer exists as of the last fetch")
+		return blockedVerdict(labelUpstreamGone, "upstream "+u.Ref+" no longer exists as of the last fetch")
 	case u.Diverged():
-		return Blocked(labelDiverged, divergedText(u.Ref, u.Ahead, u.Behind))
+		return blockedVerdict(labelDiverged, divergedText(u.Ref, u.Ahead, u.Behind))
 	case u.Ahead > 0:
-		return Blocked(labelAhead, fmt.Sprintf("ahead of %s by %s; nothing to fast-forward", u.Ref, plural(u.Ahead, "commit", "commits")))
+		return blockedVerdict(labelAhead, fmt.Sprintf("ahead of %s by %s; nothing to fast-forward", u.Ref, plural(u.Ahead, "commit", "commits")))
 	case u.Behind == 0:
 		return upToDate
 	case u.CommitID == "":
-		return Blocked(labelUpstreamUnknown, "the commit of "+u.Ref+" is unknown; fetch again")
+		return blockedVerdict(labelUpstreamUnknown, "the commit of "+u.Ref+" is unknown; fetch again")
 	case activity != "":
 		return busy(activity)
 	}
@@ -157,7 +157,7 @@ func Eligibility(r domain.Repository, activity string) Verdict {
 // busy is the verdict of a store that activity, a phrase such as "a fetch",
 // keeps busy.
 func busy(activity string) Verdict {
-	return Blocked(labelStoreBusy, activity+" is active for this repository; update again when it is done")
+	return blockedVerdict(labelStoreBusy, activity+" is active for this repository; update again when it is done")
 }
 
 // divergedText describes a branch that has local commits besides the
@@ -222,10 +222,10 @@ func PlanUpdate(targets []domain.Repository, activity func(domain.StoreID) strin
 	return eligible, skipped
 }
 
-// UpdateJobs creates fast-forward jobs. Each job inspects the repository again
+// updateJobs creates fast-forward jobs. Each job inspects the repository again
 // while holding the store lock and skips it if any condition no longer holds
 // or if the state differs from the preview the user confirmed.
-func UpdateJobs(client git.Interface, all []domain.Repository, eligible []UpdateCandidate, timeout time.Duration) []jobs.Job {
+func updateJobs(client git.Interface, all []domain.Repository, eligible []UpdateCandidate, timeout time.Duration) []jobs.Job {
 	var out []jobs.Job
 	for _, c := range eligible {
 		r := c.Repository
@@ -293,12 +293,12 @@ type BranchUpdate struct {
 // Eligible reports whether the branch is fast-forwarded.
 func (b BranchUpdate) Eligible() bool { return b.Reason == (Reason{}) }
 
-// PlanBranches lists the pinned branches of the stores of targets that are
+// planBranches lists the pinned branches of the stores of targets that are
 // behind their upstream, from the inspected state: eligible, or kept with
 // the reason. A branch that misses nothing of its upstream is not listed, so
 // that it does not come back with every update; a branch checked out in any
 // worktree is left to the update of its row.
-func PlanBranches(all, targets []domain.Repository, activity func(domain.StoreID) string) []BranchUpdate {
+func planBranches(all, targets []domain.Repository, activity func(domain.StoreID) string) []BranchUpdate {
 	// Pinned branches, a rebase or bisect, and the reported branches belong
 	// to the store. Every entry reports the branches that no worktree has
 	// checked out; a branch that one entry filters is reported by another
@@ -375,11 +375,11 @@ func aliasReason(ref string) Reason {
 	return Reason{labelAlias, "alias of " + aliasTarget(ref) + "; update that branch instead"}
 }
 
-// BranchUpdateJobs creates one fast-forward job per eligible branch. Each
+// branchUpdateJobs creates one fast-forward job per eligible branch. Each
 // job reads the branch again while holding the store lock and skips it if
 // it is checked out, an alias, used by a rebase or bisect, or differs from
 // the plan.
-func BranchUpdateJobs(client git.Interface, all []domain.Repository, eligible []BranchUpdate, timeout time.Duration) []jobs.Job {
+func branchUpdateJobs(client git.Interface, all []domain.Repository, eligible []BranchUpdate, timeout time.Duration) []jobs.Job {
 	var out []jobs.Job
 	for _, b := range eligible {
 		r := b.Repository

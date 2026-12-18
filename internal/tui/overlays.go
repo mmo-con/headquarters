@@ -297,14 +297,14 @@ func (m *Model) helpPages() []helpPage {
 		context, name = contextDetail, "detail panel"
 	}
 	var here []BindingGroup
-	for _, g := range Bindings {
+	for _, g := range bindings {
 		if g.Context == context {
 			here = append(here, g)
 		}
 	}
 	return []helpPage{
 		newHelpPage(name, here),
-		newHelpPage("all keys", Bindings),
+		newHelpPage("all keys", bindings),
 		newHelpPage("symbols", []BindingGroup{
 			{Title: "Health column (most important state only)", Legend: true, Bindings: m.icons.healthLegend()},
 			{Title: "Symbols", Legend: true, Bindings: m.icons.legend()},

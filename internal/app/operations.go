@@ -117,12 +117,12 @@ func (o *Operations) LastResult(id domain.RepositoryID) (domain.OperationResult,
 	return r, ok
 }
 
-// Health classifies r with its latest operation result (see HealthOf).
+// Health classifies r with its latest operation result (see healthOf).
 func (o *Operations) Health(r *domain.Repository, now time.Time) Health {
 	if last, ok := o.last[r.ID]; ok {
-		return HealthOf(r, &last, now)
+		return healthOf(r, &last, now)
 	}
-	return HealthOf(r, nil, now)
+	return healthOf(r, nil, now)
 }
 
 // ForgetResults drops the latest results of ids, for example after the user
@@ -191,7 +191,7 @@ func (o *Operations) Plan(targets []domain.Repository) (eligible, skipped []Upda
 // update fast-forwards or keeps, with their current state; repos is the
 // current list of entries.
 func (o *Operations) PlanBranches(repos, targets []domain.Repository) []BranchUpdate {
-	return PlanBranches(repos, targets, o.StoreActivity)
+	return planBranches(repos, targets, o.StoreActivity)
 }
 
 // Fetch starts a fetch of targets. It reports whether a batch started.
@@ -243,8 +243,8 @@ func (o *Operations) ConfirmCleanup(repos []domain.Repository, plan []CleanupCan
 		return info("no merged branches to delete"), false
 	}
 	var rows []newRow
-	// CleanupJobs creates one job per candidate, in their order.
-	for i, j := range CleanupJobs(o.app.Git, repos, deletable, o.app.Config.Git.FetchTimeout) {
+	// cleanupJobs creates one job per candidate, in their order.
+	for i, j := range cleanupJobs(o.app.Git, repos, deletable, o.app.Config.Git.FetchTimeout) {
 		rows = append(rows, newRow{job: j, branch: deletable[i].Branch})
 	}
 	o.start(domain.OperationCleanup, append(rows, skipped...))
@@ -406,7 +406,7 @@ func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.Stor
 	var eligible, blocked []UpdateCandidate
 	for _, c := range append(ok, skip...) {
 		if reason, bad := failed[c.Repository.StoreID]; bad {
-			c.Verdict = Blocked(reason.Label, reason.Text)
+			c.Verdict = blockedVerdict(reason.Label, reason.Text)
 			blocked = append(blocked, c)
 		} else if c.Verdict.Eligible() {
 			eligible = append(eligible, c)
@@ -433,13 +433,13 @@ func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.Stor
 	}
 	timeout := o.app.Config.Git.FetchTimeout
 	var rows, skipped []newRow
-	// UpdateJobs and BranchUpdateJobs create one job per candidate, in
+	// updateJobs and branchUpdateJobs create one job per candidate, in
 	// their order.
-	for i, j := range UpdateJobs(o.app.Git, repos, eligible, timeout) {
+	for i, j := range updateJobs(o.app.Git, repos, eligible, timeout) {
 		incoming, _ := IncomingOf(&eligible[i].Repository)
 		rows = append(rows, newRow{job: j, incoming: incoming})
 	}
-	for i, j := range BranchUpdateJobs(o.app.Git, repos, branches, timeout) {
+	for i, j := range branchUpdateJobs(o.app.Git, repos, branches, timeout) {
 		rows = append(rows, newRow{job: j, branch: branches[i].Branch})
 	}
 	for _, c := range blocked {
@@ -544,7 +544,7 @@ func (c counts) text(repo, repos, branch, branches string) string {
 }
 
 func (o *Operations) fetchJobs(repos, targets []domain.Repository) []jobs.Job {
-	return FetchJobs(o.app.Git, repos, targets, o.app.FetchOptions(), o.app.Config.Git.FetchTimeout)
+	return fetchJobs(o.app.Git, repos, targets, o.app.FetchOptions(), o.app.Config.Git.FetchTimeout)
 }
 
 func (b *Batch) summary() Notice {

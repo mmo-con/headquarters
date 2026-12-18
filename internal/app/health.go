@@ -21,7 +21,7 @@ const (
 	HealthOK
 )
 
-// HealthOf classifies r: errors and unavailable entries first, then
+// healthOf classifies r: errors and unavailable entries first, then
 // conflicts, operations in progress, and divergence, a dirty worktree,
 // behind, ahead, and other attention such as a remote mismatch, other
 // branches, a checked-out branch without upstream in a repository with a
@@ -29,11 +29,11 @@ const (
 // inspected yet are unknown. last is the latest operation result of r, or
 // nil; only a failed operation is an error, not a cancelled or skipped one.
 // now decides whether the last fetch is stale.
-func HealthOf(r *domain.Repository, last *domain.OperationResult, now time.Time) Health {
+func healthOf(r *domain.Repository, last *domain.OperationResult, now time.Time) Health {
 	if !r.IsAvailable() || r.EntryError != nil || r.Inspected.Err != nil || (last != nil && last.Status == domain.StatusFailed) {
 		return HealthError
 	}
-	if !Known(r) {
+	if !known(r) {
 		return HealthUnknown
 	}
 	w, h, u := r.Worktree.Value, r.Head.Value, r.Upstream.Value

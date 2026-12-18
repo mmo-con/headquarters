@@ -30,7 +30,7 @@ func TestParseStatusHeadersAndCounts(t *testing.T) {
 		"u UU N... 100644 100644 100644 100644 aaa bbb ccc conflict.txt\x00" +
 		"? untracked.txt\x00" +
 		"! ignored.txt\x00"
-	st, err := ParseStatus([]byte(out), true)
+	st, err := parseStatus([]byte(out), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestParseStatusCountsSubmoduleCommits(t *testing.T) {
 		"1 .M SCM. 160000 160000 160000 aaa aaa moved-and-changed\x00" +
 		"1 .M S.M. 160000 160000 160000 aaa aaa changed\x00" +
 		"1 M. SC.. 160000 160000 160000 aaa bbb staged\x00"
-	st, err := ParseStatus([]byte(out), true)
+	st, err := parseStatus([]byte(out), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestParseStatusCountsIntentToAdd(t *testing.T) {
 	out := "# branch.oid 1234567890abcdef\x00" +
 		"# branch.head main\x00" +
 		"1 .A N... 000000 000000 100644 0000000000000000000000000000000000000000 0000000000000000000000000000000000000000 new\x00"
-	st, err := ParseStatus([]byte(out), true)
+	st, err := parseStatus([]byte(out), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestParseStatusListsChanges(t *testing.T) {
 		"u UU N... 100644 100644 100644 100644 aaa bbb ccc conflict.txt\x00" +
 		"? untracked dir/\x00" +
 		"! ignored.txt\x00"
-	st, err := ParseStatus([]byte(out), true)
+	st, err := parseStatus([]byte(out), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestParseStatusListsChanges(t *testing.T) {
 func TestChangedSubmoduleKeepsAConflict(t *testing.T) {
 	out := "# branch.oid 1234567890abcdef\x00# branch.head main\x00" +
 		"u UU S... 160000 160000 160000 160000 aaa bbb ccc lib\x00"
-	st, err := ParseStatus([]byte(out), true)
+	st, err := parseStatus([]byte(out), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestParseStatusListsConflictsFirstAndLimitsTheList(t *testing.T) {
 		fmt.Fprintf(&b, "1 .M N... 100644 100644 100644 aaa bbb f%02d\x00", i)
 	}
 	b.WriteString("u AA N... 000000 100644 100644 100644 000 bbb ccc late-conflict\x00")
-	st, err := ParseStatus([]byte(b.String()), true)
+	st, err := parseStatus([]byte(b.String()), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestParseStatusSpecialHeads(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			st, err := ParseStatus([]byte(tc.out), true)
+			st, err := parseStatus([]byte(tc.out), true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -227,7 +227,7 @@ func TestParseStatusSpecialHeads(t *testing.T) {
 // for it, also when the upstream exists.
 func TestParseStatusUnbornBranchIsNotGone(t *testing.T) {
 	out := "# branch.oid (initial)\x00# branch.head main\x00# branch.upstream origin/main\x00"
-	st, err := ParseStatus([]byte(out), true)
+	st, err := parseStatus([]byte(out), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestParseStatusUnbornBranchIsNotGone(t *testing.T) {
 }
 
 func TestParseStatusRejectsUnknownEntryType(t *testing.T) {
-	if _, err := ParseStatus([]byte("# branch.oid abc\x00X something\x00"), true); err == nil {
+	if _, err := parseStatus([]byte("# branch.oid abc\x00X something\x00"), true); err == nil {
 		t.Fatal("expected a compatibility error")
 	}
 }
@@ -259,14 +259,14 @@ func TestParseStatusRejectsOutputItDoesNotUnderstand(t *testing.T) {
 		"untracked entry without path": h + "?\x00",
 		"entry without path":           h + "1 .M N... 100644 100644 100644 aaa bbb \x00",
 	} {
-		if st, err := ParseStatus([]byte(out), true); err == nil {
+		if st, err := parseStatus([]byte(out), true); err == nil {
 			t.Errorf("%s: no error, worktree %+v", name, st.Worktree)
 		}
 	}
 }
 
 func TestParseStatusRejectsMalformedStashHeader(t *testing.T) {
-	if _, err := ParseStatus([]byte("# branch.oid abc\x00# stash many\x00"), true); err == nil {
+	if _, err := parseStatus([]byte("# branch.oid abc\x00# stash many\x00"), true); err == nil {
 		t.Fatal("expected an error")
 	}
 }
@@ -276,7 +276,7 @@ func TestParseStatusFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := ParseStatus(data, true)
+	st, err := parseStatus(data, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ func TestParseVersion(t *testing.T) {
 		"git version 2.33.8.gabcdef.dirty\n": {Major: 2, Minor: 33, Patch: 8},
 	}
 	for in, want := range tests {
-		got, err := ParseVersion(in)
+		got, err := parseVersion(in)
 		if err != nil {
 			t.Errorf("%q: %v", in, err)
 			continue
@@ -303,13 +303,13 @@ func TestParseVersion(t *testing.T) {
 			t.Errorf("%q: got %v, want %v", in, got, want)
 		}
 	}
-	if v, _ := ParseVersion("git version 2.33.8"); v.AtLeast(MinimumVersion) {
+	if v, _ := parseVersion("git version 2.33.8"); v.AtLeast(minimumVersion) {
 		t.Error("2.33.8 must be rejected")
 	}
-	if v, _ := ParseVersion("git version 2.34.0"); !v.AtLeast(MinimumVersion) {
+	if v, _ := parseVersion("git version 2.34.0"); !v.AtLeast(minimumVersion) {
 		t.Error("2.34.0 must be accepted")
 	}
-	if _, err := ParseVersion("hello"); err == nil {
+	if _, err := parseVersion("hello"); err == nil {
 		t.Error("expected error")
 	}
 }

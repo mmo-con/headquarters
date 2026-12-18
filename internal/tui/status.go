@@ -300,7 +300,7 @@ func (m *Model) relation(r *domain.Repository) (s seg, tier badgeTier, badge boo
 }
 
 // healthLevel is the health classification of the application (see
-// app.HealthOf).
+// app.Health).
 type healthLevel = app.Health
 
 const (

@@ -43,9 +43,9 @@ type OperationResult struct {
 	Error        error
 }
 
-// NormalizeRemoteURL performs a conservative normalization for comparisons:
+// normalizeRemoteURL performs a conservative normalization for comparisons:
 // surrounding whitespace, a trailing slash, and a trailing ".git" are removed.
-func NormalizeRemoteURL(u string) string {
+func normalizeRemoteURL(u string) string {
 	u = strings.TrimSpace(u)
 	u = strings.TrimSuffix(u, "/")
 	u = strings.TrimSuffix(u, ".git")

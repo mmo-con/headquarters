@@ -9,11 +9,11 @@ import (
 	"github.com/mmo-con/headquarters/internal/domain"
 )
 
-// ReportSchema is the version of the status report. Adding fields keeps it;
+// reportSchema is the version of the status report. Adding fields keeps it;
 // renaming, removing, or changing the meaning of a field increments it.
 // 3: unpublished includes the checked-out branch, noupstream no longer
 // matches a detached HEAD, and gone is null for a branch without commits.
-const ReportSchema = 3
+const reportSchema = 3
 
 // Report is the machine-readable status of the selected repositories. All
 // text from repositories is sanitized and remote URLs are redacted; unknown
@@ -191,7 +191,7 @@ type FetchReport struct {
 // NewReport builds the report of s.
 func NewReport(s *Status, now time.Time) Report {
 	rep := Report{
-		Schema:       ReportSchema,
+		Schema:       reportSchema,
 		GeneratedAt:  reportTime(now),
 		Summary:      Summary{States: map[string]int{}, Health: map[string]int{}},
 		Repositories: []RepositoryReport{},
@@ -220,7 +220,7 @@ func repositoryReport(s *Status, r *domain.Repository) RepositoryReport {
 		Name:         clean(r.Name),
 		Path:         clean(r.Path),
 		Availability: availabilityValue(r.Availability),
-		Known:        Known(r),
+		Known:        known(r),
 		Health:       s.Health(r).String(),
 		States:       []string{},
 	}

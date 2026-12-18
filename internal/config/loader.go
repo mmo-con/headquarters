@@ -363,8 +363,8 @@ func (b *builder) ui(u fileUI) {
 		if l.value == nil {
 			continue
 		}
-		if *l.value < 0 || *l.value > MaxListedCommits {
-			b.errorf("[ui].%s must be between 0 and %d, not %d", l.key, MaxListedCommits, *l.value)
+		if *l.value < 0 || *l.value > maxListedCommits {
+			b.errorf("[ui].%s must be between 0 and %d, not %d", l.key, maxListedCommits, *l.value)
 			continue
 		}
 		*l.field = *l.value
@@ -374,11 +374,11 @@ func (b *builder) ui(u fileUI) {
 
 func (b *builder) theme(t fileTheme) {
 	ui := &b.cfg.UI
-	if t.Preset != nil && b.oneOf("[ui.theme].preset", *t.Preset, ThemePresetNames()) {
+	if t.Preset != nil && b.oneOf("[ui.theme].preset", *t.Preset, themePresetNames()) {
 		if p, ok := ThemePresets[*t.Preset]; ok {
 			ui.Theme, ui.LightTheme = p, nil
 		} else {
-			f := ThemeFamilies[*t.Preset]
+			f := themeFamilies[*t.Preset]
 			light := ThemePresets[f.Light]
 			ui.Theme, ui.LightTheme = ThemePresets[f.Dark], &light
 		}

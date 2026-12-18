@@ -350,14 +350,14 @@ func TestUpdateJobRechecksBeforeMerge(t *testing.T) {
 		Head: r.Head, Operation: r.Operation, Upstream: r.Upstream,
 		Worktree: domain.KnownValue(domain.WorktreeState{Modified: 1}),
 	}}
-	ev := runJobs(t, UpdateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
+	ev := runJobs(t, updateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
 	if ev[0].Result.Status != domain.StatusSkipped || f.merged != 0 || skipLabel(ev[0].Result.Error) != "local changes" ||
 		ev[0].Result.Error.Error() != "local changes to tracked files: 1 modified; commit or stash them first" {
 		t.Fatalf("changed repository must be skipped: %+v merged=%d", ev[0].Result, f.merged)
 	}
 
 	f.inspection.Worktree = r.Worktree
-	ev = runJobs(t, UpdateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
+	ev = runJobs(t, updateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
 	if ev[0].Result.Status != domain.StatusSucceeded || f.merged != 1 || f.target != "up1" {
 		t.Fatalf("eligible repository must be merged to the previewed upstream commit: %+v merged=%d target=%q", ev[0].Result, f.merged, f.target)
 	}
@@ -380,7 +380,7 @@ func TestUpdateJobSkipsStateChangedSincePlanning(t *testing.T) {
 			r := behindRepo()
 			f := &fakeGit{inspection: domain.Inspection{Head: r.Head, Operation: r.Operation, Upstream: r.Upstream, Worktree: r.Worktree}}
 			tc.mutate(&f.inspection)
-			ev := runJobs(t, UpdateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
+			ev := runJobs(t, updateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
 			if ev[0].Result.Status != domain.StatusSkipped || f.merged != 0 || skipLabel(ev[0].Result.Error) != tc.want ||
 				!strings.HasPrefix(ev[0].Result.Error.Error(), tc.want+" since the update was planned; update again") {
 				t.Fatalf("%+v merged=%d", ev[0].Result, f.merged)
@@ -397,7 +397,7 @@ func TestFetchJobsDeduplicateStores(t *testing.T) {
 		{ID: "missing", Availability: domain.Missing},
 	}
 	f := &fakeGit{}
-	js := FetchJobs(f, all, []domain.Repository{all[1], all[0], all[2], all[3]}, git.FetchOptions{}, time.Second)
+	js := fetchJobs(f, all, []domain.Repository{all[1], all[0], all[2], all[3]}, git.FetchOptions{}, time.Second)
 	if len(js) != 2 {
 		t.Fatalf("got %d jobs, want 2", len(js))
 	}
@@ -669,7 +669,7 @@ func TestUnknownState(t *testing.T) {
 		if !matchesToken("is:unknown", r) {
 			t.Errorf("%s: is:unknown must match", name)
 		}
-		if Known(r) {
+		if known(r) {
 			t.Errorf("%s: is:unknown and Known must agree", name)
 		}
 	}
@@ -696,13 +696,13 @@ func TestUnreadableStateMatchesNoOtherState(t *testing.T) {
 
 // TestEveryUnhealthyStateCanBeSelected checks that filters select each state
 // behind the health column: a token matches it, but not a healthy
-// repository. A new cause in HealthOf needs a case here.
+// repository. A new cause in healthOf needs a case here.
 func TestEveryUnhealthyStateCanBeSelected(t *testing.T) {
 	now := time.Now()
 	old := now.Add(-2 * domain.StaleFetchAge)
 	origin := domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
 	failed := &domain.OperationResult{Operation: domain.OperationFetch, Status: domain.StatusFailed}
-	if h := HealthOf(healthyRepo(nil), nil, now); h != HealthOK {
+	if h := healthOf(healthyRepo(nil), nil, now); h != HealthOK {
 		t.Fatalf("health of the unchanged repository = %s, want ok", h)
 	}
 	for _, tc := range []struct {
@@ -742,7 +742,7 @@ func TestEveryUnhealthyStateCanBeSelected(t *testing.T) {
 		}},
 	} {
 		r := healthyRepo(tc.mutate)
-		if h := HealthOf(r, tc.last, now); h != tc.want {
+		if h := healthOf(r, tc.last, now); h != tc.want {
 			t.Errorf("%s: health = %s, want %s", tc.token, h, tc.want)
 		}
 		f := Filter{Text: tc.token, Now: now, LastResult: tc.last}
@@ -1118,7 +1118,7 @@ func TestSortByHealth(t *testing.T) {
 	last := map[domain.RepositoryID]*domain.OperationResult{
 		fetchFailed.ID: {Operation: domain.OperationFetch, Status: domain.StatusFailed, Error: errors.New("x")},
 	}
-	Sort(repos, SortHealth, func(r *domain.Repository) Health { return HealthOf(r, last[r.ID], now) })
+	Sort(repos, SortHealth, func(r *domain.Repository) Health { return healthOf(r, last[r.ID], now) })
 	var got []string
 	for _, r := range repos {
 		got = append(got, r.Path)
@@ -1153,7 +1153,7 @@ func TestHealthOfCheckedOutBranchWithoutUpstream(t *testing.T) {
 		r.Worktree.Value = domain.WorktreeState{UntrackedChecked: true}
 		r.Upstream.Value = domain.UpstreamState{}
 		tc.mutate(&r)
-		if got := HealthOf(&r, nil, now); got != tc.want {
+		if got := healthOf(&r, nil, now); got != tc.want {
 			t.Errorf("%s: health %s, want %s", tc.name, got, tc.want)
 		}
 	}
@@ -1162,7 +1162,7 @@ func TestHealthOfCheckedOutBranchWithoutUpstream(t *testing.T) {
 func TestHealthOfUnknownOperationIsUnknown(t *testing.T) {
 	r := behindRepo()
 	r.Operation = domain.Known[domain.OperationInProgress]{}
-	if got := HealthOf(&r, nil, time.Now()); got != HealthUnknown {
+	if got := healthOf(&r, nil, time.Now()); got != HealthUnknown {
 		t.Errorf("health %s, want %s", got, HealthUnknown)
 	}
 }
@@ -1182,7 +1182,7 @@ func TestHealthCountsOnlyFailedOperationsAsErrors(t *testing.T) {
 		{domain.OperationFetch, domain.StatusFailed, HealthError},
 	} {
 		last := &domain.OperationResult{Operation: tc.op, Status: tc.status, Error: errors.New("reason")}
-		if got := HealthOf(&r, last, now); got != tc.want {
+		if got := healthOf(&r, last, now); got != tc.want {
 			t.Errorf("%s %s: health %s, want %s", tc.op, tc.status, got, tc.want)
 		}
 	}
@@ -1391,7 +1391,7 @@ func TestPlanBranches(t *testing.T) {
 			b := behindMain()
 			tc.mutate(&b)
 			r := pinnedRepo(b)
-			rows := PlanBranches([]domain.Repository{r}, []domain.Repository{r}, notBusy)
+			rows := planBranches([]domain.Repository{r}, []domain.Repository{r}, notBusy)
 			if !tc.listed {
 				if len(rows) != 0 {
 					t.Fatalf("rows = %+v", rows)
@@ -1420,7 +1420,7 @@ func TestPlanBranchesReadsEachStoreOnce(t *testing.T) {
 	a := pinnedRepo(behindMain(), keep)
 	linked := pinnedRepo(behindMain())
 	linked.ID, linked.BranchPolicy.Pinned = "linked", []string{"release"}
-	rows := PlanBranches([]domain.Repository{a, linked}, []domain.Repository{linked, a}, notBusy)
+	rows := planBranches([]domain.Repository{a, linked}, []domain.Repository{linked, a}, notBusy)
 	got := branchReasons(rows)
 	if len(rows) != 2 || got["main"] != (Reason{}) || got["release"] != (Reason{}) || rows[0].Repository.ID != "linked" {
 		t.Fatalf("rows = %+v", rows)
@@ -1430,13 +1430,13 @@ func TestPlanBranchesReadsEachStoreOnce(t *testing.T) {
 func TestPlanBranchesKeepsBranchesOfUnusableStores(t *testing.T) {
 	rebasing := pinnedRepo(behindMain())
 	rebasing.Operation.Value = domain.Rebasing
-	if got := branchReasons(PlanBranches([]domain.Repository{rebasing}, []domain.Repository{rebasing}, notBusy)); got["main"] !=
+	if got := branchReasons(planBranches([]domain.Repository{rebasing}, []domain.Repository{rebasing}, notBusy)); got["main"] !=
 		(Reason{"rebasing", "rebase in progress; finish or abort it first"}) {
 		t.Fatalf("rebasing = %+v", got["main"])
 	}
 	r := pinnedRepo(behindMain())
 	busy := func(domain.StoreID) string { return "a fetch" }
-	if got := branchReasons(PlanBranches([]domain.Repository{r}, []domain.Repository{r}, busy)); got["main"] !=
+	if got := branchReasons(planBranches([]domain.Repository{r}, []domain.Repository{r}, busy)); got["main"] !=
 		(Reason{"store busy", "a fetch is active for this repository; update again when it is done"}) {
 		t.Fatalf("busy = %+v", got["main"])
 	}
@@ -1445,7 +1445,7 @@ func TestPlanBranchesKeepsBranchesOfUnusableStores(t *testing.T) {
 	disabled := pinnedRepo()
 	disabled.ID, disabled.StoreID, disabled.BranchPolicy.Enabled = "off", "off", false
 	disabled.Branches = domain.Known[[]domain.BranchState]{}
-	if rows := PlanBranches([]domain.Repository{missing, disabled}, []domain.Repository{missing, disabled}, notBusy); len(rows) != 0 {
+	if rows := planBranches([]domain.Repository{missing, disabled}, []domain.Repository{missing, disabled}, notBusy); len(rows) != 0 {
 		t.Fatalf("rows = %+v", rows)
 	}
 }
@@ -1480,7 +1480,7 @@ func branchUpdateFixture(t *testing.T) (*git.Client, domain.Repository, BranchUp
 		t.Fatal(err)
 	}
 	r.ApplyInspection(1, in, nil, time.Now())
-	rows := PlanBranches([]domain.Repository{r}, []domain.Repository{r}, notBusy)
+	rows := planBranches([]domain.Repository{r}, []domain.Repository{r}, notBusy)
 	if len(rows) != 1 || !rows[0].Eligible() {
 		t.Fatalf("plan = %+v", rows)
 	}
@@ -1489,7 +1489,7 @@ func branchUpdateFixture(t *testing.T) (*git.Client, domain.Repository, BranchUp
 
 func runBranchUpdate(t *testing.T, c *git.Client, r domain.Repository, b BranchUpdate) domain.OperationResult {
 	t.Helper()
-	js := BranchUpdateJobs(c, []domain.Repository{r}, []BranchUpdate{b}, 5*time.Second)
+	js := branchUpdateJobs(c, []domain.Repository{r}, []BranchUpdate{b}, 5*time.Second)
 	if len(js) != 1 || !js[0].Mutating || js[0].StoreID != r.StoreID || js[0].Operation != domain.OperationUpdate {
 		t.Fatalf("jobs = %+v", js)
 	}
@@ -1604,7 +1604,7 @@ func TestBranchUpdateSkipsBranchMovedDuringTheUpdate(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fakeGit{tips: []git.BranchTip{read, tc.after}, ffErr: errors.New("cannot lock ref 'refs/heads/main'")}
-			ev := runJobs(t, BranchUpdateJobs(f, []domain.Repository{r}, []BranchUpdate{b}, time.Second))[0].Result
+			ev := runJobs(t, branchUpdateJobs(f, []domain.Repository{r}, []BranchUpdate{b}, time.Second))[0].Result
 			if ev.Status != tc.status || ev.Error == nil || !strings.Contains(ev.Error.Error(), tc.reason) {
 				t.Fatalf("result = %v %v", ev.Status, ev.Error)
 			}

@@ -4910,7 +4910,7 @@ func helpBox(t *testing.T, m *Model, width int) []string {
 // helpEntries lists every key binding and legend entry of the help view.
 func helpEntries(m *Model) []Binding {
 	var out []Binding
-	for _, g := range Bindings {
+	for _, g := range bindings {
 		out = append(out, g.Bindings...)
 	}
 	return append(append(out, m.icons.healthLegend()...), m.icons.legend()...)
@@ -5102,7 +5102,7 @@ func TestHelpListsEveryKeyOnOnePage(t *testing.T) {
 		if title := helpTitle(m); !strings.Contains(title, "Help ─ all keys") {
 			t.Errorf("%s: Tab must show the page of all keys: %q", name, title)
 		}
-		for _, g := range Bindings {
+		for _, g := range bindings {
 			if !strings.Contains(v, "── "+g.Title+" ") {
 				t.Errorf("%s: the page of all keys must list the group %q", name, g.Title)
 			}
@@ -5282,7 +5282,7 @@ func TestBindingsDocumented(t *testing.T) {
 		}
 	}
 	aliases := strings.NewReplacer("S-Tab", "Shift+Tab")
-	for _, g := range Bindings {
+	for _, g := range bindings {
 		doc, ok := sections[g.Title]
 		if !ok {
 			t.Errorf("docs/keybindings.md has no section %q", g.Title)

@@ -65,8 +65,8 @@ type Scheduler struct {
 // NewScheduler creates a scheduler with the given limits per kind.
 func NewScheduler(limits map[Kind]int) *Scheduler {
 	s := &Scheduler{
-		Events:  NewQueue(),
-		Locks:   NewStoreLocks(),
+		Events:  newQueue(),
+		Locks:   newStoreLocks(),
 		pools:   map[Kind]chan struct{}{},
 		batches: map[uint64]context.CancelFunc{},
 		clock:   time.Now,

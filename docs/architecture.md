@@ -28,6 +28,10 @@ The TUI and the `status` command are frontends of the same services in
 repositories once and fetches only with `--fetch`; it never updates or
 changes a repository ([ADR 0079](adr/0079-status-command.md)).
 
+A package exports only what another package or a black-box test
+(`package x_test`) uses; constants of an exported enumeration stay exported
+together.
+
 ## Architecture decision records
 
 The [ADR index](adr/README.md) explains how the records are maintained.

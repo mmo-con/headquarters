@@ -14,9 +14,9 @@ import (
 	"github.com/mmo-con/headquarters/internal/git"
 )
 
-// Resolve finds an executable by name in PATH or validates an absolute path.
+// resolve finds an executable by name in PATH or validates an absolute path.
 // The result must be a regular executable file.
-func Resolve(command string) (string, error) {
+func resolve(command string) (string, error) {
 	path, err := exec.LookPath(command)
 	if err != nil {
 		return "", fmt.Errorf("%s: not found or not executable", command)

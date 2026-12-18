@@ -110,7 +110,7 @@ func TestPlanCleanup(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := planned(PlanCleanup(cleanupRepo(), cleanupState(tc.branch)))
+			got := planned(planCleanup(cleanupRepo(), cleanupState(tc.branch)))
 			if _, listed := got["main"]; listed {
 				t.Fatalf("the default branch must not be listed: %v", got)
 			}
@@ -204,7 +204,7 @@ func TestPlanCleanupFinishesCheckedOutBranch(t *testing.T) {
 			if tc.edit != nil {
 				tc.edit(&r, &st)
 			}
-			rows := PlanCleanup(r, st)
+			rows := planCleanup(r, st)
 			i := slices.IndexFunc(rows, func(c CleanupCandidate) bool { return c.Branch == "done" })
 			if i < 0 {
 				t.Fatalf("done is not listed: %v", planned(rows))
@@ -228,7 +228,7 @@ func TestPlanCleanupFinishesCheckedOutBranch(t *testing.T) {
 // deleted: Git would delete the branch it points to, which the preview does
 // not name.
 func TestPlanCleanupKeepsAnAlias(t *testing.T) {
-	rows := PlanCleanup(cleanupRepo(), cleanupState(
+	rows := planCleanup(cleanupRepo(), cleanupState(
 		git.CleanupBranch{Name: "merged", CommitID: "x", AliasOf: "refs/heads/main", MergedDefault: true, MergedHead: true},
 		git.CleanupBranch{Name: "gone", CommitID: "x", AliasOf: "refs/heads/team/a", Upstream: "origin/gone", Gone: true, MergedDefault: true},
 		git.CleanupBranch{Name: "squashed", CommitID: "x", AliasOf: "refs/remotes/origin/x", Upstream: "origin/squashed", Gone: true, ContainedIn: "m1"},
@@ -247,7 +247,7 @@ func TestPlanCleanupKeepsAnAlias(t *testing.T) {
 func TestPlanCleanupFinishesOnlyInTheReadingWorktree(t *testing.T) {
 	st := finishState()
 	st.Branches[1].Worktree = "/w/other"
-	rows := PlanCleanup(finishRepo(), st)
+	rows := planCleanup(finishRepo(), st)
 	if got := planned(rows)["done"]; got != "checked out in /w/other" {
 		t.Fatalf("done = %q", got)
 	}
@@ -287,7 +287,7 @@ func TestPlanCleanupListsEveryReportedBranch(t *testing.T) {
 		{b("archive/x", func(*git.CleanupBranch) {}), KeepNone, "", ServerNone},
 	}
 	for _, tc := range tests {
-		rows := PlanCleanup(r, cleanupState(tc.branch))
+		rows := planCleanup(r, cleanupState(tc.branch))
 		i := slices.IndexFunc(rows, func(c CleanupCandidate) bool { return c.Branch == tc.branch.Name })
 		switch {
 		case tc.reason == "" && i >= 0:
@@ -315,7 +315,7 @@ func TestPlanCleanupChecksSquashMergesOnlyForGoneBranches(t *testing.T) {
 	} {
 		st := cleanupState(ahead)
 		mutate(&st)
-		rows := PlanCleanup(r, st)
+		rows := planCleanup(r, st)
 		if len(rows) != 1 || rows[0].Keep != KeepUnpushed || rows[0].Merge != NotMerged {
 			t.Errorf("%s: %+v", name, rows)
 		}
@@ -323,7 +323,7 @@ func TestPlanCleanupChecksSquashMergesOnlyForGoneBranches(t *testing.T) {
 }
 
 func TestPlanCleanupReportsServerState(t *testing.T) {
-	rows := PlanCleanup(cleanupRepo(), cleanupState(
+	rows := planCleanup(cleanupRepo(), cleanupState(
 		git.CleanupBranch{Name: "none", CommitID: "n", MergedDefault: true, MergedHead: true},
 		git.CleanupBranch{Name: "exists", CommitID: "e", Upstream: "origin/exists", MergedDefault: true, MergedHead: true},
 		git.CleanupBranch{Name: "gone", CommitID: "g", Upstream: "origin/gone", Gone: true, MergedDefault: true, MergedHead: true},
@@ -347,7 +347,7 @@ func TestPlanCleanupReportsMergeKind(t *testing.T) {
 	}
 	want := map[string]CleanupMerge{"ancestry": MergedByAncestry, "content": MergedByContent, "unmerged": NotMerged}
 	got := map[string]CleanupMerge{}
-	for _, c := range PlanCleanup(cleanupRepo(), cleanupState(branches...)) {
+	for _, c := range planCleanup(cleanupRepo(), cleanupState(branches...)) {
 		got[c.Branch] = c.Merge
 	}
 	if len(got) != len(want) {
@@ -361,14 +361,14 @@ func TestPlanCleanupReportsMergeKind(t *testing.T) {
 
 	st := cleanupState(branches[2])
 	st.ContainmentChecked = false
-	if rows := PlanCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Merge != MergeUnchecked {
+	if rows := planCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Merge != MergeUnchecked {
 		t.Fatalf("without the squash check: %+v", rows)
 	}
 }
 
 func TestPlanCleanupDescribesTheBranch(t *testing.T) {
 	at := time.Unix(1_700_000_000, 0)
-	rows := PlanCleanup(cleanupRepo(), cleanupState(git.CleanupBranch{Name: "a", CommitID: "c1",
+	rows := planCleanup(cleanupRepo(), cleanupState(git.CleanupBranch{Name: "a", CommitID: "c1",
 		Upstream: "origin/a", Gone: true, MergedDefault: true, MergedHead: true, CommitTime: at, Subject: "Add a"}))
 	if len(rows) != 1 {
 		t.Fatalf("rows = %+v", rows)
@@ -401,7 +401,7 @@ func TestPlanCleanupNamesTheKindOfReason(t *testing.T) {
 		{with(merged("alias"), func(b *git.CleanupBranch) { b.AliasOf = "refs/heads/main" }), KeepAlias},
 	}
 	for _, tc := range tests {
-		rows := PlanCleanup(cleanupRepo(), cleanupState(tc.branch))
+		rows := planCleanup(cleanupRepo(), cleanupState(tc.branch))
 		i := slices.IndexFunc(rows, func(c CleanupCandidate) bool { return c.Branch == tc.branch.Name })
 		if i < 0 {
 			t.Fatalf("%s is not listed", tc.branch.Name)
@@ -413,20 +413,20 @@ func TestPlanCleanupNamesTheKindOfReason(t *testing.T) {
 
 	st := cleanupState(git.CleanupBranch{Name: "old", CommitID: "x", Upstream: "origin/old", Gone: true})
 	st.ContainmentChecked = false
-	if rows := PlanCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Keep != KeepUnchecked {
+	if rows := planCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Keep != KeepUnchecked {
 		t.Fatalf("without the squash check: %+v", rows)
 	}
 	for op, want := range map[domain.OperationInProgress]CleanupKeep{domain.Rebasing: KeepRebase, domain.Bisecting: KeepBisect} {
 		st := cleanupState(git.CleanupBranch{Name: "s", CommitID: "s1", Upstream: "origin/s", Gone: true, ContainedIn: "m1"})
 		st.InProgress = op
-		if rows := PlanCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Keep != want {
+		if rows := planCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Keep != want {
 			t.Errorf("%v: %+v", op, rows)
 		}
 	}
 }
 
 func TestPlanCleanupCarriesTheMergePoint(t *testing.T) {
-	rows := PlanCleanup(cleanupRepo(), cleanupState(
+	rows := planCleanup(cleanupRepo(), cleanupState(
 		git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true, ContainedIn: "m1"}))
 	if len(rows) != 1 || !rows[0].Deletable() || rows[0].Merge != MergedByContent || rows[0].ContainedIn != "m1" {
 		t.Fatalf("rows = %+v", rows)
@@ -436,7 +436,7 @@ func TestPlanCleanupCarriesTheMergePoint(t *testing.T) {
 func TestPlanCleanupNamesTheSearchLimit(t *testing.T) {
 	st := cleanupState(git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true, SearchLimited: true})
 	st.SearchLimit = 150
-	rows := PlanCleanup(cleanupRepo(), st)
+	rows := planCleanup(cleanupRepo(), st)
 	want := "upstream gone, changes not in the first 150 commits of origin/main since the branch"
 	if len(rows) != 1 || rows[0].Reason != want {
 		t.Fatalf("rows = %+v, want reason %q", rows, want)
@@ -446,7 +446,7 @@ func TestPlanCleanupNamesTheSearchLimit(t *testing.T) {
 func TestPlanCleanupWithoutContainmentCheck(t *testing.T) {
 	st := cleanupState(git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true})
 	st.ContainmentChecked = false
-	if got := planned(PlanCleanup(cleanupRepo(), st))["a"]; !strings.Contains(got, "Git 2.38") {
+	if got := planned(planCleanup(cleanupRepo(), st))["a"]; !strings.Contains(got, "Git 2.38") {
 		t.Fatalf("a = %q", got)
 	}
 }
@@ -455,13 +455,13 @@ func TestPlanCleanupInAPartialClone(t *testing.T) {
 	gone := git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true}
 	st := cleanupState(gone)
 	st.ContainmentChecked, st.PartialClone = false, true
-	if got := planned(PlanCleanup(cleanupRepo(), st))["a"]; !strings.Contains(got, "partial clone needs Git 2.44") {
+	if got := planned(planCleanup(cleanupRepo(), st))["a"]; !strings.Contains(got, "partial clone needs Git 2.44") {
 		t.Errorf("without the check: a = %q", got)
 	}
 	gone.MissingObjects = true
 	st = cleanupState(gone)
 	st.PartialClone = true
-	rows := PlanCleanup(cleanupRepo(), st)
+	rows := planCleanup(cleanupRepo(), st)
 	if got := planned(rows)["a"]; !strings.Contains(got, "missing from this partial clone") {
 		t.Errorf("with missing objects: a = %q", got)
 	}
@@ -474,7 +474,7 @@ func TestPlanCleanupInAPartialClone(t *testing.T) {
 
 func TestPlanCleanupKeepsCommitAndRepository(t *testing.T) {
 	r := cleanupRepo()
-	rows := PlanCleanup(r, cleanupState(git.CleanupBranch{Name: "a", CommitID: "c1", MergedDefault: true, MergedHead: true}))
+	rows := planCleanup(r, cleanupState(git.CleanupBranch{Name: "a", CommitID: "c1", MergedDefault: true, MergedHead: true}))
 	if len(rows) != 1 || rows[0].CommitID != "c1" || rows[0].Repository.ID != r.ID {
 		t.Fatalf("rows = %+v", rows)
 	}
@@ -483,7 +483,7 @@ func TestPlanCleanupKeepsCommitAndRepository(t *testing.T) {
 func TestPlanCleanupWithoutDefaultBranch(t *testing.T) {
 	st := cleanupState(git.CleanupBranch{Name: "a", CommitID: "c1"})
 	st.Default, st.DefaultID = "", ""
-	rows := PlanCleanup(cleanupRepo(), st)
+	rows := planCleanup(cleanupRepo(), st)
 	if len(rows) != 1 || rows[0].Branch != "" || rows[0].Deletable() ||
 		!strings.Contains(rows[0].Reason, "git remote set-head origin --auto") {
 		t.Fatalf("rows = %+v", rows)
@@ -492,7 +492,7 @@ func TestPlanCleanupWithoutDefaultBranch(t *testing.T) {
 	r := cleanupRepo()
 	r.PrimaryRemote = nil
 	st.Remote = ""
-	if rows := PlanCleanup(r, st); len(rows) != 1 || !strings.Contains(rows[0].Reason, "no remote") {
+	if rows := planCleanup(r, st); len(rows) != 1 || !strings.Contains(rows[0].Reason, "no remote") {
 		t.Fatalf("rows = %+v", rows)
 	}
 }
@@ -503,7 +503,7 @@ func TestPlanCleanupKeepsRefDeletesDuringRebaseOrBisect(t *testing.T) {
 	for op, word := range map[domain.OperationInProgress]string{domain.Rebasing: "rebase", domain.Bisecting: "bisect"} {
 		st := cleanupState(squashed, merged)
 		st.InProgress = op
-		got := planned(PlanCleanup(cleanupRepo(), st))
+		got := planned(planCleanup(cleanupRepo(), st))
 		if !strings.Contains(got["squashed"], word+" in progress") {
 			t.Errorf("%s: squashed = %q", word, got["squashed"])
 		}
@@ -549,7 +549,7 @@ func TestCleanupKeepsBranchOfStoppedRebase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows := PlanCleanup(r, st)
+	rows := planCleanup(r, st)
 	if got := planned(rows)["done"]; !strings.Contains(got, "rebase in progress") {
 		t.Fatalf("done = %q", got)
 	}
@@ -596,7 +596,7 @@ func TestCleanupJobRechecksBeforeDeleting(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fakeGit{cleanup: tc.state, deleteErr: tc.err}
-			js := CleanupJobs(f, []domain.Repository{r}, planned, time.Second)
+			js := cleanupJobs(f, []domain.Repository{r}, planned, time.Second)
 			if len(js) != 1 || !js[0].Mutating || js[0].StoreID != r.StoreID || js[0].Operation != domain.OperationCleanup {
 				t.Fatalf("jobs = %+v", js)
 			}
@@ -658,11 +658,11 @@ func TestCleanupJobFinishesCheckedOutBranch(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fakeGit{inspection: tc.in, cleanup: tc.state, ffErr: tc.ffErr, switchErr: tc.switchErr}
-			planned := PlanCleanup(r, finishState())
+			planned := planCleanup(r, finishState())
 			if !planned[0].Finishes() {
 				t.Fatalf("the preview must finish done: %+v", planned[0])
 			}
-			ev := runJobs(t, CleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result
+			ev := runJobs(t, cleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result
 			if ev.Status != tc.status || (tc.reason != "" && (ev.Error == nil || !strings.Contains(ev.Error.Error(), tc.reason))) {
 				t.Fatalf("result = %v %v", ev.Status, ev.Error)
 			}
@@ -681,12 +681,12 @@ func TestCleanupJobFinishesSquashMergedBranch(t *testing.T) {
 	r := finishRepo()
 	st := finishState()
 	st.Branches[1].MergedDefault, st.Branches[1].ContainedIn = false, "c1"
-	planned := PlanCleanup(r, st)
+	planned := planCleanup(r, st)
 	if !planned[0].Finishes() || !planned[0].RefDelete {
 		t.Fatalf("the preview must finish done with a compare-and-delete: %+v", planned[0])
 	}
 	f := &fakeGit{inspection: domain.Inspection{Head: r.Head, Operation: r.Operation, Worktree: r.Worktree}, cleanup: st}
-	if ev := runJobs(t, CleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
+	if ev := runJobs(t, cleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
 		t.Fatalf("result = %v %v", ev.Status, ev.Error)
 	}
 	if !slices.Equal(f.ff, []string{"main:m0..d0"}) || !slices.Equal(f.switched, []string{"main"}) ||
@@ -703,12 +703,12 @@ func TestCleanupJobSkipsBranchCheckedOutSinceThePreview(t *testing.T) {
 	r := finishRepo()
 	st := finishState()
 	st.Branches[1].Worktree = ""
-	planned := PlanCleanup(r, st)
+	planned := planCleanup(r, st)
 	if !planned[0].Deletable() || planned[0].Finishes() {
 		t.Fatalf("the preview must delete done without a switch: %+v", planned[0])
 	}
 	f := &fakeGit{inspection: domain.Inspection{Head: r.Head, Operation: r.Operation, Worktree: r.Worktree}, cleanup: finishState()}
-	ev := runJobs(t, CleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result
+	ev := runJobs(t, cleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result
 	if ev.Status != domain.StatusSkipped || ev.Error == nil || !strings.HasPrefix(ev.Error.Error(), "checked out since the preview; clean up again") {
 		t.Fatalf("result = %v %v", ev.Status, ev.Error)
 	}
@@ -758,11 +758,11 @@ func TestCleanupFinishesMergedCheckedOutBranch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows := PlanCleanup(r, st)
+	rows := planCleanup(r, st)
 	if len(rows) != 1 || rows[0].Branch != "done" || !rows[0].Finishes() {
 		t.Fatalf("rows = %v", planned(rows))
 	}
-	if ev := runJobs(t, CleanupJobs(c, []domain.Repository{r}, rows, 10*time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
+	if ev := runJobs(t, cleanupJobs(c, []domain.Repository{r}, rows, 10*time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
 		t.Fatalf("result = %v %v", ev.Status, ev.Error)
 	}
 	if head := tu.Git(t, clone, "symbolic-ref", "HEAD"); head != "refs/heads/main" {
@@ -786,7 +786,7 @@ func TestCleanupJobRechecksAtTheMergePoint(t *testing.T) {
 	r := cleanupRepo()
 	f := &fakeGit{cleanup: cleanupState()}
 	planned := []CleanupCandidate{{Repository: r, Branch: "a", CommitID: "c1", ContainedIn: "m1"}}
-	runJobs(t, CleanupJobs(f, []domain.Repository{r}, planned, time.Second))
+	runJobs(t, cleanupJobs(f, []domain.Repository{r}, planned, time.Second))
 	if want := []git.Recheck{{Branch: "a", CommitID: "c1", ContainedIn: "m1"}}; !slices.Equal(f.rechecks, want) {
 		t.Fatalf("rechecks = %+v, want %+v", f.rechecks, want)
 	}
@@ -830,11 +830,11 @@ func TestCleanupDeletesBranchChangedAgainAfterItsMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows := PlanCleanup(r, st)
+	rows := planCleanup(r, st)
 	if got := planned(rows)["feature"]; got != "delete-ref" {
 		t.Fatalf("feature = %q", got)
 	}
-	if ev := runJobs(t, CleanupJobs(c, []domain.Repository{r}, rows, 10*time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
+	if ev := runJobs(t, cleanupJobs(c, []domain.Repository{r}, rows, 10*time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
 		t.Fatalf("result = %v %v", ev.Status, ev.Error)
 	}
 	if out, _ := tu.TryGit(clone, "rev-parse", "--verify", "-q", "refs/heads/feature"); out != "" {
@@ -852,7 +852,7 @@ func TestCleanupTargetsKeepPinsOfTheWholeStore(t *testing.T) {
 	if len(read) != 1 {
 		t.Fatalf("read = %+v", read)
 	}
-	rows := PlanCleanup(read[0], cleanupState(git.CleanupBranch{Name: "keep", CommitID: "c1", MergedDefault: true, MergedHead: true}))
+	rows := planCleanup(read[0], cleanupState(git.CleanupBranch{Name: "keep", CommitID: "c1", MergedDefault: true, MergedHead: true}))
 	if got := planned(rows)["keep"]; got != "pinned" {
 		t.Fatalf("keep = %q", got)
 	}

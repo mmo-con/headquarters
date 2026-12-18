@@ -448,7 +448,7 @@ func (r *Repository) RemoteMismatch() bool {
 	for _, rem := range r.Remotes.Value {
 		if rem.Name == name {
 			url := r.ExpectedRemote.URL
-			return url != "" && NormalizeRemoteURL(rem.URL) != NormalizeRemoteURL(url)
+			return url != "" && normalizeRemoteURL(rem.URL) != normalizeRemoteURL(url)
 		}
 	}
 	return true

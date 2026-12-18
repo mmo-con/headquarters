@@ -27,8 +27,8 @@ func validateBranchNames(names []string) error {
 	return nil
 }
 
-// ColorNames maps ANSI color names to their numbers.
-var ColorNames = map[string]string{
+// colorNames maps ANSI color names to their numbers.
+var colorNames = map[string]string{
 	"black": "0", "red": "1", "green": "2", "yellow": "3", "blue": "4", "magenta": "5", "cyan": "6", "white": "7",
 	"gray": "8", "grey": "8", "bright-black": "8", "bright-red": "9", "bright-green": "10", "bright-yellow": "11",
 	"bright-blue": "12", "bright-magenta": "13", "bright-cyan": "14", "bright-white": "15", "default": "",
@@ -36,14 +36,14 @@ var ColorNames = map[string]string{
 
 // ResolveColor converts a validated color to a lipgloss color value.
 func ResolveColor(v string) string {
-	if n, ok := ColorNames[strings.ToLower(v)]; ok {
+	if n, ok := colorNames[strings.ToLower(v)]; ok {
 		return n
 	}
 	return v
 }
 
 func validateColor(v string) error {
-	if _, ok := ColorNames[strings.ToLower(v)]; ok {
+	if _, ok := colorNames[strings.ToLower(v)]; ok {
 		return nil
 	}
 	if n, err := strconv.Atoi(v); err == nil {

@@ -59,7 +59,7 @@ func TestExpandArgs(t *testing.T) {
 		Remote:    "origin",
 		Upstream:  "origin/feature/x",
 	}
-	got := ExpandArgs([]string{"{path}", "--dir={path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}", "{branch}",
+	got := expandArgs([]string{"{path}", "--dir={path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}", "{branch}",
 		"--head={branch}", "{remote}", "{upstream}", "."}, v)
 	want := "/ws/repo --dir={path} /ws https://example.com/api abc123 https://example.com/api/commit/abc123 feature/x " +
 		"--head={branch} origin origin/feature/x ."
@@ -268,7 +268,7 @@ func TestGitClientUnavailable(t *testing.T) {
 	if strings.Contains(c.Err.Error(), "lazygit") {
 		t.Errorf("a missing client must not be called lazygit: %v", c.Err)
 	}
-	if _, err := Resolve(t.TempDir()); err == nil {
+	if _, err := resolve(t.TempDir()); err == nil {
 		t.Fatal("a directory is not an executable")
 	}
 }

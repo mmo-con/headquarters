@@ -12,11 +12,11 @@ import (
 	"time"
 )
 
-// Running reports whether pid is a live process. Zombies count as
+// running reports whether pid is a live process. Zombies count as
 // terminated: in containers whose PID 1 does not reap orphans, such as
 // GitHub Actions job containers, a killed grandchild stays a zombie
 // indefinitely.
-func Running(pid int) bool {
+func running(pid int) bool {
 	if err := syscall.Kill(pid, 0); err != nil {
 		return false
 	}
@@ -34,7 +34,7 @@ func Running(pid int) bool {
 // Gone reports whether pid stops running within d.
 func Gone(pid int, d time.Duration) bool {
 	deadline := time.Now().Add(d)
-	for Running(pid) {
+	for running(pid) {
 		if time.Now().After(deadline) {
 			return false
 		}

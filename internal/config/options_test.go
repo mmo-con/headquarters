@@ -128,7 +128,7 @@ func TestEveryOptionTakesEffect(t *testing.T) {
 			{Name: "Shell", Command: []string{"bash"}, Wait: true},
 		},
 		UI: UI{Icons: "nerd", View: "tree", Sort: "health", ExpandedFamilies: []string{"Work"}, DetailPanel: false,
-			RecentCommits: 7, IncomingCommits: 8, OutgoingCommits: 9, Theme: AnsiTheme(), LightTheme: nil},
+			RecentCommits: 7, IncomingCommits: 8, OutgoingCommits: 9, Theme: ansiTheme(), LightTheme: nil},
 	}
 	if got := parse(allOptions); !reflect.DeepEqual(got, want) {
 		t.Errorf("parsed configuration differs:\n got %#v\nwant %#v", *got, *want)

@@ -62,11 +62,11 @@ func ValidateStatusStates(names []string) error {
 	return nil
 }
 
-// Known reports whether the inspection determined the complete state of r:
+// known reports whether the inspection determined the complete state of r:
 // the entry is available, its inspection finished without an error, and the
 // time of its last fetch is known, which a linked worktree of the same store
 // that cannot be read leaves open (ADR 0080).
-func Known(r *domain.Repository) bool {
+func known(r *domain.Repository) bool {
 	return r.IsAvailable() && !r.Inspected.FinishedAt.IsZero() && r.Inspected.Err == nil &&
 		r.Head.Valid && r.Operation.Valid && r.Worktree.Valid && r.Upstream.Valid && r.LastFetch.Valid
 }

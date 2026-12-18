@@ -16,7 +16,7 @@ import (
 // Placeholders are replaced when they form a complete argument: {path} by the
 // worktree root, {workspace} by the configured workspace directory,
 // {web_url} by the web address of the primary remote, with
-// CommitPlaceholder, {commit_url} by the web page of the commit, {branch} by
+// commitPlaceholder, {commit_url} by the web page of the commit, {branch} by
 // the checked-out or the focused branch, {remote} by the name of the
 // primary remote, {upstream} by the short name of the upstream of that
 // branch, and {file} by the absolute path of the focused changed file.
@@ -64,7 +64,7 @@ func NewCustom(cfgs []config.Launcher) []Custom {
 	out := make([]Custom, 0, len(cfgs))
 	for _, c := range cfgs {
 		l := Custom{Name: c.Name, Key: c.Key, Detach: c.Detach, Wait: c.Wait, Hosts: c.Hosts, Args: c.Command[1:]}
-		l.Path, l.Err = Resolve(c.Command[0])
+		l.Path, l.Err = resolve(c.Command[0])
 		out = append(out, l)
 	}
 	return out
@@ -72,7 +72,7 @@ func NewCustom(cfgs []config.Launcher) []Custom {
 
 // Command returns the child process, which starts in the worktree root.
 func (c Custom) Command(v Values) *exec.Cmd {
-	return command(c.Path, ExpandArgs(c.Args, v), v.Path)
+	return command(c.Path, expandArgs(c.Args, v), v.Path)
 }
 
 // Uses reports whether an argument of the launcher is the placeholder ph.
@@ -87,7 +87,7 @@ func (c Custom) ForHost(host string) bool {
 // ForCommits reports whether the launcher needs a commit, so that it is
 // offered only on a focused commit.
 func (c Custom) ForCommits() bool {
-	return c.Uses(CommitPlaceholder) || c.Uses(CommitURLPlaceholder)
+	return c.Uses(commitPlaceholder) || c.Uses(CommitURLPlaceholder)
 }
 
 // ForFiles reports whether the launcher needs a changed file, so that it is
@@ -197,8 +197,8 @@ func (c Custom) Start(v Values) error {
 	return nil
 }
 
-// ExpandArgs replaces arguments that are exactly a placeholder.
-func ExpandArgs(args []string, v Values) []string {
+// expandArgs replaces arguments that are exactly a placeholder.
+func expandArgs(args []string, v Values) []string {
 	out := make([]string, len(args))
 	for i, a := range args {
 		switch a {
@@ -208,7 +208,7 @@ func ExpandArgs(args []string, v Values) []string {
 			out[i] = v.Workspace
 		case WebURLPlaceholder:
 			out[i] = v.WebURL
-		case CommitPlaceholder:
+		case commitPlaceholder:
 			out[i] = v.Commit
 		case CommitURLPlaceholder:
 			out[i] = v.CommitURL

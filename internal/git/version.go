@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// MinimumVersion is the oldest supported Git release.
-var MinimumVersion = Version{Major: 2, Minor: 34}
+// minimumVersion is the oldest supported Git release.
+var minimumVersion = Version{Major: 2, Minor: 34}
 
 // stashHeaderVersion is the first release whose "status --porcelain=v2
 // --show-stash" reports the number of stash entries.
@@ -42,9 +42,9 @@ func (v Version) AtLeast(o Version) bool {
 	return v.Patch >= o.Patch
 }
 
-// ParseVersion parses the output of "git version", for example
+// parseVersion parses the output of "git version", for example
 // "git version 2.39.2 (Apple Git-143)".
-func ParseVersion(out string) (Version, error) {
+func parseVersion(out string) (Version, error) {
 	fields := strings.Fields(out)
 	if len(fields) < 3 || fields[0] != "git" || fields[1] != "version" {
 		return Version{}, fmt.Errorf("unexpected git version output %q", strings.TrimSpace(out))
@@ -74,7 +74,7 @@ func (c *Client) Version(ctx context.Context) (Version, error) {
 	if err != nil {
 		return Version{}, err
 	}
-	return ParseVersion(string(res.stdout))
+	return parseVersion(string(res.stdout))
 }
 
 // versionTimeout bounds "git version" when a client is opened.
@@ -95,15 +95,15 @@ func Open(ctx context.Context, executable string) (*Client, Version, error) {
 	return c, v, nil
 }
 
-// CheckVersion fails if the installed Git is older than MinimumVersion and
+// CheckVersion fails if the installed Git is older than minimumVersion and
 // enables the features of newer releases otherwise.
 func (c *Client) CheckVersion(ctx context.Context) (Version, error) {
 	v, err := c.Version(ctx)
 	if err != nil {
 		return v, fmt.Errorf("cannot run %s: %w", c.run.executable, err)
 	}
-	if !v.AtLeast(MinimumVersion) {
-		return v, fmt.Errorf("git %s is too old; headquarters requires git %d.%d or newer", v.Raw, MinimumVersion.Major, MinimumVersion.Minor)
+	if !v.AtLeast(minimumVersion) {
+		return v, fmt.Errorf("git %s is too old; headquarters requires git %d.%d or newer", v.Raw, minimumVersion.Major, minimumVersion.Minor)
 	}
 	c.stashHeader = v.AtLeast(stashHeaderVersion)
 	c.mergeTree = v.AtLeast(mergeTreeVersion)
