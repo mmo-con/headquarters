@@ -82,6 +82,8 @@ jobs:
       - run: shellcheck --version
       - run: make shellcheck
 
+  # Runs with the Go of go.mod, not the newest: a new Go release can need a
+  # newer staticcheck, which is raised together with go.mod (ADR 0014).
   staticcheck:
     name: staticcheck
     if: github.event_name != 'schedule'
@@ -90,8 +92,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: stable
-          check-latest: true
+          go-version-file: go.mod
       - run: go version
       - run: make staticcheck
 
