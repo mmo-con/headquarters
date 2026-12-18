@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mmo-con/headquarters/internal/config"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -372,6 +373,62 @@ func TestNamesAreDisambiguated(t *testing.T) {
 		if got[rel] != name {
 			t.Errorf("%s: name = %q, want %q", rel, got[rel], name)
 		}
+	}
+}
+
+// TestDerivedNameAvoidsEveryConfiguredName checks that a derived name takes
+// more path components while the shorter ones are configured names.
+func TestDerivedNameAvoidsEveryConfiguredName(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	for _, p := range []string{"api", "x", "other/api"} {
+		tu.InitRepo(t, filepath.Join(base, p))
+	}
+	cfg := config.Default()
+	cfg.Repositories = []config.Repository{
+		{Path: filepath.Join(base, "api"), Name: "api", Enabled: true},
+		{Path: filepath.Join(base, "x"), Name: "other/api", Enabled: true},
+		{Path: filepath.Join(base, "other/api"), Enabled: true},
+	}
+	want := filepath.Base(base) + "/other/api"
+	if got := paths(base, build(t, cfg))["other/api"].Name; got != want {
+		t.Errorf("derived name = %q, want %q beside the configured api and other/api", got, want)
+	}
+}
+
+// TestBranchMaxAgeAppliesToEveryRepository checks that [branches].max_age
+// reaches the branch policy of configured and discovered repositories.
+func TestBranchMaxAgeAppliesToEveryRepository(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	for _, p := range []string{"explicit", "found/repo"} {
+		tu.InitRepo(t, filepath.Join(base, p))
+	}
+	cfg := config.Default()
+	cfg.Branches.MaxAge = 30 * 24 * time.Hour
+	cfg.Repositories = []config.Repository{{Path: filepath.Join(base, "explicit"), Enabled: true}}
+	cfg.Discovery = []config.Discovery{{Root: filepath.Join(base, "found"), MaxDepth: 1, Include: []string{"**"}}}
+	got := paths(base, build(t, cfg))
+	for _, rel := range []string{"explicit", "found/repo"} {
+		if age := got[rel].BranchPolicy.MaxAge; age != cfg.Branches.MaxAge {
+			t.Errorf("%s: max age %v, want %v", rel, age, cfg.Branches.MaxAge)
+		}
+	}
+}
+
+// TestZeroTimeoutAndParallelismTakeTheirDefaults checks that a configuration
+// not checked by config.Parse, with a zero inspection timeout and
+// parallelism, validates its repositories instead of letting each
+// validation time out at once.
+func TestZeroTimeoutAndParallelismTakeTheirDefaults(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	tu.InitRepo(t, filepath.Join(base, "api"))
+	cfg := config.Default()
+	cfg.Git.InspectionTimeout, cfg.Git.InspectionParallelism = 0, 0
+	cfg.Repositories = []config.Repository{{Path: filepath.Join(base, "api"), Enabled: true}}
+	if r := paths(base, build(t, cfg))["api"]; r.Availability != domain.Available {
+		t.Errorf("availability %v (%v), want available", r.Availability, r.EntryError)
 	}
 }
 
