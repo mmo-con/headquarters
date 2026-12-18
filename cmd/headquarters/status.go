@@ -20,6 +20,10 @@ import (
 // exitFailOn is the exit status when a repository matches a --fail-on state.
 const exitFailOn = 3
 
+// notifyContext is signal.NotifyContext; a test replaces it to interrupt
+// status without sending a signal to the test process.
+var notifyContext = signal.NotifyContext
+
 // runStatus implements "headquarters status": it prints the status of the
 // repositories without starting the user interface. See ADR 0079.
 func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
@@ -80,7 +84,7 @@ func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) stri
 	}
 	defer a.Close()
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := notifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	st, err := a.CollectStatus(ctx, app.StatusOptions{Filter: app.Filter{Text: *filter}, Fetch: *fetch})
 	for _, w := range st.Warnings {
