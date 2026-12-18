@@ -82,6 +82,19 @@ jobs:
       - run: shellcheck --version
       - run: make shellcheck
 
+  staticcheck:
+    name: staticcheck
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          check-latest: true
+      - run: go version
+      - run: make staticcheck
+
   # Scans with the toolchain that builds the releases, not with the minimum
   # Go version from go.mod that the tests use.
   vuln:
@@ -100,7 +113,7 @@ jobs:
   release:
     name: Create release draft
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [test, shellcheck, vuln]
+    needs: [test, staticcheck, shellcheck, vuln]
     runs-on: ubuntu-latest
     permissions:
       contents: write

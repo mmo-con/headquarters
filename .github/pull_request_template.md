@@ -34,7 +34,7 @@ before the fix; manual checks; Git versions or platforms checked beyond CI.
 
 ## Checklist
 
-- [ ] Tests for new or fixed behavior; `make lint` and `go test -race ./...` pass
+- [ ] Tests for new or fixed behavior; `make lint`, `make staticcheck`, and `go test -race ./...` pass
 - [ ] Design decisions follow the accepted ADRs, or an ADR is added or amended (see `docs/adr/README.md`)
 - [ ] Documentation updated as listed in `AGENTS.md`: configuration, keys and symbols, ADRs, package structure, README
 - [ ] Text from repositories is passed through `domain.Printable`, remote URLs through `domain.RedactURL`

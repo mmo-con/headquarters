@@ -11,8 +11,11 @@ COVERPKG = $(shell go list ./... | grep -v /internal/testutil | paste -sd, -)
 # The scanner itself is not a dependency of the module; the latest release
 # knows the newest vulnerability data format.
 GOVULNCHECK_VERSION ?= latest
+# A fixed release, so that new checks of a later one do not fail CI without a
+# change to the code; it is raised by hand (ADR 0014).
+STATICCHECK_VERSION ?= 2026.2.2
 
-.PHONY: build install test test-installer test-release-notes test-race coverage perf lint shellcheck vuln tag release installer clean
+.PHONY: build install test test-installer test-release-notes test-race coverage perf lint staticcheck shellcheck vuln tag release installer clean
 
 build:
 	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/$(BINARY) ./cmd/headquarters
@@ -50,6 +53,10 @@ perf:
 lint:
 	go vet ./...
 	@test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
+
+# Not part of lint, because it downloads staticcheck on its first run.
+staticcheck:
+	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
 
 # Not part of lint, because shellcheck is not installed everywhere lint runs.
 shellcheck:

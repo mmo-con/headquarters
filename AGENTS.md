@@ -10,6 +10,7 @@ source of truth for design decisions and their constraints.
 ```sh
 make build              # ./bin/headquarters
 make lint               # go vet and gofmt check
+make staticcheck        # staticcheck, a pinned version; CI runs it
 make shellcheck         # shellcheck for scripts/*.sh; CI runs it
 make vuln               # govulncheck; CI runs it with the newest stable Go
 go test -race ./...     # all tests; CI also runs make coverage
@@ -92,8 +93,8 @@ Documentation and code comments are written in English.
 
 A change is done when:
 
-- `make lint` and `go test -race ./...` pass; `make shellcheck` too if
-  `scripts/` changed.
+- `make lint`, `make staticcheck`, and `go test -race ./...` pass;
+  `make shellcheck` too if `scripts/` changed.
 - Every new or fixed behavior has a focused test.
 - The invariants above still hold.
 - The documentation table above is satisfied.
