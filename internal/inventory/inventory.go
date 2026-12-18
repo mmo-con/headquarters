@@ -53,9 +53,6 @@ type discoveryRootResult struct {
 // wait at once and adds no such warning, since the caller reports it. The
 // results are in the order of roots.
 func discoverRootResults(parent context.Context, roots []config.Discovery, timeout time.Duration, discover discoverFunc) []discoveryRootResult {
-	if timeout <= 0 {
-		timeout = config.DefaultInspectionTimeout
-	}
 	limit := discoveryLimit(timeout)
 	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
@@ -116,6 +113,14 @@ func discoverRootResults(parent context.Context, roots []config.Discovery, timeo
 // entries always win, enabled = false suppresses a repository, and the first
 // discovery root in configuration order supplies discovery defaults.
 func Build(ctx context.Context, cfg *config.Config, v Validator) Result {
+	// config.Parse rejects a timeout or parallelism below 1; a configuration
+	// built without it gets the default timeout and one validation at a
+	// time, instead of validations that time out at once or never start.
+	timeout := cfg.Git.InspectionTimeout
+	if timeout <= 0 {
+		timeout = config.DefaultInspectionTimeout
+	}
+	parallel := max(cfg.Git.InspectionParallelism, 1)
 	var res Result
 	var cands []*candidate
 	find := func(id identity) *candidate {
@@ -137,7 +142,7 @@ func Build(ctx context.Context, cfg *config.Config, v Validator) Result {
 		cands = append(cands, &candidate{id: id, explicit: r})
 	}
 
-	for _, discovered := range discoverRootResults(ctx, cfg.Discovery, cfg.Git.InspectionTimeout, Discover) {
+	for _, discovered := range discoverRootResults(ctx, cfg.Discovery, timeout, Discover) {
 		d := discovered.root
 		paths, warns := discovered.paths, discovered.warnings
 		res.Warnings = append(res.Warnings, warns...)
@@ -166,10 +171,6 @@ func Build(ctx context.Context, cfg *config.Config, v Validator) Result {
 	}
 
 	repos := make([]*domain.Repository, len(included))
-	parallel := cfg.Git.InspectionParallelism
-	if parallel < 1 {
-		parallel = 1
-	}
 	sem := make(chan struct{}, parallel)
 	var wg sync.WaitGroup
 	for i, c := range included {
@@ -178,7 +179,7 @@ func Build(ctx context.Context, cfg *config.Config, v Validator) Result {
 		go func(i int, c *candidate) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			vctx, cancel := context.WithTimeout(ctx, cfg.Git.InspectionTimeout)
+			vctx, cancel := context.WithTimeout(ctx, timeout)
 			defer cancel()
 			repos[i] = resolve(vctx, cfg, c, v)
 		}(i, c)
