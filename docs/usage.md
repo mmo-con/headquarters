@@ -138,6 +138,30 @@ headquarters copies with `pbcopy` on macOS and with `wl-copy` (Wayland),
 usable tool, for example in an SSH session without a display, copying
 reports an error; the terminal clipboard (OSC 52) is not used.
 
+## Detail panel
+
+The detail panel shows the selected repository, with its sections in the
+same order for every repository:
+
+- **Status:** the branch and its upstream, the relation to it, the
+  worktree, stash entries, and the age of the last fetch; an operation in
+  progress and a remote mismatch when they apply.
+- **Error**, if there is one; `e` shows the details.
+- **Repository:** the path, the workspace, the remotes, and linked
+  worktrees.
+- **The lists**, in the order of the risk of losing work: the changed files
+  with their status letters as `git status --short` shows them (up to 50,
+  conflicts first); the outgoing commits that the upstream lacks, or, for
+  a branch without upstream, the unpublished ones that no remote has;
+  other branches that need attention; the incoming commits as of the last
+  fetch; and the most recent commits (`[ui].recent_commits`, three by
+  default).
+
+A list without entries is left out, since the status says why, and a list
+whose state is unknown is named, such as `Changes ?`. In a small panel,
+the repository section gives way first, then the lists are shortened,
+least risky first. `i` hides the panel, and `c` inspects its items.
+
 ## Items of the detail panel
 
 `c` or `Tab` moves the focus from the table into the detail panel, onto the
@@ -540,11 +564,11 @@ when the page is longer than the screen, the lines shown.
 | Repository | name |
 | Family | family of the repository; hidden in the tree, whose family rows name it, and under a family filter |
 | Branch | checked-out branch, or the commit of a detached HEAD; `?` if HEAD is unknown, empty for an unavailable entry |
-| State | what the counts do not show, as symbols in four slots, so that each finding has its own place: conflicts `✘` or an operation in progress `↻`; no commits `○`, a detached HEAD `@`, no upstream `∅`, or a gone upstream `⊘`; a remote mismatch `≠`; and a running `⠋` or queued `◌` fetch, update, or branch cleanup, a failed fetch `✗`, or else a repository with remotes that was never fetched, not within seven days, or incompletely the last time `◷`. The first slot shows `?` if the worktree is unknown, the second if HEAD or the upstream is. The fetch line, relation line, and other status lines of the detail panel show each symbol with its text. An unavailable entry shows its reason instead, across the count columns |
+| State | what the counts do not show, as symbols in four slots, like the mode string of `ls -l`, so that each finding has its own place: conflicts `✘` or an operation in progress `↻`; no commits `○`, a detached HEAD `@`, no upstream `∅`, or a gone upstream `⊘`; a remote mismatch `≠`; and a running `⠋` or queued `◌` fetch, update, or branch cleanup, a failed fetch `✗`, or else a repository with remotes that was never fetched, not within seven days, or incompletely the last time `◷`. The first slot shows `?` if the worktree is unknown, the second if HEAD or the upstream is. The fetch line, relation line, and other status lines of the detail panel show each symbol with its text. An unavailable entry shows its reason instead, across the count columns |
 | `✚` Staged | staged entries |
 | `●` Modified | entries modified or deleted in the worktree and not staged, and files added with `git add -N` |
 | `?` Untracked | untracked entries |
-| `≡` Stashed | number of stash entries of the repository; linked worktrees share them |
+| `≡` Stashed | number of stash entries of the repository; linked worktrees share them. Stash entries are only reported; applying or dropping them stays with the Git client |
 | `⎇` Branches | other local branches that need attention, in the warning color if one holds unpublished work; empty if other branches are not read (`[branches] enabled = false`) |
 | `↑` Ahead / `↓` Behind | commits ahead of / behind the upstream as of the last fetch; both in the error color if the branch diverged |
 | Age | age of the latest commit: `now`, minutes, hours up to two days, days up to two months, then months and years, such as `15h` or `21d`; the commit lists of the detail panel show the same age |
