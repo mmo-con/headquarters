@@ -639,6 +639,69 @@ func TestUnpublishedIncludesTheCheckedOutBranch(t *testing.T) {
 	}
 }
 
+// TestUnpublishedOf checks when the detail panel lists the commits that no
+// remote has: for a checked-out branch without an existing upstream in a
+// repository with a remote, from its HEAD; for no other state, and as
+// unknown, never as none, when a state it depends on is unknown.
+func TestUnpublishedOf(t *testing.T) {
+	noUpstream := func(r *domain.Repository) { r.Upstream = domain.KnownValue(domain.UpstreamState{}) }
+	for _, c := range []struct {
+		name   string
+		mutate func(r *domain.Repository)
+		head   string
+		ok     bool
+	}{
+		{"no upstream", func(r *domain.Repository) { withOrigin(r); noUpstream(r) }, "abc", true},
+		{"gone upstream", func(r *domain.Repository) { withOrigin(r); r.Upstream.Value.Gone = true }, "abc", true},
+
+		{"existing upstream", func(r *domain.Repository) { withOrigin(r); r.Upstream.Value.Ahead = 1 }, "", true},
+		{"no remote", func(r *domain.Repository) {
+			r.Remotes = domain.KnownValue([]domain.Remote{})
+			noUpstream(r)
+		}, "", true},
+		{"gone upstream without a remote", func(r *domain.Repository) {
+			r.Remotes = domain.KnownValue([]domain.Remote{})
+			r.Upstream.Value.Gone = true
+		}, "", true},
+		{"detached", func(r *domain.Repository) {
+			withOrigin(r)
+			noUpstream(r)
+			r.Head = domain.KnownValue(domain.HeadState{CommitID: "c1", Detached: true})
+		}, "", true},
+		{"unborn", func(r *domain.Repository) {
+			withOrigin(r)
+			noUpstream(r)
+			r.Head = domain.KnownValue(domain.HeadState{Branch: "main", Unborn: true})
+		}, "", true},
+
+		{"unknown HEAD", func(r *domain.Repository) {
+			withOrigin(r)
+			noUpstream(r)
+			r.Head = domain.Known[domain.HeadState]{}
+		}, "", false},
+		{"unknown upstream", func(r *domain.Repository) {
+			withOrigin(r)
+			r.Upstream = domain.Known[domain.UpstreamState]{}
+		}, "", false},
+		{"unknown remotes", func(r *domain.Repository) { noUpstream(r) }, "", false},
+		{"unknown commit of HEAD", func(r *domain.Repository) {
+			withOrigin(r)
+			noUpstream(r)
+			r.Head.Value.CommitID = ""
+		}, "", false},
+		{"unavailable entry", func(r *domain.Repository) {
+			withOrigin(r)
+			noUpstream(r)
+			r.Availability = domain.Missing
+		}, "", false},
+	} {
+		head, ok := UnpublishedOf(healthyRepo(c.mutate))
+		if head != c.head || ok != c.ok {
+			t.Errorf("%s: UnpublishedOf = %q, %v; want %q, %v", c.name, head, ok, c.head, c.ok)
+		}
+	}
+}
+
 // TestNoUpstreamNeedsABranch checks that is:noupstream matches a branch
 // without a usable upstream, but no detached HEAD, which has no branch.
 func TestNoUpstreamNeedsABranch(t *testing.T) {
