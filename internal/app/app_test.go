@@ -270,6 +270,10 @@ func (f *fakeGit) OutgoingCommits(context.Context, domain.Location, string, stri
 	return nil, nil
 }
 
+func (f *fakeGit) UnpublishedCommits(context.Context, domain.Location, string, int) ([]domain.CommitSummary, int, error) {
+	return nil, 0, nil
+}
+
 // TestDetailJobsDoNotWaitForInspections checks that the reads for the
 // selected repository run while inspections fill their pool, as they do
 // after the start or a refresh of many repositories.

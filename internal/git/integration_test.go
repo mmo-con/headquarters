@@ -284,6 +284,122 @@ func TestOutgoingCommits(t *testing.T) {
 	}
 }
 
+// TestUnpublishedCommits lists the commits of HEAD that no remote-tracking
+// ref has, from local refs: for a branch without upstream, truncated with
+// the total, after the commits reached the remote under another name, and
+// in a repository whose remote was never fetched.
+func TestUnpublishedCommits(t *testing.T) {
+	tu.IsolateGit(t)
+	c := git.New("git")
+	base := tu.Canonical(t, t.TempDir())
+	origin := tu.InitRepo(t, filepath.Join(base, "origin"))
+	tu.Git(t, base, "clone", "-q", origin, "clone")
+	clone := filepath.Join(base, "clone")
+	unpublished := func(repo string, n int) (string, int) {
+		t.Helper()
+		loc := validate(t, c, repo)
+		head := tu.Git(t, repo, "rev-parse", "HEAD")
+		commits, total, err := c.UnpublishedCommits(context.Background(), loc, head, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var subjects []string
+		for _, cm := range commits {
+			if len(cm.ID) < 40 || cm.ShortID == "" || cm.Author != "Test" || cm.Time.IsZero() {
+				t.Fatalf("incomplete commit: %+v", cm)
+			}
+			subjects = append(subjects, cm.Subject)
+		}
+		return strings.Join(subjects, "|"), total
+	}
+
+	tu.Git(t, clone, "switch", "-q", "-c", "feature")
+	for _, s := range []string{"one", "two", "three"} {
+		tu.Commit(t, clone, s+".txt", s+"\n", "local "+s)
+	}
+	if got, total := unpublished(clone, 10); got != "local three|local two|local one" || total != 3 {
+		t.Fatalf("no upstream: %q, %d; want the local commits, newest first, and 3", got, total)
+	}
+	if got, total := unpublished(clone, 2); got != "local three|local two" || total != 3 {
+		t.Fatalf("truncated: %q, %d; want the newest two and the total 3", got, total)
+	}
+	if got, total := unpublished(clone, 0); got != "" || total != 3 {
+		t.Fatalf("no commits wanted: %q, %d; want none and still the total 3, never 0", got, total)
+	}
+	tu.Git(t, clone, "push", "-q", "origin", "feature:elsewhere")
+	if got, total := unpublished(clone, 10); got != "" || total != 0 {
+		t.Fatalf("pushed under another name: %q, %d; want none", got, total)
+	}
+
+	never := tu.InitRepo(t, filepath.Join(base, "never"))
+	tu.Commit(t, never, "a.txt", "a\n", "add a")
+	tu.Git(t, never, "remote", "add", "origin", origin)
+	if got, total := unpublished(never, 10); got != "add a|initial commit" || total != 2 {
+		t.Fatalf("never fetched: %q, %d; want the whole history", got, total)
+	}
+}
+
+// TestUnpublishedCommitsKeepTheCommitsWhenCountingFails checks that a
+// failed count beyond the limit loses only the total: the commits that
+// were read are returned with it, the total as unknown, never as zero.
+func TestUnpublishedCommitsKeepTheCommitsWhenCountingFails(t *testing.T) {
+	tu.IsolateGit(t)
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "a.txt", "a\n", "add a")
+	exe := filepath.Join(t.TempDir(), "git")
+	script := fmt.Sprintf("#!/bin/sh\ncase \" $* \" in *\" rev-list \"*) exit 1 ;; esac\nexec '%s' \"$@\"\n", real)
+	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c := git.New(exe)
+	loc := validate(t, c, repo)
+	head := tu.Git(t, repo, "rev-parse", "HEAD")
+
+	commits, total, err := c.UnpublishedCommits(context.Background(), loc, head, 1)
+	if err == nil || !strings.Contains(err.Error(), "counting unpublished commits failed") {
+		t.Fatalf("error = %v; want the failed count", err)
+	}
+	if len(commits) != 1 || commits[0].Subject != "add a" || total != -1 {
+		t.Fatalf("commits = %+v, total %d; want the newest commit and an unknown total", commits, total)
+	}
+}
+
+// TestUnpublishedCommitsProcesses guards the cost of the unpublished
+// commits: one Git process up to the limit, a second one that counts them
+// only beyond it, and none for an argument that is not a commit ID.
+func TestUnpublishedCommitsProcesses(t *testing.T) {
+	tu.IsolateGit(t)
+	c, processes := countingGit(t)
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, repo, "a.txt", "a\n", "add a")
+	loc := validate(t, c, repo)
+	head := tu.Git(t, repo, "rev-parse", "HEAD")
+	processes()
+
+	if _, _, err := c.UnpublishedCommits(context.Background(), loc, "HEAD", 10); err == nil {
+		t.Fatal("a commit that is not an object ID must be refused")
+	}
+	if n := processes(); n != 0 {
+		t.Errorf("a refused commit started %d processes, want 0", n)
+	}
+	if _, total, err := c.UnpublishedCommits(context.Background(), loc, head, 2); err != nil || total != 2 {
+		t.Fatalf("within the limit: total %d, %v; want 2", total, err)
+	}
+	if n := processes(); n != 1 {
+		t.Errorf("within the limit: %d processes, want 1", n)
+	}
+	if _, total, err := c.UnpublishedCommits(context.Background(), loc, head, 1); err != nil || total != 2 {
+		t.Fatalf("beyond the limit: total %d, %v; want 2", total, err)
+	}
+	if n := processes(); n != 2 {
+		t.Errorf("beyond the limit: %d processes, want 2", n)
+	}
+}
+
 // fileChanges formats the changed files of a commit as path+added-deleted,
 // with "bin" for a binary file.
 func fileChanges(d domain.CommitDetails) string {

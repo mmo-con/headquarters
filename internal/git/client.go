@@ -61,6 +61,7 @@ type Interface interface {
 	RecentCommits(ctx context.Context, loc domain.Location, head string, n int) ([]domain.CommitSummary, error)
 	IncomingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error)
 	OutgoingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error)
+	UnpublishedCommits(ctx context.Context, loc domain.Location, head string, n int) ([]domain.CommitSummary, int, error)
 	CommitDetails(ctx context.Context, loc domain.Location, commit string) (domain.CommitDetails, error)
 	FileDiff(ctx context.Context, loc domain.Location, ch domain.Change, unborn bool) (domain.Diff, error)
 	CommitDiff(ctx context.Context, loc domain.Location, commit string) (domain.Diff, error)

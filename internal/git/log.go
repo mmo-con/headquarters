@@ -51,6 +51,37 @@ func (c *Client) OutgoingCommits(ctx context.Context, loc domain.Location, head,
 	return commits, nil
 }
 
+// UnpublishedCommits returns up to n commits reachable from head but from no
+// remote-tracking ref, newest first, and their total: the commits that no
+// remote is known to have, for a branch without an existing upstream. Only
+// local refs are read. One commit more than n is read, so that the total
+// takes a second process only if there are more than n. If only that count
+// fails, the commits are returned with the error and a total of -1, which
+// stands for unknown, so that a slow count loses only the number.
+func (c *Client) UnpublishedCommits(ctx context.Context, loc domain.Location, head string, n int) ([]domain.CommitSummary, int, error) {
+	if !isObjectID(head) {
+		return nil, 0, fmt.Errorf("reading unpublished commits failed: invalid commit ID")
+	}
+	n = max(n, 0)
+	commits, err := c.log(ctx, loc, n+1, head, "--not", "--remotes")
+	if err != nil {
+		return nil, 0, fmt.Errorf("reading unpublished commits failed: %w", err)
+	}
+	if len(commits) <= n {
+		return commits, len(commits), nil
+	}
+	commits = commits[:n]
+	res, err := c.run.run(ctx, loc.WorktreeRoot, true, "rev-list", "--count", head, "--not", "--remotes", "--")
+	if err != nil {
+		return commits, -1, fmt.Errorf("counting unpublished commits failed: %w", err)
+	}
+	total, err := strconv.Atoi(strings.TrimSpace(string(res.stdout)))
+	if err != nil {
+		return commits, -1, fmt.Errorf("counting unpublished commits failed: %w", err)
+	}
+	return commits, total, nil
+}
+
 // log runs git log for revs with one Git process. Subjects and author names
 // cannot contain a newline, so each commit is one line with NUL-separated
 // fields.
