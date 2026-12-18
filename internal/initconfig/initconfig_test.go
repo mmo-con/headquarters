@@ -483,3 +483,19 @@ func TestNestedRepositoryWithFailedValidationIsReported(t *testing.T) {
 		t.Fatalf("file must name the warning and contain no nested entry:\n%s", res.Config)
 	}
 }
+
+func TestSubmodulesOfLinkedWorktreeAreSkipped(t *testing.T) {
+	root := newRoot(t)
+	primary := tu.InitRepo(t, filepath.Join(root, "main"))
+	lib := tu.InitRepo(t, filepath.Join(t.TempDir(), "lib"))
+	tu.Git(t, primary, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "sub")
+	tu.Git(t, primary, "commit", "-q", "-m", "add submodule")
+	linked := filepath.Join(root, "linked")
+	tu.Git(t, primary, "worktree", "add", "-q", linked)
+	tu.Git(t, linked, "-c", "protocol.file.allow=always", "submodule", "update", "--init", "-q")
+
+	res, _ := generate(t, initconfig.Options{Roots: []string{root}})
+	if res.Repositories != 2 || commentedEntry.Match(res.Config) {
+		t.Fatalf("submodules must not appear as nested repositories:\n%s", res.Config)
+	}
+}
