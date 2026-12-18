@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/mmo-con/headquarters/internal/config"
@@ -23,8 +24,9 @@ import (
 const MaxRendererOutput = 8 << 20
 
 // rendererWaitDelay is the time a renderer has to end after its context ended,
-// before its pipes are closed.
-const rendererWaitDelay = 2 * time.Second
+// or its children after it exited, before its pipes are closed; a variable
+// for tests.
+var rendererWaitDelay = 2 * time.Second
 
 // DiffRenderer is the configured [diff_renderer]: a program that reads a diff
 // on its standard input and writes it as colored text, such as delta
@@ -149,8 +151,19 @@ func (d *DiffRenderer) Run(ctx context.Context, diff []byte, r DiffRendererRun) 
 	cmd.Stdin = bytes.NewReader(diff)
 	cmd.Stdout = stdout
 	cmd.Stderr = &headWriter{limit: 4096, buf: &stderr}
+	// A session of its own keeps the renderer and its children away from
+	// the terminal that the TUI owns; a deadline or a cancellation kills
+	// them all, not only a wrapper script.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = rendererWaitDelay
-	if err := cmd.Run(); err != nil {
+	err = cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		// The renderer exited successfully; only a child of it kept its
+		// output open.
+		err = nil
+	}
+	if err != nil {
 		if cause := ctx.Err(); cause != nil {
 			// The scheduler tells a timeout from a cancellation by it.
 			return nil, false, fmt.Errorf("%s did not finish: %w", d.name, cause)

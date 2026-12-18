@@ -248,6 +248,11 @@ not listed.
   deadline of the discovery, 105 seconds by default, and then warned that
   the discovery had stopped at it. It now ends at once, without that
   warning.
+- A diff renderer that is a wrapper script left its children running when
+  it timed out, and they could read from the terminal while the dashboard
+  owned it. The renderer now runs in a session of its own, and a timeout
+  kills its whole process group. A renderer that exited successfully while
+  a child of it kept its output open no longer loses that output.
 
 ## [4.2.0] – 2026-12-15
 
