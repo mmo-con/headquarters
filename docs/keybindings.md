@@ -336,7 +336,7 @@ cancels the fetch and with it the update.
 
 A repository that changed after the update was planned, for example because
 another tool fetched new upstream commits, is skipped with
-`… since the update was planned; press u to try again`.
+`… since the update was planned; update again`.
 
 The update also fast-forwards the pinned branches of `[branches]` that no
 worktree of the repository store has checked out, such as `main` while you

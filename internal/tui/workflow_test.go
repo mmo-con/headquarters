@@ -209,7 +209,7 @@ func TestFetchLeavesTheTableActive(t *testing.T) {
 		t.Fatalf("F must fetch the visible repositories and leave the table active: mode=%v", m.mode)
 	}
 	pump(t, m)
-	if m.mode != modeNormal || !m.messageErr || !strings.Contains(m.message, "1 failed (press b for details)") {
+	if m.mode != modeNormal || !m.messageErr || !strings.Contains(m.message, "1 failed (details in the operations view)") {
 		t.Fatalf("a failed fetch must not open the operations view but point to it: mode=%v %q", m.mode, m.message)
 	}
 	keys(m, "b")

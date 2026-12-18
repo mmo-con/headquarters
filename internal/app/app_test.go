@@ -55,7 +55,7 @@ func TestEligibility(t *testing.T) {
 			r.Availability, r.EntryError = domain.ValidationFailed, errors.New("git rev-parse failed")
 		}, "", "unavailable", "repository is unavailable: validation failed: git rev-parse failed"},
 		{"unknown", func(r *domain.Repository) { r.Upstream = domain.Known[domain.UpstreamState]{} }, "",
-			"state unknown", "state is not fully known; press r to inspect again"},
+			"state unknown", "state is not fully known; inspect it again"},
 		{"inspection error", func(r *domain.Repository) { r.Inspected.Err = errors.New("inspection failed: index corrupt") }, "",
 			"state unknown", "state is unknown: inspection failed: index corrupt"},
 		{"rebase", func(r *domain.Repository) { r.Operation.Value = domain.Rebasing }, "",
@@ -101,11 +101,11 @@ func TestEligibility(t *testing.T) {
 		{"upstream commit unknown", func(r *domain.Repository) { r.Upstream.Value.CommitID = "" }, "",
 			"upstream unknown", "the commit of origin/main is unknown; fetch again"},
 		{"fetch running", func(*domain.Repository) {}, "a fetch",
-			"store busy", "a fetch is active for this repository; press u again when it is done"},
+			"store busy", "a fetch is active for this repository; update again when it is done"},
 		{"update running", func(*domain.Repository) {}, "an update",
-			"store busy", "an update is active for this repository; press u again when it is done"},
+			"store busy", "an update is active for this repository; update again when it is done"},
 		{"interactive session", func(*domain.Repository) {}, "an interactive session",
-			"store busy", "an interactive session is active for this repository; press u again when it is done"},
+			"store busy", "an interactive session is active for this repository; update again when it is done"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -382,7 +382,7 @@ func TestUpdateJobSkipsStateChangedSincePlanning(t *testing.T) {
 			tc.mutate(&f.inspection)
 			ev := runJobs(t, UpdateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
 			if ev[0].Result.Status != domain.StatusSkipped || f.merged != 0 || skipLabel(ev[0].Result.Error) != tc.want ||
-				!strings.HasPrefix(ev[0].Result.Error.Error(), tc.want+" since the update was planned") {
+				!strings.HasPrefix(ev[0].Result.Error.Error(), tc.want+" since the update was planned; update again") {
 				t.Fatalf("%+v merged=%d", ev[0].Result, f.merged)
 			}
 		})
@@ -1437,7 +1437,7 @@ func TestPlanBranchesKeepsBranchesOfUnusableStores(t *testing.T) {
 	r := pinnedRepo(behindMain())
 	busy := func(domain.StoreID) string { return "a fetch" }
 	if got := branchReasons(PlanBranches([]domain.Repository{r}, []domain.Repository{r}, busy)); got["main"] !=
-		(Reason{"store busy", "a fetch is active for this repository; press u again when it is done"}) {
+		(Reason{"store busy", "a fetch is active for this repository; update again when it is done"}) {
 		t.Fatalf("busy = %+v", got["main"])
 	}
 	missing := pinnedRepo(behindMain())
@@ -1535,16 +1535,16 @@ func TestBranchUpdateSkipsBranchChangedSincePlanning(t *testing.T) {
 		{"moved", func(t *testing.T, clone string) {
 			tu.Git(t, clone, "commit", "-q", "--allow-empty", "-m", "x")
 			tu.Git(t, clone, "branch", "-f", "main", "HEAD")
-		}, "branch moved since the update was planned", "branch moved"},
+		}, "branch moved since the update was planned; update again", "branch moved"},
 		{"ahead meanwhile", func(t *testing.T, clone string) {
 			wt := filepath.Join(filepath.Dir(clone), "wt")
 			tu.Git(t, clone, "worktree", "add", "-q", wt, "main")
 			tu.Commit(t, wt, "m", "m\n", "local main work")
 			tu.Git(t, clone, "worktree", "remove", wt)
-		}, "branch moved since the update was planned", "branch moved"},
+		}, "branch moved since the update was planned; update again", "branch moved"},
 		{"upstream changed", func(t *testing.T, clone string) {
 			tu.Git(t, clone, "branch", "--set-upstream-to=feature", "main")
-		}, "upstream changed since the update was planned", "upstream changed"},
+		}, "upstream changed since the update was planned; update again", "upstream changed"},
 		{"deleted", func(t *testing.T, clone string) { tu.Git(t, clone, "branch", "-D", "main") }, "branch no longer exists", "branch deleted"},
 	}
 	for _, tc := range tests {
@@ -1598,7 +1598,7 @@ func TestBranchUpdateSkipsBranchMovedDuringTheUpdate(t *testing.T) {
 		status domain.OperationStatus
 		reason string
 	}{
-		{"moved by another tool", moved, domain.StatusSkipped, "branch moved since the update was planned"},
+		{"moved by another tool", moved, domain.StatusSkipped, "branch moved since the update was planned; update again"},
 		{"not moved", read, domain.StatusFailed, "cannot lock ref"},
 	}
 	for _, tc := range tests {
