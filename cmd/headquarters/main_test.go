@@ -2,11 +2,13 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
@@ -118,6 +120,24 @@ func TestStatusWithoutConfiguration(t *testing.T) {
 	}
 }
 
+// TestStatusReportsAnInterruption checks that an interrupted status exits
+// with 1 and says so instead of printing a report of what it had collected.
+func TestStatusReportsAnInterruption(t *testing.T) {
+	tu.IsolateGit(t)
+	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "api"))
+	cfg := writeConfig(t, "[[repositories]]\npath = \""+repo+"\"\n")
+	t.Cleanup(func() { notifyContext = signal.NotifyContext })
+	notifyContext = func(parent context.Context, _ ...os.Signal) (context.Context, context.CancelFunc) {
+		ctx, cancel := context.WithCancel(parent)
+		cancel()
+		return ctx, cancel
+	}
+	code, out, errOut := runCLI(t, nil, "status", "--config", cfg)
+	if code != 1 || out != "" || !strings.Contains(errOut, "headquarters: interrupted") {
+		t.Errorf("code=%d stdout=%q stderr=%q, want 1, no report, and the interruption", code, out, errOut)
+	}
+}
+
 func TestVersionAndUsage(t *testing.T) {
 	if code, out, _ := runCLI(t, nil, "--version"); code != 0 || out != "headquarters dev\n" {
 		t.Fatalf("--version: code=%d out=%q", code, out)
@@ -212,13 +232,23 @@ command = ["/nonexistent/editor"]
 	}
 }
 
-// TestCheckReportsAMissingCommitViewer checks that a viewer that cannot start
-// is named by --check, not only once Enter is pressed on a commit.
+// TestCheckReportsAMissingCommitViewer checks that a commit viewer or a diff
+// renderer that cannot start is named by --check, not only once a commit or
+// a diff is shown (ADR 0106).
 func TestCheckReportsAMissingCommitViewer(t *testing.T) {
-	path := writeConfig(t, "[commit_viewer]\ncommand = [\"nope-viewer\", \"{commit}\"]\n")
-	code, out, errOut := runCLI(t, nil, "--config", path, "--check")
-	if code != 0 || !strings.Contains(out, "warning: cannot start the commit viewer: nope-viewer") {
-		t.Fatalf("code=%d stderr=%q\n%s", code, errOut, out)
+	for _, tc := range []struct{ name, config, want string }{
+		{"commit viewer", "[commit_viewer]\ncommand = [\"nope-viewer\", \"{commit}\"]\n",
+			"warning: cannot start the commit viewer: nope-viewer"},
+		{"diff renderer", "[diff_renderer]\ncommand = [\"nope-renderer\"]\n",
+			"warning: cannot start the diff renderer: nope-renderer"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := writeConfig(t, tc.config)
+			code, out, errOut := runCLI(t, nil, "--config", path, "--check")
+			if code != 0 || !strings.Contains(out, tc.want) {
+				t.Fatalf("code=%d stderr=%q\n%s", code, errOut, out)
+			}
+		})
 	}
 }
 
@@ -1213,7 +1243,7 @@ type failingWriter struct{}
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("no space left on device") }
 
 // TestFailedWriteToStandardOutputIsReported checks that a command whose
-// output cannot be written fails with a message, as status does.
+// output cannot be written fails with a message.
 func TestFailedWriteToStandardOutputIsReported(t *testing.T) {
 	tu.IsolateGit(t)
 	repo := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "api"))
@@ -1222,6 +1252,7 @@ func TestFailedWriteToStandardOutputIsReported(t *testing.T) {
 		"version": {"--version"},
 		"check":   {"--config", cfg, "--check"},
 		"init":    {"init", filepath.Dir(repo)},
+		"status":  {"status", "--config", cfg},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var stderr bytes.Buffer
