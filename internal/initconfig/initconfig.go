@@ -113,9 +113,9 @@ func scanRoot(ctx context.Context, root string, maxDepth int, v inventory.Valida
 	paths, warnings := inventory.Discover(ctx, config.Discovery{Root: root, MaxDepth: maxDepth, Include: []string{"**"}})
 	groups := map[string]bool{}
 	for _, p := range paths {
-		val, ok := validate(ctx, v, p)
-		if val.Availability == domain.ValidationFailed {
-			warnings = append(warnings, fmt.Sprintf("repository %s: %s: %v; skipped", p, val.Availability, val.Err))
+		val, ok, warn := validate(ctx, v, p)
+		if warn != "" {
+			warnings = append(warnings, warn)
 		}
 		if !ok {
 			continue
@@ -162,12 +162,17 @@ func scanRoot(ctx context.Context, root string, maxDepth int, v inventory.Valida
 	return plan, repos, warnings
 }
 
-// validate reports whether discovery would include path.
-func validate(ctx context.Context, v inventory.Validator, path string) (git.Validation, bool) {
+// validate reports whether discovery would include path. A failed
+// validation leaves it unknown whether path is a repository, so it returns a
+// warning instead of dropping path silently (ADR 0002).
+func validate(ctx context.Context, v inventory.Validator, path string) (val git.Validation, ok bool, warning string) {
 	ctx, cancel := context.WithTimeout(ctx, config.DefaultInspectionTimeout)
 	defer cancel()
-	val := v.Validate(ctx, path)
-	return val, val.Availability == domain.Available || val.Availability == domain.UntrustedOwner
+	val = v.Validate(ctx, path)
+	if val.Availability == domain.ValidationFailed {
+		warning = fmt.Sprintf("repository %s: %s: %v; skipped", path, val.Availability, val.Err)
+	}
+	return val, val.Availability == domain.Available || val.Availability == domain.UntrustedOwner, warning
 }
 
 // findNested returns the repositories inside the worktree of the repository
@@ -195,7 +200,10 @@ func findNested(ctx context.Context, v inventory.Validator, parent domain.Locati
 				walk(child, depth+1)
 				continue
 			}
-			val, ok := validate(ctx, v, child)
+			val, ok, warn := validate(ctx, v, child)
+			if warn != "" {
+				warnings = append(warnings, warn)
+			}
 			if ok && !strings.HasPrefix(val.Location.CommonDir+string(filepath.Separator), modules) {
 				nested = append(nested, child)
 			}

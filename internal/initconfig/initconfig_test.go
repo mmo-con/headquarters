@@ -15,6 +15,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/mmo-con/headquarters/internal/config"
+	"github.com/mmo-con/headquarters/internal/domain"
 	"github.com/mmo-con/headquarters/internal/git"
 	"github.com/mmo-con/headquarters/internal/initconfig"
 	"github.com/mmo-con/headquarters/internal/inventory"
@@ -449,5 +450,36 @@ func TestFailedValidationIsReported(t *testing.T) {
 	}
 	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], repo) || !strings.Contains(res.Warnings[0], "validation failed") {
 		t.Fatalf("warnings = %q", res.Warnings)
+	}
+}
+
+// failingValidator fails the validation of one path and validates every
+// other path with Git.
+type failingValidator struct {
+	*git.Client
+	path string
+}
+
+func (v failingValidator) Validate(ctx context.Context, path string) git.Validation {
+	if path == v.path {
+		return git.Validation{Availability: domain.ValidationFailed, Err: errors.New("signal: killed")}
+	}
+	return v.Client.Validate(ctx, path)
+}
+
+func TestNestedRepositoryWithFailedValidationIsReported(t *testing.T) {
+	root := newRoot(t)
+	api := tu.InitRepo(t, filepath.Join(root, "work", "api"))
+	plugin := tu.InitRepo(t, filepath.Join(api, "plugin"))
+
+	res, err := initconfig.Generate(context.Background(), initconfig.Options{Roots: []string{root}, MaxDepth: 3}, failingValidator{git.New("git"), plugin})
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], plugin) || !strings.Contains(res.Warnings[0], "validation failed") {
+		t.Fatalf("warnings = %q", res.Warnings)
+	}
+	if !strings.Contains(string(res.Config), "\n# warning: "+res.Warnings[0]+"\n") || commentedEntry.Match(res.Config) {
+		t.Fatalf("file must name the warning and contain no nested entry:\n%s", res.Config)
 	}
 }

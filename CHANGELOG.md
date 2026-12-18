@@ -232,6 +232,9 @@ not listed.
 - A marker of an operation in progress that could not be checked counted
   as no operation. The inspection now fails with the error, and the
   operation stays unknown.
+- `headquarters init` left out a repository inside another repository
+  without a word when Git failed to validate it, such as after a timeout.
+  It now names it in a warning, as it does for the other repositories.
 
 ## [4.2.0] – 2026-12-15
 
