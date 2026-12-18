@@ -1,4 +1,8 @@
-# Key bindings
+# Using the dashboard
+
+This reference describes the interactive view: its keys, the detail panel
+and its items, batches with their confirmations and the operations view,
+the columns and symbols of the table, and the filter syntax.
 
 The help view (`?`) shows these bindings in short form, first those that
 act where it was opened, and, on a page of its own, a legend of the health

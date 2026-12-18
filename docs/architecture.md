@@ -84,7 +84,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Diff renderer | [ADR 0106](adr/0106-diff-renderer.md) |
 | Unpublished commits of the checked-out branch | [ADR 0107](adr/0107-unpublished-commits-of-the-checked-out-branch.md) |
 
-Installation and the command line, the configuration, the keys, and the
+Installation and the command line, the configuration, the dashboard, and the
 status command are documented in [installation.md](installation.md),
-[configuration.md](configuration.md), [keybindings.md](keybindings.md), and
+[configuration.md](configuration.md), [usage.md](usage.md), and
 [status.md](status.md).

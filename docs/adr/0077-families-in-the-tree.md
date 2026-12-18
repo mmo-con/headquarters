@@ -99,4 +99,4 @@ warns, and the setting still applies in the scan.
   and the configuration stays the only place that keeps this choice.
 - A renamed family silently stops matching in a scan and in `status`; in
   the dashboard and `--check`, the warning shows it.
-- Concrete keys are listed in [the key binding reference](../keybindings.md).
+- Concrete keys are listed in [the usage reference](../usage.md).

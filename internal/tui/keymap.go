@@ -1,6 +1,6 @@
 package tui
 
-// Binding documents one key binding in the help view. docs/keybindings.md
+// Binding documents one key binding in the help view. docs/usage.md
 // describes every binding in long form; a test checks that it lists each key
 // of this list in the section of its group.
 type Binding struct {

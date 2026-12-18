@@ -27,7 +27,7 @@ headquarters status --fetch --fail-on behind            # fetch the matching rep
 ## Options
 
 - `--filter` accepts the text filter of the dashboard
-  ([filter syntax](keybindings.md#filter-syntax)) except `is:marked`. A
+  ([filter syntax](usage.md#filter-syntax)) except `is:marked`. A
   `family:` token that no repository belongs to is an invalid filter, so
   that a mistyped or renamed family does not pass as an empty report. A
   family name that contains a space cannot be written as a token and is

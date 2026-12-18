@@ -5341,11 +5341,11 @@ func TestHelpKeepsItsWidthBetweenPages(t *testing.T) {
 	}
 }
 
-// TestBindingsDocumented keeps docs/keybindings.md in step with the help
+// TestBindingsDocumented keeps docs/usage.md in step with the help
 // view: every key of a help group appears in the first column of the
 // documentation section with the same title.
 func TestBindingsDocumented(t *testing.T) {
-	data, err := os.ReadFile("../../docs/keybindings.md")
+	data, err := os.ReadFile("../../docs/usage.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -5369,13 +5369,13 @@ func TestBindingsDocumented(t *testing.T) {
 	for _, g := range bindings {
 		doc, ok := sections[g.Title]
 		if !ok {
-			t.Errorf("docs/keybindings.md has no section %q", g.Title)
+			t.Errorf("docs/usage.md has no section %q", g.Title)
 			continue
 		}
 		for _, b := range g.Bindings {
 			for _, k := range strings.FieldsFunc(aliases.Replace(b.Keys), func(r rune) bool { return r == '/' || r == '…' }) {
 				if k = strings.TrimSpace(k); !doc[k] {
-					t.Errorf("section %q of docs/keybindings.md does not document key %q", g.Title, k)
+					t.Errorf("section %q of docs/usage.md does not document key %q", g.Title, k)
 				}
 			}
 		}
