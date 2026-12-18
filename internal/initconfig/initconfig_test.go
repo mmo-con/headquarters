@@ -537,3 +537,29 @@ func TestWriteFileKeepsModeOfReplacedFile(t *testing.T) {
 		}
 	}
 }
+
+// cancellingValidator validates with Git and cancels the scan after the
+// first validation.
+type cancellingValidator struct {
+	*git.Client
+	cancel context.CancelFunc
+}
+
+func (v cancellingValidator) Validate(ctx context.Context, path string) git.Validation {
+	defer v.cancel()
+	return v.Client.Validate(ctx, path)
+}
+
+func TestCancellationIsAnError(t *testing.T) {
+	root := newRoot(t)
+	for _, name := range []string{"a", "b", "c"} {
+		tu.InitRepo(t, filepath.Join(root, name))
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	res, err := initconfig.Generate(ctx, initconfig.Options{Roots: []string{root}, MaxDepth: 3}, cancellingValidator{git.New("git"), cancel})
+	if !errors.Is(err, context.Canceled) || res.Config != nil {
+		t.Fatalf("err = %v, config:\n%s", err, res.Config)
+	}
+}
