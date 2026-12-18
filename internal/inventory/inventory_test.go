@@ -416,11 +416,11 @@ func TestBranchMaxAgeAppliesToEveryRepository(t *testing.T) {
 	}
 }
 
-// TestZeroTimeoutAndParallelismTakeTheirDefaults checks that a configuration
+// TestZeroTimeoutAndParallelismStillValidate checks that a configuration
 // not checked by config.Parse, with a zero inspection timeout and
 // parallelism, validates its repositories instead of letting each
 // validation time out at once.
-func TestZeroTimeoutAndParallelismTakeTheirDefaults(t *testing.T) {
+func TestZeroTimeoutAndParallelismStillValidate(t *testing.T) {
 	tu.IsolateGit(t)
 	base := tu.Canonical(t, t.TempDir())
 	tu.InitRepo(t, filepath.Join(base, "api"))
