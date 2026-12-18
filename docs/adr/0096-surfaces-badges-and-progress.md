@@ -87,7 +87,10 @@ faint track. Only outcomes have state colors, since running rows in the key
 color, cyan in most presets, were hard to tell from completed ones in
 green. A failed row stays visible however narrow the bar, and a failed
 batch never ends in a green bar. Bars are drawn with `▉`, which leaves a
-fine seam between cells, and a light runs over the running rows. While the
+fine seam between cells, and a light runs over the running rows. Without
+colors, dim and the light are lost, so running rows get `▒` and queued rows
+`░`; otherwise a batch that has just started looked finished
+([#338](https://github.com/mmo-con/headquarters/issues/338)). While the
 operations view is open, the footer leaves the progress to it.
 
 ### Confirmations
