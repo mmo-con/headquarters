@@ -261,6 +261,9 @@ not listed.
   the focus kept waiting for a read of the repository left, up to the
   inspection timeout, before it followed a change of the lists. Moving on
   now cancels such a read, also of the details and the diff of a commit.
+- In the selected row, the `–` of a known zero kept its faint color on the
+  selected background and could hardly be told from an empty cell. It now
+  takes the selected foreground there.
 
 ## [4.2.0] – 2026-12-15
 

@@ -184,11 +184,12 @@ func (t theme) selection(text string) string {
 }
 
 // onSelected adapts a segment style to the selected row. Secondary and
-// unstyled text, and text in the terminal's default foreground, takes the
-// selected foreground, so it stays readable on any selected background;
-// other semantic colors are kept.
+// unstyled text, a known zero, and text in the terminal's default
+// foreground take the selected foreground, so they stay readable on any
+// selected background; on it, the faint "–" of a known zero would hardly
+// differ from an empty cell (ADR 0095). Other semantic colors are kept.
 func (t theme) onSelected(s lipgloss.Style) lipgloss.Style {
-	if fg := s.GetForeground(); fg == t.dimColor || fg == (lipgloss.NoColor{}) || fg == lipgloss.Color("") {
+	if fg := s.GetForeground(); fg == t.dimColor || fg == t.faint.GetForeground() || fg == (lipgloss.NoColor{}) || fg == lipgloss.Color("") {
 		s = s.Foreground(t.selectedFg)
 	}
 	return s
