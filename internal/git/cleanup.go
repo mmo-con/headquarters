@@ -140,7 +140,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			continue
 		}
 		f := strings.Split(line, "\x00")
-		if len(f) != 10 {
+		if len(f) != 9 {
 			return BranchCleanup{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
 		}
 		name, local := strings.CutPrefix(f[1], "refs/heads/")
@@ -150,12 +150,12 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			}
 			continue
 		}
-		committed, err := strconv.ParseInt(f[7], 10, 64)
+		committed, err := strconv.ParseInt(f[6], 10, 64)
 		if err != nil {
 			return BranchCleanup{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
 		}
 		b := CleanupBranch{Name: name, CommitID: f[2], Upstream: f[3], Worktree: f[5],
-			CommitTime: time.Unix(committed, 0), Subject: f[8], AliasOf: f[9]}
+			CommitTime: time.Unix(committed, 0), Subject: f[7], AliasOf: f[8]}
 		if b.Upstream != "" {
 			var track domain.BranchState
 			if err := parseTrack(f[4], &track); err != nil {
@@ -552,7 +552,7 @@ func firstContainedMerge(out []byte, points []mergePoint) (string, error) {
 }
 
 // cleanupFormat lists one ref per line with NUL-separated fields.
-const cleanupFormat = "%(HEAD)%00%(refname)%00%(objectname)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(worktreepath)%00%(tree)%00%(committerdate:unix)%00%(contents:subject)%00%(symref)"
+const cleanupFormat = "%(HEAD)%00%(refname)%00%(objectname)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(worktreepath)%00%(committerdate:unix)%00%(contents:subject)%00%(symref)"
 
 // storeOperation returns a rebase or bisect in progress in any worktree of
 // the store with the common Git directory commonDir, through the file system
