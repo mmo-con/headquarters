@@ -226,7 +226,8 @@ type Model struct {
 	outgoing     map[outgoingKey]incomingEntry
 	outgoingRead singleRead[outgoingRequest]
 
-	// focus is the selected commit while the detail panel has the focus.
+	// focus is the selected item, such as a commit, a changed file, or a
+	// branch, while the detail panel has the focus.
 	focus *detailFocus
 	// detailsHidden gives the table the place of the detail panel; the
 	// focus shows the panel for as long as it lasts (see detailsShown).

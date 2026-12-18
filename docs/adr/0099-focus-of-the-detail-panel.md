@@ -73,8 +73,10 @@ table.
 ### The box of the item
 
 The box of a focused item stands beside the panel
-([ADR 0100](0100-layout-of-the-focused-detail-panel.md)), and neither the
-box of a file nor that of a branch starts a Git process; their content
+([ADR 0100](0100-layout-of-the-focused-detail-panel.md)). The box of a
+branch starts no process, and that of a file only the Git process that
+reads its diff ([ADR 0104](0104-reading-diffs.md)) and a configured diff
+renderer ([ADR 0106](0106-diff-renderer.md)); the rest of their content
 comes from the inspection.
 
 - A file: its full path, wrapped, the original path of a rename, the state

@@ -29,7 +29,9 @@ type BindingGroup struct {
 	Bindings []Binding
 }
 
-// bindings lists every key binding of the application.
+// bindings lists the key bindings of the help view. The keys of the text
+// filter, the menus, the pickers, and the quit confirmation are not in it;
+// their footers show them.
 var bindings = []BindingGroup{
 	{Title: "Navigation", Context: contextTable, Bindings: []Binding{
 		{"j / ↓", "next row"},
