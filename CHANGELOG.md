@@ -278,6 +278,10 @@ not listed.
 - An update whose repositories all left the inventory during its fetch,
   such as after a reload, reported "all 0 repositories are up to date".
   It now says that nothing is left to update.
+- The open launcher menu of a file of a commit looked for the file in the
+  worktree in every frame, so that a hanging network mount blocked the
+  interface. It now looks once, when the menu opens, and again when a
+  launcher starts.
 
 ## [4.2.0] – 2026-12-15
 

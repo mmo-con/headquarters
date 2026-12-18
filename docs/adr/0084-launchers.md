@@ -69,10 +69,10 @@ as does a launcher whose program was not found; choosing it keeps the menu
 open. A file deleted in the worktree, told by the status letters, gives a
 reason; a deletion staged alone says nothing about the worktree, so the
 launcher runs, since unknown is not deleted. The file of a commit gives a
-reason only if the worktree is known to lack it, which a look at the file
-system decides without a Git process. Without a launcher for the context,
-`o` opens no menu and says where to add one: an empty menu would be a
-dialog that only `Esc` leaves.
+reason only if the worktree is known to lack it: one look at the file
+system when the menu opens, no Git process. Without a launcher for the
+context, `o` opens no menu and says where to add one: an empty menu would
+be a dialog that only `Esc` leaves.
 
 ### Hosts
 
