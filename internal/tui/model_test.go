@@ -3769,9 +3769,14 @@ func cleanPanel(t *testing.T) (*Model, *domain.Repository) {
 // be empty, or that does not apply, has no line in the panel.
 func TestDetailPanelLeavesOutEmptySections(t *testing.T) {
 	for name, change := range map[string]func(*domain.Repository){
-		"up to date":  func(*domain.Repository) {},
-		"no upstream": func(r *domain.Repository) { r.Upstream = domain.KnownValue(domain.UpstreamState{}) },
-		"upstream gone": func(r *domain.Repository) {
+		"up to date": func(*domain.Repository) {},
+		// With a remote, these two list their unpublished commits.
+		"no upstream without a remote": func(r *domain.Repository) {
+			r.Remotes = domain.KnownValue([]domain.Remote{})
+			r.Upstream = domain.KnownValue(domain.UpstreamState{})
+		},
+		"upstream gone without a remote": func(r *domain.Repository) {
+			r.Remotes = domain.KnownValue([]domain.Remote{})
 			r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/main", Gone: true})
 		},
 		"detached": func(r *domain.Repository) {
@@ -3804,6 +3809,85 @@ func TestDetailPanelShowsUnknownSections(t *testing.T) {
 	r.BranchPolicy.Enabled = false
 	if got, want := panelOutline(m, r, 60), []string{"Status", "Repository", "[Changes ?]", "Recent"}; !slices.Equal(got, want) {
 		t.Errorf("lists turned off: sections = %q, want %q", got, want)
+	}
+}
+
+// unpublishedPanel returns the model of cleanPanel whose checked-out branch
+// has no upstream in a repository with a remote.
+func unpublishedPanel(t *testing.T) (*Model, *domain.Repository) {
+	t.Helper()
+	m, r := cleanPanel(t)
+	r.Remotes = domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@example.com:a/b.git"}})
+	r.Upstream = domain.KnownValue(domain.UpstreamState{})
+	return m, r
+}
+
+// TestUnpublishedCommitsWithUnknownRemotes checks that the unpublished
+// commits of a branch without upstream are unknown, not absent, while it is
+// unknown whether the repository has a remote.
+func TestUnpublishedCommitsWithUnknownRemotes(t *testing.T) {
+	m, r := unpublishedPanel(t)
+	r.Remotes = domain.Known[[]domain.Remote]{}
+	if got, want := panelOutline(m, r, 60), []string{"Status", "Repository", "[Unpublished ?]", "Recent"}; !slices.Equal(got, want) {
+		t.Errorf("sections = %q, want %q", got, want)
+	}
+}
+
+// TestUnpublishedCommitsShowAReadError checks that a failed read of the
+// unpublished commits says so instead of leaving the list out.
+func TestUnpublishedCommitsShowAReadError(t *testing.T) {
+	m, r := unpublishedPanel(t)
+	m.unpublished[unpublishedKey{r.ID, r.Head.Value.CommitID}] = unpublishedEntry{
+		incomingEntry: incomingEntry{n: m.outgoingCount(), err: errors.New("bad object")}}
+	v := ansi.Strip(strings.Join(m.detailLines(r, 80).fit(200), "\n"))
+	if !strings.Contains(v, "Unpublished") || !strings.Contains(v, "unavailable: bad object") {
+		t.Errorf("the panel must show the read error of the unpublished commits:\n%s", v)
+	}
+}
+
+// TestUnpublishedCommitsTurnedOff checks that outgoing_commits = 0 also
+// turns off the unpublished commits: no section, known or unknown, and no
+// Git process.
+func TestUnpublishedCommitsTurnedOff(t *testing.T) {
+	m, r := unpublishedPanel(t)
+	m.app.Config.UI.OutgoingCommits = 0
+	m.Update(tickMsg{})
+	if got, want := panelOutline(m, r, 60), []string{"Status", "Repository", "Recent"}; !slices.Equal(got, want) {
+		t.Errorf("sections = %q, want %q", got, want)
+	}
+	if m.unpublishedRead.pending != nil {
+		t.Error("a list that is turned off must not be read")
+	}
+	r.Remotes = domain.Known[[]domain.Remote]{}
+	if got, want := panelOutline(m, r, 60), []string{"Status", "Repository", "Recent"}; !slices.Equal(got, want) {
+		t.Errorf("unknown remotes: sections = %q, want %q", got, want)
+	}
+}
+
+// TestRefreshMarksTheUnpublishedCommitsOfItsStoresStale checks that a
+// refresh marks the unpublished commits of every repository of a refreshed
+// store stale, a linked worktree included, since they share the
+// remote-tracking refs, and leaves those of other stores, so that only
+// they are read again.
+func TestRefreshMarksTheUnpublishedCommitsOfItsStoresStale(t *testing.T) {
+	m := newModel(t)
+	byName := map[string]*domain.Repository{}
+	for i := range m.repos {
+		byName[m.repos[i].Name] = &m.repos[i]
+	}
+	api, linked, other := byName["api"], byName["frontend"], byName["dotfiles"]
+	api.StoreID, linked.StoreID, other.StoreID = "store", "store", "other"
+	for _, r := range []*domain.Repository{api, linked, other} {
+		m.unpublished[unpublishedKey{r.ID, "c1"}] = unpublishedEntry{incomingEntry: incomingEntry{n: 10}}
+	}
+	m.refresh([]domain.RepositoryID{api.ID})
+	for _, c := range []struct {
+		r     *domain.Repository
+		stale bool
+	}{{api, true}, {linked, true}, {other, false}} {
+		if e := m.unpublished[unpublishedKey{c.r.ID, "c1"}]; e.stale != c.stale {
+			t.Errorf("%s: stale = %v, want %v", c.r.Name, e.stale, c.stale)
+		}
 	}
 }
 

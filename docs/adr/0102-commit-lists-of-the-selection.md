@@ -1,6 +1,7 @@
 # ADR 0102: Commit lists of the selection
 
-Status: Accepted
+Status: Accepted, amended by
+[ADR 0107](0107-unpublished-commits-of-the-checked-out-branch.md)
 
 This record replaces, together with the records 0103 to 0106, ADR 0037
 (commit lists of the selection), ADR 0043 (inspecting the listed commits),
@@ -39,13 +40,17 @@ fetches.
   for a branch behind its upstream, also when diverged.
 - **Outgoing commits** are reachable from HEAD but not from the upstream
   commit. No process runs for a branch that is not ahead, has no or a gone
-  upstream, or for a detached or unborn HEAD.
+  upstream, or for a detached or unborn HEAD; a branch without an existing
+  upstream lists its unpublished commits in their place
+  ([ADR 0107](0107-unpublished-commits-of-the-checked-out-branch.md)).
 
 The totals are the ahead and behind counts of the inspection, so no process
 counts them. `[ui].incoming_commits` and `[ui].outgoing_commits` limit the
 lists, and further commits are summarized; with `0`, only the counts are
 shown and no process runs. Two options keep each name accurate and let
-either list be turned off alone.
+either list be turned off alone; `[ui].outgoing_commits` also limits the
+unpublished commits, which stand in the place of the outgoing ones
+([ADR 0107](0107-unpublished-commits-of-the-checked-out-branch.md)).
 
 Each line marks a merge, with the parents that the same `git log` prints
 and that the inspection reads with `for-each-ref`, without another process,
@@ -99,7 +104,9 @@ an inspection. The lists use the inspection timeout. Each kind is read only
 for the selected item: at most one request of each kind is pending, and it
 is cancelled when the selection moves on. Results are cached by repository,
 HEAD, and, for incoming and outgoing commits, upstream commit and limit; a
-failed request is read again after a refresh.
+failed request is read again after a refresh, and the unpublished commits
+are read again after every refresh of their store
+([ADR 0107](0107-unpublished-commits-of-the-checked-out-branch.md)).
 
 ## Consequences
 

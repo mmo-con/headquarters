@@ -34,6 +34,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.requestHistory()
 	m.requestIncoming()
 	m.requestOutgoing()
+	m.requestUnpublished()
 	m.syncFocus()
 	m.closeMovedMenu()
 	m.followMenuInspection()
@@ -174,6 +175,7 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 	m.history = map[domain.RepositoryID]historyEntry{}
 	m.dropIncoming()
 	m.dropOutgoing()
+	m.dropUnpublished()
 	m.dropCommits()
 	m.dropCleanup()
 	m.refresh(m.allIDs())

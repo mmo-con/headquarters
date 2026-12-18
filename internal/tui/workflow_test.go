@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -394,7 +395,7 @@ func TestDetailPanelShowsRecentCommits(t *testing.T) {
 func drainIncoming(t *testing.T, m *Model) {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
-	for m.incomingRead.pending != nil || m.outgoingRead.pending != nil || m.historyRead.pending != nil {
+	for m.incomingRead.pending != nil || m.outgoingRead.pending != nil || m.unpublishedRead.pending != nil || m.historyRead.pending != nil {
 		m.Update(eventsMsg{events: tu.Next(t, deadline, "commit lists", m.app.Scheduler.Events.Next)})
 	}
 }
@@ -665,6 +666,165 @@ func TestOutgoingCommitsWithRealRepositories(t *testing.T) {
 	selectRepo(t, m, ids["ahead"])
 	if s := panelSection(m, "Outgoing"); s != "" || m.outgoingRead.pending != nil {
 		t.Fatalf("with outgoing_commits = 0, no list is shown and no Git process runs:\n%s", s)
+	}
+}
+
+// TestUnpublishedCommitsWithRealRepositories checks the unpublished commits
+// in the detail panel (#334): for a checked-out branch without upstream or
+// with a gone one, the commits that no remote-tracking ref has stand in the
+// place of the outgoing ones, with a count of those not listed, and recent
+// commits do not repeat them. A refresh reads them again, since a fetch or
+// a push moves the remote-tracking refs while HEAD stays, and the list
+// stays visible until then. A repository without a remote has no such
+// list.
+func TestUnpublishedCommitsWithRealRepositories(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	origin := tu.InitRepo(t, filepath.Join(base, "origin"))
+	tu.Commit(t, origin, "b1.txt", "b1\n", "base one")
+	tu.Commit(t, origin, "b2.txt", "b2\n", "base two")
+	path := map[string]string{}
+	for _, name := range []string{"local", "gone"} {
+		tu.Git(t, base, "clone", "-q", origin, name)
+		path[name] = filepath.Join(base, name)
+	}
+	path["standalone"] = tu.InitRepo(t, filepath.Join(base, "standalone"))
+	local := path["local"]
+	tu.Git(t, local, "switch", "-q", "-c", "feature")
+	for _, n := range []string{"1", "2", "3", "4"} {
+		tu.Commit(t, local, "l"+n+".txt", n+"\n", "local "+n)
+	}
+	gone := path["gone"]
+	tu.Git(t, gone, "switch", "-q", "-c", "topic")
+	tu.Commit(t, gone, "t1.txt", "t1\n", "topic one")
+	tu.Git(t, gone, "push", "-q", "-u", "origin", "topic")
+	tu.Commit(t, gone, "t2.txt", "t2\n", "topic two")
+	tu.Git(t, gone, "push", "-q", "origin", "--delete", "topic")
+	tu.Git(t, gone, "fetch", "-q", "--prune")
+
+	cfg := config.Default()
+	cfg.UI.OutgoingCommits, cfg.UI.RecentCommits = 3, 6
+	for _, name := range []string{"local", "gone", "standalone"} {
+		cfg.Repositories = append(cfg.Repositories, config.Repository{Path: path[name], Enabled: true})
+	}
+	a := app.New("", cfg, git.New("git"))
+	t.Cleanup(a.Close)
+	m := New(a, testVersion)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
+	pump(t, m)
+	ids := map[string]domain.RepositoryID{}
+	for _, r := range m.repos {
+		ids[filepath.Base(r.Path)] = r.ID
+	}
+
+	selectRepo(t, m, ids["local"])
+	s := panelSection(m, "Unpublished")
+	for _, want := range []string{"local 4", "local 3", "local 2", "… and 1 more"} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("a branch without upstream must list %q as unpublished:\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, "base two") || panelSection(m, "Outgoing") != "" {
+		t.Fatalf("only the commits that no remote has are unpublished:\n%s", s)
+	}
+	if r := panelSection(m, "Recent"); strings.Contains(r, "local 4") || !strings.Contains(r, "base two") {
+		t.Fatalf("recent commits listed as unpublished must not be repeated:\n%s", r)
+	}
+
+	keys(m, "c")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "unpublished · 1 of 3") {
+		t.Fatalf("the focused commit must name its list:\n%s", v)
+	}
+	keys(m, "esc")
+
+	selectRepo(t, m, ids["gone"])
+	if s := panelSection(m, "Unpublished"); !strings.Contains(s, "topic two") || !strings.Contains(s, "topic one") || strings.Contains(s, "base two") {
+		t.Fatalf("a branch whose upstream is gone must list the commits that no remote has:\n%s", s)
+	}
+
+	selectRepo(t, m, ids["standalone"])
+	if s := panelSection(m, "Unpublished"); s != "" || m.unpublishedRead.pending != nil {
+		t.Fatalf("a repository without a remote has no unpublished commits and needs no Git process:\n%s", s)
+	}
+
+	selectRepo(t, m, ids["local"])
+	if m.unpublishedRead.pending != nil {
+		t.Fatal("a cached list must not be read again")
+	}
+	tu.Git(t, local, "push", "-q", "origin", "feature:elsewhere")
+	keys(m, "r")
+	if m.unpublishedRead.pending == nil {
+		t.Fatal("a refresh must read the unpublished commits again")
+	}
+	if s := panelSection(m, "Unpublished"); !strings.Contains(s, "local 4") {
+		t.Fatalf("the list must stay visible until it is read again:\n%s", s)
+	}
+	pump(t, m)
+	drainIncoming(t, m)
+	if s, r := panelSection(m, "Unpublished"), panelSection(m, "Recent"); s != "" || !strings.Contains(r, "local 4") {
+		t.Fatalf("commits that a remote has since are no longer unpublished:\n%s\n%s", s, r)
+	}
+
+	// A read that is pending when the store is refreshed may have read the
+	// refs before they moved, so it is replaced by a new one.
+	m.dropUnpublished()
+	m.Update(tickMsg{})
+	before := m.unpublishedRead.pending
+	if before == nil {
+		t.Fatal("a list that is not cached must be read")
+	}
+	keys(m, "r")
+	if p := m.unpublishedRead.pending; p == nil || p.batch == before.batch {
+		t.Fatal("a refresh must replace a pending read of the unpublished commits")
+	}
+	pump(t, m)
+	drainIncoming(t, m)
+}
+
+// TestUnpublishedCommitsWhenCountingFails checks that a failed count of the
+// unpublished commits beyond the limit keeps the commits that were read and
+// says that more are not counted, with the reason, instead of hiding the
+// list behind the error.
+func TestUnpublishedCommitsWhenCountingFails(t *testing.T) {
+	tu.IsolateGit(t)
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(t.TempDir(), "git")
+	script := fmt.Sprintf("#!/bin/sh\ncase \" $* \" in *\" rev-list --count \"*\" --remotes \"*) echo 'too slow' >&2; exit 1 ;; esac\nexec '%s' \"$@\"\n", real)
+	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	base := tu.Canonical(t, t.TempDir())
+	origin := tu.InitRepo(t, filepath.Join(base, "origin"))
+	tu.Git(t, base, "clone", "-q", origin, "local")
+	local := filepath.Join(base, "local")
+	tu.Git(t, local, "switch", "-q", "-c", "feature")
+	for _, n := range []string{"1", "2", "3", "4"} {
+		tu.Commit(t, local, "l"+n+".txt", n+"\n", "local "+n)
+	}
+
+	cfg := config.Default()
+	cfg.UI.OutgoingCommits = 3
+	cfg.Repositories = []config.Repository{{Path: local, Enabled: true}}
+	a := app.New("", cfg, git.New(exe))
+	t.Cleanup(a.Close)
+	m := New(a, testVersion)
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	m.Update(inventoryMsg{result: a.LoadInventory(context.Background())})
+	pump(t, m)
+	selectRepo(t, m, m.repos[0].ID)
+
+	s := panelSection(m, "Unpublished")
+	for _, want := range []string{"local 4", "local 3", "local 2", "… and more; counting unpublished commits failed: too slow"} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("a failed count must keep the commits and name the reason, %q missing:\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, "unavailable") {
+		t.Fatalf("the commits that were read are available:\n%s", s)
 	}
 }
 

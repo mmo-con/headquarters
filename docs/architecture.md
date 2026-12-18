@@ -82,6 +82,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Inspecting commits | [ADR 0103](adr/0103-inspecting-commits.md) |
 | Reading diffs | [ADR 0104](adr/0104-reading-diffs.md) |
 | Diff renderer | [ADR 0106](adr/0106-diff-renderer.md) |
+| Unpublished commits of the checked-out branch | [ADR 0107](adr/0107-unpublished-commits-of-the-checked-out-branch.md) |
 
 Installation and the command line, the configuration, the keys, and the
 status command are documented in [installation.md](installation.md),

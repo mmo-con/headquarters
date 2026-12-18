@@ -1,7 +1,8 @@
 # ADR 0008: Compatibility, performance, and testing
 
-Status: Accepted, amended by [ADR 0014](0014-dependency-security-and-go-toolchain.md)
-and [ADR 0082](0082-untrusted-repository-configuration.md)
+Status: Accepted, amended by [ADR 0014](0014-dependency-security-and-go-toolchain.md),
+[ADR 0082](0082-untrusted-repository-configuration.md), and
+[ADR 0107](0107-unpublished-commits-of-the-checked-out-branch.md)
 
 ## Context
 
@@ -38,7 +39,10 @@ does a partial clone that lacks an object that `git status` needs
 one process per candidate on startup and rebuild. Selecting a repository
 starts up to three read-only processes for its recent, incoming, and
 outgoing commits, each only when its cache does not match
-([ADR 0102](0102-commit-lists-of-the-selection.md)). The specific
+([ADR 0102](0102-commit-lists-of-the-selection.md)); without an upstream,
+the unpublished commits take the place of the incoming and outgoing ones
+with up to two
+([ADR 0107](0107-unpublished-commits-of-the-checked-out-branch.md)). The specific
 commands are in [ADR 0081](0081-git-processes.md).
 
 Use unit tests for configuration, inventory, parsing, eligibility, fetch

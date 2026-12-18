@@ -102,6 +102,34 @@ type outgoingRequest struct {
 	n    int
 }
 
+// unpublishedKey identifies the unpublished commits of a repository by the
+// commit they start at. They also depend on the remote-tracking refs, which
+// a fetch or a push moves while HEAD stays, so a refresh of the store marks
+// the entries stale instead.
+type unpublishedKey struct {
+	repo domain.RepositoryID
+	head string
+}
+
+// unpublishedEntry holds up to n unpublished commits and their total.
+type unpublishedEntry struct {
+	incomingEntry
+	total int
+	// countErr is why the commits beyond the n read were not counted; total
+	// is unknown then.
+	countErr error
+	// stale marks commits read before their store was refreshed: they stay
+	// visible until they are read again.
+	stale bool
+}
+
+// unpublishedRequest is the read of the unpublished commits of the selected
+// repository.
+type unpublishedRequest struct {
+	list unpublishedKey
+	n    int
+}
+
 // updatePreview is the update confirmation. It exists while the confirmation
 // is open, also behind the quit confirmation, and holds the plan with the
 // state the user confirms.
@@ -221,10 +249,12 @@ type Model struct {
 	historyRead singleRead[historyRequest]
 	// incoming caches the incoming commits of the selected repository, the
 	// selected confirmation row, or the selected batch row; one at a time.
-	incoming     map[incomingKey]incomingEntry
-	incomingRead singleRead[incomingRequest]
-	outgoing     map[outgoingKey]incomingEntry
-	outgoingRead singleRead[outgoingRequest]
+	incoming        map[incomingKey]incomingEntry
+	incomingRead    singleRead[incomingRequest]
+	outgoing        map[outgoingKey]incomingEntry
+	outgoingRead    singleRead[outgoingRequest]
+	unpublished     map[unpublishedKey]unpublishedEntry
+	unpublishedRead singleRead[unpublishedRequest]
 
 	// focus is the selected item, such as a commit, a changed file, or a
 	// branch, while the detail panel has the focus.
@@ -294,6 +324,7 @@ func New(a *app.Application, version string) *Model {
 		history:          map[domain.RepositoryID]historyEntry{},
 		incoming:         map[incomingKey]incomingEntry{},
 		outgoing:         map[outgoingKey]incomingEntry{},
+		unpublished:      map[unpublishedKey]unpublishedEntry{},
 		commits:          map[commitKey]commitEntry{},
 		diffs:            map[diffKey]diffEntry{},
 		routes:           map[uint64]route{},
@@ -751,6 +782,26 @@ func (m *Model) refresh(ids []domain.RepositoryID) uint64 {
 	stores := map[domain.StoreID]bool{}
 	for _, r := range repos {
 		stores[r.StoreID] = true
+	}
+	inStores := func(id domain.RepositoryID) bool {
+		r := m.repo(id)
+		return r != nil && stores[r.StoreID]
+	}
+	for k, e := range m.unpublished {
+		switch {
+		case !inStores(k.repo):
+		case e.err != nil:
+			delete(m.unpublished, k)
+		default:
+			// The remote-tracking refs, which the store shares, may have
+			// moved.
+			e.stale = true
+			m.unpublished[k] = e
+		}
+	}
+	// A pending read may have read the refs before they moved.
+	if p := m.unpublishedRead.pending; p != nil && inStores(p.key.list.repo) {
+		m.unpublishedRead.end(m)
 	}
 	for k, e := range m.commits {
 		if !stores[k.store] {

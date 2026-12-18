@@ -47,6 +47,12 @@ not listed.
 
 ### Added
 
+- The detail panel lists the unpublished commits of a checked-out branch
+  without an upstream, or with a gone one, in a repository with a remote:
+  the commits that no remote-tracking ref has, under `Unpublished` in the
+  place of `Outgoing`. Before, all its commits stood under `Recent`, those
+  that a remote has and those that exist only here alike.
+  `[ui].outgoing_commits` limits this list too.
 - The commit lists mark a merge with `◆` and other commits with a dim `○`
   (`M` and `.` with the `ascii` icon set), and the box of a merge says that
   its diff is everything the merge brought in, so that it is not taken for
