@@ -60,58 +60,69 @@ func TestDefaultsWhenEmpty(t *testing.T) {
 	}
 }
 
+// TestRejectsInvalidConfiguration checks that each invalid configuration
+// fails with the error that names its own mistake, not with another one.
 func TestRejectsInvalidConfiguration(t *testing.T) {
-	tests := map[string]string{
-		"unknown field":       "[[repositories]]\npath = \"/a\"\nfamliy = \"x\"\n",
-		"wrong type":          "[git]\nfetch_parallelism = \"four\"\n",
-		"format version":      "version = 1\n",
-		"missing path":        "[[repositories]]\nfamily = \"x\"\n",
-		"bad untracked":       "[git]\nuntracked = \"all\"\n",
-		"bad duration":        "[git]\nfetch_timeout = \"soon\"\n",
-		"bad parallelism":     "[git]\ninspection_parallelism = 0\n",
-		"undefined variable":  "[[repositories]]\npath = \"${NOPE}/x\"\n",
-		"plain variable":      "[[repositories]]\npath = \"$HOME/x\"\n",
-		"nameless variable":   "[[discovery]]\nroot = \"${}/src\"\n",
-		"partial {path}":      "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={path}\"]\n",
-		"partial {workspace}": "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={workspace}\"]\n",
-		"empty launcher":      "[[launchers]]\nname = \"x\"\ncommand = []\n",
-		"partial {web_url}":   "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--url={web_url}\"]\n",
-		"launcher {commit}":   "[[launchers]]\nname = \"x\"\ncommand = [\"tig\", \"show\", \"{commit}^!\"]\n",
-		"partial commit URL":  "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--url={commit_url}\"]\n",
-		"partial {branch}":    "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--head={branch}\"]\n",
-		"partial {remote}":    "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{remote}/main\"]\n",
-		"partial {upstream}":  "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{upstream}..\"]\n",
-		"partial {file}":      "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--goto={file}\"]\n",
-		"file and commit":     "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{file}\", \"{commit}\"]\n",
-		"file and commit URL": "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{commit_url}\", \"{file}\"]\n",
-		"partial {commit}":    "[commit_viewer]\ncommand = [\"tig\", \"show\", \"{commit}^!\"]\n",
-		"empty client":        "[git_client]\ncommand = []\n",
-		"empty viewer":        "[commit_viewer]\ncommand = []\n",
-		"bad pattern":         "[[discovery]]\nroot = \"/r\"\nexclude = [\"[\"]\n",
-		"bad depth":           "[[discovery]]\nroot = \"/r\"\nmax_depth = 0\n",
-		"bad icons":           "[ui]\nicons = \"emoji\"\n",
-		"bad view":            "[ui]\nview = \"grid\"\n",
-		"empty family":        "[ui]\nexpanded_families = [\"Work\", \"\"]\n",
-		"negative recent":     "[ui]\nrecent_commits = -1\n",
-		"many recent":         "[ui]\nrecent_commits = 51\n",
-		"negative incoming":   "[ui]\nincoming_commits = -1\n",
-		"many incoming":       "[ui]\nincoming_commits = 51\n",
-		"negative outgoing":   "[ui]\noutgoing_commits = -1\n",
-		"many outgoing":       "[ui]\noutgoing_commits = 51\n",
-		"bad color":           "[ui.theme]\nfocus = \"greenish\"\n",
-		"bad band color":      "[ui.theme]\nband = \"#12345\"\n",
-		"color out of range":  "[ui.theme]\ndim = \"256\"\n",
-		"unknown preset":      "[ui.theme]\npreset = \"solarized\"\n",
-		"preset default":      "[ui.theme]\npreset = \"default\"\n",
-		"bad branch age":      "[branches]\nmax_age = \"a month\"\n",
-		"negative age":        "[branches]\nmax_age = \"-3d\"\n",
-		"bad branch ignore":   "[branches]\nignore = [\"[\"]\n",
-		"full ref pinned":     "[[repositories]]\npath = \"/a\"\npinned_branches = [\"refs/heads/main\"]\n",
+	tests := []struct {
+		name, data string
+		want       []string
+	}{
+		{"unknown field", "[[repositories]]\npath = \"/a\"\nfamliy = \"x\"\n", []string{"unknown configuration field", "famliy"}},
+		{"wrong type", "[git]\nfetch_parallelism = \"four\"\n", []string{"[git].fetch_parallelism must be an integer, not a string"}},
+		{"format version", "version = 1\n", []string{"unknown configuration field", "version = 1"}},
+		{"missing path", "[[repositories]]\nfamily = \"x\"\n", []string{"repositories[0]: path is required"}},
+		{"bad untracked", "[git]\nuntracked = \"all\"\n", []string{`[git].untracked must be one of normal, no, not "all"`}},
+		{"bad duration", "[git]\nfetch_timeout = \"soon\"\n", []string{`[git].fetch_timeout must be a positive duration such as "10s", not "soon"`}},
+		{"bad parallelism", "[git]\ninspection_parallelism = 0\n", []string{"[git].inspection_parallelism must be at least 1"}},
+		{"undefined variable", "[[repositories]]\npath = \"${NOPE}/x\"\n", []string{`repositories[0].path: "${NOPE}/x": undefined environment variable NOPE`}},
+		{"plain variable", "[[repositories]]\npath = \"$HOME/x\"\n", []string{`repositories[0].path: "$HOME/x": only ${NAME} variable references are supported`}},
+		{"nameless variable", "[[discovery]]\nroot = \"${}/src\"\n", []string{`discovery[0].root: "${}/src": only ${NAME} variable references are supported`}},
+		{"partial {path}", "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={path}\"]\n", []string{`launchers[0].command: {path} must be a complete argument, not part of "--dir={path}"`}},
+		{"partial {workspace}", "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--dir={workspace}\"]\n", []string{`launchers[0].command: {workspace} must be a complete argument, not part of "--dir={workspace}"`}},
+		{"empty launcher", "[[launchers]]\nname = \"x\"\ncommand = []\n", []string{"launchers[0].command must be a non-empty argument array"}},
+		{"partial {web_url}", "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--url={web_url}\"]\n", []string{`launchers[0].command: {web_url} must be a complete argument, not part of "--url={web_url}"`}},
+		{"partial {commit} in a launcher", "[[launchers]]\nname = \"x\"\ncommand = [\"tig\", \"show\", \"{commit}^!\"]\n", []string{`launchers[0].command: {commit} must be a complete argument, not part of "{commit}^!"`}},
+		{"partial commit URL", "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--url={commit_url}\"]\n", []string{`launchers[0].command: {commit_url} must be a complete argument, not part of "--url={commit_url}"`}},
+		{"partial {branch}", "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--head={branch}\"]\n", []string{`launchers[0].command: {branch} must be a complete argument, not part of "--head={branch}"`}},
+		{"partial {remote}", "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{remote}/main\"]\n", []string{`launchers[0].command: {remote} must be a complete argument, not part of "{remote}/main"`}},
+		{"partial {upstream}", "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{upstream}..\"]\n", []string{`launchers[0].command: {upstream} must be a complete argument, not part of "{upstream}.."`}},
+		{"partial {file}", "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"--goto={file}\"]\n", []string{`launchers[0].command: {file} must be a complete argument, not part of "--goto={file}"`}},
+		{"file and commit", "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{file}\", \"{commit}\"]\n", []string{`launchers[0] "x": {file} and a commit placeholder are never offered together`}},
+		{"file and commit URL", "[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{commit_url}\", \"{file}\"]\n", []string{`launchers[0] "x": {file} and a commit placeholder are never offered together`}},
+		{"partial {commit}", "[commit_viewer]\ncommand = [\"tig\", \"show\", \"{commit}^!\"]\n", []string{`[commit_viewer].command: {commit} must be a complete argument, not part of "{commit}^!"`}},
+		{"empty client", "[git_client]\ncommand = []\n", []string{"[git_client].command must be a non-empty argument array"}},
+		{"empty viewer", "[commit_viewer]\ncommand = []\n", []string{"[commit_viewer].command must be a non-empty argument array"}},
+		{"bad pattern", "[[discovery]]\nroot = \"/r\"\nexclude = [\"[\"]\n", []string{`discovery[0]: invalid pattern "["`}},
+		{"bad depth", "[[discovery]]\nroot = \"/r\"\nmax_depth = 0\n", []string{"discovery[0].max_depth must be at least 1"}},
+		{"bad icons", "[ui]\nicons = \"emoji\"\n", []string{`[ui].icons must be one of unicode, nerd, ascii, not "emoji"`}},
+		{"bad view", "[ui]\nview = \"grid\"\n", []string{`[ui].view must be one of list, tree, not "grid"`}},
+		{"empty family", "[ui]\nexpanded_families = [\"Work\", \"\"]\n", []string{"[ui].expanded_families must not contain an empty family name"}},
+		{"negative recent", "[ui]\nrecent_commits = -1\n", []string{"[ui].recent_commits must be between 0 and 50, not -1"}},
+		{"many recent", "[ui]\nrecent_commits = 51\n", []string{"[ui].recent_commits must be between 0 and 50, not 51"}},
+		{"negative incoming", "[ui]\nincoming_commits = -1\n", []string{"[ui].incoming_commits must be between 0 and 50, not -1"}},
+		{"many incoming", "[ui]\nincoming_commits = 51\n", []string{"[ui].incoming_commits must be between 0 and 50, not 51"}},
+		{"negative outgoing", "[ui]\noutgoing_commits = -1\n", []string{"[ui].outgoing_commits must be between 0 and 50, not -1"}},
+		{"many outgoing", "[ui]\noutgoing_commits = 51\n", []string{"[ui].outgoing_commits must be between 0 and 50, not 51"}},
+		{"bad color", "[ui.theme]\nfocus = \"greenish\"\n", []string{`[ui.theme].focus: invalid color "greenish"`}},
+		{"bad band color", "[ui.theme]\nband = \"#12345\"\n", []string{`[ui.theme].band: invalid color "#12345"`}},
+		{"color out of range", "[ui.theme]\ndim = \"256\"\n", []string{"[ui.theme].dim: color number 256 is outside 0-255"}},
+		{"unknown preset", "[ui.theme]\npreset = \"solarized\"\n", []string{"[ui.theme].preset must be one of", `not "solarized"`}},
+		{"preset default", "[ui.theme]\npreset = \"default\"\n", []string{"[ui.theme].preset must be one of", `not "default"`}},
+		{"bad branch age", "[branches]\nmax_age = \"a month\"\n", []string{`[branches].max_age must be an age such as "30d" or "36h", or "0", not "a month"`}},
+		{"negative age", "[branches]\nmax_age = \"-3d\"\n", []string{`[branches].max_age must be an age such as "30d" or "36h", or "0", not "-3d"`}},
+		{"bad branch ignore", "[branches]\nignore = [\"[\"]\n", []string{`[branches].ignore: invalid pattern "["`}},
+		{"full ref pinned", "[[repositories]]\npath = \"/a\"\npinned_branches = [\"refs/heads/main\"]\n", []string{`repositories[0].pinned_branches: invalid branch name "refs/heads/main"; use a short name such as "main"`}},
 	}
-	for name, data := range tests {
-		t.Run(name, func(t *testing.T) {
-			if _, err := Parse([]byte(data), "/x", env(map[string]string{"HOME": "/h"})); err == nil {
-				t.Fatal("expected error")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse([]byte(tt.data), "/x", env(map[string]string{"HOME": "/h"}))
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			for _, w := range tt.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error = %v; want it to contain %q", err, w)
+				}
 			}
 		})
 	}
