@@ -49,14 +49,15 @@ type discoveryRootResult struct {
 // that a root on an unreachable mount cannot keep the inventory loading
 // (ADR 0002). A walk that stops at the deadline keeps what it found; a
 // root whose walk does not return, such as one blocked in a stat, is left
-// out. Either is reported as a warning. The results are in the order of
-// roots.
-func discoverRootResults(ctx context.Context, roots []config.Discovery, timeout time.Duration, discover discoverFunc) []discoveryRootResult {
+// out. Either is reported as a warning. A cancellation of parent ends the
+// wait at once and adds no such warning, since the caller reports it. The
+// results are in the order of roots.
+func discoverRootResults(parent context.Context, roots []config.Discovery, timeout time.Duration, discover discoverFunc) []discoveryRootResult {
 	if timeout <= 0 {
 		timeout = config.DefaultInspectionTimeout
 	}
 	limit := discoveryLimit(timeout)
-	ctx, cancel := context.WithTimeout(ctx, limit)
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	type walked struct {
 		paths, warnings []string
@@ -92,9 +93,13 @@ func discoverRootResults(ctx context.Context, roots []config.Discovery, timeout 
 				ok = true
 			case <-wait.C:
 				expired = true
+			case <-parent.Done():
+				expired = true
 			}
 		}
 		switch {
+		case parent.Err() != nil:
+			out[i].paths, out[i].warnings = got.paths, got.warnings
 		case !ok:
 			out[i].warnings = []string{fmt.Sprintf("discovery root %s did not respond within %v; its repositories are left out", roots[i].Root, limit)}
 		case got.stopped:

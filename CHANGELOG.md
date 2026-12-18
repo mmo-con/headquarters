@@ -243,6 +243,11 @@ not listed.
   Silverblue.
 - `headquarters init --force` replaced a file with mode `0600` by one that
   every user can read. The replaced file now keeps its mode.
+- Ctrl+C did not end `headquarters status` while a discovery root did not
+  respond, such as one on an unreachable network mount: it waited for the
+  deadline of the discovery, 105 seconds by default, and then warned that
+  the discovery had stopped at it. It now ends at once, without that
+  warning.
 
 ## [4.2.0] – 2026-12-15
 
