@@ -264,6 +264,9 @@ not listed.
 - In the selected row, the `–` of a known zero kept its faint color on the
   selected background and could hardly be told from an empty cell. It now
   takes the selected foreground there.
+- A change of the line end alone, such as `foo␍` to `foo`, showed two
+  lines that look the same when the old version of the file ended without
+  a newline. It is now marked with `␍`, as elsewhere.
 
 ## [4.2.0] – 2026-12-15
 

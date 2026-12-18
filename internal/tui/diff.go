@@ -155,29 +155,14 @@ type renderedDiff struct {
 	titles []int
 }
 
-// lineEndChanges marks the removed and added lines whose pairs differ in the
-// carriage return at their end alone: a run of removed lines followed by a
-// run of added ones, compared line by line.
+// lineEndChanges marks the removed and added lines of pairedLines that
+// differ in the carriage return at their end alone.
 func lineEndChanges(lines []string) map[int]bool {
 	marks := map[int]bool{}
-	for i := 0; i < len(lines); {
-		if !strings.HasPrefix(lines[i], "-") {
-			i++
-			continue
-		}
-		start := i
-		for i < len(lines) && strings.HasPrefix(lines[i], "-") {
-			i++
-		}
-		plus := i
-		for i < len(lines) && strings.HasPrefix(lines[i], "+") {
-			i++
-		}
-		for k := 0; k < plus-start && plus+k < i; k++ {
-			a, b := lines[start+k][1:], lines[plus+k][1:]
-			if a != b && strings.TrimSuffix(a, "\r") == strings.TrimSuffix(b, "\r") {
-				marks[start+k], marks[plus+k] = true, true
-			}
+	for _, p := range pairedLines(lines) {
+		a, b := lines[p[0]][1:], lines[p[1]][1:]
+		if a != b && strings.TrimSuffix(a, "\r") == strings.TrimSuffix(b, "\r") {
+			marks[p[0]], marks[p[1]] = true, true
 		}
 	}
 	return marks

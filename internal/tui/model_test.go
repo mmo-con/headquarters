@@ -11176,6 +11176,16 @@ func TestWordChangesPairAcrossTheNoteOfAMissingNewline(t *testing.T) {
 	}
 }
 
+// TestLineEndChangesPairAcrossTheNoteOfAMissingNewline checks that a change
+// of the line end alone is marked when the old version ends without a
+// newline, so that the note stands between the two lines (ADR 0105).
+func TestLineEndChangesPairAcrossTheNoteOfAMissingNewline(t *testing.T) {
+	got := lineEndChanges([]string{"@@ -1 +1 @@", "-foo\r", `\ No newline at end of file`, "+foo"})
+	if want := map[int]bool{1: true, 3: true}; !maps.Equal(got, want) {
+		t.Errorf("marks = %v, want %v", got, want)
+	}
+}
+
 // TestWordChangesKeepCombiningMarksWithTheirWord checks that a word with
 // a combining mark is one token, so that no style changes between a letter
 // and its accent.

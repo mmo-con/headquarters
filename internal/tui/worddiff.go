@@ -25,19 +25,16 @@ const maxWordTokens = 400
 // frame.
 const maxWordCells = 20000
 
-// wordChanges marks the changed words of the lines of a diff: for the
-// index of a removed or added line, which runes of its text, without the
-// marker and a carriage return at its end, belong to words that its
-// partner lacks. Within a hunk, the removed lines of a run are paired, one
-// by one, with the added lines that follow them; a line without a partner,
-// and a pair that changedWords does not compare, has no entry.
-func wordChanges(lines []string) map[int][]bool {
-	marks := map[int][]bool{}
-	text := func(l string) string { return strings.TrimSuffix(l[1:], "\r") }
+// pairedLines pairs the removed and added lines of a diff: within a hunk,
+// the removed lines of a run are paired, one by one, with the added lines
+// that follow them. Each pair holds the indexes of a removed and an added
+// line; a line without a partner is in none. The changed words and a
+// changed line end are both marked within these pairs.
+func pairedLines(lines []string) [][2]int {
+	var pairs [][2]int
 	// The note "\ No newline at end of file" follows the last line of a
 	// file and may stand between a removed line and the added one.
 	note := func(i int) bool { return i < len(lines) && strings.HasPrefix(lines[i], `\`) }
-	var table []int
 	hunk := false
 	for i := 0; i < len(lines); {
 		switch l := lines[i]; {
@@ -59,14 +56,28 @@ func wordChanges(lines []string) map[int][]bool {
 				}
 			}
 			for k := 0; k < len(minus) && k < len(plus); k++ {
-				a, b, ok := changedWords(text(lines[minus[k]]), text(lines[plus[k]]), &table)
-				if ok {
-					marks[minus[k]], marks[plus[k]] = a, b
-				}
+				pairs = append(pairs, [2]int{minus[k], plus[k]})
 			}
 			continue
 		}
 		i++
+	}
+	return pairs
+}
+
+// wordChanges marks the changed words of the lines of a diff: for the
+// index of a removed or added line, which runes of its text, without the
+// marker and a carriage return at its end, belong to words that its
+// partner of pairedLines lacks. A line without a partner, and a pair that
+// changedWords does not compare, has no entry.
+func wordChanges(lines []string) map[int][]bool {
+	marks := map[int][]bool{}
+	text := func(l string) string { return strings.TrimSuffix(l[1:], "\r") }
+	var table []int
+	for _, p := range pairedLines(lines) {
+		if a, b, ok := changedWords(text(lines[p[0]]), text(lines[p[1]]), &table); ok {
+			marks[p[0]], marks[p[1]] = a, b
+		}
 	}
 	return marks
 }
