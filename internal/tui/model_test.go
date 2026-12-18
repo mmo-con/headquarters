@@ -1363,6 +1363,10 @@ func TestSelectedRowKeepsSemanticColorsReadable(t *testing.T) {
 	if fg := th.onSelected(th.bold).GetForeground(); fg != th.selectedFg {
 		t.Errorf("unstyled text must use the selected foreground, got %v", fg)
 	}
+	// A known zero would hardly differ from an empty cell (ADR 0095).
+	if fg := th.onSelected(th.faint).GetForeground(); fg != th.selectedFg {
+		t.Errorf("a known zero must use the selected foreground, got %v", fg)
+	}
 	if fg := th.onSelected(th.err).GetForeground(); fg != th.err.GetForeground() {
 		t.Errorf("semantic colors must be kept, got %v", fg)
 	}
