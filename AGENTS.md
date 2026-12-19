@@ -90,6 +90,10 @@ Documentation and code comments are written in English.
   of `CHANGELOG.md` defines, and a `priority:` label when its order
   matters. `deferred` marks a known limitation that is implemented only on
   actual demand.
+- An issue that was discussed and rejected is closed as not planned, with
+  a comment that gives the reason, and gets no label for it. A deferred
+  issue is closed as not planned too, and keeps `deferred`, so
+  `reason:"not planned" -label:deferred` finds the rejected ones.
 - A milestone is a planned release. It is named after the expected version
   and renamed to the next major version when a `breaking` issue joins it.
   Its scope is set when it is created: a new issue goes to the backlog,
