@@ -2,7 +2,7 @@
 name: Feature or improvement
 about: Propose a new feature or an improvement to an existing one
 title: ''
-labels: enhancement
+labels: feature
 assignees: ''
 ---
 
