@@ -79,6 +79,25 @@ Keep documentation consistent with the change:
 
 Documentation and code comments are written in English.
 
+## Issues and milestones
+
+- Every issue has exactly one type label: `bug`, `feature`, `refactoring`
+  (code maintenance without visible change, also tests), `performance`
+  (same behavior, faster or fewer Git processes), `documentation`,
+  `tooling` (CI, release, build, demo scripts, agent skills), or `concept`
+  (a discussion, plan, or umbrella issue whose work is in other issues).
+- Add `breaking` when the issue changes the public interface that the head
+  of `CHANGELOG.md` defines, and a `priority:` label when its order
+  matters. `deferred` marks a known limitation that is implemented only on
+  actual demand.
+- A milestone is a planned release. It is named after the expected version
+  and renamed to the next major version when a `breaking` issue joins it.
+  Its scope is set when it is created: a new issue goes to the backlog,
+  without a milestone, unless the maintainer adds it or it makes an action
+  fail or shows a wrong state.
+- There are no open-ended milestones such as `5.x`; the backlog is ordered
+  by the `priority:` labels. `/release` checks the milestone and closes it.
+
 ## Commits
 
 - Each commit holds one logically complete change, and every commit passes

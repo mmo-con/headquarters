@@ -77,7 +77,13 @@ reasons with each proposal.
    A key that it covers only by a catch-all, such as "any other key closes
    the view", does not: narrowing the catch-all makes a minor release, with
    an entry under `Upgrading from X.Y`.
-2. **Changelog.** Compare the commits and pull requests with the entries
+2. **Milestone.** Name the open milestone of the release and its open
+   issues (`gh issue list --milestone TITLE --state open`). An open issue
+   holds the release until it is closed or the maintainer moves it to the
+   backlog. If the title of the milestone is not the derived version,
+   propose to rename it. A release without a milestone, such as an urgent
+   patch release, needs none.
+3. **Changelog.** Compare the commits and pull requests with the entries
    under `Unreleased` and propose corrections:
    - a user-visible change without an entry
    - an entry that fixes or changes something added in the same release;
@@ -88,12 +94,12 @@ reasons with each proposal.
    - a change that users or scripts must act on, such as a renamed option
      or a filter that matches differently; it needs an entry under
      `### Upgrading from X.Y` (the previous minor, or `X.x` for a major)
-3. **Media.** Propose to keep the screenshot and the demo GIF unless the
+4. **Media.** Propose to keep the screenshot and the demo GIF unless the
    interface changed visibly or a feature that the README shows changed
    since they were taken (`git log -1 -- docs/images`). Every recording adds
    up to 600 kB to the history for good. Name the commits that would justify
    a new recording.
-4. **Major release only.** List the `Deprecated` entries since the previous
+5. **Major release only.** List the `Deprecated` entries since the previous
    major release and ask whether they were removed. Deprecations are made in
    feature pull requests before the release, never in the release itself.
 
@@ -182,6 +188,8 @@ published, the URL has the form `releases/tag/untagged-…`; that is not an
 error. After the approval:
 
 - `gh release edit vX.Y.Z --draft=false --latest`
+- close the milestone of the release, if it has one:
+  `gh api -X PATCH repos/mmo-con/headquarters/milestones/NUMBER -f state=closed`
 - install the published release into a temporary directory and check the
   version:
 
