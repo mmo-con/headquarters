@@ -80,7 +80,10 @@ follows they show whether the target is now eligible, up to date, or still
 blocked. `u` in the view opens a new confirmation for everything not yet
 updated, including repositories with a branch row that did not succeed.
 `c` cancels, `x` retries the failed and cancelled rows, and `t` retries a
-failed fetch in the terminal.
+failed fetch in the terminal. A row keeps what it was planned with and
+builds its job again for a retry, so that a retry after a reload uses the
+reloaded configuration, such as a raised `fetch_timeout`
+([#314](https://github.com/mmo-con/headquarters/issues/314)).
 
 ## Consequences
 

@@ -16,6 +16,13 @@ not listed.
 
 ## [Unreleased]
 
+### Fixed
+
+- A retry in the operations view (`x`) after a reload of the configuration
+  runs with the reloaded configuration, such as a raised `fetch_timeout`,
+  `fetch_prune`, or another Git executable. It ran with the configuration
+  that the batch started with.
+
 ## [5.0.0] – 2026-12-18
 
 ### Upgrading from 4.x
