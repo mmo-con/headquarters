@@ -188,6 +188,72 @@ func drain(t *testing.T, o *Operations) {
 	}
 }
 
+// TestRetryBuildsJobsFromTheCurrentConfiguration checks that a retry after
+// a reload runs with the reloaded configuration, such as a raised fetch
+// timeout, and not with the one its batch started with.
+func TestRetryBuildsJobsFromTheCurrentConfiguration(t *testing.T) {
+	notBehind := pinnedRepo(behindMain())
+	notBehind.Upstream.Value.Behind = 0
+	merged := cleanupRepo()
+	tests := []struct {
+		name  string
+		start func(o *Operations)
+	}{
+		{"fetch", func(o *Operations) {
+			repos := []domain.Repository{behindRepo()}
+			o.Fetch(repos, repos)
+		}},
+		{"update", func(o *Operations) {
+			repos := []domain.Repository{behindRepo()}
+			o.ConfirmUpdate(repos, []domain.RepositoryID{"r"})
+			finish(o, 0, domain.StatusSucceeded, nil)
+			o.Advance(repos, func(uint64) bool { return false })
+		}},
+		{"pinned branch", func(o *Operations) {
+			repos := []domain.Repository{notBehind}
+			o.ConfirmUpdate(repos, []domain.RepositoryID{notBehind.ID})
+			finish(o, 0, domain.StatusSucceeded, nil)
+			o.Advance(repos, func(uint64) bool { return false })
+		}},
+		{"cleanup", func(o *Operations) {
+			plan := planCleanup(merged, cleanupState(git.CleanupBranch{Name: "a", CommitID: "c1", MergedDefault: true, MergedHead: true}))
+			o.ConfirmCleanup([]domain.Repository{merged}, plan)
+		}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			a := New("", config.Default(), git.New("git"))
+			t.Cleanup(a.Close)
+			var submitted []jobs.Job
+			next := uint64(0)
+			o := NewOperations(a, func(js []jobs.Job) uint64 {
+				submitted = js
+				next++
+				return next
+			}, time.Now)
+			tc.start(o)
+			if len(submitted) != 1 {
+				t.Fatalf("submitted %d jobs, want 1", len(submitted))
+			}
+			finish(o, 0, domain.StatusFailed, errors.New("timed out"))
+			cfg := config.Default()
+			cfg.Git.FetchTimeout = 3*a.Config.Git.FetchTimeout + time.Second
+			a.Activate(&Loaded{Config: cfg, Git: git.New("git")})
+			if _, ok := o.Retry(); !ok {
+				t.Fatal("the failed row must be retried")
+			}
+			if len(submitted) != 1 || submitted[0].Timeout != cfg.Git.FetchTimeout {
+				t.Fatalf("retried jobs = %+v, want the timeout %s", submitted, cfg.Git.FetchTimeout)
+			}
+		})
+	}
+}
+
+// fixedPlan is a rowPlan that builds the same job with every configuration.
+type fixedPlan jobs.Job
+
+func (p fixedPlan) job(*Application, []domain.RepositoryID) jobs.Job { return jobs.Job(p) }
+
 func TestRetryAndCancelBatch(t *testing.T) {
 	a := New("", config.Default(), git.New("git"))
 	t.Cleanup(a.Close)
@@ -211,7 +277,7 @@ func TestRetryAndCancelBatch(t *testing.T) {
 	if _, ok := o.Retry(); ok {
 		t.Fatal("nothing to retry without a batch")
 	}
-	o.start(domain.OperationFetch, []newRow{{job: job}})
+	o.start(domain.OperationFetch, []newRow{{plan: fixedPlan(job)}})
 	if _, ok := o.Retry(); ok {
 		t.Fatal("retry must wait until the batch is finished")
 	}

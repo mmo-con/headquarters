@@ -19,6 +19,8 @@ type Batch struct {
 
 // BatchRow is one repository of a batch.
 type BatchRow struct {
+	// Job is the job of the row, which a retry builds again from plan; a
+	// skipped row has only its repository, store, and operation.
 	Job    jobs.Job
 	Result domain.OperationResult
 	// RevisitedAt is the time the user returned from the Git client after opening
@@ -31,6 +33,10 @@ type BatchRow struct {
 	// branch an update row fast-forwards or skips; it is empty for the row of
 	// a repository.
 	Branch string
+	// plan and members are what the row was planned with; they are unset
+	// for a skipped row.
+	plan    rowPlan
+	members []domain.RepositoryID
 }
 
 // Done reports whether every row has a final status.
@@ -233,8 +239,7 @@ func (o *Operations) ConfirmCleanup(repos []domain.Repository, plan []CleanupCan
 	var rows, skipped []newRow
 	for _, c := range plan {
 		if c.Deletable() {
-			j := cleanupJob(o.app.Git, storeMembers(repos, c.Repository), c, o.app.Config.Git.FetchTimeout)
-			rows = append(rows, newRow{job: j, branch: c.Branch})
+			rows = append(rows, newRow{plan: c, members: storeMembers(repos, c.Repository), branch: c.Branch})
 		} else {
 			skipped = append(skipped, skippedRow(c.Repository, c.Branch, Reason{Text: c.Reason}))
 		}
@@ -353,7 +358,7 @@ func (o *Operations) Retry() (Notice, bool) {
 	var rows []newRow
 	for _, r := range o.batch.Rows {
 		if r.Result.Status == domain.StatusFailed || r.Result.Status == domain.StatusCancelled {
-			rows = append(rows, newRow{job: r.Job, branch: r.Branch, incoming: r.Incoming})
+			rows = append(rows, newRow{plan: r.plan, members: r.members, branch: r.Branch, incoming: r.Incoming})
 		}
 	}
 	if len(rows) == 0 {
@@ -397,7 +402,6 @@ func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.Stor
 		// the fetch.
 		return info("nothing left to update"), false
 	}
-	timeout := o.app.Config.Git.FetchTimeout
 	var rows, skipped []newRow
 	ok, skip := o.Plan(targets)
 	for _, c := range append(ok, skip...) {
@@ -407,8 +411,7 @@ func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.Stor
 		}
 		switch {
 		case c.Verdict.Eligible():
-			j := updateJob(o.app.Git, storeMembers(repos, c.Repository), c, timeout)
-			rows = append(rows, newRow{job: j, incoming: incoming})
+			rows = append(rows, newRow{plan: c, members: storeMembers(repos, c.Repository), incoming: incoming})
 		case !c.Verdict.UpToDate():
 			row := skippedRow(c.Repository, "", c.Verdict.Reason())
 			row.incoming = incoming
@@ -420,8 +423,7 @@ func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.Stor
 			b.Reason = reason
 		}
 		if b.Eligible() {
-			j := branchUpdateJob(o.app.Git, storeMembers(repos, b.Repository), b, timeout)
-			rows = append(rows, newRow{job: j, branch: b.Branch})
+			rows = append(rows, newRow{plan: b, members: storeMembers(repos, b.Repository), branch: b.Branch})
 		} else {
 			skipped = append(skipped, skippedRow(b.Repository, b.Branch, b.Reason))
 		}
@@ -435,20 +437,30 @@ func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.Stor
 	return o.start(domain.OperationUpdate, append(rows, skipped...)), true
 }
 
-// newRow is a row of a new batch: a job that runs, or a row that the batch
-// lists as skipped with a reason and never runs.
+// rowPlan is what a row of a batch that runs was planned with, such as an
+// UpdateCandidate. It builds the job of the row from the current
+// configuration of a, so that a retry after a reload runs with the reloaded
+// one; members are the entries of the store of the row.
+type rowPlan interface {
+	job(a *Application, members []domain.RepositoryID) jobs.Job
+}
+
+// newRow is a row of a new batch: a plan whose job runs, or a row that the
+// batch lists as skipped with a reason and never runs.
 type newRow struct {
-	job      jobs.Job
+	plan     rowPlan
+	members  []domain.RepositoryID
 	branch   string
 	incoming IncomingRange
-	// skipped marks a row that does not run, for the reason skip, whose
-	// label may be empty.
+	// skipped marks a row of repo that does not run, for the reason skip,
+	// whose label may be empty.
 	skipped bool
+	repo    domain.Repository
 	skip    Reason
 }
 
 func skippedRow(r domain.Repository, branch string, reason Reason) newRow {
-	return newRow{job: jobs.Job{RepositoryID: r.ID, StoreID: r.StoreID}, branch: branch, skipped: true, skip: reason}
+	return newRow{repo: r, branch: branch, skipped: true, skip: reason}
 }
 
 // start makes rows the current batch and starts the jobs of the rows that
@@ -463,19 +475,20 @@ func (o *Operations) start(op domain.OperationType, rows []newRow) Notice {
 		if r.skipped {
 			continue
 		}
-		js = append(js, r.job)
+		j := r.plan.job(o.app, r.members)
+		js = append(js, j)
 		run.add(r.branch)
-		b.Rows = append(b.Rows, BatchRow{Job: r.job, Branch: r.branch, Incoming: r.incoming, Result: domain.OperationResult{
-			RepositoryID: r.job.RepositoryID, StoreID: r.job.StoreID, Operation: op, Status: domain.StatusQueued,
-		}})
+		b.Rows = append(b.Rows, BatchRow{Job: j, Branch: r.branch, Incoming: r.incoming, plan: r.plan, members: r.members,
+			Result: domain.OperationResult{
+				RepositoryID: j.RepositoryID, StoreID: j.StoreID, Operation: op, Status: domain.StatusQueued,
+			}})
 	}
 	for _, r := range rows {
 		if !r.skipped {
 			continue
 		}
 		skip.add(r.branch)
-		j := r.job
-		j.Operation = op
+		j := jobs.Job{Operation: op, RepositoryID: r.repo.ID, StoreID: r.repo.StoreID}
 		b.Rows = append(b.Rows, BatchRow{Job: j, Branch: r.branch, Incoming: r.incoming, Result: domain.OperationResult{
 			RepositoryID: j.RepositoryID, StoreID: j.StoreID, Operation: op, Status: domain.StatusSkipped,
 			FinishedAt: now, Error: &SkipError{Reason: r.skip},
@@ -521,8 +534,7 @@ func (c counts) text(repo, repos, branch, branches string) string {
 func (o *Operations) fetchRows(repos, targets []domain.Repository) []newRow {
 	var rows []newRow
 	for _, t := range fetchTargets(targets) {
-		j := fetchJob(o.app.Git, storeMembers(repos, t), t, o.app.FetchOptions(), o.app.Config.Git.FetchTimeout)
-		rows = append(rows, newRow{job: j})
+		rows = append(rows, newRow{plan: fetchPlan{t}, members: storeMembers(repos, t)})
 	}
 	return rows
 }

@@ -24,6 +24,13 @@ func fetchTargets(targets []domain.Repository) []domain.Repository {
 	return out
 }
 
+// fetchPlan is the row of a fetch: the target of a repository store.
+type fetchPlan struct{ target domain.Repository }
+
+func (p fetchPlan) job(a *Application, members []domain.RepositoryID) jobs.Job {
+	return fetchJob(a.Git, members, p.target, a.FetchOptions(), a.Config.Git.FetchTimeout)
+}
+
 // fetchJob creates the fetch job of the store of t. It lists members, every
 // entry of the store, including worktrees that are not targeted, so that all
 // of them are reinspected afterward.

@@ -222,6 +222,10 @@ func PlanUpdate(targets []domain.Repository, activity func(domain.StoreID) strin
 	return eligible, skipped
 }
 
+func (c UpdateCandidate) job(a *Application, members []domain.RepositoryID) jobs.Job {
+	return updateJob(a.Git, members, c, a.Config.Git.FetchTimeout)
+}
+
 // updateJob creates the fast-forward job of c. It inspects the repository
 // again while holding the store lock and skips it if any condition no longer
 // holds or if the state differs from the preview the user confirmed.
@@ -360,6 +364,10 @@ func planBranches(all, targets []domain.Repository, activity func(domain.StoreID
 // would move ref, also if a worktree has it checked out.
 func aliasReason(ref string) Reason {
 	return Reason{labelAlias, "alias of " + aliasTarget(ref) + "; update that branch instead"}
+}
+
+func (b BranchUpdate) job(a *Application, members []domain.RepositoryID) jobs.Job {
+	return branchUpdateJob(a.Git, members, b, a.Config.Git.FetchTimeout)
 }
 
 // branchUpdateJob creates the fast-forward job of the eligible branch b. It

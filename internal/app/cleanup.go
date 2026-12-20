@@ -376,6 +376,10 @@ func operationName(op domain.OperationInProgress) string {
 	return op.String()
 }
 
+func (c CleanupCandidate) job(a *Application, members []domain.RepositoryID) jobs.Job {
+	return cleanupJob(a.Git, members, c, a.Config.Git.FetchTimeout)
+}
+
 // cleanupJob creates the job of the deletable branch c. It reads the
 // branches again while holding the store lock and skips the branch if it is
 // gone, moved since the preview, or no longer deletable. The recheck checks
