@@ -211,7 +211,7 @@ func TestRetryAndCancelBatch(t *testing.T) {
 	if _, ok := o.Retry(); ok {
 		t.Fatal("nothing to retry without a batch")
 	}
-	o.start(domain.OperationFetch, jobRows([]jobs.Job{job}))
+	o.start(domain.OperationFetch, []newRow{{job: job}})
 	if _, ok := o.Retry(); ok {
 		t.Fatal("retry must wait until the batch is finished")
 	}

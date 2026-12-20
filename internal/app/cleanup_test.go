@@ -596,7 +596,7 @@ func TestCleanupJobRechecksBeforeDeleting(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fakeGit{cleanup: tc.state, deleteErr: tc.err}
-			js := cleanupJobs(f, []domain.Repository{r}, planned, time.Second)
+			js := jobsOf(cleanupJob, f, r, planned, time.Second)
 			if len(js) != 1 || !js[0].Mutating || js[0].StoreID != r.StoreID || js[0].Operation != domain.OperationCleanup {
 				t.Fatalf("jobs = %+v", js)
 			}
@@ -662,7 +662,7 @@ func TestCleanupJobFinishesCheckedOutBranch(t *testing.T) {
 			if !planned[0].Finishes() {
 				t.Fatalf("the preview must finish done: %+v", planned[0])
 			}
-			ev := runJobs(t, cleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result
+			ev := runJobs(t, jobsOf(cleanupJob, f, r, planned[:1], time.Second))[0].Result
 			if ev.Status != tc.status || (tc.reason != "" && (ev.Error == nil || !strings.Contains(ev.Error.Error(), tc.reason))) {
 				t.Fatalf("result = %v %v", ev.Status, ev.Error)
 			}
@@ -686,7 +686,7 @@ func TestCleanupJobFinishesSquashMergedBranch(t *testing.T) {
 		t.Fatalf("the preview must finish done with a compare-and-delete: %+v", planned[0])
 	}
 	f := &fakeGit{inspection: domain.Inspection{Head: r.Head, Operation: r.Operation, Worktree: r.Worktree}, cleanup: st}
-	if ev := runJobs(t, cleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
+	if ev := runJobs(t, jobsOf(cleanupJob, f, r, planned[:1], time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
 		t.Fatalf("result = %v %v", ev.Status, ev.Error)
 	}
 	if !slices.Equal(f.ff, []string{"main:m0..d0"}) || !slices.Equal(f.switched, []string{"main"}) ||
@@ -708,7 +708,7 @@ func TestCleanupJobSkipsBranchCheckedOutSinceThePreview(t *testing.T) {
 		t.Fatalf("the preview must delete done without a switch: %+v", planned[0])
 	}
 	f := &fakeGit{inspection: domain.Inspection{Head: r.Head, Operation: r.Operation, Worktree: r.Worktree}, cleanup: finishState()}
-	ev := runJobs(t, cleanupJobs(f, []domain.Repository{r}, planned[:1], time.Second))[0].Result
+	ev := runJobs(t, jobsOf(cleanupJob, f, r, planned[:1], time.Second))[0].Result
 	if ev.Status != domain.StatusSkipped || ev.Error == nil || !strings.HasPrefix(ev.Error.Error(), "checked out since the preview; clean up again") {
 		t.Fatalf("result = %v %v", ev.Status, ev.Error)
 	}
@@ -762,7 +762,7 @@ func TestCleanupFinishesMergedCheckedOutBranch(t *testing.T) {
 	if len(rows) != 1 || rows[0].Branch != "done" || !rows[0].Finishes() {
 		t.Fatalf("rows = %v", planned(rows))
 	}
-	if ev := runJobs(t, cleanupJobs(c, []domain.Repository{r}, rows, 10*time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
+	if ev := runJobs(t, jobsOf(cleanupJob, c, r, rows, 10*time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
 		t.Fatalf("result = %v %v", ev.Status, ev.Error)
 	}
 	if head := tu.Git(t, clone, "symbolic-ref", "HEAD"); head != "refs/heads/main" {
@@ -786,7 +786,7 @@ func TestCleanupJobRechecksAtTheMergePoint(t *testing.T) {
 	r := cleanupRepo()
 	f := &fakeGit{cleanup: cleanupState()}
 	planned := []CleanupCandidate{{Repository: r, Branch: "a", CommitID: "c1", ContainedIn: "m1"}}
-	runJobs(t, cleanupJobs(f, []domain.Repository{r}, planned, time.Second))
+	runJobs(t, jobsOf(cleanupJob, f, r, planned, time.Second))
 	if want := []git.Recheck{{Branch: "a", CommitID: "c1", ContainedIn: "m1"}}; !slices.Equal(f.rechecks, want) {
 		t.Fatalf("rechecks = %+v, want %+v", f.rechecks, want)
 	}
@@ -834,7 +834,7 @@ func TestCleanupDeletesBranchChangedAgainAfterItsMerge(t *testing.T) {
 	if got := planned(rows)["feature"]; got != "delete-ref" {
 		t.Fatalf("feature = %q", got)
 	}
-	if ev := runJobs(t, cleanupJobs(c, []domain.Repository{r}, rows, 10*time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
+	if ev := runJobs(t, jobsOf(cleanupJob, c, r, rows, 10*time.Second))[0].Result; ev.Status != domain.StatusSucceeded {
 		t.Fatalf("result = %v %v", ev.Status, ev.Error)
 	}
 	if out, _ := tu.TryGit(clone, "rev-parse", "--verify", "-q", "refs/heads/feature"); out != "" {

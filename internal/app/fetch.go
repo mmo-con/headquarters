@@ -9,30 +9,27 @@ import (
 	"github.com/mmo-con/headquarters/internal/jobs"
 )
 
-// fetchJobs creates one fetch job per repository store among the targets.
-// Each job lists every entry of its store, including worktrees that are not
-// targeted, so that all of them are reinspected afterward.
-func fetchJobs(client git.Interface, all, targets []domain.Repository, opts git.FetchOptions, timeout time.Duration) []jobs.Job {
-	var out []jobs.Job
+// fetchTargets returns the first available target of each repository store,
+// in the order of targets; a store is fetched once.
+func fetchTargets(targets []domain.Repository) []domain.Repository {
+	var out []domain.Repository
 	seen := map[domain.StoreID]bool{}
 	for _, t := range targets {
 		if !t.IsAvailable() || t.StoreID == "" || seen[t.StoreID] {
 			continue
 		}
 		seen[t.StoreID] = true
-		loc := t.Location
-		out = append(out, jobs.Job{
-			Kind:         jobs.KindFetch,
-			Operation:    domain.OperationFetch,
-			RepositoryID: t.ID,
-			Repositories: StoreMembers(all, map[domain.StoreID]bool{t.StoreID: true}),
-			StoreID:      t.StoreID,
-			Mutating:     true,
-			Timeout:      timeout,
-			Run: func(ctx context.Context) (any, error) {
-				return nil, client.Fetch(ctx, loc, opts)
-			},
-		})
+		out = append(out, t)
 	}
 	return out
+}
+
+// fetchJob creates the fetch job of the store of t. It lists members, every
+// entry of the store, including worktrees that are not targeted, so that all
+// of them are reinspected afterward.
+func fetchJob(client git.Interface, members []domain.RepositoryID, t domain.Repository, opts git.FetchOptions, timeout time.Duration) jobs.Job {
+	loc := t.Location
+	return storeJob(jobs.KindFetch, domain.OperationFetch, t, members, timeout, func(ctx context.Context) (any, error) {
+		return nil, client.Fetch(ctx, loc, opts)
+	})
 }

@@ -222,39 +222,26 @@ func PlanUpdate(targets []domain.Repository, activity func(domain.StoreID) strin
 	return eligible, skipped
 }
 
-// updateJobs creates fast-forward jobs. Each job inspects the repository again
-// while holding the store lock and skips it if any condition no longer holds
-// or if the state differs from the preview the user confirmed.
-func updateJobs(client git.Interface, all []domain.Repository, eligible []UpdateCandidate, timeout time.Duration) []jobs.Job {
-	var out []jobs.Job
-	for _, c := range eligible {
-		r := c.Repository
-		out = append(out, jobs.Job{
-			Kind:         jobs.KindUpdate,
-			Operation:    domain.OperationUpdate,
-			RepositoryID: r.ID,
-			Repositories: StoreMembers(all, map[domain.StoreID]bool{r.StoreID: true}),
-			StoreID:      r.StoreID,
-			Mutating:     true,
-			Timeout:      timeout,
-			Run: func(ctx context.Context) (any, error) {
-				in, err := client.Inspect(ctx, r.Location, git.InspectOptions{Untracked: domain.UntrackedNo})
-				if err != nil {
-					return nil, fmt.Errorf("recheck failed: %w", err)
-				}
-				fresh := r
-				fresh.ApplyInspection(fresh.Inspected.Generation, in, nil, time.Now())
-				if v := Eligibility(fresh, ""); !v.Eligible() {
-					return nil, &SkipError{v.Reason()}
-				}
-				if change := changedSincePreview(r, fresh); change != "" {
-					return nil, &SkipError{Reason{change, change + " since the update was planned; update again"}}
-				}
-				return nil, client.MergeFastForwardOnly(ctx, r.Location, r.Upstream.Value.CommitID)
-			},
-		})
-	}
-	return out
+// updateJob creates the fast-forward job of c. It inspects the repository
+// again while holding the store lock and skips it if any condition no longer
+// holds or if the state differs from the preview the user confirmed.
+func updateJob(client git.Interface, members []domain.RepositoryID, c UpdateCandidate, timeout time.Duration) jobs.Job {
+	r := c.Repository
+	return storeJob(jobs.KindUpdate, domain.OperationUpdate, r, members, timeout, func(ctx context.Context) (any, error) {
+		in, err := client.Inspect(ctx, r.Location, git.InspectOptions{Untracked: domain.UntrackedNo})
+		if err != nil {
+			return nil, fmt.Errorf("recheck failed: %w", err)
+		}
+		fresh := r
+		fresh.ApplyInspection(fresh.Inspected.Generation, in, nil, time.Now())
+		if v := Eligibility(fresh, ""); !v.Eligible() {
+			return nil, &SkipError{v.Reason()}
+		}
+		if change := changedSincePreview(r, fresh); change != "" {
+			return nil, &SkipError{Reason{change, change + " since the update was planned; update again"}}
+		}
+		return nil, client.MergeFastForwardOnly(ctx, r.Location, r.Upstream.Value.CommitID)
+	})
 }
 
 // changedSincePreview names the part of the state that differs between the
@@ -375,69 +362,56 @@ func aliasReason(ref string) Reason {
 	return Reason{labelAlias, "alias of " + aliasTarget(ref) + "; update that branch instead"}
 }
 
-// branchUpdateJobs creates one fast-forward job per eligible branch. Each
-// job reads the branch again while holding the store lock and skips it if
-// it is checked out, an alias, used by a rebase or bisect, or differs from
-// the plan.
-func branchUpdateJobs(client git.Interface, all []domain.Repository, eligible []BranchUpdate, timeout time.Duration) []jobs.Job {
-	var out []jobs.Job
-	for _, b := range eligible {
-		r := b.Repository
-		out = append(out, jobs.Job{
-			Kind:         jobs.KindUpdate,
-			Operation:    domain.OperationUpdate,
-			RepositoryID: r.ID,
-			Repositories: StoreMembers(all, map[domain.StoreID]bool{r.StoreID: true}),
-			StoreID:      r.StoreID,
-			Mutating:     true,
-			Timeout:      timeout,
-			Run: func(ctx context.Context) (any, error) {
-				tip, err := client.ReadBranchTip(ctx, r.Location, b.Branch, b.UpstreamRef)
-				if err != nil {
-					return nil, fmt.Errorf("recheck failed: %w", err)
-				}
-				skip := func(label, reason string) error {
-					return &SkipError{Reason{label, reason}}
-				}
-				switch {
-				case tip.CommitID == "":
-					return nil, skip(labelBranchDeleted, "branch no longer exists")
-				case tip.AliasOf != "":
-					return nil, &SkipError{aliasReason(tip.AliasOf)}
-				case tip.Worktree != "":
-					return nil, skip(labelCheckedOut, "checked out in "+tip.Worktree)
-				case tip.InProgress != domain.NoOperation:
-					// While a rebase or bisect runs, the worktree's HEAD is
-					// detached, so a branch can be in use without being
-					// checked out.
-					return nil, skip(tip.InProgress.String(), operationName(tip.InProgress)+" in progress; finish or abort it first")
-				case tip.CommitID != b.CommitID:
-					return nil, skip(labelBranchMoved, "branch moved since the update was planned; update again")
-				case tip.Upstream != b.UpstreamRef:
-					return nil, skip(labelUpstreamChanged, "upstream changed since the update was planned; update again")
-				case tip.UpstreamID == "":
-					return nil, skip(labelUpstreamGone, "upstream "+b.Upstream+" gone")
-				case tip.UpstreamID == tip.CommitID:
-					return nil, skip(labelUpToDate, "already up to date")
-				}
-				err = client.FastForwardBranch(ctx, r.Location, b.Branch, tip.CommitID, tip.UpstreamID)
-				switch {
-				case err == nil:
-					return nil, nil
-				case errors.Is(err, git.ErrNotFastForward):
-					return nil, skip(labelNotFastForward, "not a fast-forward of "+b.Upstream)
-				case ctx.Err() != nil:
-					return nil, err
-				}
-				// The compare-and-swap fails if another tool moved the
-				// branch after the recheck; Git reports that only in its
-				// message, so the branch is read again instead.
-				if now, rerr := client.ReadBranchTip(ctx, r.Location, b.Branch, b.UpstreamRef); rerr == nil && now.CommitID != tip.CommitID {
-					return nil, skip(labelBranchMoved, "branch moved since the update was planned; update again")
-				}
-				return nil, err
-			},
-		})
-	}
-	return out
+// branchUpdateJob creates the fast-forward job of the eligible branch b. It
+// reads the branch again while holding the store lock and skips it if it is
+// checked out, an alias, used by a rebase or bisect, or differs from the
+// plan.
+func branchUpdateJob(client git.Interface, members []domain.RepositoryID, b BranchUpdate, timeout time.Duration) jobs.Job {
+	r := b.Repository
+	return storeJob(jobs.KindUpdate, domain.OperationUpdate, r, members, timeout, func(ctx context.Context) (any, error) {
+		tip, err := client.ReadBranchTip(ctx, r.Location, b.Branch, b.UpstreamRef)
+		if err != nil {
+			return nil, fmt.Errorf("recheck failed: %w", err)
+		}
+		skip := func(label, reason string) error {
+			return &SkipError{Reason{label, reason}}
+		}
+		switch {
+		case tip.CommitID == "":
+			return nil, skip(labelBranchDeleted, "branch no longer exists")
+		case tip.AliasOf != "":
+			return nil, &SkipError{aliasReason(tip.AliasOf)}
+		case tip.Worktree != "":
+			return nil, skip(labelCheckedOut, "checked out in "+tip.Worktree)
+		case tip.InProgress != domain.NoOperation:
+			// While a rebase or bisect runs, the worktree's HEAD is
+			// detached, so a branch can be in use without being
+			// checked out.
+			return nil, skip(tip.InProgress.String(), operationName(tip.InProgress)+" in progress; finish or abort it first")
+		case tip.CommitID != b.CommitID:
+			return nil, skip(labelBranchMoved, "branch moved since the update was planned; update again")
+		case tip.Upstream != b.UpstreamRef:
+			return nil, skip(labelUpstreamChanged, "upstream changed since the update was planned; update again")
+		case tip.UpstreamID == "":
+			return nil, skip(labelUpstreamGone, "upstream "+b.Upstream+" gone")
+		case tip.UpstreamID == tip.CommitID:
+			return nil, skip(labelUpToDate, "already up to date")
+		}
+		err = client.FastForwardBranch(ctx, r.Location, b.Branch, tip.CommitID, tip.UpstreamID)
+		switch {
+		case err == nil:
+			return nil, nil
+		case errors.Is(err, git.ErrNotFastForward):
+			return nil, skip(labelNotFastForward, "not a fast-forward of "+b.Upstream)
+		case ctx.Err() != nil:
+			return nil, err
+		}
+		// The compare-and-swap fails if another tool moved the
+		// branch after the recheck; Git reports that only in its
+		// message, so the branch is read again instead.
+		if now, rerr := client.ReadBranchTip(ctx, r.Location, b.Branch, b.UpstreamRef); rerr == nil && now.CommitID != tip.CommitID {
+			return nil, skip(labelBranchMoved, "branch moved since the update was planned; update again")
+		}
+		return nil, err
+	})
 }
