@@ -340,19 +340,13 @@ func cleanupMerge(b git.CleanupBranch, containmentChecked bool) CleanupMerge {
 // plans them; its payload is the []CleanupCandidate of planCleanup. It is
 // read-only, runs in the detail pool, and takes no lock.
 func CleanupReadJob(client git.Interface, r domain.Repository, timeout time.Duration) jobs.Job {
-	return jobs.Job{
-		Kind:         jobs.KindDetail,
-		RepositoryID: r.ID,
-		StoreID:      r.StoreID,
-		Timeout:      timeout,
-		Run: func(ctx context.Context) (any, error) {
-			st, err := client.ReadBranchCleanup(ctx, r.Location, primaryRemoteName(r), nil)
-			if err != nil {
-				return nil, err
-			}
-			return planCleanup(r, st), nil
-		},
-	}
+	return detailJob(r, timeout, func(ctx context.Context) (any, error) {
+		st, err := client.ReadBranchCleanup(ctx, r.Location, primaryRemoteName(r), nil)
+		if err != nil {
+			return nil, err
+		}
+		return planCleanup(r, st), nil
+	})
 }
 
 func primaryRemoteName(r domain.Repository) string {

@@ -19,14 +19,8 @@ type CommitPayload struct {
 // r for the commit box. It runs in the detail pool and takes no lock.
 func CommitJob(client git.Interface, r domain.Repository, commit string, timeout time.Duration) jobs.Job {
 	loc := r.Location
-	return jobs.Job{
-		Kind:         jobs.KindDetail,
-		RepositoryID: r.ID,
-		StoreID:      r.StoreID,
-		Timeout:      timeout,
-		Run: func(ctx context.Context) (any, error) {
-			d, err := client.CommitDetails(ctx, loc, commit)
-			return CommitPayload{Commit: commit, Details: d}, err
-		},
-	}
+	return detailJob(r, timeout, func(ctx context.Context) (any, error) {
+		d, err := client.CommitDetails(ctx, loc, commit)
+		return CommitPayload{Commit: commit, Details: d}, err
+	})
 }

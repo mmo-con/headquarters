@@ -20,14 +20,8 @@ type HistoryPayload struct {
 // r for the detail panel. It runs in the detail pool and takes no lock.
 func HistoryJob(client git.Interface, r domain.Repository, n int, timeout time.Duration) jobs.Job {
 	loc, head := r.Location, r.Head.Value.CommitID
-	return jobs.Job{
-		Kind:         jobs.KindDetail,
-		RepositoryID: r.ID,
-		StoreID:      r.StoreID,
-		Timeout:      timeout,
-		Run: func(ctx context.Context) (any, error) {
-			commits, err := client.RecentCommits(ctx, loc, head, n)
-			return HistoryPayload{Head: head, Commits: commits}, err
-		},
-	}
+	return detailJob(r, timeout, func(ctx context.Context) (any, error) {
+		commits, err := client.RecentCommits(ctx, loc, head, n)
+		return HistoryPayload{Head: head, Commits: commits}, err
+	})
 }
