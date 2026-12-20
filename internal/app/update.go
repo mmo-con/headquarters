@@ -370,6 +370,33 @@ func (b BranchUpdate) job(a *Application, members []domain.RepositoryID) jobs.Jo
 	return branchUpdateJob(a.Git, members, b, a.Config.Git.FetchTimeout)
 }
 
+// branchTipReason returns the reason to keep the planned branch b at tip,
+// as read again while holding the store lock, and true; it returns false if
+// b is fast-forwarded to the upstream of tip.
+func branchTipReason(b BranchUpdate, tip git.BranchTip) (Reason, bool) {
+	switch {
+	case tip.CommitID == "":
+		return Reason{labelBranchDeleted, "branch no longer exists"}, true
+	case tip.AliasOf != "":
+		return aliasReason(tip.AliasOf), true
+	case tip.Worktree != "":
+		return Reason{labelCheckedOut, "checked out in " + tip.Worktree}, true
+	case tip.InProgress != domain.NoOperation:
+		// While a rebase or bisect runs, the worktree's HEAD is detached,
+		// so a branch can be in use without being checked out.
+		return Reason{tip.InProgress.String(), operationName(tip.InProgress) + " in progress; finish or abort it first"}, true
+	case tip.CommitID != b.CommitID:
+		return Reason{labelBranchMoved, "branch moved since the update was planned; update again"}, true
+	case tip.Upstream != b.UpstreamRef:
+		return Reason{labelUpstreamChanged, "upstream changed since the update was planned; update again"}, true
+	case tip.UpstreamID == "":
+		return Reason{labelUpstreamGone, "upstream " + b.Upstream + " gone"}, true
+	case tip.UpstreamID == tip.CommitID:
+		return Reason{labelUpToDate, "already up to date"}, true
+	}
+	return Reason{}, false
+}
+
 // branchUpdateJob creates the fast-forward job of the eligible branch b. It
 // reads the branch again while holding the store lock and skips it if it is
 // checked out, an alias, used by a rebase or bisect, or differs from the
@@ -381,29 +408,11 @@ func branchUpdateJob(client git.Interface, members []domain.RepositoryID, b Bran
 		if err != nil {
 			return nil, fmt.Errorf("recheck failed: %w", err)
 		}
+		if reason, keep := branchTipReason(b, tip); keep {
+			return nil, &SkipError{reason}
+		}
 		skip := func(label, reason string) error {
 			return &SkipError{Reason{label, reason}}
-		}
-		switch {
-		case tip.CommitID == "":
-			return nil, skip(labelBranchDeleted, "branch no longer exists")
-		case tip.AliasOf != "":
-			return nil, &SkipError{aliasReason(tip.AliasOf)}
-		case tip.Worktree != "":
-			return nil, skip(labelCheckedOut, "checked out in "+tip.Worktree)
-		case tip.InProgress != domain.NoOperation:
-			// While a rebase or bisect runs, the worktree's HEAD is
-			// detached, so a branch can be in use without being
-			// checked out.
-			return nil, skip(tip.InProgress.String(), operationName(tip.InProgress)+" in progress; finish or abort it first")
-		case tip.CommitID != b.CommitID:
-			return nil, skip(labelBranchMoved, "branch moved since the update was planned; update again")
-		case tip.Upstream != b.UpstreamRef:
-			return nil, skip(labelUpstreamChanged, "upstream changed since the update was planned; update again")
-		case tip.UpstreamID == "":
-			return nil, skip(labelUpstreamGone, "upstream "+b.Upstream+" gone")
-		case tip.UpstreamID == tip.CommitID:
-			return nil, skip(labelUpToDate, "already up to date")
 		}
 		err = client.FastForwardBranch(ctx, r.Location, b.Branch, tip.CommitID, tip.UpstreamID)
 		switch {
