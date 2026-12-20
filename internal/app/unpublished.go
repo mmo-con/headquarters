@@ -48,14 +48,8 @@ type UnpublishedPayload struct {
 // It runs in the detail pool and takes no lock.
 func UnpublishedJob(client git.Interface, r domain.Repository, head string, n int, timeout time.Duration) jobs.Job {
 	loc := r.Location
-	return jobs.Job{
-		Kind:         jobs.KindDetail,
-		RepositoryID: r.ID,
-		StoreID:      r.StoreID,
-		Timeout:      timeout,
-		Run: func(ctx context.Context) (any, error) {
-			commits, total, err := client.UnpublishedCommits(ctx, loc, head, n)
-			return UnpublishedPayload{Head: head, Commits: commits, Total: total}, err
-		},
-	}
+	return detailJob(r, timeout, func(ctx context.Context) (any, error) {
+		commits, total, err := client.UnpublishedCommits(ctx, loc, head, n)
+		return UnpublishedPayload{Head: head, Commits: commits, Total: total}, err
+	})
 }

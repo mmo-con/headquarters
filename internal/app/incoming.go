@@ -49,14 +49,8 @@ type IncomingPayload struct {
 // takes no lock.
 func IncomingJob(client git.Interface, r domain.Repository, rng IncomingRange, n int, timeout time.Duration) jobs.Job {
 	loc := r.Location
-	return jobs.Job{
-		Kind:         jobs.KindDetail,
-		RepositoryID: r.ID,
-		StoreID:      r.StoreID,
-		Timeout:      timeout,
-		Run: func(ctx context.Context) (any, error) {
-			commits, err := client.IncomingCommits(ctx, loc, rng.Head, rng.Upstream, n)
-			return IncomingPayload{Range: rng, Commits: commits}, err
-		},
-	}
+	return detailJob(r, timeout, func(ctx context.Context) (any, error) {
+		commits, err := client.IncomingCommits(ctx, loc, rng.Head, rng.Upstream, n)
+		return IncomingPayload{Range: rng, Commits: commits}, err
+	})
 }
