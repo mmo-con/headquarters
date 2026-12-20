@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -22,6 +23,19 @@ func offlineOperations(t *testing.T) *Operations {
 	t.Cleanup(a.Close)
 	next := uint64(0)
 	return NewOperations(a, func([]jobs.Job) uint64 { next++; return next }, time.Now)
+}
+
+// capturingOperations returns operations of a whose batches never run; the
+// jobs of the latest batch are kept in the returned slice.
+func capturingOperations(a *Application) (*Operations, *[]jobs.Job) {
+	var submitted []jobs.Job
+	next := uint64(0)
+	o := NewOperations(a, func(js []jobs.Job) uint64 {
+		submitted = js
+		next++
+		return next
+	}, time.Now)
+	return o, &submitted
 }
 
 func finish(o *Operations, i int, s domain.OperationStatus, err error) {
@@ -224,16 +238,10 @@ func TestRetryBuildsJobsFromTheCurrentConfiguration(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := New("", config.Default(), git.New("git"))
 			t.Cleanup(a.Close)
-			var submitted []jobs.Job
-			next := uint64(0)
-			o := NewOperations(a, func(js []jobs.Job) uint64 {
-				submitted = js
-				next++
-				return next
-			}, time.Now)
+			o, submitted := capturingOperations(a)
 			tc.start(o)
-			if len(submitted) != 1 {
-				t.Fatalf("submitted %d jobs, want 1", len(submitted))
+			if len(*submitted) != 1 {
+				t.Fatalf("submitted %d jobs, want 1", len(*submitted))
 			}
 			finish(o, 0, domain.StatusFailed, errors.New("timed out"))
 			cfg := config.Default()
@@ -242,10 +250,57 @@ func TestRetryBuildsJobsFromTheCurrentConfiguration(t *testing.T) {
 			if _, ok := o.Retry(); !ok {
 				t.Fatal("the failed row must be retried")
 			}
-			if len(submitted) != 1 || submitted[0].Timeout != cfg.Git.FetchTimeout {
-				t.Fatalf("retried jobs = %+v, want the timeout %s", submitted, cfg.Git.FetchTimeout)
+			if js := *submitted; len(js) != 1 || js[0].Timeout != cfg.Git.FetchTimeout {
+				t.Fatalf("retried jobs = %+v, want the timeout %s", js, cfg.Git.FetchTimeout)
 			}
 		})
+	}
+}
+
+// TestRetryFetchesWithTheCurrentOptions checks that a retried fetch takes
+// the fetch options of a reloaded configuration: with fetch_prune turned on
+// since the first run, it removes a remote-tracking branch whose branch is
+// gone.
+func TestRetryFetchesWithTheCurrentOptions(t *testing.T) {
+	tu.IsolateGit(t)
+	ctx := context.Background()
+	dir := tu.Canonical(t, t.TempDir())
+	up := filepath.Join(dir, "up.git")
+	tu.Git(t, "", "init", "-q", "--bare", up)
+	clone := filepath.Join(dir, "clone")
+	tu.Git(t, "", "clone", "-q", up, clone)
+	tu.Commit(t, clone, "a", "a\n", "init")
+	tu.Git(t, clone, "push", "-q", "origin", "HEAD:main", "HEAD:gone")
+	tu.Git(t, up, "branch", "-D", "gone")
+	const gone = "refs/remotes/origin/gone"
+	if out, _ := tu.TryGit(clone, "rev-parse", "--verify", "-q", gone); out == "" {
+		t.Fatal("the clone must track the branch before the fetch")
+	}
+
+	c := git.New("git")
+	val := c.Validate(ctx, clone)
+	r := domain.Repository{ID: domain.RepositoryID(clone), StoreID: domain.StoreID(val.Location.CommonDir),
+		Availability: val.Availability, Location: val.Location}
+	cfg := config.Default()
+	cfg.Git.FetchPrune = false
+	a := New("", cfg, c)
+	t.Cleanup(a.Close)
+	o, submitted := capturingOperations(a)
+	if n, ok := o.Fetch([]domain.Repository{r}, []domain.Repository{r}); !ok {
+		t.Fatal(n.Text)
+	}
+	finish(o, 0, domain.StatusFailed, errors.New("network down"))
+	reloaded := config.Default()
+	reloaded.Git.FetchPrune = true
+	a.Activate(&Loaded{Config: reloaded, Git: git.New("git")})
+	if _, ok := o.Retry(); !ok {
+		t.Fatal("the failed fetch must be retried")
+	}
+	if _, err := (*submitted)[0].Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := tu.TryGit(clone, "rev-parse", "--verify", "-q", gone); out != "" {
+		t.Fatal("the retried fetch must prune the gone branch")
 	}
 }
 

@@ -164,7 +164,6 @@ type fakeGit struct {
 	inspection domain.Inspection
 	merged     int
 	target     string
-	fetched    []string
 	cleanup    git.BranchCleanup
 	rechecks   []git.Recheck
 	deleted    []string
@@ -244,13 +243,6 @@ func (f *fakeGit) MergeFastForwardOnly(_ context.Context, _ domain.Location, tar
 	defer f.mu.Unlock()
 	f.merged++
 	f.target = target
-	return nil
-}
-
-func (f *fakeGit) Fetch(_ context.Context, loc domain.Location, _ git.FetchOptions) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.fetched = append(f.fetched, loc.WorktreeRoot)
 	return nil
 }
 
@@ -412,20 +404,18 @@ func TestFetchJobsDeduplicateStores(t *testing.T) {
 		{ID: "other", StoreID: "s2", Availability: domain.Available, Location: domain.Location{WorktreeRoot: "/other"}},
 		{ID: "missing", Availability: domain.Missing},
 	}
-	f := &fakeGit{}
-	var js []jobs.Job
-	for _, r := range fetchTargets([]domain.Repository{all[1], all[0], all[2], all[3]}) {
-		js = append(js, fetchJob(f, storeMembers(all, r), r, git.FetchOptions{}, time.Second))
+	a := New("", config.Default(), git.New("git"))
+	t.Cleanup(a.Close)
+	o, submitted := capturingOperations(a)
+	if n, ok := o.Fetch(all, []domain.Repository{all[1], all[0], all[2], all[3]}); !ok {
+		t.Fatal(n.Text)
 	}
-	if len(js) != 2 {
-		t.Fatalf("got %d jobs, want 2", len(js))
+	js := *submitted
+	if len(js) != 2 || js[0].RepositoryID != "wt" || js[1].RepositoryID != "other" {
+		t.Fatalf("jobs = %+v, want one per store, for its first target", js)
 	}
-	if len(js[0].Repositories) != 2 || !js[0].Mutating {
+	if !slices.Equal(js[0].Repositories, []domain.RepositoryID{"main", "wt"}) || !js[0].Mutating {
 		t.Fatalf("job must cover every worktree of the store: %+v", js[0].Repositories)
-	}
-	runJobs(t, js)
-	if len(f.fetched) != 2 {
-		t.Fatalf("fetched %v", f.fetched)
 	}
 }
 
