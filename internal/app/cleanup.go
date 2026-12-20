@@ -380,61 +380,80 @@ func (c CleanupCandidate) job(a *Application, members []domain.RepositoryID) job
 	return cleanupJob(a.Git, members, c, a.Config.Git.FetchTimeout)
 }
 
-// cleanupJob creates the job of the deletable branch c. It reads the
-// branches again while holding the store lock and skips the branch if it is
-// gone, moved since the preview, or no longer deletable. The recheck checks
-// the containment of this branch only, at the commit the preview found. A
-// branch that the preview finishes has its worktree inspected again too;
-// the job fast-forwards the local default branch, switches the worktree to
-// it, and then deletes the branch (ADR 0094).
+// cleanupJob creates the job of the deletable branch c. It rechecks the
+// branch while holding the store lock and deletes it as the recheck
+// planned it (ADR 0093, 0094).
 func cleanupJob(client git.Interface, members []domain.RepositoryID, c CleanupCandidate, timeout time.Duration) jobs.Job {
-	r, name, commit, finishes := c.Repository, c.Branch, c.CommitID, c.Finishes()
-	recheck := &git.Recheck{Branch: name, CommitID: commit, ContainedIn: c.ContainedIn}
-	return storeJob(jobs.KindUpdate, domain.OperationCleanup, r, members, timeout, func(ctx context.Context) (any, error) {
-		st, err := client.ReadBranchCleanup(ctx, r.Location, primaryRemoteName(r), recheck)
+	return storeJob(jobs.KindUpdate, domain.OperationCleanup, c.Repository, members, timeout, func(ctx context.Context) (any, error) {
+		fresh, err := recheckCleanup(ctx, client, c)
 		if err != nil {
-			return nil, fmt.Errorf("recheck failed: %w", err)
+			return nil, err
 		}
-		i := slices.IndexFunc(st.Branches, func(b git.CleanupBranch) bool { return b.Name == name })
-		if i < 0 {
-			return nil, &jobs.SkipError{Reason: "branch no longer exists"}
-		}
-		if st.Branches[i].CommitID != commit {
-			return nil, &jobs.SkipError{Reason: "branch moved since the preview; clean up again"}
-		}
-		cur := r
-		if finishes {
-			in, err := client.Inspect(ctx, r.Location, git.InspectOptions{Untracked: domain.UntrackedNo})
-			if err != nil {
-				return nil, fmt.Errorf("recheck failed: %w", err)
-			}
-			cur.ApplyInspection(cur.Inspected.Generation, in, nil, time.Now())
-		}
-		fresh := planCleanup(cur, st)
-		j := slices.IndexFunc(fresh, func(c CleanupCandidate) bool { return c.Branch == name })
-		switch {
-		case j < 0:
-			return nil, &jobs.SkipError{Reason: "branch is no longer merged"}
-		case !fresh[j].Deletable():
-			return nil, &jobs.SkipError{Reason: fresh[j].Reason}
-		case fresh[j].Finishes() && !finishes:
-			// The worktree was not inspected again, because the
-			// preview did not switch it.
-			return nil, &jobs.SkipError{Reason: "checked out since the preview; clean up again"}
-		}
-		if sw := fresh[j].Switch; sw.Branch != "" {
-			if sw.From != sw.To {
-				if err := client.FastForwardBranch(ctx, r.Location, sw.Branch, sw.From, sw.To); err != nil {
-					return nil, fmt.Errorf("fast-forward of %s failed: %w", sw.Branch, err)
-				}
-			}
-			if err := client.SwitchBranch(ctx, r.Location, sw.Branch); err != nil {
-				return nil, fmt.Errorf("switch to %s failed: %w", sw.Branch, err)
-			}
-		}
-		if fresh[j].RefDelete {
-			return nil, client.DeleteBranchRef(ctx, r.Location, name, commit)
-		}
-		return nil, client.DeleteBranch(ctx, r.Location, name)
+		return nil, applyCleanup(ctx, client, fresh)
 	})
+}
+
+// recheckCleanup reads the branches of the planned candidate again and plans
+// its branch with the fresh state. It returns a jobs.SkipError if the branch
+// is gone, moved since the preview, or no longer deletable. The recheck
+// checks the containment of this branch only, at the commit the preview
+// found. A branch that the preview finishes has its worktree inspected again
+// too.
+func recheckCleanup(ctx context.Context, client git.Interface, planned CleanupCandidate) (CleanupCandidate, error) {
+	r, name := planned.Repository, planned.Branch
+	recheck := &git.Recheck{Branch: name, CommitID: planned.CommitID, ContainedIn: planned.ContainedIn}
+	st, err := client.ReadBranchCleanup(ctx, r.Location, primaryRemoteName(r), recheck)
+	if err != nil {
+		return CleanupCandidate{}, fmt.Errorf("recheck failed: %w", err)
+	}
+	i := slices.IndexFunc(st.Branches, func(b git.CleanupBranch) bool { return b.Name == name })
+	if i < 0 {
+		return CleanupCandidate{}, &jobs.SkipError{Reason: "branch no longer exists"}
+	}
+	if st.Branches[i].CommitID != planned.CommitID {
+		return CleanupCandidate{}, &jobs.SkipError{Reason: "branch moved since the preview; clean up again"}
+	}
+	cur := r
+	if planned.Finishes() {
+		in, err := client.Inspect(ctx, r.Location, git.InspectOptions{Untracked: domain.UntrackedNo})
+		if err != nil {
+			return CleanupCandidate{}, fmt.Errorf("recheck failed: %w", err)
+		}
+		cur.ApplyInspection(cur.Inspected.Generation, in, nil, time.Now())
+	}
+	fresh := planCleanup(cur, st)
+	j := slices.IndexFunc(fresh, func(c CleanupCandidate) bool { return c.Branch == name })
+	switch {
+	case j < 0:
+		return CleanupCandidate{}, &jobs.SkipError{Reason: "branch is no longer merged"}
+	case !fresh[j].Deletable():
+		return CleanupCandidate{}, &jobs.SkipError{Reason: fresh[j].Reason}
+	case fresh[j].Finishes() && !planned.Finishes():
+		// The worktree was not inspected again, because the preview did
+		// not switch it.
+		return CleanupCandidate{}, &jobs.SkipError{Reason: "checked out since the preview; clean up again"}
+	}
+	return fresh[j], nil
+}
+
+// applyCleanup deletes the branch of c, a candidate that recheckCleanup
+// returned. A branch that c finishes is left first: applyCleanup
+// fast-forwards the local default branch, switches the worktree to it, and
+// then deletes the branch (ADR 0094).
+func applyCleanup(ctx context.Context, client git.Interface, c CleanupCandidate) error {
+	loc := c.Repository.Location
+	if sw := c.Switch; sw.Branch != "" {
+		if sw.From != sw.To {
+			if err := client.FastForwardBranch(ctx, loc, sw.Branch, sw.From, sw.To); err != nil {
+				return fmt.Errorf("fast-forward of %s failed: %w", sw.Branch, err)
+			}
+		}
+		if err := client.SwitchBranch(ctx, loc, sw.Branch); err != nil {
+			return fmt.Errorf("switch to %s failed: %w", sw.Branch, err)
+		}
+	}
+	if c.RefDelete {
+		return client.DeleteBranchRef(ctx, loc, c.Branch, c.CommitID)
+	}
+	return client.DeleteBranch(ctx, loc, c.Branch)
 }
