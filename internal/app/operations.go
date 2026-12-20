@@ -199,11 +199,11 @@ func (o *Operations) Fetch(repos, targets []domain.Repository) (Notice, bool) {
 	if o.Running() {
 		return failure("another batch is still running"), false
 	}
-	js := o.fetchJobs(repos, targets)
-	if len(js) == 0 {
+	rows := o.fetchRows(repos, targets)
+	if len(rows) == 0 {
 		return failure("no available repositories to fetch"), false
 	}
-	return o.start(domain.OperationFetch, jobRows(js)), true
+	return o.start(domain.OperationFetch, rows), true
 }
 
 // ConfirmUpdate starts a confirmed update of targets: it fetches their stores
@@ -214,13 +214,13 @@ func (o *Operations) ConfirmUpdate(repos []domain.Repository, targets []domain.R
 		return failure("another batch is still running"), false
 	}
 	o.update = &pendingUpdate{targets: targets}
-	js := o.fetchJobs(repos, lookup(repos, targets))
-	if len(js) == 0 {
+	rows := o.fetchRows(repos, lookup(repos, targets))
+	if len(rows) == 0 {
 		return o.runUpdate(repos, nil)
 	}
-	o.start(domain.OperationFetch, jobRows(js))
+	o.start(domain.OperationFetch, rows)
 	o.update.fetch = o.batch
-	return info("fetching %s before the update", plural(len(js), "repository store", "repository stores")), true
+	return info("fetching %s before the update", plural(len(rows), "repository store", "repository stores")), true
 }
 
 // ConfirmCleanup starts the deletion of the deletable branches of plan; the
@@ -230,25 +230,20 @@ func (o *Operations) ConfirmCleanup(repos []domain.Repository, plan []CleanupCan
 	if o.Running() {
 		return failure("another batch is still running"), false
 	}
-	var deletable []CleanupCandidate
-	var skipped []newRow
+	var rows, skipped []newRow
 	for _, c := range plan {
 		if c.Deletable() {
-			deletable = append(deletable, c)
+			j := cleanupJob(o.app.Git, storeMembers(repos, c.Repository), c, o.app.Config.Git.FetchTimeout)
+			rows = append(rows, newRow{job: j, branch: c.Branch})
 		} else {
 			skipped = append(skipped, skippedRow(c.Repository, c.Branch, Reason{Text: c.Reason}))
 		}
 	}
-	if len(deletable) == 0 {
+	if len(rows) == 0 {
 		return info("no merged branches to delete"), false
 	}
-	var rows []newRow
-	// cleanupJobs creates one job per candidate, in their order.
-	for i, j := range cleanupJobs(o.app.Git, repos, deletable, o.app.Config.Git.FetchTimeout) {
-		rows = append(rows, newRow{job: j, branch: deletable[i].Branch})
-	}
 	o.start(domain.OperationCleanup, append(rows, skipped...))
-	return info("deleting %s", plural(len(deletable), "merged branch", "merged branches")), true
+	return info("deleting %s", plural(len(rows), "merged branch", "merged branches")), true
 }
 
 // Handle records an event of the current batch. It returns the repositories
@@ -402,53 +397,40 @@ func (o *Operations) runUpdate(repos []domain.Repository, failed map[domain.Stor
 		// the fetch.
 		return info("nothing left to update"), false
 	}
+	timeout := o.app.Config.Git.FetchTimeout
+	var rows, skipped []newRow
 	ok, skip := o.Plan(targets)
-	var eligible, blocked []UpdateCandidate
 	for _, c := range append(ok, skip...) {
+		incoming, _ := IncomingOf(&c.Repository)
 		if reason, bad := failed[c.Repository.StoreID]; bad {
 			c.Verdict = blockedVerdict(reason.Label, reason.Text)
-			blocked = append(blocked, c)
-		} else if c.Verdict.Eligible() {
-			eligible = append(eligible, c)
-		} else if !c.Verdict.UpToDate() {
-			blocked = append(blocked, c)
+		}
+		switch {
+		case c.Verdict.Eligible():
+			j := updateJob(o.app.Git, storeMembers(repos, c.Repository), c, timeout)
+			rows = append(rows, newRow{job: j, incoming: incoming})
+		case !c.Verdict.UpToDate():
+			row := skippedRow(c.Repository, "", c.Verdict.Reason())
+			row.incoming = incoming
+			skipped = append(skipped, row)
 		}
 	}
-	var branches, kept []BranchUpdate
 	for _, b := range o.PlanBranches(repos, targets) {
 		if reason, bad := failed[b.Repository.StoreID]; bad {
 			b.Reason = reason
 		}
 		if b.Eligible() {
-			branches = append(branches, b)
+			j := branchUpdateJob(o.app.Git, storeMembers(repos, b.Repository), b, timeout)
+			rows = append(rows, newRow{job: j, branch: b.Branch})
 		} else {
-			kept = append(kept, b)
+			skipped = append(skipped, skippedRow(b.Repository, b.Branch, b.Reason))
 		}
 	}
-	if len(eligible) == 0 && len(blocked) == 0 && len(branches) == 0 && len(kept) == 0 {
+	if len(rows) == 0 && len(skipped) == 0 {
 		if len(targets) == 1 {
 			return info("1 repository is up to date"), false
 		}
 		return info("all %d repositories are up to date", len(targets)), false
-	}
-	timeout := o.app.Config.Git.FetchTimeout
-	var rows, skipped []newRow
-	// updateJobs and branchUpdateJobs create one job per candidate, in
-	// their order.
-	for i, j := range updateJobs(o.app.Git, repos, eligible, timeout) {
-		incoming, _ := IncomingOf(&eligible[i].Repository)
-		rows = append(rows, newRow{job: j, incoming: incoming})
-	}
-	for i, j := range branchUpdateJobs(o.app.Git, repos, branches, timeout) {
-		rows = append(rows, newRow{job: j, branch: branches[i].Branch})
-	}
-	for _, c := range blocked {
-		row := skippedRow(c.Repository, "", c.Verdict.Reason())
-		row.incoming, _ = IncomingOf(&c.Repository)
-		skipped = append(skipped, row)
-	}
-	for _, b := range kept {
-		skipped = append(skipped, skippedRow(b.Repository, b.Branch, b.Reason))
 	}
 	return o.start(domain.OperationUpdate, append(rows, skipped...)), true
 }
@@ -463,14 +445,6 @@ type newRow struct {
 	// label may be empty.
 	skipped bool
 	skip    Reason
-}
-
-func jobRows(js []jobs.Job) []newRow {
-	rows := make([]newRow, len(js))
-	for i, j := range js {
-		rows[i] = newRow{job: j}
-	}
-	return rows
 }
 
 func skippedRow(r domain.Repository, branch string, reason Reason) newRow {
@@ -543,8 +517,14 @@ func (c counts) text(repo, repos, branch, branches string) string {
 	return r + " and " + b
 }
 
-func (o *Operations) fetchJobs(repos, targets []domain.Repository) []jobs.Job {
-	return fetchJobs(o.app.Git, repos, targets, o.app.FetchOptions(), o.app.Config.Git.FetchTimeout)
+// fetchRows creates the row of each repository store among targets.
+func (o *Operations) fetchRows(repos, targets []domain.Repository) []newRow {
+	var rows []newRow
+	for _, t := range fetchTargets(targets) {
+		j := fetchJob(o.app.Git, storeMembers(repos, t), t, o.app.FetchOptions(), o.app.Config.Git.FetchTimeout)
+		rows = append(rows, newRow{job: j})
+	}
+	return rows
 }
 
 func (b *Batch) summary() Notice {

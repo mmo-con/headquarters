@@ -348,20 +348,32 @@ func runJobs(t *testing.T, js []jobs.Job) []jobs.Event {
 	return final
 }
 
+// jobsOf creates the job of each candidate in the store of r with job, in
+// their order.
+func jobsOf[C any](job func(git.Interface, []domain.RepositoryID, C, time.Duration) jobs.Job,
+	client git.Interface, r domain.Repository, cs []C, timeout time.Duration) []jobs.Job {
+	members := storeMembers([]domain.Repository{r}, r)
+	var out []jobs.Job
+	for _, c := range cs {
+		out = append(out, job(client, members, c, timeout))
+	}
+	return out
+}
+
 func TestUpdateJobRechecksBeforeMerge(t *testing.T) {
 	r := behindRepo()
 	f := &fakeGit{inspection: domain.Inspection{
 		Head: r.Head, Operation: r.Operation, Upstream: r.Upstream,
 		Worktree: domain.KnownValue(domain.WorktreeState{Modified: 1}),
 	}}
-	ev := runJobs(t, updateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
+	ev := runJobs(t, jobsOf(updateJob, f, r, []UpdateCandidate{{Repository: r}}, time.Second))
 	if ev[0].Result.Status != domain.StatusSkipped || f.merged != 0 || skipLabel(ev[0].Result.Error) != "local changes" ||
 		ev[0].Result.Error.Error() != "local changes to tracked files: 1 modified; commit or stash them first" {
 		t.Fatalf("changed repository must be skipped: %+v merged=%d", ev[0].Result, f.merged)
 	}
 
 	f.inspection.Worktree = r.Worktree
-	ev = runJobs(t, updateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
+	ev = runJobs(t, jobsOf(updateJob, f, r, []UpdateCandidate{{Repository: r}}, time.Second))
 	if ev[0].Result.Status != domain.StatusSucceeded || f.merged != 1 || f.target != "up1" {
 		t.Fatalf("eligible repository must be merged to the previewed upstream commit: %+v merged=%d target=%q", ev[0].Result, f.merged, f.target)
 	}
@@ -384,7 +396,7 @@ func TestUpdateJobSkipsStateChangedSincePlanning(t *testing.T) {
 			r := behindRepo()
 			f := &fakeGit{inspection: domain.Inspection{Head: r.Head, Operation: r.Operation, Upstream: r.Upstream, Worktree: r.Worktree}}
 			tc.mutate(&f.inspection)
-			ev := runJobs(t, updateJobs(f, []domain.Repository{r}, []UpdateCandidate{{Repository: r}}, time.Second))
+			ev := runJobs(t, jobsOf(updateJob, f, r, []UpdateCandidate{{Repository: r}}, time.Second))
 			if ev[0].Result.Status != domain.StatusSkipped || f.merged != 0 || skipLabel(ev[0].Result.Error) != tc.want ||
 				!strings.HasPrefix(ev[0].Result.Error.Error(), tc.want+" since the update was planned; update again") {
 				t.Fatalf("%+v merged=%d", ev[0].Result, f.merged)
@@ -401,7 +413,10 @@ func TestFetchJobsDeduplicateStores(t *testing.T) {
 		{ID: "missing", Availability: domain.Missing},
 	}
 	f := &fakeGit{}
-	js := fetchJobs(f, all, []domain.Repository{all[1], all[0], all[2], all[3]}, git.FetchOptions{}, time.Second)
+	var js []jobs.Job
+	for _, r := range fetchTargets([]domain.Repository{all[1], all[0], all[2], all[3]}) {
+		js = append(js, fetchJob(f, storeMembers(all, r), r, git.FetchOptions{}, time.Second))
+	}
 	if len(js) != 2 {
 		t.Fatalf("got %d jobs, want 2", len(js))
 	}
@@ -1556,7 +1571,7 @@ func branchUpdateFixture(t *testing.T) (*git.Client, domain.Repository, BranchUp
 
 func runBranchUpdate(t *testing.T, c *git.Client, r domain.Repository, b BranchUpdate) domain.OperationResult {
 	t.Helper()
-	js := branchUpdateJobs(c, []domain.Repository{r}, []BranchUpdate{b}, 5*time.Second)
+	js := jobsOf(branchUpdateJob, c, r, []BranchUpdate{b}, 5*time.Second)
 	if len(js) != 1 || !js[0].Mutating || js[0].StoreID != r.StoreID || js[0].Operation != domain.OperationUpdate {
 		t.Fatalf("jobs = %+v", js)
 	}
@@ -1671,7 +1686,7 @@ func TestBranchUpdateSkipsBranchMovedDuringTheUpdate(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fakeGit{tips: []git.BranchTip{read, tc.after}, ffErr: errors.New("cannot lock ref 'refs/heads/main'")}
-			ev := runJobs(t, branchUpdateJobs(f, []domain.Repository{r}, []BranchUpdate{b}, time.Second))[0].Result
+			ev := runJobs(t, jobsOf(branchUpdateJob, f, r, []BranchUpdate{b}, time.Second))[0].Result
 			if ev.Status != tc.status || ev.Error == nil || !strings.Contains(ev.Error.Error(), tc.reason) {
 				t.Fatalf("result = %v %v", ev.Status, ev.Error)
 			}
