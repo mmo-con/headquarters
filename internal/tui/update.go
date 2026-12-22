@@ -136,7 +136,7 @@ func (m *Model) applyInventory(msg inventoryMsg) {
 		// A changed default view takes effect; otherwise the view the user
 		// switched to with v is kept.
 		if view := msg.loaded.Config.UI.View; view != m.app.Config.UI.View {
-			m.tree = view == "tree"
+			m.tree = view == config.ViewTree
 		}
 		// Likewise for the sort order chosen with s.
 		if sort := msg.loaded.Config.UI.Sort; sort != m.app.Config.UI.Sort {

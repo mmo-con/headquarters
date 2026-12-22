@@ -109,8 +109,8 @@ const (
 
 // UI configures the appearance of the user interface.
 type UI struct {
-	Icons string // "unicode", "nerd", or "ascii"
-	View  string // initial repository view: "list" or "tree"
+	Icons string // symbol set, one of IconSets
+	View  string // initial repository view, one of Views
 	Sort  string // initial sort order, one of SortOrders
 	// ExpandedFamilies lists the families that start expanded in the tree.
 	ExpandedFamilies []string
@@ -139,6 +139,26 @@ func (u UI) ThemeFor(dark bool) Theme {
 	}
 	return u.Theme
 }
+
+// The symbol sets of [ui].icons.
+const (
+	IconsUnicode = "unicode"
+	IconsNerd    = "nerd"
+	IconsASCII   = "ascii"
+)
+
+// IconSets names the symbol sets of [ui].icons; the interactive view has
+// the symbols of each.
+var IconSets = []string{IconsUnicode, IconsNerd, IconsASCII}
+
+// The repository views of [ui].view.
+const (
+	ViewList = "list"
+	ViewTree = "tree"
+)
+
+// Views names the repository views of [ui].view.
+var Views = []string{ViewList, ViewTree}
 
 // SortOrders names the sort orders of [ui].sort, in the order of the sort
 // overlay.

@@ -399,6 +399,28 @@ func TestUISort(t *testing.T) {
 	}
 }
 
+// TestUIIconsAndViewTakeEveryNamedValue checks that the loader accepts
+// exactly the values that IconSets and Views name, of which the first is
+// the default.
+func TestUIIconsAndViewTakeEveryNamedValue(t *testing.T) {
+	def, err := Parse([]byte(""), "/x", env(nil))
+	if err != nil || def.UI.Icons != IconSets[0] || def.UI.View != Views[0] {
+		t.Fatalf("defaults = %q and %q, %v; want %q and %q", def.UI.Icons, def.UI.View, err, IconSets[0], Views[0])
+	}
+	for _, name := range IconSets {
+		cfg, err := Parse([]byte("[ui]\nicons = \""+name+"\"\n"), "/x", env(nil))
+		if err != nil || cfg.UI.Icons != name {
+			t.Errorf("icons = %q: got %q, %v", name, cfg.UI.Icons, err)
+		}
+	}
+	for _, name := range Views {
+		cfg, err := Parse([]byte("[ui]\nview = \""+name+"\"\n"), "/x", env(nil))
+		if err != nil || cfg.UI.View != name {
+			t.Errorf("view = %q: got %q, %v", name, cfg.UI.View, err)
+		}
+	}
+}
+
 // TestTypeErrorsNameTheKey checks that a value of the wrong type is reported
 // with its key and the expected type as the documentation names them, not
 // with the Go types of the loader.

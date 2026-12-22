@@ -1,5 +1,7 @@
 package tui
 
+import "github.com/mmo-con/headquarters/internal/config"
+
 // icons is one symbol set. The table may show a symbol alone; the detail
 // panel names it and the help view has a legend. Symbols that share a
 // column differ in shape, not only in detail, since many fonts draw ✗ and
@@ -22,8 +24,10 @@ type icons struct {
 	capLeft, capRight string
 }
 
+// iconSets holds the symbols of every set that config.IconSets names; a
+// test checks that they agree.
 var iconSets = map[string]icons{
-	"unicode": {
+	config.IconsUnicode: {
 		clean: "✓", staged: "✚", modified: "●", deleted: "−", conflict: "✘", untracked: "?", critical: "▲",
 		ahead: "↑", behind: "↓", upToDate: "✓", detached: "@", noUpstream: "∅",
 		unavailable: "✗", failed: "✗", mark: "■", mismatch: "≠", branch: "", queued: "◌", branches: "⎇", attention: "!", stash: "≡", merge: "◆", commit: "○",
@@ -32,7 +36,7 @@ var iconSets = map[string]icons{
 		spinner: []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"},
 		barFull: "▉", barEmpty: "░", barRunning: "▒",
 	},
-	"nerd": {
+	config.IconsNerd: {
 		clean: "\uf00c", staged: "\uf067", modified: "\uf111", deleted: "\uf068", conflict: "\uf071", untracked: "\uf128", critical: "\uf071",
 		ahead: "\uf062", behind: "\uf063", upToDate: "\uf00c", detached: "\uf417", noUpstream: "\uf127",
 		unavailable: "\uf00d", failed: "\uf00d", mark: "\uf14a", mismatch: "\uf0ec", branch: "\ue725 ", queued: "\uf252", branches: "\uf126", attention: "\uf12a", stash: "\uf187", merge: "◆", commit: "○",
@@ -42,7 +46,7 @@ var iconSets = map[string]icons{
 		barFull: "▉", barEmpty: "░", barRunning: "▒",
 		capLeft: "\ue0b6", capRight: "\ue0b4",
 	},
-	"ascii": {
+	config.IconsASCII: {
 		clean: "ok", staged: "+", modified: "*", deleted: "-", conflict: "!", untracked: "?", critical: "!",
 		ahead: "^", behind: "v", upToDate: "ok", detached: "@", noUpstream: "-",
 		unavailable: "x", failed: "x", mark: "#", mismatch: "!=", branch: "", queued: "...", branches: "br", attention: "~", stash: "$", merge: "M", commit: ".",
@@ -53,11 +57,14 @@ var iconSets = map[string]icons{
 	},
 }
 
+// iconSet returns the symbols of the set name. The loader accepts only the
+// names of config.IconSets, each of which has symbols here, so no loaded
+// configuration reaches the fallback to the default set.
 func iconSet(name string) icons {
 	if s, ok := iconSets[name]; ok {
 		return s
 	}
-	return iconSets["unicode"]
+	return iconSets[config.IconsUnicode]
 }
 
 // healthLegend explains the health column in the help view, by priority.

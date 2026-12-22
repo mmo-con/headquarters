@@ -43,7 +43,7 @@ func Default() *Config {
 			MaxAge:  defaultBranchesMaxAge,
 		},
 		GitClient: GitClient{Command: []string{defaultGitClientCommand}},
-		UI: UI{Icons: "unicode", View: "list", Sort: "name", DetailPanel: true, RecentCommits: defaultRecentCommits,
+		UI: UI{Icons: IconsUnicode, View: ViewList, Sort: "name", DetailPanel: true, RecentCommits: defaultRecentCommits,
 			IncomingCommits: defaultIncomingCommits,
 			OutgoingCommits: defaultOutgoingCommits, Theme: DefaultTheme(), LightTheme: new(defaultLightTheme())},
 	}
