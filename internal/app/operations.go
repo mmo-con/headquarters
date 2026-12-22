@@ -241,7 +241,7 @@ func (o *Operations) ConfirmCleanup(repos []domain.Repository, plan []CleanupCan
 		if c.Deletable() {
 			rows = append(rows, newRow{plan: c, members: storeMembers(repos, c.Repository), branch: c.Branch})
 		} else {
-			skipped = append(skipped, skippedRow(c.Repository, c.Branch, Reason{Text: c.Reason}))
+			skipped = append(skipped, skippedRow(c.Repository, c.Branch, c.Reason))
 		}
 	}
 	if len(rows) == 0 {

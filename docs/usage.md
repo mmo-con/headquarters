@@ -435,7 +435,7 @@ listed with the reason:
 | `upstream gone, changes not in the first 200 commits of … since the branch` | `search limit` | no commit within the first 200 commits of the default branch since the branch had all its changes; it may have been merged later; check it in the Git client |
 | `upstream gone; squash check needs Git 2.38` | `needs Git 2.38` | not merged by ancestry; detecting squash and rebase merges needs Git 2.38 |
 | `upstream gone; squash check needs objects missing from this partial clone`, `upstream gone; squash check in a partial clone needs Git 2.44` | `partial clone` | not merged by ancestry; in a partial clone, the squash check fetches no missing objects and needs Git 2.44 to avoid it |
-| `rebase in progress; finish it first`, `bisect in progress; finish it first` | `rebase running`, `bisect running` | upstream gone and deleted without `git branch -d`, or checked out here and to be finished, which would move the local default branch, while a rebase or bisect runs in a worktree of the repository; finish or abort it and press `d` again |
+| `rebase in progress; finish it first`, `bisect in progress; finish it first` | `rebasing`, `bisecting` | upstream gone and deleted without `git branch -d`, or checked out here and to be finished, which would move the local default branch, while a rebase or bisect runs in a worktree of the repository; finish or abort it and press `d` again |
 | `has commits not pushed to …` | `unpushed` | ahead of its upstream, merged or not |
 | `upstream … still exists` | `on server` | its upstream still exists on the server, for example `develop`, a release branch, or a branch behind its upstream; a merged one is deleted once its upstream is gone |
 | `has no upstream and is not merged into …; push it or delete it in the Git client` | `not merged` | without upstream and not merged into the default branch, for example work in progress that was never pushed |
@@ -499,8 +499,8 @@ rows `▒`, and queued rows `░` (`#`, `:`, and `.` with the `ascii` set). The
 footer shows the same bar while the view is closed.
 
 A skipped or failed row shows a short reason: the label from the update
-confirmation, such as `diverged`, `fetch failed`, or `branch moved`, or
-the cause that Git or SSH names, of which a long one loses its start, or the
+confirmation or the cleanup preview, such as `diverged`, `fetch failed`,
+`branch moved`, or `unpushed`, or the cause that Git or SSH names, of which a long one loses its start, or the
 first line of another error, shortened to 32 characters. Below the list,
 the selected row shows the full reason after `Skipped:` or `Failed:` in up
 to two lines.

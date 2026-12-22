@@ -60,10 +60,11 @@ upstream (`none`, `exists`, `gone`), how the default branch contains it
 (`merged`, `by content`, `not merged`, or `unchecked`), and the age of its
 last commit. The containment check runs only for gone branches, so an
 unmerged branch with an upstream shows `not merged`, never `unchecked`. A
-kept branch is followed by a short form of its reason, derived from the
-kind of the reason, such as `on server` or `unpushed`. The full reasons
-name branches and upstreams, so no width shows them reliably, and they
-mostly repeat the columns. A dialog too narrow for the columns shows the
+kept branch is followed by the label of its reason
+([ADR 0088](0088-reasons-and-the-operations-view.md)), such as `on server`
+or `unpushed`, which the operations view shows for the same branch. The
+full reasons name branches and upstreams, so no width shows them reliably,
+and they mostly repeat the columns. A dialog too narrow for the columns shows the
 full reason instead, truncated.
 
 Below the list, a detail block of fixed height describes the selected row:
