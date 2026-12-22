@@ -208,6 +208,34 @@ type Launcher struct {
 	Hosts []string
 }
 
+// The placeholders of a launcher command, which are replaced when they form
+// a complete argument: {path} by the worktree root, {workspace} by the
+// configured workspace directory, {web_url} by the web address of the
+// primary remote, {commit} by the full ID of the focused commit,
+// {commit_url} by the web page of that commit, {branch} by the checked-out
+// or the focused branch, {remote} by the name of the primary remote,
+// {upstream} by the short name of the upstream of that branch, and {file}
+// by the absolute path of the focused changed file. The commit viewer has
+// {commit} alone.
+const (
+	PlaceholderPath      = "{path}"
+	PlaceholderWorkspace = "{workspace}"
+	PlaceholderWebURL    = "{web_url}"
+	PlaceholderCommit    = "{commit}"
+	PlaceholderCommitURL = "{commit_url}"
+	PlaceholderBranch    = "{branch}"
+	PlaceholderRemote    = "{remote}"
+	PlaceholderUpstream  = "{upstream}"
+	PlaceholderFile      = "{file}"
+)
+
+// LauncherPlaceholders lists the placeholders of a launcher. It is their
+// only list: the loader accepts them, the launcher replaces them, and the
+// interactive view gives each its value and names, in this order, why one
+// has none.
+var LauncherPlaceholders = []string{PlaceholderPath, PlaceholderWorkspace, PlaceholderWebURL, PlaceholderCommit,
+	PlaceholderCommitURL, PlaceholderBranch, PlaceholderRemote, PlaceholderUpstream, PlaceholderFile}
+
 // parseDuration reads a positive Go duration such as "10s". The error
 // completes a sentence that starts with the name of the option.
 func parseDuration(s string) (time.Duration, error) {

@@ -4,11 +4,9 @@ import (
 	"errors"
 	"os/exec"
 	"path/filepath"
-)
 
-// commitPlaceholder is replaced by the full commit ID when it forms a
-// complete argument of [commit_viewer].command.
-const commitPlaceholder = "{commit}"
+	"github.com/mmo-con/headquarters/internal/config"
+)
 
 // CommitViewer shows one commit in the terminal. Without a configured
 // command, the caller runs git show instead.
@@ -45,7 +43,7 @@ func (v *CommitViewer) Name() string { return v.name }
 func (v *CommitViewer) Command(worktreeRoot, commit string) *exec.Cmd {
 	args := make([]string, len(v.Args))
 	for i, a := range v.Args {
-		if a == commitPlaceholder {
+		if a == config.PlaceholderCommit {
 			a = commit
 		}
 		args[i] = a

@@ -7876,6 +7876,50 @@ func TestLauncherBranchPlaceholders(t *testing.T) {
 	}
 }
 
+// TestLauncherValuesDecideEveryPlaceholder checks that the view gives every
+// placeholder that the configuration accepts a value or the reason why it
+// has none, on a repository alone and on a commit with a selected file. A
+// placeholder that it left out would reach the program as an empty
+// argument.
+func TestLauncherValuesDecideEveryPlaceholder(t *testing.T) {
+	plain, r := launcherModel(t)
+	onCommit, c := commitFileModel(t, []domain.FileChange{{Path: "a.go", Status: "M"}})
+	c.Head = domain.KnownValue(domain.HeadState{Branch: "feature/x"})
+	c.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true, Ref: "origin/feature/x"})
+	if err := os.WriteFile(filepath.Join(c.Location.WorktreeRoot, "a.go"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	keys(onCommit, "l")
+	for name, tc := range map[string]struct {
+		m *Model
+		r *domain.Repository
+	}{"repository": {plain, r}, "commit with a file": {onCommit, c}} {
+		v, missing := tc.m.launcherValues(tc.r)
+		for _, ph := range config.LauncherPlaceholders {
+			if _, ok := v[ph]; !ok {
+				t.Errorf("%s: %s has neither a value nor a decision that it has none", name, ph)
+			}
+		}
+		for ph := range v {
+			if !slices.Contains(config.LauncherPlaceholders, ph) {
+				t.Errorf("%s: %s has a value but is no placeholder of the configuration", name, ph)
+			}
+		}
+		for ph := range missing {
+			if !slices.Contains(config.LauncherPlaceholders, ph) {
+				t.Errorf("%s: %s has a reason but is no placeholder of the configuration", name, ph)
+			}
+		}
+	}
+	// On a commit with a file in the worktree, every placeholder has a value.
+	v, missing := onCommit.launcherValues(c)
+	for _, ph := range config.LauncherPlaceholders {
+		if v[ph] == "" || missing[ph] != "" {
+			t.Errorf("%s = %q, reason %q; want a value on a commit with a file", ph, v[ph], missing[ph])
+		}
+	}
+}
+
 // launcherNames returns the names of the entries of the launcher menu.
 func launcherNames(m *Model) []string {
 	var names []string
@@ -8079,8 +8123,8 @@ func TestCopyTheWebAddressOfACommit(t *testing.T) {
 	if it, ok := copyItemOf(m, "w"); !ok || it.value != want || it.reason != "" {
 		t.Errorf("w = %+v, want %s", it, want)
 	}
-	if v, _ := m.launcherValues(r); v.CommitURL != want {
-		t.Errorf("{commit_url} = %q, want the same as the copy menu", v.CommitURL)
+	if v, _ := m.launcherValues(r); v[config.PlaceholderCommitURL] != want {
+		t.Errorf("{commit_url} = %q, want the same as the copy menu", v[config.PlaceholderCommitURL])
 	}
 	for name, c := range map[string]struct {
 		remotes domain.Known[[]domain.Remote]
