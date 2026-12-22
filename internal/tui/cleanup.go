@@ -95,11 +95,7 @@ func (m *Model) applyCleanupRead(ev jobs.Event, _ map[domain.RepositoryID]bool) 
 	if plan, ok := ev.Payload.([]app.CleanupCandidate); ok && ev.Result.Error == nil {
 		p.plans[ev.JobID] = plan
 	} else {
-		reason := "reading branches failed"
-		if ev.Result.Error != nil {
-			reason += ": " + firstLine(ev.Result.Error.Error())
-		}
-		p.plans[ev.JobID] = []app.CleanupCandidate{{Repository: r, Reason: reason}}
+		p.plans[ev.JobID] = []app.CleanupCandidate{app.CleanupReadFailure(r, ev.Result.Error)}
 	}
 	if p.pending == 0 {
 		delete(m.routes, ev.BatchID)
@@ -153,8 +149,8 @@ func (m *Model) keyCleanupPreview(key string) tea.Cmd {
 }
 
 // Widths of the branch cleanup rows: the name and branch columns of rows
-// with server, merge, and age columns, and the width of the longest short
-// reason that follows them.
+// with server, merge, and age columns, and the width of the longest label
+// of a kept branch that follows them.
 const (
 	cleanupNameWidth   = 18
 	cleanupBranchWidth = 22
@@ -198,46 +194,11 @@ func cleanupMergeLabel(k app.CleanupMerge) string {
 	return "not merged"
 }
 
-// cleanupKeepLabel is the short reason to keep a branch in a row with
-// columns; the detail block shows the full reason.
-func cleanupKeepLabel(k app.CleanupKeep) string {
-	switch k {
-	case app.KeepCheckedOut:
-		return "checked out"
-	case app.KeepPinned:
-		return "pinned"
-	case app.KeepUnchecked:
-		return "needs Git 2.38"
-	case app.KeepChangesLeft:
-		return "changes left"
-	case app.KeepRebase:
-		return "rebase running"
-	case app.KeepBisect:
-		return "bisect running"
-	case app.KeepUnpushed:
-		return "unpushed"
-	case app.KeepOnServer:
-		return "on server"
-	case app.KeepNoOwnCommits:
-		return "no own commits"
-	case app.KeepUpdateFirst:
-		return "update first"
-	case app.KeepSearchLimit:
-		return "search limit"
-	case app.KeepPartialClone:
-		return "partial clone"
-	case app.KeepNotMerged:
-		return "not merged"
-	case app.KeepAlias:
-		return "alias"
-	}
-	return ""
-}
-
 // cleanupRow renders a row of the preview like a row of the table: the
 // repository in the text color, the branch in its color, the server, merge,
-// and age dim, and the short reason of a kept branch as a warning. Without
-// room for the columns, the full reason follows the branch.
+// and age dim, and the label of the reason of a kept branch as a warning.
+// Without room for the columns, the full reason follows the branch, of an
+// error its first line.
 func (m *Model) cleanupRow(c app.CleanupCandidate, columns, selected bool, iw int) string {
 	t := m.theme
 	name, branch := domain.Printable(c.Repository.Name), domain.Printable(c.Branch)
@@ -252,7 +213,7 @@ func (m *Model) cleanupRow(c app.CleanupCandidate, columns, selected bool, iw in
 		nameCell := ansi.Cut(cells, 0, w[0])
 		branchCell := ansi.Cut(cells, w[0], w[0]+w[1])
 		rest := ansi.Cut(cells, w[0]+w[1], ansi.StringWidth(cells))
-		ss := []seg{{nameCell, t.plain}, {branchCell, t.branch}, {rest, t.dim}, {cleanupKeepLabel(c.Keep), t.warn}}
+		ss := []seg{{nameCell, t.plain}, {branchCell, t.branch}, {rest, t.dim}, {c.Reason.Label, t.warn}}
 		if c.Finishes() {
 			ss[3] = seg{"after switch", t.key}
 		}
@@ -262,7 +223,7 @@ func (m *Model) cleanupRow(c app.CleanupCandidate, columns, selected bool, iw in
 		// A repository that cannot be planned has its reason in the
 		// branch column.
 		cell := runewidth.FillRight(runewidth.Truncate(name, cleanupNameWidth, "…"), cleanupNameWidth) + " "
-		return m.listRow(trimSegs([]seg{{cell, t.plain}, {c.Reason, t.warn}}), selected, iw)
+		return m.listRow(trimSegs([]seg{{cell, t.plain}, {firstLine(c.Reason.Text), t.warn}}), selected, iw)
 	}
 	ss := []seg{{runewidth.FillRight(runewidth.Truncate(name, 24, "…"), 24) + " ", t.plain},
 		{runewidth.Truncate(branch, 32, "…"), t.branch}}
@@ -273,7 +234,7 @@ func (m *Model) cleanupRow(c app.CleanupCandidate, columns, selected bool, iw in
 		if branch != "" {
 			ss = append(ss, seg{"  ", t.plain})
 		}
-		ss = append(ss, seg{c.Reason, t.warn})
+		ss = append(ss, seg{firstLine(c.Reason.Text), t.warn})
 	}
 	return m.listRow(trimSegs(ss), selected, iw)
 }
@@ -371,7 +332,7 @@ func (m *Model) cleanupDetail(c app.CleanupCandidate, iw int) []string {
 	label := func(name string, value ...string) string {
 		return line(m.label(name)) + strings.Join(value, "")
 	}
-	decision := "keep: " + domain.Printable(c.Reason)
+	decision := "keep: " + domain.Printable(firstLine(c.Reason.Text))
 	switch {
 	case c.Deletable() && c.RefDelete:
 		decision = "delete: compare-and-delete at " + t.warn.Render(shortID(c.CommitID))
@@ -459,7 +420,7 @@ func (m *Model) cleanupDefaultText(c app.CleanupCandidate) string {
 	case app.MergedByContent:
 		return def + " had all its changes at " + m.theme.warn.Render(shortID(c.ContainedIn)) + ", by content (squash or rebase merge)"
 	case app.MergeUnchecked:
-		if c.Keep == app.KeepPartialClone {
+		if c.UncheckedInPartialClone() {
 			return def + " does not contain it by ancestry; the squash check could not run in this partial clone"
 		}
 		return def + " does not contain it by ancestry; the squash check needs Git 2.38"

@@ -43,7 +43,7 @@ func planned(rows []CleanupCandidate) map[string]string {
 		case c.Deletable():
 			out[c.Branch] = "delete"
 		default:
-			out[c.Branch] = c.Reason
+			out[c.Branch] = c.Reason.Text
 		}
 	}
 	return out
@@ -110,7 +110,13 @@ func TestPlanCleanup(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := planned(planCleanup(cleanupRepo(), cleanupState(tc.branch)))
+			rows := planCleanup(cleanupRepo(), cleanupState(tc.branch))
+			for _, c := range rows {
+				if !c.Deletable() {
+					checkVocabulary(t, c.Reason.Label)
+				}
+			}
+			got := planned(rows)
 			if _, listed := got["main"]; listed {
 				t.Fatalf("the default branch must not be listed: %v", got)
 			}
@@ -147,12 +153,12 @@ func finishState() git.BranchCleanup {
 
 func TestPlanCleanupFinishesCheckedOutBranch(t *testing.T) {
 	tests := []struct {
-		name string
-		edit func(r *domain.Repository, st *git.BranchCleanup)
-		want CleanupSwitch
-		ref  bool   // deleted with the checked update-ref
-		keep string // a reason substring if the branch is kept
-		kind CleanupKeep
+		name  string
+		edit  func(r *domain.Repository, st *git.BranchCleanup)
+		want  CleanupSwitch
+		ref   bool   // deleted with the checked update-ref
+		keep  string // a reason substring if the branch is kept
+		label string
 	}{
 		{name: "merged by ancestry", want: CleanupSwitch{Branch: "main", From: "m0", To: "d0"}},
 		{name: "squash-merged", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
@@ -166,37 +172,37 @@ func TestPlanCleanupFinishesCheckedOutBranch(t *testing.T) {
 		}, want: CleanupSwitch{Branch: "main", From: "m0", To: "d0"}},
 		{name: "changes to tracked files", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
 			r.Worktree.Value.Modified = 1
-		}, keep: "checked out with changes to tracked files", kind: KeepCheckedOut},
+		}, keep: "checked out with changes to tracked files", label: "checked out"},
 		{name: "merge in progress", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
 			r.Operation.Value = domain.Merging
-		}, keep: "merging in progress", kind: KeepCheckedOut},
+		}, keep: "merging in progress", label: "checked out"},
 		{name: "worktree state unknown", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
 			r.Worktree.Valid = false
-		}, keep: "the state of the worktree is unknown; inspect it, then clean up again", kind: KeepCheckedOut},
+		}, keep: "the state of the worktree is unknown; inspect it, then clean up again", label: "checked out"},
 		{name: "inspected with another branch", edit: func(r *domain.Repository, _ *git.BranchCleanup) {
 			r.Head.Value.Branch = "other"
-		}, keep: "the state of the worktree is unknown; inspect it, then clean up again", kind: KeepCheckedOut},
+		}, keep: "the state of the worktree is unknown; inspect it, then clean up again", label: "checked out"},
 		{name: "no local main", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.Branches = st.Branches[1:]
-		}, keep: "no local branch main", kind: KeepCheckedOut},
+		}, keep: "no local branch main", label: "checked out"},
 		{name: "local main with commits of its own", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.Branches[0].MergedDefault = false
-		}, keep: "main has commits that origin/main lacks", kind: KeepCheckedOut},
+		}, keep: "main has commits that origin/main lacks", label: "checked out"},
 		{name: "local main checked out elsewhere", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.Branches[0].Worktree = "/w/other"
-		}, keep: "main is checked out in /w/other", kind: KeepCheckedOut},
+		}, keep: "main is checked out in /w/other", label: "checked out"},
 		{name: "local main is an alias", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.Branches[0].AliasOf = "refs/heads/trunk"
-		}, keep: "checked out; main is an alias of trunk", kind: KeepCheckedOut},
+		}, keep: "checked out; main is an alias of trunk", label: "checked out"},
 		{name: "partial clone", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.PartialClone = true
-		}, keep: "checked out in a partial clone; switch in the Git client", kind: KeepCheckedOut},
+		}, keep: "checked out in a partial clone; switch in the Git client", label: "checked out"},
 		{name: "rebase in the store", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.InProgress = domain.Rebasing
-		}, keep: "rebase in progress", kind: KeepRebase},
+		}, keep: "rebase in progress", label: "rebasing"},
 		{name: "upstream still exists", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.Branches[1].Gone = false
-		}, keep: "checked out", kind: KeepCheckedOut},
+		}, keep: "checked out", label: "checked out"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -211,8 +217,8 @@ func TestPlanCleanupFinishesCheckedOutBranch(t *testing.T) {
 			}
 			c := rows[i]
 			if tc.keep != "" {
-				if c.Deletable() || !strings.Contains(c.Reason, tc.keep) || c.Keep != tc.kind || c.Finishes() {
-					t.Fatalf("got reason %q, keep %v, switch %+v; want kept with %q", c.Reason, c.Keep, c.Switch, tc.keep)
+				if c.Deletable() || !strings.Contains(c.Reason.Text, tc.keep) || c.Reason.Label != tc.label || c.Finishes() {
+					t.Fatalf("got reason %+v, switch %+v; want kept as %q with %q", c.Reason, c.Switch, tc.label, tc.keep)
 				}
 				return
 			}
@@ -268,23 +274,23 @@ func TestPlanCleanupListsEveryReportedBranch(t *testing.T) {
 	}
 	tests := []struct {
 		branch git.CleanupBranch
-		keep   CleanupKeep
+		label  string
 		reason string // "" for not listed
 		server CleanupServer
 	}{
-		{b("wip", func(*git.CleanupBranch) {}), KeepNotMerged,
+		{b("wip", func(*git.CleanupBranch) {}), "not merged",
 			"has no upstream and is not merged into origin/main; push it or delete it in the Git client", ServerNone},
-		{b("ahead", func(c *git.CleanupBranch) { c.Upstream, c.Ahead = "origin/ahead", 2 }), KeepUnpushed,
+		{b("ahead", func(c *git.CleanupBranch) { c.Upstream, c.Ahead = "origin/ahead", 2 }), "unpushed",
 			"has commits not pushed to origin/ahead", ServerExists},
-		{b("diverged", func(c *git.CleanupBranch) { c.Upstream, c.Ahead, c.Behind = "origin/diverged", 1, 3 }), KeepUnpushed,
+		{b("diverged", func(c *git.CleanupBranch) { c.Upstream, c.Ahead, c.Behind = "origin/diverged", 1, 3 }), "unpushed",
 			"has commits not pushed to origin/diverged", ServerExists},
-		{b("behind", func(c *git.CleanupBranch) { c.Upstream, c.Behind = "origin/behind", 3 }), KeepOnServer,
+		{b("behind", func(c *git.CleanupBranch) { c.Upstream, c.Behind = "origin/behind", 3 }), "on server",
 			"upstream origin/behind still exists", ServerExists},
-		{b("release", func(*git.CleanupBranch) {}), KeepPinned, "pinned", ServerNone},
+		{b("release", func(*git.CleanupBranch) {}), "pinned", "pinned", ServerNone},
 		// Not reported: up to date, too old, or ignored.
-		{b("current", func(c *git.CleanupBranch) { c.Upstream = "origin/current" }), KeepNone, "", ServerExists},
-		{b("old", func(c *git.CleanupBranch) { c.CommitTime = time.Now().AddDate(0, -3, 0) }), KeepNone, "", ServerNone},
-		{b("archive/x", func(*git.CleanupBranch) {}), KeepNone, "", ServerNone},
+		{b("current", func(c *git.CleanupBranch) { c.Upstream = "origin/current" }), "", "", ServerExists},
+		{b("old", func(c *git.CleanupBranch) { c.CommitTime = time.Now().AddDate(0, -3, 0) }), "", "", ServerNone},
+		{b("archive/x", func(*git.CleanupBranch) {}), "", "", ServerNone},
 	}
 	for _, tc := range tests {
 		rows := planCleanup(r, cleanupState(tc.branch))
@@ -295,9 +301,9 @@ func TestPlanCleanupListsEveryReportedBranch(t *testing.T) {
 		case tc.reason == "":
 		case i < 0:
 			t.Errorf("%s is not listed", tc.branch.Name)
-		case rows[i].Keep != tc.keep || rows[i].Reason != tc.reason || rows[i].Server != tc.server || rows[i].Merge != NotMerged:
-			t.Errorf("%s: keep %v %q server %v merge %v, want %v %q %v not merged", tc.branch.Name,
-				rows[i].Keep, rows[i].Reason, rows[i].Server, rows[i].Merge, tc.keep, tc.reason, tc.server)
+		case rows[i].Reason != (Reason{tc.label, tc.reason}) || rows[i].Server != tc.server || rows[i].Merge != NotMerged:
+			t.Errorf("%s: reason %+v server %v merge %v, want %q %q %v not merged", tc.branch.Name,
+				rows[i].Reason, rows[i].Server, rows[i].Merge, tc.label, tc.reason, tc.server)
 		}
 	}
 }
@@ -316,7 +322,7 @@ func TestPlanCleanupChecksSquashMergesOnlyForGoneBranches(t *testing.T) {
 		st := cleanupState(ahead)
 		mutate(&st)
 		rows := planCleanup(r, st)
-		if len(rows) != 1 || rows[0].Keep != KeepUnpushed || rows[0].Merge != NotMerged {
+		if len(rows) != 1 || rows[0].Reason.Label != "unpushed" || rows[0].Merge != NotMerged {
 			t.Errorf("%s: %+v", name, rows)
 		}
 	}
@@ -379,26 +385,28 @@ func TestPlanCleanupDescribesTheBranch(t *testing.T) {
 	}
 }
 
-func TestPlanCleanupNamesTheKindOfReason(t *testing.T) {
+// TestPlanCleanupLabelsEveryReason checks the label of each reason to keep a
+// branch; a deleted branch has none.
+func TestPlanCleanupLabelsEveryReason(t *testing.T) {
 	merged := func(name string) git.CleanupBranch {
 		return git.CleanupBranch{Name: name, CommitID: "c-" + name, MergedDefault: true, MergedHead: true}
 	}
 	with := func(b git.CleanupBranch, f func(*git.CleanupBranch)) git.CleanupBranch { f(&b); return b }
 	tests := []struct {
 		branch git.CleanupBranch
-		want   CleanupKeep
+		want   string
 	}{
-		{merged("deleted"), KeepNone},
-		{with(merged("here"), func(b *git.CleanupBranch) { b.Worktree = "/w/r" }), KeepCheckedOut},
-		{with(merged("there"), func(b *git.CleanupBranch) { b.Worktree = "/w/other" }), KeepCheckedOut},
-		{merged("release"), KeepPinned},
-		{git.CleanupBranch{Name: "left", CommitID: "x", Upstream: "origin/left", Gone: true}, KeepChangesLeft},
-		{git.CleanupBranch{Name: "far", CommitID: "x", Upstream: "origin/far", Gone: true, SearchLimited: true}, KeepSearchLimit},
-		{with(merged("unpushed"), func(b *git.CleanupBranch) { b.Upstream, b.Ahead = "origin/unpushed", 1 }), KeepUnpushed},
-		{with(merged("server"), func(b *git.CleanupBranch) { b.Upstream = "origin/server" }), KeepOnServer},
-		{with(merged("fresh"), func(b *git.CleanupBranch) { b.CommitID = "d0" }), KeepNoOwnCommits},
-		{with(merged("behind"), func(b *git.CleanupBranch) { b.MergedHead = false }), KeepUpdateFirst},
-		{with(merged("alias"), func(b *git.CleanupBranch) { b.AliasOf = "refs/heads/main" }), KeepAlias},
+		{merged("deleted"), ""},
+		{with(merged("here"), func(b *git.CleanupBranch) { b.Worktree = "/w/r" }), "checked out"},
+		{with(merged("there"), func(b *git.CleanupBranch) { b.Worktree = "/w/other" }), "checked out"},
+		{merged("release"), "pinned"},
+		{git.CleanupBranch{Name: "left", CommitID: "x", Upstream: "origin/left", Gone: true}, "changes left"},
+		{git.CleanupBranch{Name: "far", CommitID: "x", Upstream: "origin/far", Gone: true, SearchLimited: true}, "search limit"},
+		{with(merged("unpushed"), func(b *git.CleanupBranch) { b.Upstream, b.Ahead = "origin/unpushed", 1 }), "unpushed"},
+		{with(merged("server"), func(b *git.CleanupBranch) { b.Upstream = "origin/server" }), "on server"},
+		{with(merged("fresh"), func(b *git.CleanupBranch) { b.CommitID = "d0" }), "no own commits"},
+		{with(merged("behind"), func(b *git.CleanupBranch) { b.MergedHead = false }), "update first"},
+		{with(merged("alias"), func(b *git.CleanupBranch) { b.AliasOf = "refs/heads/main" }), "alias"},
 	}
 	for _, tc := range tests {
 		rows := planCleanup(cleanupRepo(), cleanupState(tc.branch))
@@ -406,20 +414,21 @@ func TestPlanCleanupNamesTheKindOfReason(t *testing.T) {
 		if i < 0 {
 			t.Fatalf("%s is not listed", tc.branch.Name)
 		}
-		if rows[i].Keep != tc.want {
-			t.Errorf("%s: kind %v (%q), want %v", tc.branch.Name, rows[i].Keep, rows[i].Reason, tc.want)
+		if rows[i].Reason.Label != tc.want {
+			t.Errorf("%s: label %q (%q), want %q", tc.branch.Name, rows[i].Reason.Label, rows[i].Reason.Text, tc.want)
 		}
 	}
 
 	st := cleanupState(git.CleanupBranch{Name: "old", CommitID: "x", Upstream: "origin/old", Gone: true})
 	st.ContainmentChecked = false
-	if rows := planCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Keep != KeepUnchecked {
+	if rows := planCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Reason.Label != "needs Git 2.38" {
 		t.Fatalf("without the squash check: %+v", rows)
 	}
-	for op, want := range map[domain.OperationInProgress]CleanupKeep{domain.Rebasing: KeepRebase, domain.Bisecting: KeepBisect} {
+	// An operation in progress is labeled with its name, as in the update.
+	for op, want := range map[domain.OperationInProgress]string{domain.Rebasing: "rebasing", domain.Bisecting: "bisecting"} {
 		st := cleanupState(git.CleanupBranch{Name: "s", CommitID: "s1", Upstream: "origin/s", Gone: true, ContainedIn: "m1"})
 		st.InProgress = op
-		if rows := planCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Keep != want {
+		if rows := planCleanup(cleanupRepo(), st); len(rows) != 1 || rows[0].Reason.Label != want {
 			t.Errorf("%v: %+v", op, rows)
 		}
 	}
@@ -438,7 +447,7 @@ func TestPlanCleanupNamesTheSearchLimit(t *testing.T) {
 	st.SearchLimit = 150
 	rows := planCleanup(cleanupRepo(), st)
 	want := "upstream gone, changes not in the first 150 commits of origin/main since the branch"
-	if len(rows) != 1 || rows[0].Reason != want {
+	if len(rows) != 1 || rows[0].Reason != (Reason{"search limit", want}) {
 		t.Fatalf("rows = %+v, want reason %q", rows, want)
 	}
 }
@@ -466,8 +475,8 @@ func TestPlanCleanupInAPartialClone(t *testing.T) {
 		t.Errorf("with missing objects: a = %q", got)
 	}
 	for _, c := range rows {
-		if c.Branch == "a" && (c.Keep != KeepPartialClone || c.Merge != MergeUnchecked) {
-			t.Errorf("with missing objects: keep %v, merge %v", c.Keep, c.Merge)
+		if c.Branch == "a" && (c.Reason.Label != "partial clone" || !c.UncheckedInPartialClone() || c.Merge != MergeUnchecked) {
+			t.Errorf("with missing objects: label %q, merge %v", c.Reason.Label, c.Merge)
 		}
 	}
 }
@@ -485,14 +494,14 @@ func TestPlanCleanupWithoutDefaultBranch(t *testing.T) {
 	st.Default, st.DefaultID = "", ""
 	rows := planCleanup(cleanupRepo(), st)
 	if len(rows) != 1 || rows[0].Branch != "" || rows[0].Deletable() ||
-		!strings.Contains(rows[0].Reason, "git remote set-head origin --auto") {
+		rows[0].Reason.Label != "default unknown" || !strings.Contains(rows[0].Reason.Text, "git remote set-head origin --auto") {
 		t.Fatalf("rows = %+v", rows)
 	}
 
 	r := cleanupRepo()
 	r.PrimaryRemote = nil
 	st.Remote = ""
-	if rows := planCleanup(r, st); len(rows) != 1 || !strings.Contains(rows[0].Reason, "no remote") {
+	if rows := planCleanup(r, st); len(rows) != 1 || rows[0].Reason != (Reason{"no remote", "no remote; the default branch is unknown"}) {
 		t.Fatalf("rows = %+v", rows)
 	}
 }
@@ -566,8 +575,24 @@ func TestCleanupTargetsReadEachStoreOnce(t *testing.T) {
 	if len(read) != 2 || read[0].ID != a.ID || read[1].ID != b.ID {
 		t.Fatalf("read = %+v", read)
 	}
-	if len(blocked) != 1 || blocked[0].Repository.ID != missing.ID || !strings.Contains(blocked[0].Reason, "missing") {
+	if len(blocked) != 1 || blocked[0].Repository.ID != missing.ID ||
+		blocked[0].Reason != (Reason{"unavailable", "repository is missing"}) {
 		t.Fatalf("blocked = %+v", blocked)
+	}
+}
+
+// TestCleanupReadFailureKeepsTheErrorInFull checks the row of a repository
+// whose branches could not be read: the view shortens its text.
+func TestCleanupReadFailureKeepsTheErrorInFull(t *testing.T) {
+	r := cleanupRepo()
+	c := CleanupReadFailure(r, errors.New("timed out after 30s\nfatal: bad object"))
+	want := Reason{"read failed", "reading branches failed: timed out after 30s\nfatal: bad object"}
+	if c.Repository.ID != r.ID || c.Branch != "" || c.Deletable() || c.Reason != want {
+		t.Fatalf("candidate = %+v", c)
+	}
+	checkVocabulary(t, c.Reason.Label)
+	if c := CleanupReadFailure(r, nil); c.Reason != (Reason{"read failed", "reading branches failed"}) {
+		t.Fatalf("without an error: %+v", c.Reason)
 	}
 }
 
@@ -581,17 +606,22 @@ func TestCleanupJobRechecksBeforeDeleting(t *testing.T) {
 		err    error
 		status domain.OperationStatus
 		reason string
+		label  string // of a skipped job
 	}{
-		{"deleted", cleanupState(a), nil, domain.StatusSucceeded, ""},
-		{"gone", cleanupState(), nil, domain.StatusSkipped, "branch no longer exists"},
-		{"moved", cleanupState(func() git.CleanupBranch { b := a; b.CommitID = "c2"; return b }()), nil, domain.StatusSkipped, "branch moved since the preview; clean up again"},
-		{"checked out meanwhile", cleanupState(func() git.CleanupBranch { b := a; b.Worktree = "/w/other"; return b }()), nil, domain.StatusSkipped, "checked out in /w/other"},
-		{"refused by Git", cleanupState(a), errors.New("not fully merged"), domain.StatusFailed, "not fully merged"},
+		{"deleted", cleanupState(a), nil, domain.StatusSucceeded, "", ""},
+		{"gone", cleanupState(), nil, domain.StatusSkipped, "branch no longer exists", "branch deleted"},
+		{"moved", cleanupState(func() git.CleanupBranch { b := a; b.CommitID = "c2"; return b }()), nil, domain.StatusSkipped,
+			"branch moved since the preview; clean up again", "branch moved"},
+		{"checked out meanwhile", cleanupState(func() git.CleanupBranch { b := a; b.Worktree = "/w/other"; return b }()), nil,
+			domain.StatusSkipped, "checked out in /w/other", "checked out"},
+		{"no longer merged", cleanupState(func() git.CleanupBranch { b := a; b.MergedDefault, b.MergedHead = false, false; return b }()), nil,
+			domain.StatusSkipped, "branch is no longer merged", "not merged"},
+		{"refused by Git", cleanupState(a), errors.New("not fully merged"), domain.StatusFailed, "not fully merged", ""},
 		{"squash-merged", cleanupState(func() git.CleanupBranch {
 			b := a
 			b.Upstream, b.Gone, b.MergedDefault, b.MergedHead, b.ContainedIn = "origin/a", true, false, false, "m1"
 			return b
-		}()), nil, domain.StatusSucceeded, ""},
+		}()), nil, domain.StatusSucceeded, "", ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -607,6 +637,10 @@ func TestCleanupJobRechecksBeforeDeleting(t *testing.T) {
 			// The view shows the status, so a skip reason does not repeat it.
 			if tc.status == domain.StatusSkipped && !strings.HasPrefix(ev.Error.Error(), tc.reason) {
 				t.Fatalf("reason = %q, want it to start with %q", ev.Error, tc.reason)
+			}
+			// The operations view shows the label of a skipped row.
+			if got := skipLabel(ev.Error); got != tc.label {
+				t.Fatalf("label = %q, want %q", got, tc.label)
 			}
 			want := "a"
 			if tc.name == "squash-merged" {
@@ -638,6 +672,7 @@ func TestCleanupJobFinishesCheckedOutBranch(t *testing.T) {
 		switchErr error
 		status    domain.OperationStatus
 		reason    string
+		label     string // of a skipped job
 		ff        []string
 		switched  []string
 		deleted   []string
@@ -647,7 +682,7 @@ func TestCleanupJobFinishesCheckedOutBranch(t *testing.T) {
 		{name: "local main at the default commit", in: clean, state: atDefault, status: domain.StatusSucceeded,
 			switched: []string{"main"}, deleted: []string{"done"}},
 		{name: "changed since the preview", in: dirty, state: finishState(), status: domain.StatusSkipped,
-			reason: "checked out with changes to tracked files"},
+			reason: "checked out with changes to tracked files", label: "checked out"},
 		{name: "switched away meanwhile", in: switchedAway, state: notCheckedOut, status: domain.StatusSucceeded,
 			deleted: []string{"done"}},
 		{name: "fast-forward fails", in: clean, state: finishState(), ffErr: errors.New("cannot lock ref"),
@@ -665,6 +700,9 @@ func TestCleanupJobFinishesCheckedOutBranch(t *testing.T) {
 			ev := runJobs(t, jobsOf(cleanupJob, f, r, planned[:1], time.Second))[0].Result
 			if ev.Status != tc.status || (tc.reason != "" && (ev.Error == nil || !strings.Contains(ev.Error.Error(), tc.reason))) {
 				t.Fatalf("result = %v %v", ev.Status, ev.Error)
+			}
+			if got := skipLabel(ev.Error); got != tc.label {
+				t.Fatalf("label = %q, want %q", got, tc.label)
 			}
 			if !slices.Equal(f.ff, tc.ff) || !slices.Equal(f.switched, tc.switched) || !slices.Equal(f.deleted, tc.deleted) {
 				t.Fatalf("fast-forwarded %v, switched %v, deleted %v; want %v, %v, %v",
@@ -709,7 +747,8 @@ func TestCleanupJobSkipsBranchCheckedOutSinceThePreview(t *testing.T) {
 	}
 	f := &fakeGit{inspection: domain.Inspection{Head: r.Head, Operation: r.Operation, Worktree: r.Worktree}, cleanup: finishState()}
 	ev := runJobs(t, jobsOf(cleanupJob, f, r, planned[:1], time.Second))[0].Result
-	if ev.Status != domain.StatusSkipped || ev.Error == nil || !strings.HasPrefix(ev.Error.Error(), "checked out since the preview; clean up again") {
+	if ev.Status != domain.StatusSkipped || ev.Error == nil || skipLabel(ev.Error) != "checked out" ||
+		!strings.HasPrefix(ev.Error.Error(), "checked out since the preview; clean up again") {
 		t.Fatalf("result = %v %v", ev.Status, ev.Error)
 	}
 	if len(f.ff) != 0 || len(f.switched) != 0 || len(f.deleted) != 0 {

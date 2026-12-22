@@ -141,15 +141,28 @@ func skipLabel(err error) string {
 	return skip.Reason.Label
 }
 
-// TestLabelsFitTheLimit checks every label of the vocabulary and every
-// operation in progress, which is its own label.
-func TestLabelsFitTheLimit(t *testing.T) {
+// vocabulary returns every label of the vocabulary and every operation in
+// progress, which is its own label.
+func vocabulary() []string {
 	all := slices.Clone(labels)
 	for _, op := range []domain.OperationInProgress{domain.Merging, domain.Rebasing, domain.CherryPicking,
 		domain.Reverting, domain.Bisecting} {
 		all = append(all, op.String())
 	}
-	for _, l := range all {
+	return all
+}
+
+// checkVocabulary fails if label is not a label of the vocabulary, which
+// TestLabelsFitTheLimit checks against the limit.
+func checkVocabulary(t *testing.T, label string) {
+	t.Helper()
+	if !slices.Contains(vocabulary(), label) {
+		t.Errorf("label %q is not in the vocabulary", label)
+	}
+}
+
+func TestLabelsFitTheLimit(t *testing.T) {
+	for _, l := range vocabulary() {
 		if l == "" {
 			t.Error("empty label")
 		}

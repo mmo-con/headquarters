@@ -386,7 +386,7 @@ func TestConfirmCleanupListsEveryBranch(t *testing.T) {
 	plan := []CleanupCandidate{
 		{Repository: r, Branch: "a", CommitID: "c1"},
 		{Repository: r, Branch: "b", CommitID: "c2"},
-		{Repository: r, Branch: "p", CommitID: "c3", Reason: "pinned"},
+		{Repository: r, Branch: "p", CommitID: "c3", Reason: Reason{"pinned", "pinned"}},
 	}
 	n, ok := o.ConfirmCleanup([]domain.Repository{r}, plan)
 	if !ok || n.Error {
@@ -403,6 +403,10 @@ func TestConfirmCleanupListsEveryBranch(t *testing.T) {
 		if row := b.Rows[i]; row.Branch != want.branch || row.Result.Status != want.status {
 			t.Fatalf("row %d = %q %v", i, row.Branch, row.Result.Status)
 		}
+	}
+	// A kept branch has the label of the preview.
+	if got := skipLabel(b.Rows[2].Result.Error); got != "pinned" {
+		t.Fatalf("label of the kept branch = %q, want pinned", got)
 	}
 	if _, ok := o.ConfirmCleanup([]domain.Repository{r}, plan); ok {
 		t.Fatal("a second batch must not start while one is running")

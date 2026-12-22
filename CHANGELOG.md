@@ -16,6 +16,15 @@ not listed.
 
 ## [Unreleased]
 
+### Changed
+
+- The operations view names a branch that the branch cleanup kept with the
+  short reason of the preview, such as `unpushed` or `on server`. It showed
+  the start of the full reason, which the selected row still shows below the
+  list. During a rebase or bisect, the preview names the reason `rebasing`
+  or `bisecting`, like the update, instead of `rebase running` or
+  `bisect running`.
+
 ### Fixed
 
 - A retry in the operations view (`x`) after a reload of the configuration

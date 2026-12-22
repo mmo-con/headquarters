@@ -13,9 +13,10 @@ import (
 	"github.com/mmo-con/headquarters/internal/jobs"
 )
 
-// Reason says why a repository or branch is not updated: a short label of
-// at most MaxLabelWidth characters for a row, and the full text with refs,
-// counts, and the remedy for the selected row.
+// Reason says why a repository or branch is not updated, or why the branch
+// cleanup keeps a branch: a short label of at most MaxLabelWidth characters
+// for a row, and the full text with refs, counts, and the remedy for the
+// selected row.
 type Reason struct {
 	Label string
 	Text  string
@@ -51,6 +52,19 @@ const (
 	labelBranchMoved     = "branch moved"
 	labelNotFastForward  = "not fast-forward"
 	labelAlias           = "alias"
+	labelPinned          = "pinned"
+	labelNotMerged       = "not merged"
+	labelUnpushed        = "unpushed"
+	labelOnServer        = "on server"
+	labelNeedsGit238     = "needs Git 2.38"
+	labelPartialClone    = "partial clone"
+	labelSearchLimit     = "search limit"
+	labelChangesLeft     = "changes left"
+	labelNoOwnCommits    = "no own commits"
+	labelUpdateFirst     = "update first"
+	labelNoRemote        = "no remote"
+	labelDefaultUnknown  = "default unknown"
+	labelReadFailed      = "read failed"
 )
 
 // labels lists the vocabulary, so that a test can check every label.
@@ -58,9 +72,11 @@ var labels = []string{labelUnavailable, labelStateUnknown, labelSubmodules, labe
 	labelNoCommits, labelNoUpstream, labelUpstreamGone, labelDiverged, labelAhead, labelUpToDate,
 	labelUpstreamUnknown, labelStoreBusy, labelFetchFailed, labelLocalUpstream, labelBranchChanged,
 	labelHeadMoved, labelUpstreamChanged, labelUpstreamMoved, labelBranchDeleted, labelCheckedOut,
-	labelBranchMoved, labelNotFastForward, labelAlias}
+	labelBranchMoved, labelNotFastForward, labelAlias, labelPinned, labelNotMerged, labelUnpushed, labelOnServer,
+	labelNeedsGit238, labelPartialClone, labelSearchLimit, labelChangesLeft, labelNoOwnCommits, labelUpdateFirst,
+	labelNoRemote, labelDefaultUnknown, labelReadFailed}
 
-// SkipError is the error of an update row that is not run or that its job
+// SkipError is the error of a row of a batch that is not run or that its job
 // skipped, with the reason and its label. It unwraps to a jobs.SkipError,
 // so the scheduler reports the job as skipped.
 type SkipError struct{ Reason Reason }

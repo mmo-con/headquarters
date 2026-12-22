@@ -5591,13 +5591,13 @@ func TestCleanupPreviewShowsServerMergeAndAge(t *testing.T) {
 			Merge: app.MergedByAncestry, Default: "origin/main", CommitTime: now.AddDate(-2, 0, -1)},
 		app.CleanupCandidate{Branch: "release/2026.08", CommitID: "c3", Server: app.ServerExists, Merge: app.MergedByAncestry,
 			Upstream: "origin/release/2026.08", Default: "origin/main", CommitTime: now.Add(-90 * 24 * time.Hour),
-			Reason: "upstream origin/release/2026.08 still exists", Keep: app.KeepOnServer},
+			Reason: app.Reason{Label: "on server", Text: "upstream origin/release/2026.08 still exists"}},
 		app.CleanupCandidate{Branch: "feature/abandoned", CommitID: "c4", Server: app.ServerGone, Merge: app.NotMerged,
 			Upstream: "origin/feature/abandoned", Default: "origin/main", CommitTime: now.Add(-3 * time.Hour),
-			Reason: "upstream gone, changes not in origin/main", Keep: app.KeepChangesLeft},
+			Reason: app.Reason{Label: "changes left", Text: "upstream gone, changes not in origin/main"}},
 		app.CleanupCandidate{Branch: "feature/old-git", CommitID: "c5", Server: app.ServerGone, Merge: app.MergeUnchecked,
 			Upstream: "origin/feature/old-git", Default: "origin/main", CommitTime: now.Add(-10 * time.Minute),
-			Reason: "upstream gone; squash check needs Git 2.38", Keep: app.KeepUnchecked},
+			Reason: app.Reason{Label: "needs Git 2.38", Text: "upstream gone; squash check needs Git 2.38"}},
 	)
 	if l := cleanupLine(t, m, "Server"); !regexp.MustCompile(`Server\s+Merge\s+Age\s+Reason`).MatchString(l) {
 		t.Fatalf("header = %q", l)
@@ -5615,34 +5615,55 @@ func TestCleanupPreviewShowsServerMergeAndAge(t *testing.T) {
 	}
 }
 
-func TestCleanupPreviewShowsTheShortReason(t *testing.T) {
-	labels := map[app.CleanupKeep]string{
-		app.KeepCheckedOut: "checked out", app.KeepPinned: "pinned", app.KeepUnchecked: "needs Git 2.38",
-		app.KeepChangesLeft: "changes left", app.KeepRebase: "rebase running", app.KeepBisect: "bisect running",
-		app.KeepUnpushed: "unpushed", app.KeepOnServer: "on server", app.KeepNoOwnCommits: "no own commits",
-		app.KeepUpdateFirst: "update first", app.KeepSearchLimit: "search limit", app.KeepPartialClone: "partial clone",
-		app.KeepNotMerged: "not merged", app.KeepAlias: "alias",
-	}
+// TestCleanupPreviewShowsTheLabel checks that a row with columns ends with
+// the label of its reason, also the longest of a kept branch, and leaves
+// out the text.
+func TestCleanupPreviewShowsTheLabel(t *testing.T) {
+	labels := []string{"checked out", "pinned", "needs Git 2.38", "changes left", "rebasing", "bisecting", "unpushed",
+		"on server", "no own commits", "update first", "search limit", "partial clone", "not merged", "alias"}
 	var rows []app.CleanupCandidate
-	for keep := range labels {
-		rows = append(rows, app.CleanupCandidate{Branch: fmt.Sprintf("branch-%d", keep),
-			CommitID: "c", Keep: keep, Server: app.ServerExists, Merge: app.MergedByAncestry,
-			Reason: "a full reason that is much too long to fit into the row of the preview"})
+	for i, label := range labels {
+		rows = append(rows, app.CleanupCandidate{Branch: fmt.Sprintf("branch-%d", i),
+			CommitID: "c", Server: app.ServerExists, Merge: app.MergedByAncestry,
+			Reason: app.Reason{Label: label, Text: "a full reason that is much too long to fit into the row of the preview"}})
 	}
 	// The dialog is 100 columns wide, its narrowest width with columns.
 	m := cleanupModel(t, 104, 40, rows...)
-	for keep, label := range labels {
-		l := strings.TrimRight(cleanupLine(t, m, fmt.Sprintf(" branch-%d ", keep)), " │")
+	for i, label := range labels {
+		l := strings.TrimRight(cleanupLine(t, m, fmt.Sprintf(" branch-%d ", i)), " │")
 		if !strings.HasSuffix(l, "  "+label) || strings.Contains(l, "full reason") {
-			t.Errorf("%v: row %q must end with %q", keep, l, label)
+			t.Errorf("row %q must end with %q", l, label)
 		}
+	}
+}
+
+// TestCleanupNamesAKeptBranchAlikeInPreviewAndOperations checks that the
+// operations view shows a kept branch with the label of the preview, not
+// with the start of its full reason.
+func TestCleanupNamesAKeptBranchAlikeInPreviewAndOperations(t *testing.T) {
+	m := cleanupModel(t, 120, 40,
+		app.CleanupCandidate{Branch: "feature/done", CommitID: "c1", Server: app.ServerNone, Merge: app.MergedByAncestry},
+		app.CleanupCandidate{Branch: "feature/partner-api", CommitID: "c2", Server: app.ServerExists, Merge: app.MergedByAncestry,
+			Upstream: "origin/feature/partner-api",
+			Reason:   app.Reason{Label: "unpushed", Text: "has commits not pushed to origin/feature/partner-api"}})
+	offline(m)
+	if l := strings.TrimRight(cleanupLine(t, m, " feature/partner-api "), " │"); !strings.HasSuffix(l, "  unpushed") {
+		t.Fatalf("the preview must end the row with the label: %q", l)
+	}
+	keys(m, "enter")
+	if m.mode != modeOperations {
+		t.Fatalf("mode = %v, message %q; want the operations view", m.mode, m.message)
+	}
+	l := strings.TrimRight(cleanupLine(t, m, " feature/partner-api "), " │")
+	if !strings.HasSuffix(l, " unpushed") || strings.Contains(l, "has commits") {
+		t.Fatalf("the operations view must name the kept branch like the preview: %q", l)
 	}
 }
 
 func TestCleanupPreviewLeavesOutColumnsWhenNarrow(t *testing.T) {
 	m := cleanupModel(t, 80, 30, app.CleanupCandidate{Branch: "release/2026.08", CommitID: "c1",
 		Server: app.ServerExists, Merge: app.MergedByAncestry, Upstream: "origin/release/2026.08",
-		Default: "origin/main", Reason: "upstream origin/release/2026.08 still exists"})
+		Default: "origin/main", Reason: app.Reason{Label: "on server", Text: "upstream origin/release/2026.08 still exists"}})
 	v := ansi.Strip(m.View())
 	if strings.Contains(v, "Server") || !regexp.MustCompile(`release/2026.08\s+upstream origin/rel`).MatchString(cleanupLine(t, m, "release/2026.08")) {
 		t.Fatalf("a narrow preview must show the reason without columns:\n%s", v)
@@ -5706,8 +5727,8 @@ func cleanupDetailRows() []app.CleanupCandidate {
 			Default: "origin/main", CommitTime: now.Add(-3 * time.Hour), Subject: "Add an import script"},
 		{Branch: "feature/partner-api", CommitID: "77e1a0b2", Server: app.ServerExists, Merge: app.MergedByAncestry,
 			Upstream: "origin/feature/partner-api", Default: "origin/main", CommitTime: now.Add(-24 * time.Hour),
-			Subject: "Document the partner API", Reason: "has commits not pushed to origin/feature/partner-api",
-			Keep: app.KeepUnpushed},
+			Subject: "Document the partner API", Reason: app.Reason{Label: "unpushed",
+				Text: "has commits not pushed to origin/feature/partner-api"}},
 	}
 }
 
@@ -5753,7 +5774,7 @@ func TestCleanupPreviewDetailFollowsTheSelection(t *testing.T) {
 }
 
 func TestCleanupPreviewKeepsItsHeight(t *testing.T) {
-	rows := append(cleanupDetailRows(), app.CleanupCandidate{Reason: "no remote; the default branch is unknown"})
+	rows := append(cleanupDetailRows(), app.CleanupCandidate{Reason: app.Reason{Label: "no remote", Text: "no remote; the default branch is unknown"}})
 	m := cleanupModel(t, 120, 40, rows...)
 	height := len(m.modal(36))
 	for range rows {
@@ -5766,7 +5787,8 @@ func TestCleanupPreviewKeepsItsHeight(t *testing.T) {
 
 func TestCleanupPreviewDetailDescribesARepositoryRow(t *testing.T) {
 	m := cleanupModel(t, 120, 40, app.CleanupCandidate{
-		Reason: "default branch unknown: refs/remotes/origin/HEAD is not set; run git remote set-head origin --auto"})
+		Reason: app.Reason{Label: "default unknown",
+			Text: "default branch unknown: refs/remotes/origin/HEAD is not set; run git remote set-head origin --auto"}})
 	wantDetail(t, m, map[string]string{"remote    ": "origin", "fetched   ": "2h ago", "decision  ": "keep: default branch unknown"})
 	// The decision wraps below its label, so the remedy is shown in full;
 	// a hyphen may end a line.
@@ -5794,7 +5816,7 @@ func TestCleanupPreviewShowsNoDetailWithoutRows(t *testing.T) {
 func TestCleanupPreviewDropsTheDetailInAShortTerminal(t *testing.T) {
 	rows := cleanupDetailRows()
 	for i := range 4 {
-		rows = append(rows, app.CleanupCandidate{Branch: fmt.Sprintf("kept-%d", i), CommitID: "k", Reason: "pinned"})
+		rows = append(rows, app.CleanupCandidate{Branch: fmt.Sprintf("kept-%d", i), CommitID: "k", Reason: app.Reason{Label: "pinned", Text: "pinned"}})
 	}
 	if v := ansi.Strip(cleanupModel(t, 120, 40, rows...).View()); !strings.Contains(v, "decision  ") {
 		t.Fatalf("a tall terminal shows the detail:\n%s", v)
@@ -5981,7 +6003,7 @@ func TestCleanupPreviewOffersDeletionOnlyForDeletableBranches(t *testing.T) {
 		return hintText(v[len(v)-1])
 	}
 	kept := app.CleanupCandidate{Branch: "release/1", CommitID: "c1", Server: app.ServerExists, Merge: app.MergedByAncestry,
-		Reason: "upstream origin/release/1 still exists", Keep: app.KeepOnServer}
+		Reason: app.Reason{Label: "on server", Text: "upstream origin/release/1 still exists"}}
 	deletable := app.CleanupCandidate{Branch: "feature/done", CommitID: "c2", Server: app.ServerNone, Merge: app.MergedByAncestry}
 	for _, tc := range []struct {
 		name    string
@@ -10382,7 +10404,7 @@ func TestConfirmationsTitleEveryColumn(t *testing.T) {
 	if !slices.ContainsFunc(lines, regexp.MustCompile(`^Repository +Branch +Commits +Fetched +Reason$`).MatchString) {
 		t.Errorf("update header:\n%s", strings.Join(lines, "\n"))
 	}
-	c := cleanupModel(t, 120, 40, append(cleanupDetailRows(), app.CleanupCandidate{Reason: "no remote"})...)
+	c := cleanupModel(t, 120, 40, append(cleanupDetailRows(), app.CleanupCandidate{Reason: app.Reason{Label: "no remote", Text: "no remote"}})...)
 	l := cleanupLine(t, c, "Server")
 	if !regexp.MustCompile(`│ Repository +Branch +Server +Merge +Age +Reason`).MatchString(l) {
 		t.Errorf("cleanup header = %q", l)

@@ -21,16 +21,15 @@ type CleanupCandidate struct {
 	// Branch is empty for a repository that cannot be planned at all.
 	Branch   string
 	CommitID string
-	Reason   string
+	// Reason says why a branch is kept or a repository cannot be planned; it
+	// is empty for a deleted branch. A row with columns shows its label.
+	Reason Reason
 	// RefDelete deletes the branch with update-ref at CommitID instead of
 	// git branch -d, whose merge check would refuse it.
 	RefDelete bool
 	// ContainedIn is the commit of the default branch that has all changes
 	// of a branch merged by content; the recheck checks only this commit.
 	ContainedIn string
-	// Keep is the kind of Reason of a kept branch; it is KeepNone for a
-	// deleted branch and for a repository row.
-	Keep CleanupKeep
 	// Switch is set for a checked-out branch that is finished: its worktree
 	// switches to the local default branch before the branch is deleted
 	// (ADR 0094).
@@ -46,27 +45,6 @@ type CleanupCandidate struct {
 	CommitTime time.Time
 	Subject    string
 }
-
-// CleanupKeep is the kind of reason to keep a branch.
-type CleanupKeep int
-
-const (
-	KeepNone CleanupKeep = iota
-	KeepCheckedOut
-	KeepPinned
-	KeepUnchecked
-	KeepChangesLeft
-	KeepRebase
-	KeepBisect
-	KeepUnpushed
-	KeepOnServer
-	KeepNoOwnCommits
-	KeepUpdateFirst
-	KeepSearchLimit
-	KeepPartialClone
-	KeepNotMerged
-	KeepAlias
-)
 
 // CleanupServer is the state of the upstream of a branch on the server, as
 // of the last fetch.
@@ -107,7 +85,21 @@ type CleanupSwitch struct {
 func (c CleanupCandidate) Finishes() bool { return c.Switch.Branch != "" }
 
 // Deletable reports whether the branch is deleted.
-func (c CleanupCandidate) Deletable() bool { return c.Branch != "" && c.Reason == "" }
+func (c CleanupCandidate) Deletable() bool { return c.Branch != "" && c.Reason == (Reason{}) }
+
+// UncheckedInPartialClone reports whether the branch is kept because the
+// squash check could not run in a partial clone.
+func (c CleanupCandidate) UncheckedInPartialClone() bool { return c.Reason.Label == labelPartialClone }
+
+// CleanupReadFailure is the row of the repository r whose branches could not
+// be read, with the error of the read if there is one.
+func CleanupReadFailure(r domain.Repository, err error) CleanupCandidate {
+	text := "reading branches failed"
+	if err != nil {
+		text += ": " + err.Error()
+	}
+	return CleanupCandidate{Repository: r, Reason: Reason{labelReadFailed, text}}
+}
 
 // CleanupTargets returns one available target per store, which reads the
 // branches of its store, and blocked rows for the other targets that cannot
@@ -127,7 +119,7 @@ func CleanupTargets(all, targets []domain.Repository) (read []domain.Repository,
 	for _, r := range targets {
 		switch {
 		case !r.IsAvailable():
-			blocked = append(blocked, CleanupCandidate{Repository: r, Reason: "repository is " + r.Availability.String()})
+			blocked = append(blocked, CleanupCandidate{Repository: r, Reason: Reason{labelUnavailable, "repository is " + r.Availability.String()}})
 		case !seen[r.StoreID]:
 			seen[r.StoreID] = true
 			r.BranchPolicy.Pinned = append(slices.Clone(r.BranchPolicy.Pinned), pinned[r.StoreID]...)
@@ -142,10 +134,10 @@ func CleanupTargets(all, targets []domain.Repository) (read []domain.Repository,
 func planCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 	switch {
 	case st.Remote == "":
-		return []CleanupCandidate{{Repository: r, Reason: "no remote; the default branch is unknown"}}
+		return []CleanupCandidate{{Repository: r, Reason: Reason{labelNoRemote, "no remote; the default branch is unknown"}}}
 	case st.Default == "":
-		return []CleanupCandidate{{Repository: r, Reason: "default branch unknown: refs/remotes/" + st.Remote +
-			"/HEAD is not set; run git remote set-head " + st.Remote + " --auto"}}
+		return []CleanupCandidate{{Repository: r, Reason: Reason{labelDefaultUnknown, "default branch unknown: refs/remotes/" + st.Remote +
+			"/HEAD is not set; run git remote set-head " + st.Remote + " --auto"}}}
 	}
 	def := strings.TrimPrefix(st.Default, "refs/remotes/")
 	local := strings.TrimPrefix(st.Default, "refs/remotes/"+st.Remote+"/")
@@ -170,11 +162,11 @@ func planCleanup(r domain.Repository, st git.BranchCleanup) []CleanupCandidate {
 			planBranch(&c, r, st, b, def, head)
 			planFinish(&c, r, st, b, local, def)
 		case b.Worktree != "":
-			c.Reason, c.Keep = "checked out in "+b.Worktree, KeepCheckedOut
+			c.Reason = Reason{labelCheckedOut, "checked out in " + b.Worktree}
 		default:
 			planBranch(&c, r, st, b, def, head)
 		}
-		if c.Reason == "" {
+		if c.Reason == (Reason{}) {
 			deletable = append(deletable, c)
 		} else {
 			skipped = append(skipped, c)
@@ -193,36 +185,36 @@ func planBranch(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 	switch {
 	case b.AliasOf != "":
 		// Deleting it would delete the branch it points to.
-		c.Reason, c.Keep = "alias of "+aliasTarget(b.AliasOf), KeepAlias
+		c.Reason = Reason{labelAlias, "alias of " + aliasTarget(b.AliasOf)}
 	case slices.Contains(r.BranchPolicy.Pinned, b.Name):
-		c.Reason, c.Keep = "pinned", KeepPinned
+		c.Reason = Reason{labelPinned, "pinned"}
 	case !b.MergedDefault && !gone:
 		// A reported branch that is not merged is kept, so that the
 		// preview names every branch the detail panel reports.
 		switch {
 		case b.Upstream == "":
-			c.Reason, c.Keep = "has no upstream and is not merged into "+def+"; push it or delete it in the Git client", KeepNotMerged
+			c.Reason = Reason{labelNotMerged, "has no upstream and is not merged into " + def + "; push it or delete it in the Git client"}
 		case b.Ahead > 0:
-			c.Reason, c.Keep = "has commits not pushed to "+b.Upstream, KeepUnpushed
+			c.Reason = Reason{labelUnpushed, "has commits not pushed to " + b.Upstream}
 		default:
-			c.Reason, c.Keep = "upstream "+b.Upstream+" still exists", KeepOnServer
+			c.Reason = Reason{labelOnServer, "upstream " + b.Upstream + " still exists"}
 		}
 	case !b.MergedDefault && !st.ContainmentChecked && st.PartialClone:
-		c.Reason, c.Keep = "upstream gone; squash check in a partial clone needs Git 2.44", KeepPartialClone
+		c.Reason = Reason{labelPartialClone, "upstream gone; squash check in a partial clone needs Git 2.44"}
 	case !b.MergedDefault && !st.ContainmentChecked:
-		c.Reason, c.Keep = "upstream gone; squash check needs Git 2.38", KeepUnchecked
+		c.Reason = Reason{labelNeedsGit238, "upstream gone; squash check needs Git 2.38"}
 	case !b.MergedDefault && b.MissingObjects:
-		c.Reason, c.Keep = "upstream gone; squash check needs objects missing from this partial clone", KeepPartialClone
+		c.Reason = Reason{labelPartialClone, "upstream gone; squash check needs objects missing from this partial clone"}
 	case !b.MergedDefault && b.SearchLimited:
-		c.Reason, c.Keep = "upstream gone, changes not in the first "+strconv.Itoa(st.SearchLimit)+
-			" commits of "+def+" since the branch", KeepSearchLimit
+		c.Reason = Reason{labelSearchLimit, "upstream gone, changes not in the first " + strconv.Itoa(st.SearchLimit) +
+			" commits of " + def + " since the branch"}
 	case !b.MergedDefault && b.ContainedIn == "":
-		c.Reason, c.Keep = "upstream gone, changes not in "+def, KeepChangesLeft
+		c.Reason = Reason{labelChangesLeft, "upstream gone, changes not in " + def}
 	case b.Gone && (!b.MergedDefault || !b.MergedHead) && st.InProgress != domain.NoOperation:
 		// The checked ref would be deleted without Git's check of the
 		// worktrees, which refuses a branch that a rebase or bisect uses
 		// while its worktree's HEAD is detached.
-		c.Reason, c.Keep = operationName(st.InProgress)+" in progress; finish it first", operationKeep(st.InProgress)
+		c.Reason = Reason{st.InProgress.String(), operationName(st.InProgress) + " in progress; finish it first"}
 	case b.Gone:
 		// Everything is in the default branch: by ancestry, or because a
 		// squash or rebase merge left nothing to merge. git branch -d
@@ -230,18 +222,18 @@ func planBranch(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 		// checked ref is deleted instead.
 		c.RefDelete = !b.MergedDefault || !b.MergedHead
 	case b.Upstream != "" && b.Ahead > 0:
-		c.Reason, c.Keep = "has commits not pushed to "+b.Upstream, KeepUnpushed
+		c.Reason = Reason{labelUnpushed, "has commits not pushed to " + b.Upstream}
 	case b.Upstream != "":
 		// A branch that still exists on the server, such as develop or
 		// a release branch, is in use even if it is merged.
-		c.Reason, c.Keep = "upstream "+b.Upstream+" still exists", KeepOnServer
+		c.Reason = Reason{labelOnServer, "upstream " + b.Upstream + " still exists"}
 	case b.CommitID == st.DefaultID || b.OnlyCreated:
 		// A branch that was only created, perhaps for work about to
 		// start, is merged into the default branch as soon as that
 		// moves on (ADR 0090).
-		c.Reason, c.Keep = "no commits of its own", KeepNoOwnCommits
+		c.Reason = Reason{labelNoOwnCommits, "no commits of its own"}
 	case !b.MergedHead:
-		c.Reason, c.Keep = "merged into "+def+" but not into "+head+"; update "+head+" first", KeepUpdateFirst
+		c.Reason = Reason{labelUpdateFirst, "merged into " + def + " but not into " + head + "; update " + head + " first"}
 	}
 }
 
@@ -251,10 +243,10 @@ func planBranch(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 // to the default branch (ADR 0094). Otherwise it is kept as checked out.
 func planFinish(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, b git.CleanupBranch, local, def string) {
 	if !c.Deletable() {
-		c.Reason, c.Keep = "checked out", KeepCheckedOut
+		c.Reason = Reason{labelCheckedOut, "checked out"}
 		return
 	}
-	keep := func(reason string) { c.Reason, c.Keep, c.RefDelete = reason, KeepCheckedOut, false }
+	keep := func(text string) { c.Reason, c.RefDelete = Reason{labelCheckedOut, text}, false }
 	i := slices.IndexFunc(st.Branches, func(l git.CleanupBranch) bool { return l.Name == local })
 	switch {
 	case r.Inspected.Err != nil || !r.Head.Valid || !r.Worktree.Valid || !r.Operation.Valid || r.Head.Value.Branch != b.Name:
@@ -264,7 +256,7 @@ func planFinish(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 	case st.InProgress != domain.NoOperation:
 		// The fast-forward of the local default branch moves a ref that a
 		// rebase or bisect in another worktree may use.
-		c.Reason, c.Keep, c.RefDelete = operationName(st.InProgress)+" in progress; finish it first", operationKeep(st.InProgress), false
+		c.Reason, c.RefDelete = Reason{st.InProgress.String(), operationName(st.InProgress) + " in progress; finish it first"}, false
 	case r.Worktree.Value.HasTrackedChanges():
 		keep("checked out with changes to tracked files; commit or stash them first")
 	case i < 0:
@@ -356,15 +348,6 @@ func primaryRemoteName(r domain.Repository) string {
 	return r.PrimaryRemote.Name
 }
 
-// operationKeep is the kind of reason to keep a branch during a rebase or
-// bisect.
-func operationKeep(op domain.OperationInProgress) CleanupKeep {
-	if op == domain.Bisecting {
-		return KeepBisect
-	}
-	return KeepRebase
-}
-
 // operationName names a rebase or bisect in a reason.
 func operationName(op domain.OperationInProgress) string {
 	switch op {
@@ -394,7 +377,7 @@ func cleanupJob(client git.Interface, members []domain.RepositoryID, c CleanupCa
 }
 
 // recheckCleanup reads the branches of the planned candidate again and plans
-// its branch with the fresh state. It returns a jobs.SkipError if the branch
+// its branch with the fresh state. It returns a SkipError if the branch
 // is gone, moved since the preview, or no longer deletable. The recheck
 // checks the containment of this branch only, at the commit the preview
 // found. A branch that the preview finishes has its worktree inspected again
@@ -408,10 +391,10 @@ func recheckCleanup(ctx context.Context, client git.Interface, planned CleanupCa
 	}
 	i := slices.IndexFunc(st.Branches, func(b git.CleanupBranch) bool { return b.Name == name })
 	if i < 0 {
-		return CleanupCandidate{}, &jobs.SkipError{Reason: "branch no longer exists"}
+		return CleanupCandidate{}, &SkipError{Reason{labelBranchDeleted, "branch no longer exists"}}
 	}
 	if st.Branches[i].CommitID != planned.CommitID {
-		return CleanupCandidate{}, &jobs.SkipError{Reason: "branch moved since the preview; clean up again"}
+		return CleanupCandidate{}, &SkipError{Reason{labelBranchMoved, "branch moved since the preview; clean up again"}}
 	}
 	cur := r
 	if planned.Finishes() {
@@ -425,13 +408,13 @@ func recheckCleanup(ctx context.Context, client git.Interface, planned CleanupCa
 	j := slices.IndexFunc(fresh, func(c CleanupCandidate) bool { return c.Branch == name })
 	switch {
 	case j < 0:
-		return CleanupCandidate{}, &jobs.SkipError{Reason: "branch is no longer merged"}
+		return CleanupCandidate{}, &SkipError{Reason{labelNotMerged, "branch is no longer merged"}}
 	case !fresh[j].Deletable():
-		return CleanupCandidate{}, &jobs.SkipError{Reason: fresh[j].Reason}
+		return CleanupCandidate{}, &SkipError{fresh[j].Reason}
 	case fresh[j].Finishes() && !planned.Finishes():
 		// The worktree was not inspected again, because the preview did
 		// not switch it.
-		return CleanupCandidate{}, &jobs.SkipError{Reason: "checked out since the preview; clean up again"}
+		return CleanupCandidate{}, &SkipError{Reason{labelCheckedOut, "checked out since the preview; clean up again"}}
 	}
 	return fresh[j], nil
 }
