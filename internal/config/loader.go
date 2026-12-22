@@ -334,8 +334,8 @@ func (b *builder) ui(u fileUI) {
 		allowed []string
 		field   *string
 	}{
-		{"icons", u.Icons, []string{"unicode", "nerd", "ascii"}, &cfg.Icons},
-		{"view", u.View, []string{"list", "tree"}, &cfg.View},
+		{"icons", u.Icons, IconSets, &cfg.Icons},
+		{"view", u.View, Views, &cfg.View},
 		{"sort", u.Sort, SortOrders, &cfg.Sort},
 	} {
 		if o.value != nil && b.oneOf("[ui]."+o.key, *o.value, o.allowed) {

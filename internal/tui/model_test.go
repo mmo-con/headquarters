@@ -9145,6 +9145,21 @@ func TestRoundedKeepsPaddingWithoutCapsOrFill(t *testing.T) {
 	}
 }
 
+// TestEveryIconSetOfTheConfigurationHasSymbols checks that the symbol sets
+// agree with the names that the configuration accepts: a name without
+// symbols would silently get the default set.
+func TestEveryIconSetOfTheConfigurationHasSymbols(t *testing.T) {
+	for _, name := range config.IconSets {
+		set, ok := iconSets[name]
+		if !ok || set.clean == "" || len(set.spinner) == 0 {
+			t.Errorf("icon set %q of the configuration has no symbols", name)
+		}
+	}
+	if len(iconSets) != len(config.IconSets) {
+		t.Errorf("%d icon sets have symbols, the configuration names %v", len(iconSets), config.IconSets)
+	}
+}
+
 // TestNerdIconsRoundEveryCapOnItsBackground checks that the nerd icon set
 // rounds the header, the panel titles, the badges of the detail panel, and
 // the keycaps of the footer and the help view, that every cap sits on the

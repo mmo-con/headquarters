@@ -334,7 +334,7 @@ func New(a *app.Application, version string) *Model {
 		height:           30,
 		now:              time.Now,
 		dark:             true,
-		tree:             a.Config.UI.View == "tree",
+		tree:             a.Config.UI.View == config.ViewTree,
 		sortKey:          configuredSort(a.Config.UI),
 		detailsHidden:    !a.Config.UI.DetailPanel,
 		clipboard:        clipboard.System().Copy,
