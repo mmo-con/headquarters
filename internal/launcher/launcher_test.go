@@ -50,14 +50,14 @@ func TestBrowserURL(t *testing.T) {
 
 func TestExpandArgs(t *testing.T) {
 	v := Values{
-		Path:      "/ws/repo",
-		Workspace: "/ws",
-		WebURL:    "https://example.com/api",
-		Commit:    "abc123",
-		CommitURL: "https://example.com/api/commit/abc123",
-		Branch:    "feature/x",
-		Remote:    "origin",
-		Upstream:  "origin/feature/x",
+		config.PlaceholderPath:      "/ws/repo",
+		config.PlaceholderWorkspace: "/ws",
+		config.PlaceholderWebURL:    "https://example.com/api",
+		config.PlaceholderCommit:    "abc123",
+		config.PlaceholderCommitURL: "https://example.com/api/commit/abc123",
+		config.PlaceholderBranch:    "feature/x",
+		config.PlaceholderRemote:    "origin",
+		config.PlaceholderUpstream:  "origin/feature/x",
 	}
 	got := expandArgs([]string{"{path}", "--dir={path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}", "{branch}",
 		"--head={branch}", "{remote}", "{upstream}", "."}, v)
@@ -65,6 +65,27 @@ func TestExpandArgs(t *testing.T) {
 		"--head={branch} origin origin/feature/x ."
 	if strings.Join(got, " ") != want {
 		t.Fatalf("got %v", got)
+	}
+}
+
+// TestExpandArgsReplacesEveryPlaceholder checks that every placeholder that
+// the configuration accepts is replaced by its value when it is a complete
+// argument, and left as text when it is part of one.
+func TestExpandArgsReplacesEveryPlaceholder(t *testing.T) {
+	v := Values{}
+	var args, want []string
+	for i, ph := range config.LauncherPlaceholders {
+		v[ph] = fmt.Sprintf("value-%d", i)
+		args = append(args, ph, "--option="+ph)
+		want = append(want, v[ph], "--option="+ph)
+	}
+	if got := expandArgs(args, v); !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	// A placeholder without a value becomes an empty argument and keeps
+	// the position of the following ones.
+	if got := expandArgs([]string{config.PlaceholderBranch, "."}, Values{}); !slices.Equal(got, []string{"", "."}) {
+		t.Fatalf("without a value: %q", got)
 	}
 }
 
@@ -101,7 +122,7 @@ func TestDetachedLauncher(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := NewCustom([]config.Launcher{{Name: "x", Command: []string{exe, "{web_url}"}, Detach: true}})[0]
-	if err := l.Start(Values{Path: repo, WebURL: "https://example.com/api"}); err != nil {
+	if err := l.Start(Values{config.PlaceholderPath: repo, config.PlaceholderWebURL: "https://example.com/api"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(gate, nil, 0o600); err != nil {
@@ -149,7 +170,7 @@ func TestDetachedLauncherLeadsItsSession(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "session")
 	t.Setenv(sessionHelperOut, out)
 	l := NewCustom([]config.Launcher{{Name: "x", Command: []string{os.Args[0], "-test.run=^TestSessionHelper$"}, Detach: true}})[0]
-	if err := l.Start(Values{Path: t.TempDir()}); err != nil {
+	if err := l.Start(Values{config.PlaceholderPath: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(10 * time.Second)
@@ -283,7 +304,7 @@ func TestCustomLauncher(t *testing.T) {
 	if ls[0].Key != "x" || !ls[0].Detach || ls[1].Key != "" || ls[1].Detach {
 		t.Errorf("key and detach must be kept: %+v %+v", ls[0], ls[1])
 	}
-	_ = ls[0].Command(Values{Path: repo, Workspace: repo}).Run()
+	_ = ls[0].Command(Values{config.PlaceholderPath: repo, config.PlaceholderWorkspace: repo}).Run()
 	data, _ := os.ReadFile(out)
 	if !strings.HasSuffix(strings.TrimSpace(string(data)), repo) {
 		t.Fatalf("output: %q", data)
@@ -300,7 +321,7 @@ func TestHandoverCommandsGetTheirDirectoryAsPWD(t *testing.T) {
 	repo := t.TempDir()
 	t.Setenv("PWD", t.TempDir())
 	cmds := map[string]*exec.Cmd{
-		"launcher":      NewCustom([]config.Launcher{{Name: "x", Command: []string{exe}}})[0].Command(Values{Path: repo}),
+		"launcher":      NewCustom([]config.Launcher{{Name: "x", Command: []string{exe}}})[0].Command(Values{config.PlaceholderPath: repo}),
 		"git client":    NewGitClient(config.GitClient{Command: []string{exe}}, "").Command(repo, ""),
 		"commit viewer": NewCommitViewer([]string{exe, "{commit}"}).Command(repo, "abc123"),
 	}

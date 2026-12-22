@@ -330,6 +330,22 @@ func TestGitClientErrorNamesTheBlock(t *testing.T) {
 	}
 }
 
+// TestAcceptsEveryLauncherPlaceholder checks that a launcher can use every
+// placeholder of LauncherPlaceholders as a complete argument, and that the
+// error for an unknown one names them all.
+func TestAcceptsEveryLauncherPlaceholder(t *testing.T) {
+	for _, ph := range LauncherPlaceholders {
+		cfg, err := Parse([]byte("[[launchers]]\nname = \"x\"\ncommand = [\"x\", \""+ph+"\"]\n"), "/x", env(nil))
+		if err != nil || len(cfg.Launchers) != 1 || !slices.Contains(cfg.Launchers[0].Command, ph) {
+			t.Errorf("%s: %v", ph, err)
+		}
+	}
+	_, err := Parse([]byte("[[launchers]]\nname = \"x\"\ncommand = [\"x\", \"{nope}\"]\n"), "/x", env(nil))
+	if err == nil || !strings.Contains(err.Error(), "known are "+strings.Join(LauncherPlaceholders, ", ")) {
+		t.Errorf("error = %v; want one that names every placeholder", err)
+	}
+}
+
 // TestRejectsUnknownPlaceholders checks that a misspelled placeholder is
 // named instead of reaching the program as text.
 func TestRejectsUnknownPlaceholders(t *testing.T) {

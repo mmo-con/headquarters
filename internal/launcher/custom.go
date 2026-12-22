@@ -13,37 +13,10 @@ import (
 	"github.com/mmo-con/headquarters/internal/config"
 )
 
-// Placeholders are replaced when they form a complete argument: {path} by the
-// worktree root, {workspace} by the configured workspace directory,
-// {web_url} by the web address of the primary remote, with
-// commitPlaceholder, {commit_url} by the web page of the commit, {branch} by
-// the checked-out or the focused branch, {remote} by the name of the
-// primary remote, {upstream} by the short name of the upstream of that
-// branch, and {file} by the absolute path of the focused changed file.
-const (
-	PathPlaceholder      = "{path}"
-	WorkspacePlaceholder = "{workspace}"
-	WebURLPlaceholder    = "{web_url}"
-	CommitURLPlaceholder = "{commit_url}"
-	BranchPlaceholder    = "{branch}"
-	RemotePlaceholder    = "{remote}"
-	UpstreamPlaceholder  = "{upstream}"
-	FilePlaceholder      = "{file}"
-)
-
-// Values are the values of the placeholders; "" means that the context
-// has none.
-type Values struct {
-	Path      string
-	Workspace string
-	WebURL    string
-	Commit    string
-	CommitURL string
-	Branch    string
-	Remote    string
-	Upstream  string
-	File      string
-}
+// Values are the values of the placeholders of config.LauncherPlaceholders,
+// by placeholder; "" or no entry means that the context has none. The value
+// of config.PlaceholderPath is also the working directory of the launcher.
+type Values map[string]string
 
 // Custom is a configured launcher.
 type Custom struct {
@@ -72,7 +45,7 @@ func NewCustom(cfgs []config.Launcher) []Custom {
 
 // Command returns the child process, which starts in the worktree root.
 func (c Custom) Command(v Values) *exec.Cmd {
-	return command(c.Path, expandArgs(c.Args, v), v.Path)
+	return command(c.Path, expandArgs(c.Args, v), v[config.PlaceholderPath])
 }
 
 // Uses reports whether an argument of the launcher is the placeholder ph.
@@ -87,12 +60,12 @@ func (c Custom) ForHost(host string) bool {
 // ForCommits reports whether the launcher needs a commit, so that it is
 // offered only on a focused commit.
 func (c Custom) ForCommits() bool {
-	return c.Uses(commitPlaceholder) || c.Uses(CommitURLPlaceholder)
+	return c.Uses(config.PlaceholderCommit) || c.Uses(config.PlaceholderCommitURL)
 }
 
 // ForFiles reports whether the launcher needs a changed file, so that it is
 // offered only on a focused file.
-func (c Custom) ForFiles() bool { return c.Uses(FilePlaceholder) }
+func (c Custom) ForFiles() bool { return c.Uses(config.PlaceholderFile) }
 
 // WaitCommand runs a launcher in the terminal and, after it exits, shows
 // its result and waits for Enter, so that its output stays readable. Like
@@ -197,31 +170,13 @@ func (c Custom) Start(v Values) error {
 	return nil
 }
 
-// expandArgs replaces arguments that are exactly a placeholder.
+// expandArgs replaces arguments that are exactly a placeholder of
+// config.LauncherPlaceholders.
 func expandArgs(args []string, v Values) []string {
-	out := make([]string, len(args))
+	out := slices.Clone(args)
 	for i, a := range args {
-		switch a {
-		case PathPlaceholder:
-			out[i] = v.Path
-		case WorkspacePlaceholder:
-			out[i] = v.Workspace
-		case WebURLPlaceholder:
-			out[i] = v.WebURL
-		case commitPlaceholder:
-			out[i] = v.Commit
-		case CommitURLPlaceholder:
-			out[i] = v.CommitURL
-		case BranchPlaceholder:
-			out[i] = v.Branch
-		case RemotePlaceholder:
-			out[i] = v.Remote
-		case UpstreamPlaceholder:
-			out[i] = v.Upstream
-		case FilePlaceholder:
-			out[i] = v.File
-		default:
-			out[i] = a
+		if slices.Contains(config.LauncherPlaceholders, a) {
+			out[i] = v[a]
 		}
 	}
 	return out

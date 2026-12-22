@@ -229,8 +229,8 @@ func (b *builder) commitViewer(v *fileCommitViewer) {
 	if !ok {
 		return
 	}
-	b.placeholders("[commit_viewer].command", cmd[1:], []string{"{commit}"})
-	if !slices.ContainsFunc(cmd[1:], func(a string) bool { return strings.Contains(a, "{commit}") }) {
+	b.placeholders("[commit_viewer].command", cmd[1:], []string{PlaceholderCommit})
+	if !slices.ContainsFunc(cmd[1:], func(a string) bool { return strings.Contains(a, PlaceholderCommit) }) {
 		b.errorf("[commit_viewer].command must contain {commit}, the commit to show")
 	}
 	b.cfg.CommitViewer = cmd
@@ -436,8 +436,9 @@ func (b *builder) launcher(i int, l fileLauncher) {
 	if !ok {
 		return
 	}
-	b.placeholders(where, cmd[1:], launcherPlaceholders)
-	if slices.Contains(cmd[1:], "{file}") && (slices.Contains(cmd[1:], "{commit}") || slices.Contains(cmd[1:], "{commit_url}")) {
+	b.placeholders(where, cmd[1:], LauncherPlaceholders)
+	if slices.Contains(cmd[1:], PlaceholderFile) &&
+		(slices.Contains(cmd[1:], PlaceholderCommit) || slices.Contains(cmd[1:], PlaceholderCommitURL)) {
 		b.errorf("launchers[%d] %q: {file} and a commit placeholder are never offered together", i, l.Name)
 	}
 	if l.Wait && l.Detach {
@@ -508,11 +509,6 @@ func (b *builder) placeholders(where string, args, known []string) {
 		}
 	}
 }
-
-// launcherPlaceholders are replaced in the arguments of a launcher only when
-// they form a complete argument.
-var launcherPlaceholders = []string{"{path}", "{workspace}", "{web_url}", "{commit}", "{commit_url}", "{branch}", "{remote}",
-	"{upstream}", "{file}"}
 
 // keyConflict returns the first of the launchers at indexes that one menu
 // can offer together with l, and the host they share if both have hosts.
