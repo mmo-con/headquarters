@@ -30,7 +30,9 @@ refuse to open a store with an active mutating job.
 
 Locks are keyed by common Git directory, not worktree. At most one mutating
 operation runs per store; different stores can fetch concurrently within
-`fetch_parallelism`. An interactive session locks its store against new
+`fetch_parallelism`. Every kind of job has a parallelism limit; a job of a
+kind without one fails instead of running, since it would run unbounded
+and bypass the process budget. An interactive session locks its store against new
 dashboard operations. Cancellation prevents new jobs and terminates
 running process groups, except local changes that have started
 ([ADR 0081](0081-git-processes.md)).

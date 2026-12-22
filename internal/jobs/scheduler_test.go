@@ -200,6 +200,45 @@ func testCancelTimeoutSkipAndFailure(t *testing.T) {
 	}
 }
 
+// TestJobOfAKindWithoutLimitFails checks that a job whose kind has no
+// parallelism limit does not run: without a pool it would run unbounded,
+// past the process budget. It fails with an error that names the kind, also
+// after the limits of other kinds were replaced, and a kind that gets its
+// limit later runs.
+func TestJobOfAKindWithoutLimitFails(t *testing.T) {
+	s := NewScheduler(map[Kind]int{KindFetch: 1})
+	var ran atomic.Int32
+	job := Job{Kind: KindDetail, StoreID: "s", Mutating: true, Run: func(context.Context) (any, error) {
+		ran.Add(1)
+		return nil, nil
+	}}
+	check := func(when string) {
+		t.Helper()
+		s.Submit([]Job{job, job})
+		for _, e := range collect(t, s, 2) {
+			var missing *NoLimitError
+			if e.Result.Status != domain.StatusFailed || !errors.As(e.Result.Error, &missing) || missing.Kind != KindDetail {
+				t.Errorf("%s: result = %s %v, want failed for the missing limit of the kind", when, e.Result.Status, e.Result.Error)
+			}
+			if !e.Result.StartedAt.IsZero() {
+				t.Errorf("%s: the job must not be reported as started", when)
+			}
+		}
+		if n := ran.Load(); n != 0 {
+			t.Errorf("%s: %d jobs ran without a limit", when, n)
+		}
+	}
+	check("without a limit")
+	s.SetLimits(map[Kind]int{KindFetch: 2})
+	check("after the limits of other kinds changed")
+
+	s.SetLimits(map[Kind]int{KindDetail: 1})
+	s.Submit([]Job{job})
+	if e := collect(t, s, 1)[0]; e.Result.Status != domain.StatusSucceeded || ran.Load() != 1 {
+		t.Fatalf("with a limit: result = %s %v, ran %d", e.Result.Status, e.Result.Error, ran.Load())
+	}
+}
+
 // TestErrorAfterTimeoutKeepsItsMessage checks that a job that fails for
 // another reason after its timeout, such as a local change that ran on
 // until it was stopped, reports that error instead of the timeout.

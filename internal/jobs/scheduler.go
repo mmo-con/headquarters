@@ -4,6 +4,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -43,7 +44,17 @@ type SkipError struct{ Reason string }
 
 func (e *SkipError) Error() string { return e.Reason }
 
-// Scheduler executes jobs with per-kind parallelism and per-store locks.
+// NoLimitError is the error of a job that did not run because its kind has
+// no parallelism limit, which is a programming error: whoever adds a Kind
+// gives it a limit where the scheduler gets its limits.
+type NoLimitError struct{ Kind Kind }
+
+func (e *NoLimitError) Error() string {
+	return "job kind " + strconv.Itoa(int(e.Kind)) + " has no parallelism limit"
+}
+
+// Scheduler executes jobs with per-kind parallelism and per-store locks. A
+// job of a kind without a limit fails with a NoLimitError.
 type Scheduler struct {
 	Events *Queue
 	Locks  *StoreLocks
@@ -95,7 +106,8 @@ func (s *Scheduler) SetLimits(limits map[Kind]int) {
 	}
 }
 
-// Limit returns the parallelism of the jobs of kind k, 0 if it has none.
+// Limit returns the parallelism of the jobs of kind k, 0 if it has none;
+// such jobs do not run.
 func (s *Scheduler) Limit(k Kind) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -172,6 +184,12 @@ func (s *Scheduler) CancelAll() {
 }
 
 func (s *Scheduler) execute(ctx context.Context, batch uint64, i int, j Job) {
+	if s.pool(j.Kind) == nil {
+		// Without a pool, the jobs of this kind would all run at once, past
+		// the process budget, and nothing would show it.
+		s.emit(batch, i, j, domain.StatusFailed, time.Time{}, &NoLimitError{Kind: j.Kind}, nil)
+		return
+	}
 	if j.Mutating && j.StoreID != "" {
 		if err := s.Locks.Lock(ctx, j.StoreID); err != nil {
 			s.emit(batch, i, j, domain.StatusCancelled, time.Time{}, err, nil)
@@ -179,15 +197,16 @@ func (s *Scheduler) execute(ctx context.Context, batch uint64, i int, j Job) {
 		}
 		defer s.Locks.Unlock(j.StoreID)
 	}
+	// The pool is read after the wait for the lock, so that a job takes its
+	// slot from the limits in effect when it starts. SetLimits never removes
+	// a pool, so the kind still has one.
 	pool := s.pool(j.Kind)
-	if pool != nil {
-		select {
-		case pool <- struct{}{}:
-			defer func() { <-pool }()
-		case <-ctx.Done():
-			s.emit(batch, i, j, domain.StatusCancelled, time.Time{}, ctx.Err(), nil)
-			return
-		}
+	select {
+	case pool <- struct{}{}:
+		defer func() { <-pool }()
+	case <-ctx.Done():
+		s.emit(batch, i, j, domain.StatusCancelled, time.Time{}, ctx.Err(), nil)
+		return
 	}
 
 	started := s.clock()
