@@ -841,6 +841,89 @@ func TestEveryUnhealthyStateCanBeSelected(t *testing.T) {
 	}
 }
 
+// TestEveryStateTellsRepositoriesApart checks that the predicate of every
+// state matches a repository in that state and not one outside it. A state
+// without an example fails, so a new state cannot be valid for the filter
+// and for --fail-on without a predicate that is checked here.
+func TestEveryStateTellsRepositoriesApart(t *testing.T) {
+	now := time.Now()
+	old := now.Add(-2 * domain.StaleFetchAge)
+	origin := domain.KnownValue([]domain.Remote{{Name: "origin", URL: "git@a:b.git"}})
+	healthy := func(*domain.Repository) {}
+	type example struct {
+		in, out func(r *domain.Repository) // changes of a healthy repository
+		marked  bool
+	}
+	examples := map[string]example{
+		"is:dirty":       {in: func(r *domain.Repository) { r.Worktree.Value.Modified = 1 }, out: healthy},
+		"is:clean":       {in: healthy, out: func(r *domain.Repository) { r.Worktree.Value.Modified = 1 }},
+		"is:behind":      {in: func(r *domain.Repository) { r.Upstream.Value.Behind = 1 }, out: healthy},
+		"is:ahead":       {in: func(r *domain.Repository) { r.Upstream.Value.Ahead = 1 }, out: healthy},
+		"is:diverged":    {in: func(r *domain.Repository) { r.Upstream.Value.Ahead, r.Upstream.Value.Behind = 1, 1 }, out: healthy},
+		"is:noupstream":  {in: func(r *domain.Repository) { r.Upstream.Value.Gone = true }, out: healthy},
+		"is:noremote":    {in: func(r *domain.Repository) { r.Remotes = domain.KnownValue([]domain.Remote{}) }, out: healthy},
+		"is:error":       {in: func(r *domain.Repository) { r.EntryError = errors.New("x") }, out: healthy},
+		"is:unavailable": {in: func(r *domain.Repository) { r.Availability = domain.Missing }, out: healthy},
+		"is:mismatch": {in: func(r *domain.Repository) {
+			r.Remotes, r.ExpectedRemote = origin, &domain.ExpectedRemote{URL: "other"}
+		}, out: healthy},
+		"is:marked": {in: healthy, out: healthy, marked: true},
+		"is:branches": {in: func(r *domain.Repository) {
+			r.Branches = domain.KnownValue([]domain.BranchState{{Name: "x"}})
+		}, out: healthy},
+		"is:unpublished": {in: func(r *domain.Repository) { r.Upstream.Value.Ahead = 1 }, out: healthy},
+		"is:stashed":     {in: func(r *domain.Repository) { r.Stashes = domain.KnownValue(1) }, out: healthy},
+		"is:stale": {in: func(r *domain.Repository) {
+			r.Remotes, r.LastFetch = origin, domain.KnownValue(&old)
+		}, out: healthy},
+		"is:conflict":  {in: func(r *domain.Repository) { r.Worktree.Value.Conflicts = 1 }, out: healthy},
+		"is:operation": {in: func(r *domain.Repository) { r.Operation = domain.KnownValue(domain.Bisecting) }, out: healthy},
+		"is:detached": {in: func(r *domain.Repository) {
+			r.Head = domain.KnownValue(domain.HeadState{CommitID: "c1", Detached: true})
+		}, out: healthy},
+		"is:unknown": {in: func(r *domain.Repository) { r.Inspected = domain.InspectionInfo{} }, out: healthy},
+	}
+	for _, tok := range StateKeywords {
+		ex, ok := examples[tok]
+		if !ok {
+			t.Errorf("%s has no example; add one that its predicate tells apart", tok)
+			continue
+		}
+		delete(examples, tok)
+		f := Filter{Text: tok, Now: now}
+		if !f.Matches(healthyRepo(ex.in), ex.marked) {
+			t.Errorf("%s must match a repository in that state", tok)
+		}
+		if f.Matches(healthyRepo(ex.out), false) {
+			t.Errorf("%s must not match a repository outside that state", tok)
+		}
+	}
+	for tok := range examples {
+		t.Errorf("%s has an example but is no state", tok)
+	}
+}
+
+// TestStatusStatesAreTheFilterStatesWithoutMarks checks that a status check
+// tests the states of the filter in their order, except marks, which only
+// the interactive view has.
+func TestStatusStatesAreTheFilterStatesWithoutMarks(t *testing.T) {
+	var want []string
+	for _, k := range StateKeywords {
+		if k != "is:marked" {
+			want = append(want, strings.TrimPrefix(k, "is:"))
+		}
+	}
+	if got := StatusStates(); !slices.Equal(got, want) || len(got) != len(StateKeywords)-1 {
+		t.Fatalf("StatusStates = %v, want %v", got, want)
+	}
+	if err := ValidateStatusStates(StatusStates()); err != nil {
+		t.Fatalf("every state must be valid for a status check: %v", err)
+	}
+	if err := ValidateStatusStates([]string{"marked"}); err == nil {
+		t.Fatal("marked must not be valid for a status check")
+	}
+}
+
 func TestErrorFilterIncludesFailedLastResult(t *testing.T) {
 	r := &domain.Repository{}
 	failed := domain.OperationResult{Status: domain.StatusFailed}

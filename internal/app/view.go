@@ -26,16 +26,83 @@ type Filter struct {
 	LastResult *domain.OperationResult
 }
 
-// StateKeywords lists the supported "is:" filter tokens. The filter prompt
-// suggests them in this order as far as they fit, so the states used most
-// come first.
-var StateKeywords = []string{
-	"is:dirty", "is:clean", "is:behind", "is:ahead", "is:diverged", "is:noupstream", "is:noremote",
-	"is:error", "is:unavailable", "is:mismatch", "is:marked", "is:branches", "is:unpublished", "is:stashed", "is:stale",
-	"is:conflict", "is:operation", "is:detached", "is:unknown",
+// stateInput is what the predicate of a state sees besides the repository:
+// whether it is marked, whether its latest fetch or update failed, and the
+// time against which a stale fetch is measured.
+type stateInput struct {
+	marked, lastFailed bool
+	now                time.Time
 }
 
+// states binds the name of every state to its predicate, so that no name is
+// valid for the filter or for a status check without one; an unknown state
+// would match nothing and a check for it would always succeed. The filter
+// prompt suggests the states in this order as far as they fit, so the
+// states used most come first.
+var states = []struct {
+	name  string
+	match func(r *domain.Repository, in stateInput) bool
+}{
+	{"dirty", func(r *domain.Repository, _ stateInput) bool { return r.Worktree.Valid && !r.Worktree.Value.Clean() }},
+	{"clean", func(r *domain.Repository, _ stateInput) bool { return r.Worktree.Valid && r.Worktree.Value.Clean() }},
+	{"behind", func(r *domain.Repository, _ stateInput) bool { return r.Upstream.Valid && r.Upstream.Value.Behind > 0 }},
+	{"ahead", func(r *domain.Repository, _ stateInput) bool { return r.Upstream.Valid && r.Upstream.Value.Ahead > 0 }},
+	{"diverged", func(r *domain.Repository, _ stateInput) bool { return r.Upstream.Valid && r.Upstream.Value.Diverged() }},
+	{"noupstream", func(r *domain.Repository, _ stateInput) bool {
+		// A detached HEAD has no branch that could have an upstream.
+		u := r.Upstream
+		return u.Valid && r.Head.Valid && !r.Head.Value.Detached && (!u.Value.Configured || u.Value.Gone)
+	}},
+	{"noremote", func(r *domain.Repository, _ stateInput) bool { return r.NoRemote() }},
+	{"error", func(r *domain.Repository, in stateInput) bool {
+		return in.lastFailed || r.EntryError != nil || r.Inspected.Err != nil
+	}},
+	{"unavailable", func(r *domain.Repository, _ stateInput) bool { return !r.IsAvailable() }},
+	{"mismatch", func(r *domain.Repository, _ stateInput) bool { return r.RemoteMismatch() }},
+	{stateMarked, func(_ *domain.Repository, in stateInput) bool { return in.marked }},
+	{"branches", func(r *domain.Repository, _ stateInput) bool { return len(r.Branches.Value) > 0 }},
+	{"unpublished", func(r *domain.Repository, _ stateInput) bool {
+		return r.CheckedOutUnpublished() || r.UnpublishedBranches() > 0
+	}},
+	{"stashed", func(r *domain.Repository, _ stateInput) bool { return r.Stashes.Valid && r.Stashes.Value > 0 }},
+	{"stale", func(r *domain.Repository, in stateInput) bool { return r.FetchStale(in.now) }},
+	{"conflict", func(r *domain.Repository, _ stateInput) bool {
+		return r.Worktree.Valid && r.Worktree.Value.Conflicts > 0
+	}},
+	{"operation", func(r *domain.Repository, _ stateInput) bool {
+		return r.Operation.Valid && r.Operation.Value != domain.NoOperation
+	}},
+	{"detached", func(r *domain.Repository, _ stateInput) bool { return r.Head.Valid && r.Head.Value.Detached }},
+	{"unknown", func(r *domain.Repository, _ stateInput) bool { return !known(r) }},
+}
+
+// stateMatch returns the predicate of the state name, or nil if there is no
+// such state.
+func stateMatch(name string) func(r *domain.Repository, in stateInput) bool {
+	for _, s := range states {
+		if s.name == name {
+			return s.match
+		}
+	}
+	return nil
+}
+
+// stateMarked is the state of a marked repository, which only a frontend
+// with marks has.
+const stateMarked = "marked"
+
+// StateKeywords lists the supported "is:" filter tokens, in the order of
+// states.
+var StateKeywords = func() []string {
+	out := make([]string, len(states))
+	for i, s := range states {
+		out[i] = statePrefix + s.name
+	}
+	return out
+}()
+
 const (
+	statePrefix  = "is:"
 	familyPrefix = "family:"
 	branchPrefix = "branch:"
 	pathPrefix   = "path:"
@@ -70,11 +137,13 @@ const (
 	pathToken
 )
 
-// filterToken is a lowercase token of the filter text without its prefix,
-// except for a state, which keeps "is:".
+// filterToken is a lowercase token of the filter text without its prefix.
+// A state has its predicate instead, or none if the state is unknown, which
+// matches nothing.
 type filterToken struct {
-	kind tokenKind
-	text string
+	kind  tokenKind
+	text  string
+	state func(r *domain.Repository, in stateInput) bool
 }
 
 // Compile splits the text of f into its tokens; a zero Now becomes the
@@ -85,16 +154,16 @@ func (f Filter) Compile() CompiledFilter {
 		c.now = time.Now()
 	}
 	for _, tok := range strings.Fields(strings.ToLower(f.Text)) {
-		t := filterToken{nameToken, tok}
+		t := filterToken{kind: nameToken, text: tok}
 		switch {
-		case strings.HasPrefix(tok, "is:"):
-			t.kind = stateToken
+		case strings.HasPrefix(tok, statePrefix):
+			t = filterToken{kind: stateToken, state: stateMatch(tok[len(statePrefix):])}
 		case strings.HasPrefix(tok, familyPrefix):
-			t = filterToken{familyToken, tok[len(familyPrefix):]}
+			t = filterToken{kind: familyToken, text: tok[len(familyPrefix):]}
 		case strings.HasPrefix(tok, branchPrefix):
-			t = filterToken{branchToken, tok[len(branchPrefix):]}
+			t = filterToken{kind: branchToken, text: tok[len(branchPrefix):]}
 		case strings.HasPrefix(tok, pathPrefix):
-			t = filterToken{pathToken, tok[len(pathPrefix):]}
+			t = filterToken{kind: pathToken, text: tok[len(pathPrefix):]}
 		}
 		c.tokens = append(c.tokens, t)
 	}
@@ -111,7 +180,7 @@ func (c CompiledFilter) Matches(r *domain.Repository, marked, lastFailed bool) b
 		var ok bool
 		switch t.kind {
 		case stateToken:
-			ok = matchState(t.text, r, marked, lastFailed, c.now)
+			ok = t.state != nil && t.state(r, stateInput{marked: marked, lastFailed: lastFailed, now: c.now})
 		case branchToken:
 			ok = t.text != "" && matchBranch(r.Head, t.text)
 		default:
@@ -205,52 +274,6 @@ func canonicalHome() string {
 // branch it will create.
 func matchBranch(h domain.Known[domain.HeadState], part string) bool {
 	return h.Valid && strings.Contains(strings.ToLower(h.Value.Branch), part)
-}
-
-func matchState(tok string, r *domain.Repository, marked, lastFailed bool, now time.Time) bool {
-	w, u := r.Worktree, r.Upstream
-	switch tok {
-	case "is:dirty":
-		return w.Valid && !w.Value.Clean()
-	case "is:clean":
-		return w.Valid && w.Value.Clean()
-	case "is:behind":
-		return u.Valid && u.Value.Behind > 0
-	case "is:ahead":
-		return u.Valid && u.Value.Ahead > 0
-	case "is:diverged":
-		return u.Valid && u.Value.Diverged()
-	case "is:noupstream":
-		// A detached HEAD has no branch that could have an upstream.
-		return u.Valid && r.Head.Valid && !r.Head.Value.Detached && (!u.Value.Configured || u.Value.Gone)
-	case "is:noremote":
-		return r.NoRemote()
-	case "is:error":
-		return lastFailed || r.EntryError != nil || r.Inspected.Err != nil
-	case "is:unavailable":
-		return !r.IsAvailable()
-	case "is:mismatch":
-		return r.RemoteMismatch()
-	case "is:marked":
-		return marked
-	case "is:branches":
-		return len(r.Branches.Value) > 0
-	case "is:unpublished":
-		return r.CheckedOutUnpublished() || r.UnpublishedBranches() > 0
-	case "is:stashed":
-		return r.Stashes.Valid && r.Stashes.Value > 0
-	case "is:stale":
-		return r.FetchStale(now)
-	case "is:conflict":
-		return w.Valid && w.Value.Conflicts > 0
-	case "is:operation":
-		return r.Operation.Valid && r.Operation.Value != domain.NoOperation
-	case "is:detached":
-		return r.Head.Valid && r.Head.Value.Detached
-	case "is:unknown":
-		return !known(r)
-	}
-	return false
 }
 
 type SortKey int
@@ -429,9 +452,9 @@ func inFamily(r *domain.Repository, name string) bool {
 func ValidateFilter(text string, marks bool) error {
 	for _, tok := range strings.Fields(strings.ToLower(text)) {
 		switch {
-		case tok == "is:marked" && !marks:
+		case tok == statePrefix+stateMarked && !marks:
 			return fmt.Errorf("%s: repositories cannot be marked here", tok)
-		case strings.HasPrefix(tok, "is:") && !slices.Contains(StateKeywords, tok):
+		case strings.HasPrefix(tok, statePrefix) && !slices.Contains(StateKeywords, tok):
 			return fmt.Errorf("unknown state %q; use one of %s", tok, strings.Join(StateKeywords, ", "))
 		case tok == familyPrefix:
 			return fmt.Errorf("%s needs a family name", tok)
