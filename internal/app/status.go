@@ -42,9 +42,9 @@ func (s *Status) FetchResult(r *domain.Repository) (domain.OperationResult, bool
 // filter states, except marks.
 func StatusStates() []string {
 	var out []string
-	for _, k := range StateKeywords {
-		if k != "is:marked" {
-			out = append(out, strings.TrimPrefix(k, "is:"))
+	for _, s := range states {
+		if s.name != stateMarked {
+			out = append(out, s.name)
 		}
 	}
 	return out
@@ -75,7 +75,7 @@ func known(r *domain.Repository) bool {
 // "is:" filter token, so "error" also matches a failed fetch. All states use
 // the time of the status, like Health.
 func (s *Status) Is(r *domain.Repository, state string) bool {
-	return withLastResult(Filter{Text: "is:" + state, Now: s.now}, r, s.ops.LastResult).Matches(r, false)
+	return withLastResult(Filter{Text: statePrefix + state, Now: s.now}, r, s.ops.LastResult).Matches(r, false)
 }
 
 // CollectStatus loads the inventory, inspects the available entries that
