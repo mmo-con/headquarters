@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mattn/go-runewidth"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -509,7 +509,7 @@ func (m *Model) renderDiff(k diffKey, e diffEntry, iw int, files bool) (lines []
 				offset = 1
 			}
 		}
-		w := max(iw-runewidth.StringWidth(number), 1)
+		w := max(iw-cellWidth(number), 1)
 		segs := markedSegs(body, words[i], offset, style, word, w, t.tinted && changed)
 		out = append(out, line(append([]seg{{number, t.dim}}, segs...)...))
 	}
@@ -564,34 +564,11 @@ func numberWidth(lines []string) int {
 // the hunk; the line numbers stand beside the lines.
 func (m *Model) hunkRule(context string, w int) string {
 	t := m.theme
-	ctx := strings.TrimSpace(domain.Printable(expandTabs(context)))
+	ctx := strings.TrimSpace(expandTabs(context))
 	if ctx == "" || w < 8 {
 		return line(seg{strings.Repeat("─", w), t.dim})
 	}
-	ctx = runewidth.Truncate(ctx, w-4, "…")
-	rest := max(w-4-runewidth.StringWidth(ctx), 0)
+	ctx = ansi.Truncate(ctx, w-4, "…")
+	rest := max(w-4-cellWidth(ctx), 0)
 	return line(seg{"── ", t.dim}, seg{ctx, t.heading}, seg{" " + strings.Repeat("─", rest), t.dim})
-}
-
-// tabWidth is the distance of the tab stops in a diff.
-const tabWidth = 4
-
-// expandTabs replaces tabs with spaces up to the next tab stop.
-func expandTabs(s string) string {
-	if !strings.Contains(s, "\t") {
-		return s
-	}
-	var b strings.Builder
-	col := 0
-	for _, r := range s {
-		if r == '\t' {
-			n := tabWidth - col%tabWidth
-			b.WriteString(strings.Repeat(" ", n))
-			col += n
-			continue
-		}
-		b.WriteRune(r)
-		col++
-	}
-	return b.String()
 }

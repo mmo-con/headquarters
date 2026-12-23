@@ -38,6 +38,13 @@ not listed.
 - The table shows the whole name of a repository whose name contains a tab
   or a control character. Its column was measured before the character was
   replaced, so the name ended in `…`.
+- A line of a diff with a character of several code points, such as `⚠️`,
+  an emoji with a skin tone, or a family emoji, fills the box. The tint of
+  a changed line ended before the edge, or the line ended in a wrong `…`;
+  the output of a diff renderer was filled short of the edge or beyond it.
+- A tab in a diff reaches the next tab stop behind a wide or a combined
+  character too, such as a CJK character. The stops counted code points
+  instead of cells, and differently in the output of a diff renderer.
 
 ## [5.0.0] – 2026-12-18
 

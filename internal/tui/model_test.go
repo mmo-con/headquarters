@@ -7032,6 +7032,52 @@ func TestDiffLinesAreTinted(t *testing.T) {
 	}
 }
 
+// Characters of several code points, which the terminal draws as one: a
+// sign with a variation selector, a hand with a skin tone, and a family of
+// three people joined by zero-width joiners. Each takes two cells.
+const (
+	warningSign = "\u26a0\ufe0f"
+	tonedHand   = "\U0001f44d\U0001f3fd"
+	family      = "\U0001f468\u200d\U0001f469\u200d\U0001f467"
+)
+
+// TestTintedDiffLineOfClustersFillsTheBox checks that a tinted line with a
+// character of several code points is as wide as the box and stays whole:
+// measured by code points, the tint ended before the edge or beyond it,
+// where the panel then cut the line.
+func TestTintedDiffLineOfClustersFillsTheBox(t *testing.T) {
+	withColors(t)
+	m, r := itemsModel(t)
+	c := r.Changes.Value.Entries[0]
+	for _, text := range []string{"x " + warningSign + " y", "x " + tonedHand + " y", "x " + family + " y"} {
+		setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1 @@", "+" + text}}})
+		l := m.diffLines(r, c, 30)[1]
+		if got := strings.TrimRight(ansi.Strip(l), " "); got != "1 "+text {
+			t.Errorf("line %q, want %q", got, "1 "+text)
+		}
+		if got := ansi.StringWidth(l); got != 30 {
+			t.Errorf("%q: width %d, want the box width 30", text, got)
+		}
+	}
+}
+
+// TestDiffLineOfClustersIsCutAtTheEdge checks that a line that is too long
+// ends with an ellipsis in the last cell of the box, also behind a
+// character of several code points.
+func TestDiffLineOfClustersIsCutAtTheEdge(t *testing.T) {
+	m, r := itemsModel(t)
+	c := r.Changes.Value.Entries[0]
+	for _, cluster := range []string{warningSign, tonedHand, family} {
+		setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1 @@", " " + cluster + strings.Repeat("a", 40)}}})
+		l := ansi.Strip(m.diffLines(r, c, 30)[1])
+		// The number and its blank, the marker, the character, and the
+		// ellipsis leave 24 cells.
+		if want := "1  " + cluster + strings.Repeat("a", 24) + "…"; l != want || ansi.StringWidth(l) != 30 {
+			t.Errorf("line %q in %d cells, want %q in 30", l, ansi.StringWidth(l), want)
+		}
+	}
+}
+
 // longDiffModel returns the model of itemsModel in a terminal of 140×24
 // cells with the focus on a changed file whose diff has 100 added lines,
 // "+line 00" to "+line 99", more than the box shows.
@@ -11449,6 +11495,23 @@ func TestChangedWordsStandOutOnTheTint(t *testing.T) {
 	}
 }
 
+// TestChangedWordMarksAWholeCluster checks that a mark that covers a part of
+// a character of several code points marks all of it: a change of the
+// style within it would split what the terminal draws as one character,
+// and the panel would measure the parts.
+func TestChangedWordMarksAWholeCluster(t *testing.T) {
+	style := lipgloss.NewStyle()
+	// The second person of the family, the fourth code point of the line.
+	mask := []bool{false, false, false, true, false, false, false}
+	var got []string
+	for _, s := range markedSegs("a"+family+"b", mask, 0, style, style.Bold(true), 80, false) {
+		got = append(got, s.text)
+	}
+	if want := []string{"a", family, "b"}; !slices.Equal(got, want) {
+		t.Errorf("segments %q, want %q", got, want)
+	}
+}
+
 // TestChangedWordsAreReversedWithoutATint checks that a theme without
 // tints shows a changed word in reverse video beside the markers, and that
 // nothing marks it without colors, where + and - carry the change alone.
@@ -11656,6 +11719,36 @@ func TestRendererLineExpandsTabsAndEndsAtTheEdge(t *testing.T) {
 		got := sanitizeRendererLine(in, 5, "", "")
 		if p := ansi.Strip(got); p != want || ansi.StringWidth(got) > 5 {
 			t.Errorf("%q: line %q, want %q in at most 5 cells", in, p, want)
+		}
+	}
+}
+
+// TestTabStopsCountCells checks that a tab reaches the next stop of four
+// cells, not of four code points, and that the context of a hunk, a line
+// of a diff, and a line of a diff renderer agree on it.
+func TestTabStopsCountCells(t *testing.T) {
+	style := lipgloss.NewStyle()
+	for in, want := range map[string]string{"a\tb": "a   b", "世\tb": "世  b", "e\u0301\tb": "e\u0301   b", warningSign + "\tb": warningSign + "  b"} {
+		for name, got := range map[string]string{
+			"expandTabs":           expandTabs(in),
+			"markedSegs":           plain(markedSegs(in, nil, 0, style, style, 80, false)),
+			"sanitizeRendererLine": sanitizeRendererLine(in, 80, "", ""),
+		} {
+			if got != want {
+				t.Errorf("%s(%q) = %q, want %q", name, in, got, want)
+			}
+		}
+	}
+}
+
+// TestRendererLineMeasuresClusters checks that a line of a diff renderer
+// with a character of several code points is filled up to the edge, where
+// the renderer erases to the end of the line.
+func TestRendererLineMeasuresClusters(t *testing.T) {
+	for _, cluster := range []string{warningSign, tonedHand, family} {
+		got := sanitizeRendererLine("\x1b[42mx "+cluster+" y\x1b[K", 30, "", "")
+		if w := ansi.StringWidth(got); w != 30 || !strings.HasPrefix(ansi.Strip(got), "x "+cluster+" y ") {
+			t.Errorf("line %q in %d cells, want 30", ansi.Strip(got), w)
 		}
 	}
 }
