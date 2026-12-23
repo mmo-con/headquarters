@@ -428,7 +428,7 @@ listed with the reason:
 
 | Reason | Row | Meaning |
 |---|---|---|
-| `checked out`, `checked out in …`, `checked out with changes to tracked files …`, `checked out; there is no local branch …`, `checked out; … is an alias of …`, `checked out; … has commits that … lacks`, `checked out; … is checked out in …`, `checked out in a partial clone …`, `checked out; the state of the worktree is unknown …`, `checked out, … in progress …` | `checked out` | checked out in another worktree, or checked out here and it cannot be finished for the reason given |
+| `checked out`, `checked out in …`, `checked out with changes to tracked files …`, `checked out; there is no local branch …`, `checked out; … is an alias of …`, `checked out; … has commits that … lacks`, `checked out; … is checked out in …`, `checked out in a partial clone …`, `checked out; whether this is a partial clone was not read …`, `checked out; the state of the worktree is unknown …`, `checked out, … in progress …` | `checked out` | checked out in another worktree, or checked out here and it cannot be finished for the reason given |
 | `alias of …` | `alias` | a symbolic ref that points to another branch, for example after `git symbolic-ref refs/heads/master refs/heads/main`; deleting it would delete that branch |
 | `pinned` | `pinned` | a pinned branch of `[branches]` or of any entry of the repository store |
 | `upstream gone, changes not in …` | `changes left` | merging it into any commit of the default branch since the branch would change something, for example because it was never merged or applied with different whitespace; check it in the Git client |
