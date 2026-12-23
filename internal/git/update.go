@@ -46,6 +46,19 @@ type BranchTip struct {
 	InProgress domain.OperationInProgress
 }
 
+// tipRef is one ref as ReadBranchTip reads it.
+type tipRef struct {
+	name, commit, upstream, worktree, aliasOf string
+}
+
+var tipRefFields = refReader[tipRef]{
+	{"refname", func(r *tipRef, v string) { r.name = v }},
+	{"objectname", func(r *tipRef, v string) { r.commit = v }},
+	{"upstream", func(r *tipRef, v string) { r.upstream = v }},
+	{"worktreepath", func(r *tipRef, v string) { r.worktree = v }},
+	{"symref", func(r *tipRef, v string) { r.aliasOf = v }},
+}
+
 // ReadBranchTip reads the branch name, its upstream, and the rebases and
 // bisects of the store of loc. Only the remote-tracking ref upstream, the
 // upstream the caller planned with, is read, so the output does not grow
@@ -56,7 +69,7 @@ func (c *Client) ReadBranchTip(ctx context.Context, loc domain.Location, name, u
 		return BranchTip{}, err
 	}
 	ref := "refs/heads/" + name
-	args := []string{"for-each-ref", "--format=%(refname)%00%(objectname)%00%(upstream)%00%(worktreepath)%00%(symref)", ref}
+	args := []string{"for-each-ref", "--format=" + tipRefFields.format(), ref}
 	// Refnames contain no glob characters, so the pattern matches the ref
 	// itself; a ref below it cannot exist next to it.
 	if strings.HasPrefix(upstream, "refs/remotes/") {
@@ -66,21 +79,18 @@ func (c *Client) ReadBranchTip(ctx context.Context, loc domain.Location, name, u
 	if err != nil {
 		return BranchTip{}, fmt.Errorf("reading the branch failed: %w", err)
 	}
+	refs, err := tipRefFields.parse(res.stdout)
+	if err != nil {
+		return BranchTip{}, err
+	}
 	var tip BranchTip
 	var upstreamID string
-	for _, line := range strings.Split(string(res.stdout), "\n") {
-		if line == "" {
-			continue
-		}
-		f := strings.Split(line, "\x00")
-		if len(f) != 5 {
-			return BranchTip{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
-		}
-		switch f[0] {
+	for _, r := range refs {
+		switch r.name {
 		case ref:
-			tip.CommitID, tip.Upstream, tip.Worktree, tip.AliasOf = f[1], f[2], f[3], f[4]
+			tip.CommitID, tip.Upstream, tip.Worktree, tip.AliasOf = r.commit, r.upstream, r.worktree, r.aliasOf
 		case upstream:
-			upstreamID = f[1]
+			upstreamID = r.commit
 		}
 	}
 	if tip.CommitID == "" {

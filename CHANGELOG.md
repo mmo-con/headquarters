@@ -31,6 +31,10 @@ not listed.
   runs with the reloaded configuration, such as a raised `fetch_timeout`,
   `fetch_prune`, or another Git executable. It ran with the configuration
   that the batch started with.
+- A repository with another worktree at a path that contains a newline is
+  inspected, and its branches are updated and cleaned up. Each of these
+  failed with `unexpected git for-each-ref output`, so the repository was
+  shown with an error.
 
 ## [5.0.0] – 2026-12-18
 
