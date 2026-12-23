@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/mmo-con/headquarters/internal/domain"
-	"github.com/mmo-con/headquarters/internal/git"
 	"github.com/mmo-con/headquarters/internal/jobs"
 )
 
@@ -47,7 +46,7 @@ type IncomingPayload struct {
 // IncomingJob creates a read-only job that reads up to n commits of rng in
 // r from local objects; it never fetches. It runs in the detail pool and
 // takes no lock.
-func IncomingJob(client git.Interface, r domain.Repository, rng IncomingRange, n int, timeout time.Duration) jobs.Job {
+func IncomingJob(client gitClient, r domain.Repository, rng IncomingRange, n int, timeout time.Duration) jobs.Job {
 	loc := r.Location
 	return detailJob(r, timeout, func(ctx context.Context) (any, error) {
 		commits, err := client.IncomingCommits(ctx, loc, rng.Head, rng.Upstream, n)

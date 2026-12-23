@@ -245,7 +245,7 @@ func (c UpdateCandidate) job(a *Application, members []domain.RepositoryID) jobs
 // updateJob creates the fast-forward job of c. It inspects the repository
 // again while holding the store lock and skips it if any condition no longer
 // holds or if the state differs from the preview the user confirmed.
-func updateJob(client git.Interface, members []domain.RepositoryID, c UpdateCandidate, timeout time.Duration) jobs.Job {
+func updateJob(client gitClient, members []domain.RepositoryID, c UpdateCandidate, timeout time.Duration) jobs.Job {
 	r := c.Repository
 	return storeJob(jobs.KindUpdate, domain.OperationUpdate, r, members, timeout, func(ctx context.Context) (any, error) {
 		in, err := client.Inspect(ctx, r.Location, git.InspectOptions{Untracked: domain.UntrackedNo})
@@ -417,7 +417,7 @@ func branchTipReason(b BranchUpdate, tip git.BranchTip) (Reason, bool) {
 // reads the branch again while holding the store lock and skips it if it is
 // checked out, an alias, used by a rebase or bisect, or differs from the
 // plan.
-func branchUpdateJob(client git.Interface, members []domain.RepositoryID, b BranchUpdate, timeout time.Duration) jobs.Job {
+func branchUpdateJob(client gitClient, members []domain.RepositoryID, b BranchUpdate, timeout time.Duration) jobs.Job {
 	r := b.Repository
 	return storeJob(jobs.KindUpdate, domain.OperationUpdate, r, members, timeout, func(ctx context.Context) (any, error) {
 		tip, err := client.ReadBranchTip(ctx, r.Location, b.Branch, b.UpstreamRef)

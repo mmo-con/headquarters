@@ -336,7 +336,7 @@ func cleanupMerge(b git.CleanupBranch, containmentChecked bool) CleanupMerge {
 // CleanupReadJob reads the branches of the store of r for the preview and
 // plans them; its payload is the []CleanupCandidate of planCleanup. It is
 // read-only, runs in the detail pool, and takes no lock.
-func CleanupReadJob(client git.Interface, r domain.Repository, timeout time.Duration) jobs.Job {
+func CleanupReadJob(client gitClient, r domain.Repository, timeout time.Duration) jobs.Job {
 	return detailJob(r, timeout, func(ctx context.Context) (any, error) {
 		st, err := client.ReadBranchCleanup(ctx, r.Location, primaryRemoteName(r), nil)
 		if err != nil {
@@ -371,7 +371,7 @@ func (c CleanupCandidate) job(a *Application, members []domain.RepositoryID) job
 // cleanupJob creates the job of the deletable branch c. It rechecks the
 // branch while holding the store lock and deletes it as the recheck
 // planned it (ADR 0093, 0094).
-func cleanupJob(client git.Interface, members []domain.RepositoryID, c CleanupCandidate, timeout time.Duration) jobs.Job {
+func cleanupJob(client gitClient, members []domain.RepositoryID, c CleanupCandidate, timeout time.Duration) jobs.Job {
 	return storeJob(jobs.KindUpdate, domain.OperationCleanup, c.Repository, members, timeout, func(ctx context.Context) (any, error) {
 		fresh, err := recheckCleanup(ctx, client, c)
 		if err != nil {
@@ -387,7 +387,7 @@ func cleanupJob(client git.Interface, members []domain.RepositoryID, c CleanupCa
 // checks the containment of this branch only, at the commit the preview
 // found. A branch that the preview finishes has its worktree inspected again
 // too.
-func recheckCleanup(ctx context.Context, client git.Interface, planned CleanupCandidate) (CleanupCandidate, error) {
+func recheckCleanup(ctx context.Context, client gitClient, planned CleanupCandidate) (CleanupCandidate, error) {
 	r, name := planned.Repository, planned.Branch
 	recheck := &git.Recheck{Branch: name, CommitID: planned.CommitID, ContainedIn: planned.ContainedIn}
 	st, err := client.ReadBranchCleanup(ctx, r.Location, primaryRemoteName(r), recheck)
@@ -428,7 +428,7 @@ func recheckCleanup(ctx context.Context, client git.Interface, planned CleanupCa
 // returned. A branch that c finishes is left first: applyCleanup
 // fast-forwards the local default branch, switches the worktree to it, and
 // then deletes the branch (ADR 0094).
-func applyCleanup(ctx context.Context, client git.Interface, c CleanupCandidate) error {
+func applyCleanup(ctx context.Context, client gitClient, c CleanupCandidate) error {
 	loc := c.Repository.Location
 	if sw := c.Switch; sw.Branch != "" {
 		if sw.From != sw.To {

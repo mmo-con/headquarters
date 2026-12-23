@@ -34,7 +34,7 @@ func (p fetchPlan) job(a *Application, members []domain.RepositoryID) jobs.Job {
 // fetchJob creates the fetch job of the store of t. It lists members, every
 // entry of the store, including worktrees that are not targeted, so that all
 // of them are reinspected afterward.
-func fetchJob(client git.Interface, members []domain.RepositoryID, t domain.Repository, opts git.FetchOptions, timeout time.Duration) jobs.Job {
+func fetchJob(client gitClient, members []domain.RepositoryID, t domain.Repository, opts git.FetchOptions, timeout time.Duration) jobs.Job {
 	loc := t.Location
 	return storeJob(jobs.KindFetch, domain.OperationFetch, t, members, timeout, func(ctx context.Context) (any, error) {
 		return nil, client.Fetch(ctx, loc, opts)

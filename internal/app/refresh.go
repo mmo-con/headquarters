@@ -17,7 +17,7 @@ type InspectionPayload struct {
 }
 
 // InspectJobs creates read-only inspection jobs for the available entries.
-func InspectJobs(client git.Interface, repos []domain.Repository, gen uint64, timeout time.Duration) []jobs.Job {
+func InspectJobs(client gitClient, repos []domain.Repository, gen uint64, timeout time.Duration) []jobs.Job {
 	var out []jobs.Job
 	for _, r := range repos {
 		if !r.IsAvailable() {

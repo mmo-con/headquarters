@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/mmo-con/headquarters/internal/domain"
-	"github.com/mmo-con/headquarters/internal/git"
 	"github.com/mmo-con/headquarters/internal/jobs"
 )
 
@@ -46,7 +45,7 @@ type UnpublishedPayload struct {
 // UnpublishedJob creates a read-only job that reads up to n unpublished
 // commits of r from head and their total from local refs; it never fetches.
 // It runs in the detail pool and takes no lock.
-func UnpublishedJob(client git.Interface, r domain.Repository, head string, n int, timeout time.Duration) jobs.Job {
+func UnpublishedJob(client gitClient, r domain.Repository, head string, n int, timeout time.Duration) jobs.Job {
 	loc := r.Location
 	return detailJob(r, timeout, func(ctx context.Context) (any, error) {
 		commits, total, err := client.UnpublishedCommits(ctx, loc, head, n)

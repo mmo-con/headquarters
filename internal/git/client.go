@@ -1,10 +1,6 @@
 package git
 
-import (
-	"context"
-
-	"github.com/mmo-con/headquarters/internal/domain"
-)
+import "github.com/mmo-con/headquarters/internal/domain"
 
 // Client is the typed wrapper around the official Git CLI.
 type Client struct {
@@ -51,26 +47,3 @@ type InspectOptions struct {
 type FetchOptions struct {
 	Prune bool
 }
-
-// Interface is implemented by Client and used by application services.
-type Interface interface {
-	Validate(ctx context.Context, path string) Validation
-	Inspect(ctx context.Context, loc domain.Location, opts InspectOptions) (domain.Inspection, error)
-	Fetch(ctx context.Context, loc domain.Location, opts FetchOptions) error
-	MergeFastForwardOnly(ctx context.Context, loc domain.Location, target string) error
-	RecentCommits(ctx context.Context, loc domain.Location, head string, n int) ([]domain.CommitSummary, error)
-	IncomingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error)
-	OutgoingCommits(ctx context.Context, loc domain.Location, head, upstream string, n int) ([]domain.CommitSummary, error)
-	UnpublishedCommits(ctx context.Context, loc domain.Location, head string, n int) ([]domain.CommitSummary, int, error)
-	CommitDetails(ctx context.Context, loc domain.Location, commit string) (domain.CommitDetails, error)
-	FileDiff(ctx context.Context, loc domain.Location, ch domain.Change, unborn bool) (domain.Diff, error)
-	CommitDiff(ctx context.Context, loc domain.Location, commit string) (domain.Diff, error)
-	ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string, recheck *Recheck) (BranchCleanup, error)
-	DeleteBranch(ctx context.Context, loc domain.Location, name string) error
-	DeleteBranchRef(ctx context.Context, loc domain.Location, name, commit string) error
-	ReadBranchTip(ctx context.Context, loc domain.Location, name, upstream string) (BranchTip, error)
-	FastForwardBranch(ctx context.Context, loc domain.Location, name, from, to string) error
-	SwitchBranch(ctx context.Context, loc domain.Location, name string) error
-}
-
-var _ Interface = (*Client)(nil)
