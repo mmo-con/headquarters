@@ -52,8 +52,8 @@ type BranchTip struct {
 // with the number of remote refs; the commit of another upstream stays "".
 // It reads local refs only and never fetches.
 func (c *Client) ReadBranchTip(ctx context.Context, loc domain.Location, name, upstream string) (BranchTip, error) {
-	if name == "" || strings.HasPrefix(name, "-") {
-		return BranchTip{}, fmt.Errorf("invalid branch name %q", name)
+	if err := checkBranchName(name); err != nil {
+		return BranchTip{}, err
 	}
 	ref := "refs/heads/" + name
 	args := []string{"for-each-ref", "--format=%(refname)%00%(objectname)%00%(upstream)%00%(worktreepath)%00%(symref)", ref}
@@ -103,8 +103,8 @@ func (c *Client) ReadBranchTip(ctx context.Context, loc domain.Location, name, u
 // no worktree uses the branch and that it is no alias: Git would move the
 // branch that the alias points to.
 func (c *Client) FastForwardBranch(ctx context.Context, loc domain.Location, name, from, to string) error {
-	if name == "" || strings.HasPrefix(name, "-") {
-		return fmt.Errorf("invalid branch name %q", name)
+	if err := checkBranchName(name); err != nil {
+		return err
 	}
 	if !isObjectID(from) || !isObjectID(to) {
 		return fmt.Errorf("invalid commits %q and %q", from, to)
@@ -131,8 +131,8 @@ func (c *Client) FastForwardBranch(ctx context.Context, loc domain.Location, nam
 // after changing files; the branch cleanup therefore does not switch in a
 // partial clone (ADR 0094).
 func (c *Client) SwitchBranch(ctx context.Context, loc domain.Location, name string) error {
-	if name == "" || strings.HasPrefix(name, "-") {
-		return fmt.Errorf("invalid branch name %q", name)
+	if err := checkBranchName(name); err != nil {
+		return err
 	}
 	_, err := c.run.change(ctx, loc.WorktreeRoot, map[string]string{"GIT_NO_LAZY_FETCH": "1"},
 		"switch", "--no-guess", "--no-recurse-submodules", "--no-overwrite-ignore", name)

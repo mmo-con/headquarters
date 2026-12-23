@@ -239,6 +239,40 @@ func TestDeleteBranch(t *testing.T) {
 	}
 }
 
+// TestBranchNamesThatLookLikeOptionsAreRefused checks that no command that
+// takes the name of a branch starts Git with an empty name or one that Git
+// would take for an option.
+func TestBranchNamesThatLookLikeOptionsAreRefused(t *testing.T) {
+	tu.IsolateGit(t)
+	c, processes := countingGit(t)
+	dir := tu.InitRepo(t, filepath.Join(tu.Canonical(t, t.TempDir()), "repo"))
+	tu.Commit(t, dir, "a", "a\n", "init")
+	loc := validate(t, c, dir)
+	id := tu.Git(t, dir, "rev-parse", "HEAD")
+	processes()
+	ctx := context.Background()
+	for _, name := range []string{"", "-D", "--force"} {
+		calls := map[string]func() error{
+			"DeleteBranch":      func() error { return c.DeleteBranch(ctx, loc, name) },
+			"DeleteBranchRef":   func() error { return c.DeleteBranchRef(ctx, loc, name, id) },
+			"FastForwardBranch": func() error { return c.FastForwardBranch(ctx, loc, name, id, id) },
+			"SwitchBranch":      func() error { return c.SwitchBranch(ctx, loc, name) },
+			"ReadBranchTip": func() error {
+				_, err := c.ReadBranchTip(ctx, loc, name, "")
+				return err
+			},
+		}
+		for call, run := range calls {
+			if err := run(); err == nil || !strings.Contains(err.Error(), "invalid branch name") {
+				t.Errorf("%s(%q) = %v, want it refused as an invalid branch name", call, name, err)
+			}
+		}
+	}
+	if n := processes(); n != 0 {
+		t.Errorf("refused names started %d processes, want 0", n)
+	}
+}
+
 func TestDeleteBranchRefRemovesBranchConfig(t *testing.T) {
 	tu.IsolateGit(t)
 	dir := tu.Canonical(t, t.TempDir())
