@@ -70,7 +70,7 @@ func parseVersion(out string) (Version, error) {
 
 // Version runs "git version".
 func (c *Client) Version(ctx context.Context) (Version, error) {
-	res, err := c.run.run(ctx, "", true, "version")
+	res, err := c.run.read(ctx, "", "version")
 	if err != nil {
 		return Version{}, err
 	}

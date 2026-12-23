@@ -62,26 +62,46 @@ type result struct {
 	exitCode  int
 }
 
-// run starts git with args in dir. Standard input is the null device, output is
-// captured, and the process runs isolated from the terminal. Cancellation of
-// ctx terminates the complete process group: first with SIGTERM, so that Git
-// can clean up its lock files, and with SIGKILL after terminationGrace.
-// core.fsmonitor is disabled, because its value is a program that the
-// configuration of a repository can name (ADR 0082); an empty value disables
-// it in every supported Git version.
-func (r runner) run(ctx context.Context, dir string, readOnly bool, args ...string) (result, error) {
-	return r.runWith(ctx, dir, readOnly, runOptions{}, args...)
+// access says what a Git process may do. Only the entry points of runner
+// name it, so that no call decides on the network protection with a bare
+// argument; the zero value is the protected one.
+type access int
+
+const (
+	// reads is a command that only reads: it takes no optional locks and
+	// never contacts a server (ADR 0081).
+	reads access = iota
+	// fetches is the fetch, the only command that contacts a server.
+	fetches
+	// changes is a local change, which runs to completion once it has
+	// started.
+	changes
+)
+
+// read runs a command that only reads the repository in dir. It cannot
+// contact a server, also not for an object that a partial clone lacks
+// (ADR 0012).
+func (r runner) read(ctx context.Context, dir string, args ...string) (result, error) {
+	return r.execute(ctx, dir, reads, runOptions{}, args...)
 }
 
-// runOptions extend run.
+// readWith is read with the options o.
+func (r runner) readWith(ctx context.Context, dir string, o runOptions, args ...string) (result, error) {
+	return r.execute(ctx, dir, reads, o, args...)
+}
+
+// network runs the fetch, which is the only command that may contact a
+// server (ADR 0012).
+func (r runner) network(ctx context.Context, dir string, args ...string) (result, error) {
+	return r.execute(ctx, dir, fetches, runOptions{}, args...)
+}
+
+// runOptions extend a command.
 type runOptions struct {
 	// input is standard input instead of the null device if it is not nil.
 	input []byte
 	// env overrides variables of the environment.
 	env map[string]string
-	// finish lets a started process run to completion: cancellation of ctx
-	// stops it only before it starts, and localChangeLimit bounds it.
-	finish bool
 	// maxStdout keeps only the first maxStdout bytes of the output if it is
 	// positive; result.truncated reports that more were written.
 	maxStdout int
@@ -103,19 +123,28 @@ func (e *StoppedError) Error() string {
 // change runs a local change, such as a fast-forward or a ref update, that
 // must not be interrupted once it has started: stopping git merge while it
 // writes files would leave a worktree that differs from its index and HEAD
-// (ADR 0081).
-func (r runner) change(ctx context.Context, dir string, args ...string) (result, error) {
-	return r.runWith(ctx, dir, false, runOptions{finish: true}, args...)
+// (ADR 0081). Cancellation of ctx stops it only before it starts, and
+// localChangeLimit bounds it. env overrides variables of the environment and
+// may be nil.
+func (r runner) change(ctx context.Context, dir string, env map[string]string, args ...string) (result, error) {
+	return r.execute(ctx, dir, changes, runOptions{env: env}, args...)
 }
 
-// runWith is run with the options o.
-func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOptions, args ...string) (result, error) {
+// execute starts git with args in dir. Standard input is the null device, output
+// is captured, and the process runs isolated from the terminal. Cancellation
+// of ctx terminates the complete process group: first with SIGTERM, so that
+// Git can clean up its lock files, and with SIGKILL after terminationGrace.
+// core.fsmonitor is disabled, because its value is a program that the
+// configuration of a repository can name (ADR 0082); an empty value disables
+// it in every supported Git version.
+func (r runner) execute(ctx context.Context, dir string, a access, o runOptions, args ...string) (result, error) {
+	finish := a == changes
 	full := append([]string{"-c", "core.fsmonitor=", "--no-pager"}, args...)
 	if dir != "" {
 		full = append([]string{"-C", dir}, full...)
 	}
 	cmd := exec.Command(r.executable, full...)
-	cmd.Env = backgroundEnvironment(readOnly)
+	cmd.Env = backgroundEnvironment(a)
 	if o.env != nil {
 		cmd.Env = withOverrides(cmd.Env, o.env)
 	}
@@ -137,7 +166,7 @@ func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOpt
 		return result{exitCode: -1}, &CommandError{Args: args, ExitCode: -1, Err: err}
 	}
 	stop := ctx
-	if o.finish {
+	if finish {
 		var cancel context.CancelFunc
 		stop, cancel = context.WithTimeout(context.WithoutCancel(ctx), localChangeLimit)
 		defer cancel()
@@ -185,11 +214,11 @@ func (r runner) runWith(ctx context.Context, dir string, readOnly bool, o runOpt
 		// meanwhile.
 		return res, nil
 	}
-	if o.finish && stop.Err() != nil {
+	if finish && stop.Err() != nil {
 		res.exitCode = -1
 		return res, &CommandError{Args: args, ExitCode: -1, Stderr: res.stderr, Err: &StoppedError{After: localChangeLimit}}
 	}
-	if ctxErr := ctx.Err(); ctxErr != nil && !o.finish {
+	if ctxErr := ctx.Err(); ctxErr != nil && !finish {
 		res.exitCode = -1
 		return res, &CommandError{Args: args, ExitCode: -1, Stderr: res.stderr, Err: ctxErr}
 	}

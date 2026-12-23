@@ -58,7 +58,7 @@ func (c *Client) Validate(ctx context.Context, path string) Validation {
 	for _, m := range markerNames {
 		args = append(args, "--git-path", m)
 	}
-	res, err := c.run.run(ctx, path, true, args...)
+	res, err := c.run.read(ctx, path, args...)
 	if err != nil {
 		if ownedByOtherUser(path) {
 			return Validation{Availability: domain.UntrustedOwner,

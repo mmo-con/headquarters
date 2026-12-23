@@ -17,7 +17,7 @@ func (c *Client) MergeFastForwardOnly(ctx context.Context, loc domain.Location, 
 	if !isObjectID(target) {
 		return fmt.Errorf("invalid merge target %q", target)
 	}
-	_, err := c.run.change(ctx, loc.WorktreeRoot, "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", target)
+	_, err := c.run.change(ctx, loc.WorktreeRoot, nil, "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", target)
 	return err
 }
 
@@ -62,7 +62,7 @@ func (c *Client) ReadBranchTip(ctx context.Context, loc domain.Location, name, u
 	if strings.HasPrefix(upstream, "refs/remotes/") {
 		args = append(args, upstream)
 	}
-	res, err := c.run.run(ctx, loc.WorktreeRoot, true, args...)
+	res, err := c.run.read(ctx, loc.WorktreeRoot, args...)
 	if err != nil {
 		return BranchTip{}, fmt.Errorf("reading the branch failed: %w", err)
 	}
@@ -109,7 +109,7 @@ func (c *Client) FastForwardBranch(ctx context.Context, loc domain.Location, nam
 	if !isObjectID(from) || !isObjectID(to) {
 		return fmt.Errorf("invalid commits %q and %q", from, to)
 	}
-	_, err := c.run.run(ctx, loc.WorktreeRoot, true, "merge-base", "--is-ancestor", from, to)
+	_, err := c.run.read(ctx, loc.WorktreeRoot, "merge-base", "--is-ancestor", from, to)
 	var ce *CommandError
 	switch {
 	case errors.As(err, &ce) && ce.ExitCode == 1 && ctx.Err() == nil:
@@ -118,7 +118,7 @@ func (c *Client) FastForwardBranch(ctx context.Context, loc domain.Location, nam
 		return fmt.Errorf("checking the ancestry failed: %w", err)
 	}
 	// Git moves the ref only if it still points to from.
-	_, err = c.run.change(ctx, loc.WorktreeRoot, "update-ref", "-m", "headquarters: fast-forward",
+	_, err = c.run.change(ctx, loc.WorktreeRoot, nil, "update-ref", "-m", "headquarters: fast-forward",
 		"refs/heads/"+name, to, from)
 	return err
 }
@@ -134,7 +134,7 @@ func (c *Client) SwitchBranch(ctx context.Context, loc domain.Location, name str
 	if name == "" || strings.HasPrefix(name, "-") {
 		return fmt.Errorf("invalid branch name %q", name)
 	}
-	_, err := c.run.runWith(ctx, loc.WorktreeRoot, false, runOptions{finish: true, env: map[string]string{"GIT_NO_LAZY_FETCH": "1"}},
+	_, err := c.run.change(ctx, loc.WorktreeRoot, map[string]string{"GIT_NO_LAZY_FETCH": "1"},
 		"switch", "--no-guess", "--no-recurse-submodules", "--no-overwrite-ignore", name)
 	return err
 }

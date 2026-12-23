@@ -40,7 +40,7 @@ func (c *Client) CommitDetails(ctx context.Context, loc domain.Location, commit 
 			return c.commitHeader(ctx, dir, commit, "changes not read in a partial clone; needs Git 2.44")
 		}
 	}
-	res, err := c.run.run(ctx, dir, true, "diff-tree", "-z", "-r", "--root", "-M", "--raw", "--numstat", "--always", "--abbrev",
+	res, err := c.run.read(ctx, dir, "diff-tree", "-z", "-r", "--root", "-M", "--raw", "--numstat", "--always", "--abbrev",
 		"--diff-merges=first-parent", "--no-color", "--no-ext-diff", "--no-textconv",
 		"--format="+commitHeaderFormat, commit, "--")
 	if err != nil && ctx.Err() == nil && c.noLazyFetch {
@@ -65,7 +65,7 @@ const commitHeaderFormat = "%H%x00%p%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x
 // commitHeader reads the details of commit without its changes, which
 // needs only the commit object, never a tree or blob.
 func (c *Client) commitHeader(ctx context.Context, dir, commit, unread string) (domain.CommitDetails, error) {
-	res, err := c.run.run(ctx, dir, true, "log", "-1", "--no-color", "--no-show-signature",
+	res, err := c.run.read(ctx, dir, "log", "-1", "--no-color", "--no-show-signature",
 		"--format="+commitHeaderFormat, commit, "--")
 	if err != nil {
 		return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: %w", err)

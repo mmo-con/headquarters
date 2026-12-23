@@ -381,14 +381,16 @@ func TestEnvironmentSanitization(t *testing.T) {
 
 	t.Setenv("GIT_TERMINAL_PROMPT", "1")
 	t.Setenv("GIT_OPTIONAL_LOCKS", "1")
-	bg := envMap(backgroundEnvironment(true))
+	bg := envMap(backgroundEnvironment(reads))
 	for k, v := range map[string]string{"GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_PAGER": "cat", "GIT_EDITOR": "true"} {
 		if bg[k] != v {
 			t.Errorf("%s = %q, want %q", k, bg[k], v)
 		}
 	}
-	if envMap(backgroundEnvironment(false))["GIT_OPTIONAL_LOCKS"] != "1" {
-		t.Error("mutating commands must not override GIT_OPTIONAL_LOCKS")
+	for _, a := range []access{fetches, changes} {
+		if envMap(backgroundEnvironment(a))["GIT_OPTIONAL_LOCKS"] != "1" {
+			t.Error("the fetch and local changes must not override GIT_OPTIONAL_LOCKS")
+		}
 	}
 }
 
@@ -398,17 +400,19 @@ func TestEnvironmentSanitization(t *testing.T) {
 func TestReadOnlyCommandsCannotContactAServer(t *testing.T) {
 	t.Setenv("GIT_ALLOW_PROTOCOL", "ssh")
 	t.Setenv("GIT_NO_LAZY_FETCH", "0")
-	ro := envMap(backgroundEnvironment(true))
+	ro := envMap(backgroundEnvironment(reads))
 	if v, ok := ro["GIT_ALLOW_PROTOCOL"]; !ok || v != "" {
 		t.Errorf("read-only: GIT_ALLOW_PROTOCOL = %q, set %v; want it set and empty", v, ok)
 	}
 	if v := ro["GIT_NO_LAZY_FETCH"]; v != "1" {
 		t.Errorf("read-only: GIT_NO_LAZY_FETCH = %q, want 1", v)
 	}
-	rw := envMap(backgroundEnvironment(false))
-	if rw["GIT_ALLOW_PROTOCOL"] != "ssh" || rw["GIT_NO_LAZY_FETCH"] != "0" {
-		t.Errorf("other commands: GIT_ALLOW_PROTOCOL = %q, GIT_NO_LAZY_FETCH = %q; want them inherited",
-			rw["GIT_ALLOW_PROTOCOL"], rw["GIT_NO_LAZY_FETCH"])
+	for _, a := range []access{fetches, changes} {
+		rw := envMap(backgroundEnvironment(a))
+		if rw["GIT_ALLOW_PROTOCOL"] != "ssh" || rw["GIT_NO_LAZY_FETCH"] != "0" {
+			t.Errorf("other commands: GIT_ALLOW_PROTOCOL = %q, GIT_NO_LAZY_FETCH = %q; want them inherited",
+				rw["GIT_ALLOW_PROTOCOL"], rw["GIT_NO_LAZY_FETCH"])
+		}
 	}
 }
 

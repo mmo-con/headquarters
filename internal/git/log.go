@@ -71,7 +71,7 @@ func (c *Client) UnpublishedCommits(ctx context.Context, loc domain.Location, he
 		return commits, len(commits), nil
 	}
 	commits = commits[:n]
-	res, err := c.run.run(ctx, loc.WorktreeRoot, true, "rev-list", "--count", head, "--not", "--remotes", "--")
+	res, err := c.run.read(ctx, loc.WorktreeRoot, "rev-list", "--count", head, "--not", "--remotes", "--")
 	if err != nil {
 		return commits, -1, fmt.Errorf("counting unpublished commits failed: %w", err)
 	}
@@ -91,7 +91,7 @@ func (c *Client) log(ctx context.Context, loc domain.Location, n int, revs ...st
 	}
 	args := append([]string{"log", "--max-count=" + strconv.Itoa(n), "--no-color",
 		"--no-show-signature", "--format=" + commitFormat}, revs...)
-	res, err := c.run.run(ctx, loc.WorktreeRoot, true, append(args, "--")...)
+	res, err := c.run.read(ctx, loc.WorktreeRoot, append(args, "--")...)
 	if err != nil {
 		return nil, err
 	}
