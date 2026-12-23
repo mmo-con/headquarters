@@ -9,7 +9,6 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -88,7 +87,7 @@ func columns(iw int, natural []int, ic icons, hideFamily bool, spread int) []col
 		}
 		// A spread widens the count columns and the gaps between text
 		// columns; the State column keeps its slots.
-		want, gap := max(natural[i], runewidth.StringWidth(title), s.pref), colGap(i)
+		want, gap := max(natural[i], cellWidth(title), s.pref), colGap(i)
 		if s.symbol != nil {
 			// The spread comes on top of the widest count, so that the
 			// counts of a row keep even distances.
@@ -193,9 +192,9 @@ func (m *Model) measureTable() repoTable {
 			if !expanded {
 				t.summary[i] = m.familySummary(health[row.family])
 			}
-			w := 1 + runewidth.StringWidth(domain.Printable(plain(t.family[i])))
+			w := 1 + cellWidth(domain.Printable(plain(t.family[i])))
 			if len(t.summary[i]) > 0 {
-				w += familySummaryGap + runewidth.StringWidth(domain.Printable(plain(t.summary[i])))
+				w += familySummaryGap + cellWidth(domain.Printable(plain(t.summary[i])))
 			}
 			t.familyWidth = max(t.familyWidth, w)
 			continue
@@ -206,7 +205,7 @@ func (m *Model) measureTable() repoTable {
 		// with the latest operation result and with time, and the tree adds
 		// its guides.
 		health, _ := m.health(m.repo(row.id))
-		w := runewidth.StringWidth(m.treeGuide(i)) + runewidth.StringWidth(health.text)
+		w := cellWidth(m.treeGuide(i)) + cellWidth(health.text)
 		t.natural[colHealth] = max(t.natural[colHealth], w)
 	}
 	// The columns are as wide as the widest cells of all repositories, so
@@ -232,10 +231,12 @@ func (m *Model) treeGuide(i int) string {
 	return m.icons.treeItem
 }
 
-// widen raises natural to the widths of the cells of a repository row.
+// widen raises natural to the widths of the cells of a repository row, as
+// renderCell draws them: a tab or a control character of a name takes a
+// cell only once domain.Printable has replaced it.
 func widen(natural []int, cells [][]seg) {
 	for j, c := range cells {
-		natural[j+colHealth] = max(natural[j+colHealth], runewidth.StringWidth(plain(c)))
+		natural[j+colHealth] = max(natural[j+colHealth], cellWidth(domain.Printable(plain(c))))
 	}
 }
 
@@ -328,7 +329,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 			if summary := t.summary[i]; len(summary) > 0 && !rail {
 				// The summary starts in the State column, like the state of
 				// the repositories, unless the family name reaches into it.
-				gap := max(stateStart(cols)-runewidth.StringWidth(domain.Printable(plain(ss))), familySummaryGap)
+				gap := max(stateStart(cols)-cellWidth(domain.Printable(plain(ss))), familySummaryGap)
 				ss = append(append(ss, seg{strings.Repeat(" ", gap), m.theme.plain}), summary...)
 			}
 			if i == m.cursor {
@@ -336,7 +337,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 					ss[k].style = m.theme.onSelected(ss[k].style)
 				}
 			}
-			w := min(max(tw, runewidth.StringWidth(domain.Printable(plain(ss)))), iw)
+			w := min(max(tw, cellWidth(domain.Printable(plain(ss)))), iw)
 			if band {
 				w = iw
 				bands[len(lines)] = true
@@ -377,7 +378,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 				w = tableWidth(cols[:colBehind+1]) - stateStart(cols)
 			}
 			if c.right {
-				if pad := w - runewidth.StringWidth(domain.Printable(plain(row[j]))); pad > 0 {
+				if pad := w - cellWidth(domain.Printable(plain(row[j]))); pad > 0 {
 					b.WriteString(base.Render(strings.Repeat(" ", pad)))
 					w -= pad
 				}
@@ -452,12 +453,12 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 			// The panel puts the gap after the pill.
 			sep = ""
 		}
-		pill := ansi.StringWidth(m.pill("Repositories", active))
-		used := pill + 2 + ansi.StringWidth(head) + len(sep)
+		pill := cellWidth(m.pill("Repositories", active))
+		used := pill + 2 + cellWidth(head) + len(sep)
 		// The badge has one column of padding on each side.
 		text = ansi.Truncate(domain.Printable(text), max(iw-used-len("filter ")-2, 1), "…")
 		b := line(m.theme.rounded(m.filterBadge(text))...)
-		bw := ansi.StringWidth(b)
+		bw := cellWidth(b)
 		end := min(max(tw, used+bw), iw)
 		if room := end - bw - pill - 2 - len(sep); room >= 0 {
 			head = fitANSI(head, room) + sep + b
@@ -515,7 +516,7 @@ func align(s string, w int, right bool) string {
 	s = fitANSI(s, w)
 	if right {
 		s = strings.TrimRight(s, " ")
-		s = strings.Repeat(" ", max(w-ansi.StringWidth(s), 0)) + s
+		s = strings.Repeat(" ", max(w-cellWidth(s), 0)) + s
 	}
 	return s
 }
