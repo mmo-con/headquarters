@@ -8,7 +8,6 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/config"
@@ -43,7 +42,7 @@ func (m *Model) modal(h int) []string {
 	}
 	padded := make([]string, len(lines))
 	for i, l := range lines {
-		padded[i] = " " + fitANSI(l, mw-4) + " "
+		padded[i] = " " + fitText(l, mw-4) + " "
 	}
 	return m.dialogFrame(title, footer, padded, mw, len(padded)+2)
 }
@@ -135,7 +134,7 @@ func (m *Model) dialogFrame(title, footer string, lines []string, w, h int) []st
 	if title != "" {
 		t := ansi.Truncate(" "+domain.Printable(title)+" ", inner-2, "…")
 		top = border.Render("╭─") + titleStyle.Render(ansi.Strip(t))
-		top += border.Render(strings.Repeat("─", max(inner-1-ansi.StringWidth(t), 0)) + "╮")
+		top += border.Render(strings.Repeat("─", max(inner-1-cellWidth(t), 0)) + "╮")
 	} else {
 		top = border.Render("╭" + strings.Repeat("─", inner) + "╮")
 	}
@@ -146,13 +145,13 @@ func (m *Model) dialogFrame(title, footer string, lines []string, w, h int) []st
 		if i < len(lines) {
 			line = lines[i]
 		}
-		out = append(out, border.Render("│")+fitANSI(line, inner)+border.Render("│"))
+		out = append(out, border.Render("│")+fitText(line, inner)+border.Render("│"))
 	}
 
 	bottom := ""
 	if footer != "" {
 		f := ansi.Truncate(" "+domain.Printable(footer)+" ", inner-2, "…")
-		bottom = border.Render("╰"+strings.Repeat("─", max(inner-1-ansi.StringWidth(f), 0))) +
+		bottom = border.Render("╰"+strings.Repeat("─", max(inner-1-cellWidth(f), 0))) +
 			m.theme.dim.Render(ansi.Strip(f)) + border.Render("─╯")
 	} else {
 		bottom = border.Render("╰" + strings.Repeat("─", inner) + "╯")
@@ -179,7 +178,7 @@ func windowStart(n, selected, rows int) int {
 func (m *Model) selectable(text string, selected bool, iw int, style lipgloss.Style) string {
 	text = domain.Printable(text)
 	if selected {
-		return m.theme.selection(fitANSI(text, iw))
+		return m.theme.selection(fitText(text, iw))
 	}
 	return style.Render(text)
 }
@@ -193,7 +192,7 @@ func (m *Model) menuLine(lead, key string, keyed bool, text string, selected boo
 	lead, text = domain.Printable(lead), domain.Printable(text)
 	keyCol := ""
 	if keyed {
-		keyCol = strings.Repeat(" ", ansi.StringWidth(m.keycap("x")))
+		keyCol = strings.Repeat(" ", cellWidth(m.keycap("x")))
 		if key != "" {
 			keyCol = m.keycap(key)
 		}
@@ -202,8 +201,8 @@ func (m *Model) menuLine(lead, key string, keyed bool, text string, selected boo
 	if !selected {
 		return style.Render(lead) + keyCol + style.Render(text)
 	}
-	rest := max(iw-ansi.StringWidth(lead)-ansi.StringWidth(keyCol), 0)
-	return m.theme.selection(lead) + keyCol + m.theme.selection(fitANSI(text, rest))
+	rest := max(iw-cellWidth(lead)-cellWidth(keyCol), 0)
+	return m.theme.selection(lead) + keyCol + m.theme.selection(fitText(text, rest))
 }
 
 // helpColumn is a column of the help view. Keys are aligned to the widest
@@ -221,13 +220,13 @@ func newHelpColumn(groups []BindingGroup) helpColumn {
 	c := helpColumn{groups: groups}
 	for _, g := range groups {
 		for _, b := range g.Bindings {
-			c.keyW = max(c.keyW, ansi.StringWidth(b.Keys))
+			c.keyW = max(c.keyW, cellWidth(b.Keys))
 		}
 	}
 	for _, g := range groups {
-		c.natural = max(c.natural, ansi.StringWidth(g.Title))
+		c.natural = max(c.natural, cellWidth(g.Title))
 		for _, b := range g.Bindings {
-			c.natural = max(c.natural, c.indent()+ansi.StringWidth(b.Action))
+			c.natural = max(c.natural, c.indent()+cellWidth(b.Action))
 		}
 	}
 	return c
@@ -251,7 +250,7 @@ func (c helpColumn) render(m *Model, w int) []string {
 			if !g.Legend {
 				key = m.keycap(b.Keys)
 			}
-			pad := strings.Repeat(" ", max(c.keyW-ansi.StringWidth(b.Keys), 0))
+			pad := strings.Repeat(" ", max(c.keyW-cellWidth(b.Keys), 0))
 			out = append(out, "  "+key+pad+"  "+lines[0])
 			for _, l := range lines[1:] {
 				out = append(out, strings.Repeat(" ", c.indent())+l)
@@ -358,7 +357,7 @@ func (m *Model) viewHelp(iw, _ int) (string, []string) {
 		if i < len(r) {
 			b = r[i]
 		}
-		out[i] = fitANSI(a, lw) + "  " + b
+		out[i] = fitText(a, lw) + "  " + b
 	}
 	return title, out
 }
@@ -367,7 +366,7 @@ func (m *Model) viewHelp(iw, _ int) (string, []string) {
 // printable lines of at most w cells with a prefix; a line that is too wide
 // is wrapped behind the indent of the prefix, so that nothing is cut off.
 func renderLines(style lipgloss.Style, prefix, text string, w int) []string {
-	indent := strings.Repeat(" ", ansi.StringWidth(prefix))
+	indent := strings.Repeat(" ", cellWidth(prefix))
 	var out []string
 	for _, l := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
 		wrapped := ansi.Wrap(domain.Printable(l), max(w-len(indent), 1), "")
@@ -526,7 +525,7 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 	// The group titles count the rows by status; the head counts the
 	// finished rows.
 	summary := fmt.Sprintf("  %d/%d · %d%%", done, total, done*100/max(total, 1))
-	bar := m.progressBar(counts, max(iw-ansi.StringWidth(summary), 10))
+	bar := m.progressBar(counts, max(iw-cellWidth(summary), 10))
 	head := []string{bar + summary}
 	op := string(b.Op)
 	if m.ops.FetchForUpdate() {
@@ -574,9 +573,9 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 			if r := m.repo(row.Job.RepositoryID); r != nil {
 				name = r.Name
 			}
-			text := fmt.Sprintf(" %s %s", icon, runewidth.FillRight(runewidth.Truncate(domain.Printable(name), 24, "…"), 24))
+			text := fmt.Sprintf(" %s %s", icon, fitText(domain.Printable(name), 24))
 			if branchColumn {
-				text += " " + runewidth.FillRight(runewidth.Truncate(domain.Printable(row.Branch), 24, "…"), 24)
+				text += " " + fitText(domain.Printable(row.Branch), 24)
 			}
 			fu, resolved := m.followUp(row)
 			if fu != "" {
@@ -585,11 +584,11 @@ func (m *Model) viewOperations(iw, rows int) (string, []string) {
 			if row.Result.Status.Final() && row.Result.Error != nil {
 				// A label fits; the first line of an error without one is
 				// shortened, and the selected row shows it in full.
-				w := max(app.MaxLabelWidth, iw-runewidth.StringWidth(text)-1-ansi.StringWidth(fu))
+				w := max(app.MaxLabelWidth, iw-cellWidth(text)-1-cellWidth(fu))
 				if cause := causeLine(row.Result); cause != "" {
 					text += " " + truncateStart(cause, w)
 				} else {
-					text += " " + runewidth.Truncate(domain.Printable(rowReason(row.Result.Error)), min(opReasonWidth, w), "…")
+					text += " " + ansi.Truncate(domain.Printable(rowReason(row.Result.Error)), min(opReasonWidth, w), "…")
 				}
 			}
 			selected := i == m.opSelected
@@ -677,7 +676,7 @@ func causeLine(res domain.OperationResult) string {
 // truncateStart cuts the start of s if it is wider than w cells: a message
 // of Git names the cause at its end, after the URL of the remote.
 func truncateStart(s string, w int) string {
-	over := ansi.StringWidth(s) - w
+	over := cellWidth(s) - w
 	if over <= 0 {
 		return s
 	}
@@ -838,7 +837,7 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 	now := m.now()
 	nameW, branchW := previewColumns(iw, len(p.branches) > 0)
 	cell := func(text string, w int, style lipgloss.Style) seg {
-		return seg{runewidth.FillRight(runewidth.Truncate(domain.Printable(text), w, "…"), w) + " ", style}
+		return seg{fitText(domain.Printable(text), w) + " ", style}
 	}
 	items := p.items()
 	groups := []listGroup{{title: "Update", count: "to update", style: t.behind}, {title: "Blocked", count: "blocked", style: t.warn},
@@ -887,11 +886,11 @@ func (m *Model) viewUpdatePreview(iw, rows int) (string, []string) {
 	}
 	list, group, selLine := m.groupedList(groups, m.overlayIdx, iw)
 
-	columns := runewidth.FillRight("Repository", nameW) + " "
+	columns := padRight("Repository", nameW) + " "
 	if branchW > 0 {
-		columns += runewidth.FillRight("Branch", branchW) + " "
+		columns += padRight("Branch", branchW) + " "
 	}
-	columns += runewidth.FillRight("Commits", previewCountsWidth) + " " + runewidth.FillRight("Fetched", previewFetchWidth) + " Reason"
+	columns += padRight("Commits", previewCountsWidth) + " " + padRight("Fetched", previewFetchWidth) + " Reason"
 	n := len(p.ok) + len(p.skip)
 	question := fmt.Sprintf("Fetch and update %d %s", n, plural(n, "repository", "repositories"))
 	if b := len(p.branches); b > 0 {
@@ -1097,14 +1096,14 @@ func (m *Model) listRow(ss []seg, selected bool, iw int) string {
 	}
 	t := m.theme
 	if t.noColor {
-		return t.selection(fitANSI(line(ss...), iw))
+		return t.selection(fitText(line(ss...), iw))
 	}
 	var b strings.Builder
 	w := 0
 	for _, s := range ss {
 		text := domain.Printable(s.text)
 		b.WriteString(t.onSelected(s.style).Background(t.selectedBg).Bold(true).Render(text))
-		w += runewidth.StringWidth(text)
+		w += cellWidth(text)
 	}
 	if w < iw {
 		b.WriteString(t.selected.Render(strings.Repeat(" ", iw-w)))
@@ -1140,7 +1139,7 @@ func (m *Model) relationSegs(ahead int, behind string, w int) []seg {
 		}
 		out = append(out, seg{behind, t.behind})
 	}
-	return append(out, seg{strings.Repeat(" ", max(w-runewidth.StringWidth(plain(out)), 1)), t.plain})
+	return append(out, seg{strings.Repeat(" ", max(w-cellWidth(plain(out)), 1)), t.plain})
 }
 
 // dimLines wraps an explanation to the width iw.
@@ -1166,7 +1165,7 @@ func (m *Model) reasonLines(prefix, text string, iw, n, indentW int) []string {
 	for i, l := range wrapped {
 		lead := indent
 		if i == 0 {
-			lead = m.theme.dim.Render(runewidth.FillRight(prefix, indentW))
+			lead = m.theme.dim.Render(padRight(prefix, indentW))
 		}
 		out[i] = lead + l
 	}

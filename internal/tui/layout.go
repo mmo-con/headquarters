@@ -25,13 +25,21 @@ func plain(ss []seg) string {
 }
 
 // cellWidth returns the number of terminal cells that s takes. It is the
-// measure of the package: by grapheme clusters, so that a character of
-// several code points, such as an emoji with a variation selector, counts
-// once, and without escape sequences. Lip Gloss and Bubble Tea measure the
-// frame the same way, with x/ansi; text that is measured otherwise is
-// padded to a width at which they then cut it.
+// one measure of the package (ADR 0095): by grapheme clusters, so that a
+// character of several code points, such as an emoji with a variation
+// selector, counts once, and without escape sequences. Lip Gloss and
+// Bubble Tea measure the frame the same way, with x/ansi; text that is
+// measured otherwise is padded to a width at which they then cut it.
 func cellWidth(s string) int {
-	return ansi.StringWidth(s)
+	// Most text is printable ASCII, of one cell per byte. x/ansi runs its
+	// parser of escape sequences over every byte of it, which raised the
+	// time of a frame with 300 repositories by up to a fifth.
+	for i := 0; i < len(s); i++ {
+		if s[i] < ' ' || s[i] > '~' {
+			return ansi.StringWidth(s)
+		}
+	}
+	return len(s)
 }
 
 // tabWidth is the distance of the tab stops in a diff.
@@ -100,18 +108,20 @@ func padRight(s string, w int) string {
 	return s + strings.Repeat(" ", max(w-cellWidth(s), 0))
 }
 
-// fitANSI truncates or pads a rendered string to exactly w cells.
-func fitANSI(s string, w int) string {
+// padLeft fills s with blanks before it up to w cells.
+func padLeft(s string, w int) string {
+	return strings.Repeat(" ", max(w-cellWidth(s), 0)) + s
+}
+
+// fitText truncates or pads s, plain or rendered, to exactly w cells.
+func fitText(s string, w int) string {
 	if w <= 0 {
 		return ""
 	}
-	if ansi.StringWidth(s) > w {
+	if cellWidth(s) > w {
 		s = ansi.Truncate(s, w, "…")
 	}
-	if pad := w - ansi.StringWidth(s); pad > 0 {
-		s += strings.Repeat(" ", pad)
-	}
-	return s
+	return padRight(s, w)
 }
 
 // panel draws a panel of size w×h without a border: a title line with the
@@ -130,7 +140,7 @@ func (m *Model) panel(title, info string, lines []string, w, h int, active bool,
 		head += "  " + info
 	}
 	out := make([]string, 0, h)
-	out = append(out, t.paint(" "+fitANSI(head, inner)+" "))
+	out = append(out, t.paint(" "+fitText(head, inner)+" "))
 	if panelGap(h) > 0 {
 		out = append(out, t.paint(strings.Repeat(" ", w)))
 	}
@@ -140,10 +150,10 @@ func (m *Model) panel(title, info string, lines []string, w, h int, active bool,
 			l = lines[i]
 		}
 		if i < len(lines) && full != nil && full(i) {
-			out = append(out, t.paintOn(" "+fitANSI(l, inner)+" ", t.band))
+			out = append(out, t.paintOn(" "+fitText(l, inner)+" ", t.band))
 			continue
 		}
-		out = append(out, t.paint(" "+fitANSI(l, inner)+" "))
+		out = append(out, t.paint(" "+fitText(l, inner)+" "))
 	}
 	return out
 }

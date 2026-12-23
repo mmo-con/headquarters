@@ -11,7 +11,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -692,7 +691,7 @@ func (m *Model) itemBox(w, h int) []string {
 	switch {
 	case f.item.change != nil:
 		// The path stays visible while the zoomed box scrolls.
-		title = "File " + shortenPath(domain.Printable(f.item.change.Path), max(w-ansi.StringWidth(info)-12, 10))
+		title = "File " + shortenPath(domain.Printable(f.item.change.Path), max(w-cellWidth(info)-12, 10))
 	case f.item.branch != nil:
 		title = "Branch " + domain.Printable(f.item.branch.Name)
 	}
@@ -961,7 +960,7 @@ func (m *Model) fileLines(files []domain.FileChange, selected int) []string {
 			added[i], deleted[i] = fmt.Sprintf("+%d", f.Added), fmt.Sprintf("−%d", f.Deleted)
 			most = max(most, f.Added+f.Deleted)
 		}
-		aw, dw = max(aw, runewidth.StringWidth(added[i])), max(dw, runewidth.StringWidth(deleted[i]))
+		aw, dw = max(aw, cellWidth(added[i])), max(dw, cellWidth(deleted[i]))
 	}
 	out := make([]string, len(files))
 	for i, f := range files {
@@ -975,10 +974,10 @@ func (m *Model) fileLines(files []domain.FileChange, selected int) []string {
 		}
 		status := m.fileStatus(f.Status)
 		if f.Binary {
-			out[i] = status + line(seg{runewidth.FillRight("bin", aw+dw+1+2+fileBarWidth), t.dim}) + path
+			out[i] = status + line(seg{padRight("bin", aw+dw+1+2+fileBarWidth), t.dim}) + path
 			continue
 		}
-		out[i] = status + line(seg{runewidth.FillLeft(added[i], aw), t.success}, seg{" " + runewidth.FillLeft(deleted[i], dw), t.err},
+		out[i] = status + line(seg{padLeft(added[i], aw), t.success}, seg{" " + padLeft(deleted[i], dw), t.err},
 			seg{"  ", t.plain}) + m.changeBar(f.Added, f.Deleted, most, fileBarWidth) + path
 	}
 	return out

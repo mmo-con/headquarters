@@ -140,7 +140,7 @@ func (m *Model) filterField() string {
 	// line makes the text printable as well; the width is measured on the
 	// printable text.
 	text := domain.Printable(m.filter.Text)
-	pad := strings.Repeat(" ", max(min(16, m.width/8)-ansi.StringWidth(text)-1, 0))
+	pad := strings.Repeat(" ", max(min(16, m.width/8)-cellWidth(text)-1, 0))
 	if t.noColor {
 		return "[/" + text + "█" + pad + "]"
 	}
@@ -162,7 +162,7 @@ func (m *Model) filterField() string {
 func (m *Model) filterPrompt() string {
 	prompt := " " + m.filterField() + "  "
 	keys := m.hints("Tab", "complete", "Enter", "apply", "Esc", "clear", "Ctrl+U", "erase")
-	room := m.width - ansi.StringWidth(prompt) - ansi.StringWidth(keys) - 2
+	room := m.width - cellWidth(prompt) - cellWidth(keys) - 2
 	if err := filterError(m.filter.Text); err != nil {
 		return prompt + m.theme.err.Render(ansi.Truncate(err.Error(), max(room, 0), "…")) + "  " + keys
 	}
@@ -185,14 +185,14 @@ func (m *Model) filterPrompt() string {
 	}
 	shown, used := 0, 0
 	for i, w := range words {
-		need := ansi.StringWidth(w) + 1
+		need := cellWidth(w) + 1
 		if rest := len(words) - i - 1; rest > 0 {
 			need += len(fmt.Sprintf("+%d ", rest))
 		}
 		if used+need > room {
 			break
 		}
-		used += ansi.StringWidth(w) + 1
+		used += cellWidth(w) + 1
 		shown++
 	}
 	line := strings.Join(words[:shown], " ")

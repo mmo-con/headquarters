@@ -7,7 +7,6 @@ import (
 	"sync/atomic"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/mattn/go-runewidth"
 	"github.com/muesli/termenv"
 
 	"github.com/mmo-con/headquarters/internal/config"
@@ -281,11 +280,11 @@ func (t theme) banded() bool { return t.band != "" && !t.noColor }
 func (t theme) section(title string, style lipgloss.Style, w int) string {
 	title = domain.Printable(title)
 	if t.banded() {
-		rest := max(w-runewidth.StringWidth(title), 0)
+		rest := max(w-cellWidth(title), 0)
 		return style.Bold(true).Background(t.band).Render(title) +
 			lipgloss.NewStyle().Background(t.band).Render(strings.Repeat(" ", rest))
 	}
-	rest := max(w-runewidth.StringWidth(title)-4, 0)
+	rest := max(w-cellWidth(title)-4, 0)
 	return t.rule.Render("── ") + style.Render(title) + t.rule.Render(" "+strings.Repeat("─", rest))
 }
 

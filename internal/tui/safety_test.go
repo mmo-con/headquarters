@@ -41,6 +41,19 @@ func TestUserInterfaceDoesNotImportGit(t *testing.T) {
 	}
 }
 
+// TestTextIsMeasuredWithOneLibrary checks that the package does not measure
+// text with go-runewidth beside x/ansi, with which Lip Gloss and Bubble Tea
+// measure the frame (ADR 0095).
+func TestTextIsMeasuredWithOneLibrary(t *testing.T) {
+	pkg, err := build.ImportDir(".", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if imports := slices.Concat(pkg.Imports, pkg.TestImports); slices.Contains(imports, "github.com/mattn/go-runewidth") {
+		t.Fatal("internal/tui imports go-runewidth; cellWidth in layout.go is the measure of the package")
+	}
+}
+
 func TestReloadActivatesConfigurationInUpdateLoop(t *testing.T) {
 	m := newModel(t)
 	p := writeConfig(t, m, "[git]\nfetch_parallelism = 1\n[git_client]\ncommand = [\"/nonexistent/client\"]\n")

@@ -18,7 +18,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/mattn/go-runewidth"
 	"github.com/muesli/termenv"
 
 	"github.com/mmo-con/headquarters/internal/app"
@@ -1144,7 +1143,7 @@ func TestUnavailableReasonSpansCounts(t *testing.T) {
 	state := strings.Index(header, "State")
 	// The slots, the gap, and the right-aligned symbol of the first count
 	// column, which is two cells wide.
-	if got := runewidth.StringWidth(header[:strings.Index(header, m.icons.staged)]) - runewidth.StringWidth(header[:state]); got != 7+2+1 {
+	if got := ansi.StringWidth(header[:strings.Index(header, m.icons.staged)]) - ansi.StringWidth(header[:state]); got != 7+2+1 {
 		t.Errorf("the State column reaches %d cells to the first count title, want 10:\n%s", got, header)
 	}
 }
@@ -1152,37 +1151,43 @@ func TestUnavailableReasonSpansCounts(t *testing.T) {
 // TestAmbiguousSymbolsTakeOneCell checks that the table measures symbols of
 // ambiguous East Asian width, such as the dash of a known zero, as one cell
 // like the terminal, so that the columns after the counts stay in line with
-// their titles, also in a CJK locale.
+// their titles. A CJK locale does not change that: x/ansi, the one measure
+// of the package, does not read it, unlike go-runewidth, which
+// TestTextIsMeasuredWithOneLibrary keeps out.
 func TestAmbiguousSymbolsTakeOneCell(t *testing.T) {
-	for _, eastAsian := range []bool{false, true} {
-		saved := runewidth.DefaultCondition.EastAsianWidth
-		// The width that a CJK locale such as ja_JP.UTF-8 sets at start.
-		runewidth.DefaultCondition.EastAsianWidth = eastAsian
-		m := newModel(t)
-		r := &m.repos[m.index[m.current().ID]]
-		r.Availability = domain.Available
-		r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
-		r.Operation = domain.KnownValue(domain.NoOperation)
-		r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
-		r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true})
-		r.Branches = domain.KnownValue([]domain.BranchState(nil))
-		r.Stashes = domain.KnownValue(0)
-		r.LastCommit = domain.KnownValue(&domain.CommitSummary{ID: "c1", ShortID: "c1", Time: time.Now()})
-		m.recompute()
-		lines := strings.Split(ansi.Strip(m.View()), "\n")
-		runewidth.DefaultCondition.EastAsianWidth = saved
-		col := func(prefix, s string) int {
-			for _, l := range lines {
-				if i := strings.Index(l, s); i >= 0 && strings.Contains(l, prefix) {
-					return ansi.StringWidth(l[:i])
-				}
+	m := newModel(t)
+	r := &m.repos[m.index[m.current().ID]]
+	r.Availability = domain.Available
+	r.Head = domain.KnownValue(domain.HeadState{Branch: "main"})
+	r.Operation = domain.KnownValue(domain.NoOperation)
+	r.Worktree = domain.KnownValue(domain.WorktreeState{UntrackedChecked: true})
+	r.Upstream = domain.KnownValue(domain.UpstreamState{Configured: true})
+	r.Branches = domain.KnownValue([]domain.BranchState(nil))
+	r.Stashes = domain.KnownValue(0)
+	r.LastCommit = domain.KnownValue(&domain.CommitSummary{ID: "c1", ShortID: "c1", Time: time.Now()})
+	m.recompute()
+	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	col := func(prefix, s string) int {
+		for _, l := range lines {
+			if i := strings.Index(l, s); i >= 0 && strings.Contains(l, prefix) {
+				return ansi.StringWidth(l[:i])
 			}
-			t.Fatalf("no line with %q and %q:\n%s", prefix, s, strings.Join(lines, "\n"))
-			return 0
 		}
-		if head, row := col("Repository", "Age"), col("– ", " now"); row+1 != head {
-			t.Errorf("East Asian width %v: the commit age starts at cell %d, its title at %d:\n%s",
-				eastAsian, row+1, head, strings.Join(lines, "\n"))
+		t.Fatalf("no line with %q and %q:\n%s", prefix, s, strings.Join(lines, "\n"))
+		return 0
+	}
+	if head, row := col("Repository", "Age"), col("– ", " now"); row+1 != head {
+		t.Errorf("the commit age starts at cell %d, its title at %d:\n%s", row+1, head, strings.Join(lines, "\n"))
+	}
+}
+
+// TestCellWidthIsThatOfTheLibrary checks that the short way of cellWidth for
+// printable ASCII counts like x/ansi, also at its limits: a control
+// character, an escape sequence, and DEL take no cell.
+func TestCellWidthIsThatOfTheLibrary(t *testing.T) {
+	for _, s := range []string{"", "abc ~", "a\tb", "a\x7fb", "\x1b[31mab\x1b[0m", "世界", "e\u0301", "\u26a0\ufe0f"} {
+		if got, want := cellWidth(s), ansi.StringWidth(s); got != want {
+			t.Errorf("cellWidth(%q) = %d, want %d", s, got, want)
 		}
 	}
 }
@@ -2737,7 +2742,7 @@ func colOf(l, s string) int {
 	if i < 0 {
 		return -1
 	}
-	return runewidth.StringWidth(l[:i])
+	return ansi.StringWidth(l[:i])
 }
 
 func TestFamilyRowsStandOutFromRepositories(t *testing.T) {
@@ -4553,7 +4558,7 @@ func TestSpreadIgnoresTheView(t *testing.T) {
 	pitch := func() int {
 		for _, l := range strings.Split(ansi.Strip(m.View()), "\n") {
 			if i := strings.Index(l, m.icons.staged); i >= 0 && strings.Contains(l, "Age") {
-				return runewidth.StringWidth(l[:strings.Index(l, m.icons.modified)]) - runewidth.StringWidth(l[:i])
+				return ansi.StringWidth(l[:strings.Index(l, m.icons.modified)]) - ansi.StringWidth(l[:i])
 			}
 		}
 		t.Fatalf("no header:\n%s", ansi.Strip(m.View()))
@@ -4649,7 +4654,7 @@ func TestNamesStartInOneColumn(t *testing.T) {
 				continue
 			}
 			if i := strings.Index(l, " "+name+" "); i >= 0 {
-				col[name] = runewidth.StringWidth(l[:i])
+				col[name] = ansi.StringWidth(l[:i])
 			}
 		}
 	}
@@ -4707,8 +4712,8 @@ func TestLongBranchLeavesSpaceToDetails(t *testing.T) {
 	var table, details string
 	for _, l := range m.mainArea(max(m.height-2, 4)) {
 		l = ansi.Strip(l)
-		table += runewidth.Truncate(l, pw, "") + "\n"
-		details += strings.TrimPrefix(l, runewidth.Truncate(l, pw, "")) + "\n"
+		table += ansi.Truncate(l, pw, "") + "\n"
+		details += strings.TrimPrefix(l, ansi.Truncate(l, pw, "")) + "\n"
 	}
 	if strings.Contains(table, branch) || !strings.Contains(table, branch[:19]+"…") || !strings.Contains(table, "…") {
 		t.Errorf("the table must abbreviate the branch:\n%s", table)
@@ -4728,7 +4733,7 @@ func repoPanelWidth(t *testing.T, m *Model) int {
 	if i < 0 {
 		t.Fatalf("no detail panel beside the table: %q", l)
 	}
-	return runewidth.StringWidth(l[:i]) - 2
+	return ansi.StringWidth(l[:i]) - 2
 }
 
 // expandedModel starts the tree with the families Personal (dotfiles) and
@@ -6009,7 +6014,7 @@ func TestUpdatePreviewShowsIncomingCommitsBelowTheReason(t *testing.T) {
 	incomingFor(m, divergedRepo(), 1)
 	lines = previewLines(m, 96, 0, nil, divergedRepo())
 	l := linesWith(lines, "  change 0")
-	if len(l) != 1 || !regexp.MustCompile(`^○ \S+  change 0 +1h$`).MatchString(l[0]) || runewidth.StringWidth(l[0]) != 96 {
+	if len(l) != 1 || !regexp.MustCompile(`^○ \S+  change 0 +1h$`).MatchString(l[0]) || ansi.StringWidth(l[0]) != 96 {
 		t.Fatalf("incoming commit line = %q", l)
 	}
 }
@@ -9196,8 +9201,8 @@ func TestRoundedBadgeHasCapsInItsFillColor(t *testing.T) {
 	if len(ss) != 3 || ss[0].text != "\ue0b6" || ss[1].text != "● dirty" || ss[2].text != "\ue0b4" {
 		t.Fatalf("rounded badge = %q, want caps around the text", plain(ss))
 	}
-	if runewidth.StringWidth(plain(ss)) != runewidth.StringWidth(b.text) {
-		t.Errorf("rounded width %d, want %d", runewidth.StringWidth(plain(ss)), runewidth.StringWidth(b.text))
+	if ansi.StringWidth(plain(ss)) != ansi.StringWidth(b.text) {
+		t.Errorf("rounded width %d, want %d", ansi.StringWidth(plain(ss)), ansi.StringWidth(b.text))
 	}
 	for _, c := range []seg{ss[0], ss[2]} {
 		if c.style.GetForeground() != b.style.GetBackground() {
@@ -9955,7 +9960,7 @@ func TestSectionTitlesAlignWithLabels(t *testing.T) {
 		s := ansi.Strip(l)
 		for _, w := range []string{"Status", "branch"} {
 			if i := strings.Index(s, w); i >= 0 {
-				col[w] = runewidth.StringWidth(s[:i])
+				col[w] = ansi.StringWidth(s[:i])
 			}
 		}
 	}

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -56,7 +55,7 @@ func (m *Model) stateSegs(r *domain.Repository) []seg {
 		if i > 0 {
 			out = append(out, seg{" ", t.plain})
 		}
-		s.text += strings.Repeat(" ", max(widths[i]-runewidth.StringWidth(s.text), 0))
+		s.text = padRight(s.text, widths[i])
 		out = append(out, s)
 	}
 	return out
@@ -129,7 +128,7 @@ func stateSlotWidths(ic icons) [4]int {
 	widest := func(ss ...string) int {
 		w := 1
 		for _, s := range ss {
-			w = max(w, runewidth.StringWidth(s))
+			w = max(w, cellWidth(s))
 		}
 		return w
 	}

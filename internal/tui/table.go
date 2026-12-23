@@ -461,7 +461,7 @@ func (m *Model) reposBox(t repoTable, w, h int, active bool) []string {
 		bw := cellWidth(b)
 		end := min(max(tw, used+bw), iw)
 		if room := end - bw - pill - 2 - len(sep); room >= 0 {
-			head = fitANSI(head, room) + sep + b
+			head = fitText(head, room) + sep + b
 		}
 	}
 	return m.panel("Repositories", head, lines, w, h, active, func(i int) bool { return bands[i] })
@@ -513,10 +513,10 @@ func stateStart(cols []column) int {
 
 // align truncates or pads s to w cells, on the left if right is set.
 func align(s string, w int, right bool) string {
-	s = fitANSI(s, w)
+	s = fitText(s, w)
 	if right {
 		s = strings.TrimRight(s, " ")
-		s = strings.Repeat(" ", max(w-cellWidth(s), 0)) + s
+		s = padLeft(s, w)
 	}
 	return s
 }
