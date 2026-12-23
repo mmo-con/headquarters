@@ -32,12 +32,12 @@ func (c *Client) status(ctx context.Context, root string, cfg repositoryConfig, 
 	}
 	args = append(args, "status", "--porcelain=v2", "--branch", "--show-stash", "-z",
 		"--untracked-files="+string(untracked), "--ignore-submodules=dirty")
-	res, err := c.run.run(ctx, root, true, args...)
+	res, err := c.run.read(ctx, root, args...)
 	if err != nil && ctx.Err() == nil {
 		// The error of this read is ignored, because the one of git status
 		// tells more.
 		if partial, _ := c.partialClone(ctx, root); partial {
-			res, err = c.run.run(ctx, root, true, append(args, "--no-renames")...)
+			res, err = c.run.read(ctx, root, append(args, "--no-renames")...)
 		}
 	}
 	if err != nil {
@@ -115,7 +115,7 @@ func (c *Client) readGitmodules(ctx context.Context, root string) ([]gitmodule, 
 	// bytes that are invalid in the locale depends on the C library, and a
 	// submodule that is not found is lost, since git status ignores the
 	// worktrees of submodules (ADR 0082).
-	res, err := c.run.run(ctx, root, true, "config", "-z", "--file", ".gitmodules", "--list")
+	res, err := c.run.read(ctx, root, "config", "-z", "--file", ".gitmodules", "--list")
 	if err != nil {
 		return nil, fmt.Errorf("reading .gitmodules failed: %w", err)
 	}

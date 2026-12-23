@@ -58,7 +58,7 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 		in.Stashes = domain.KnownValue(st.Stashes)
 	} else {
 		// --ignore-missing prints 0 if refs/stash does not exist.
-		res, err := c.run.run(ctx, root, true, "rev-list", "--walk-reflogs", "--count", "--ignore-missing", "refs/stash")
+		res, err := c.run.read(ctx, root, "rev-list", "--walk-reflogs", "--count", "--ignore-missing", "refs/stash")
 		if err == nil {
 			var n int
 			n, err = strconv.Atoi(strings.TrimSpace(string(res.stdout)))
@@ -78,7 +78,7 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 			args[2] += "/" + st.Head.Branch
 		}
 		args = append(args, upstreamPatterns(st.Upstream, opts.Branches)...)
-		res, err := c.run.run(ctx, root, true, args...)
+		res, err := c.run.read(ctx, root, args...)
 		if err == nil {
 			var refs branchRefs
 			refs, err = parseBranches(res.stdout)
@@ -108,7 +108,7 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 	default:
 		// Detached HEAD, or the branch changed after status ran: the commit
 		// is read by the ID that git status reported, not by HEAD.
-		res, err := c.run.run(ctx, root, true, "log", "-1", "--no-color", "--no-show-signature", "--format="+commitFormat,
+		res, err := c.run.read(ctx, root, "log", "-1", "--no-color", "--no-show-signature", "--format="+commitFormat,
 			st.Head.CommitID, "--")
 		if err == nil {
 			commit, err = parseCommit(res.stdout)
@@ -130,7 +130,7 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 // that are invalid in the locale depends on the C library, and a filter that
 // is not found would run (ADR 0082).
 func (c *Client) readInspectConfig(ctx context.Context, root string) (repositoryConfig, error) {
-	res, err := c.run.run(ctx, root, true, "config", "-z", "--show-scope", "--list")
+	res, err := c.run.read(ctx, root, "config", "-z", "--show-scope", "--list")
 	if err != nil {
 		return repositoryConfig{}, fmt.Errorf("reading the configuration failed: %w", err)
 	}

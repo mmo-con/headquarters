@@ -58,13 +58,13 @@ outer:
 }
 
 // backgroundEnvironment returns the environment for non-interactive Git
-// processes that run while the TUI owns the terminal. A read-only command
-// takes no optional locks and never contacts a server: in a partial clone,
-// Git would fetch a missing object from the promisor remote with the
+// processes that run while the TUI owns the terminal. A command that only
+// reads takes no optional locks and never contacts a server: in a partial
+// clone, Git would fetch a missing object from the promisor remote with the
 // transport of the repository configuration (ADR 0012, ADR 0082). An empty
 // GIT_ALLOW_PROTOCOL forbids every transport in every supported Git version;
 // GIT_NO_LAZY_FETCH, which Git 2.44 honors, does not even try the fetch.
-func backgroundEnvironment(readOnly bool) []string {
+func backgroundEnvironment(a access) []string {
 	env := withOverrides(sanitizedEnvironment(), map[string]string{
 		"GIT_TERMINAL_PROMPT": "0",
 		"GIT_PAGER":           "cat",
@@ -72,7 +72,7 @@ func backgroundEnvironment(readOnly bool) []string {
 		"GIT_EDITOR":          "true",
 		"GIT_SEQUENCE_EDITOR": "true",
 	})
-	if readOnly {
+	if a == reads {
 		env = withOverrides(env, map[string]string{
 			"GIT_OPTIONAL_LOCKS": "0",
 			"GIT_NO_LAZY_FETCH":  "1",

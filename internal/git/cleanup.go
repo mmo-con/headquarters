@@ -113,7 +113,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 	st := BranchCleanup{Remote: remote}
 	dir := loc.WorktreeRoot
 	if remote != "" {
-		res, err := c.run.run(ctx, dir, true, "symbolic-ref", "-q", "refs/remotes/"+remote+"/HEAD")
+		res, err := c.run.read(ctx, dir, "symbolic-ref", "-q", "refs/remotes/"+remote+"/HEAD")
 		var ce *CommandError
 		switch {
 		case err == nil:
@@ -130,7 +130,7 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 	if st.Default != "" {
 		patterns = append(patterns, st.Default)
 	}
-	res, err := c.run.run(ctx, dir, true, append([]string{"for-each-ref", "--format=" + cleanupFormat}, patterns...)...)
+	res, err := c.run.read(ctx, dir, append([]string{"for-each-ref", "--format=" + cleanupFormat}, patterns...)...)
 	if err != nil {
 		return BranchCleanup{}, fmt.Errorf("reading branches failed: %w", err)
 	}
@@ -336,7 +336,7 @@ func (cc *containmentCache) put(k containmentKey, r containmentResult) {
 // partialClone reports whether the repository has a promisor remote, from
 // which Git fetches missing objects on demand.
 func (c *Client) partialClone(ctx context.Context, dir string) (bool, error) {
-	res, err := c.run.run(ctx, dir, true, "config", "-z", "--get-regexp", `^(extensions\.partialclone|remote\..+\.promisor)$`)
+	res, err := c.run.read(ctx, dir, "config", "-z", "--get-regexp", `^(extensions\.partialclone|remote\..+\.promisor)$`)
 	switch {
 	case err == nil:
 	case res.exitCode == 1:
@@ -419,7 +419,7 @@ func (s *scratchObjects) remove() {
 // set, it checks only at, which must be in that history. The merges write
 // to scratch.
 func (c *Client) containedIn(ctx context.Context, dir string, scratch *scratchObjects, def, commit, at string) (found string, limited bool, err error) {
-	res, err := c.run.run(ctx, dir, true, "merge-base", def, commit)
+	res, err := c.run.read(ctx, dir, "merge-base", def, commit)
 	var ce *CommandError
 	switch {
 	case errors.As(err, &ce) && ce.ExitCode == 1:
@@ -429,7 +429,7 @@ func (c *Client) containedIn(ctx context.Context, dir string, scratch *scratchOb
 		return "", false, fmt.Errorf("reading the merge base failed: %w", err)
 	}
 	base := strings.TrimSpace(string(res.stdout))
-	res, err = c.run.run(ctx, dir, true, "rev-list", "--first-parent", "--reverse", "--no-commit-header",
+	res, err = c.run.read(ctx, dir, "rev-list", "--first-parent", "--reverse", "--no-commit-header",
 		"--format=%H %T", base+".."+def)
 	if err != nil {
 		return "", false, fmt.Errorf("reading the default branch failed: %w", err)
@@ -482,7 +482,7 @@ func (c *Client) firstContained(ctx context.Context, dir string, scratch *scratc
 // contained reports whether merging commit into base would change nothing:
 // the merge is free of conflicts and its tree is the tree of base.
 func (c *Client) contained(ctx context.Context, dir string, scratch *scratchObjects, base, commit, baseTree string) (bool, error) {
-	res, err := c.run.runWith(ctx, dir, true, runOptions{env: scratch.env},
+	res, err := c.run.readWith(ctx, dir, runOptions{env: scratch.env},
 		"merge-tree", "--write-tree", "--no-messages", base, commit)
 	var ce *CommandError
 	switch {
@@ -511,7 +511,7 @@ func (c *Client) firstContainedStdin(ctx context.Context, dir string, scratch *s
 	for _, p := range points {
 		in.WriteString(p.id + " " + commit + "\n")
 	}
-	res, err := c.run.runWith(ctx, dir, true, runOptions{input: []byte(in.String()), env: scratch.env},
+	res, err := c.run.readWith(ctx, dir, runOptions{input: []byte(in.String()), env: scratch.env},
 		"merge-tree", "--write-tree", "--stdin", "-z", "--no-messages")
 	found, parseErr := firstContainedMerge(res.stdout, points)
 	switch {
@@ -607,7 +607,7 @@ const createdPrefix = "branch: Created from "
 // core.logAllRefUpdates=false, is not reported.
 func (c *Client) onlyCreated(ctx context.Context, dir, commonDir, name string) (bool, error) {
 	if fi, err := os.Stat(filepath.Join(commonDir, "reftable")); err == nil && fi.IsDir() {
-		res, err := c.run.run(ctx, dir, true, "reflog", "show", "-n", "2", "--format=%gs", "refs/heads/"+name, "--")
+		res, err := c.run.read(ctx, dir, "reflog", "show", "-n", "2", "--format=%gs", "refs/heads/"+name, "--")
 		if err != nil {
 			return false, fmt.Errorf("reading the reflog of %s failed: %w", name, err)
 		}
@@ -637,7 +637,7 @@ func (c *Client) onlyCreated(ctx context.Context, dir, commonDir, name string) (
 
 // markMerged calls mark for every branch reachable from rev.
 func (c *Client) markMerged(ctx context.Context, dir, rev string, branches []CleanupBranch, mark func(*CleanupBranch)) error {
-	res, err := c.run.run(ctx, dir, true, "for-each-ref", "--merged="+rev, "--format=%(refname)", "refs/heads/")
+	res, err := c.run.read(ctx, dir, "for-each-ref", "--merged="+rev, "--format=%(refname)", "refs/heads/")
 	if err != nil {
 		return fmt.Errorf("reading merged branches failed: %w", err)
 	}
@@ -669,15 +669,13 @@ func (c *Client) DeleteBranchRef(ctx context.Context, loc domain.Location, name,
 	if !isObjectID(commit) {
 		return fmt.Errorf("invalid commit %q", commit)
 	}
-	_, err := c.run.change(ctx, loc.WorktreeRoot, "update-ref", "--no-deref", "-d", "refs/heads/"+name, commit)
+	_, err := c.run.change(ctx, loc.WorktreeRoot, nil, "update-ref", "--no-deref", "-d", "refs/heads/"+name, commit)
 	if err != nil {
 		return err
 	}
 	// LC_ALL=C keeps the message that names a missing section untranslated.
-	_, err = c.run.runWith(ctx, loc.WorktreeRoot, false, runOptions{
-		finish: true,
-		env:    map[string]string{"LC_ALL": "C"},
-	}, "config", "--remove-section", "branch."+name)
+	_, err = c.run.change(ctx, loc.WorktreeRoot, map[string]string{"LC_ALL": "C"},
+		"config", "--remove-section", "branch."+name)
 	if err == nil || missingSection(err) {
 		return nil
 	}
@@ -697,6 +695,6 @@ func (c *Client) DeleteBranch(ctx context.Context, loc domain.Location, name str
 	if name == "" || strings.HasPrefix(name, "-") {
 		return fmt.Errorf("invalid branch name %q", name)
 	}
-	_, err := c.run.change(ctx, loc.WorktreeRoot, "branch", "-d", "--", name)
+	_, err := c.run.change(ctx, loc.WorktreeRoot, nil, "branch", "-d", "--", name)
 	return err
 }

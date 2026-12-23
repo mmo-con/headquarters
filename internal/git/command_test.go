@@ -38,7 +38,7 @@ func TestCancelTerminatesBeforeKilling(t *testing.T) {
 		}
 	}()
 	start := time.Now()
-	_, err := r.run(ctx, "", false, "fetch")
+	_, err := r.network(ctx, "", "fetch")
 	if err == nil {
 		t.Fatal("cancelled command must fail")
 	}
@@ -68,7 +68,7 @@ func TestSuccessWinsOverCancellation(t *testing.T) {
 	r, out := fakeGit(t, "trap 'exit 0' TERM\necho started > $OUT\nwhile :; do sleep 0.05; done\n")
 	ctx, cancel := context.WithCancel(context.Background())
 	go cancelWhenStarted(out, cancel)
-	if _, err := r.run(ctx, "", false, "update-ref"); err != nil {
+	if _, err := r.network(ctx, "", "update-ref"); err != nil {
 		t.Fatalf("a command that exited successfully failed: %v", err)
 	}
 }
@@ -80,7 +80,7 @@ func TestLocalChangeFinishesDespiteCancellation(t *testing.T) {
 	r, out := fakeGit(t, "echo started > $OUT\nsleep 0.3\necho finished >> $OUT\n")
 	ctx, cancel := context.WithCancel(context.Background())
 	go cancelWhenStarted(out, cancel)
-	if _, err := r.change(ctx, "", "merge"); err != nil {
+	if _, err := r.change(ctx, "", nil, "merge"); err != nil {
 		t.Fatalf("change failed: %v", err)
 	}
 	if data, _ := os.ReadFile(out); !strings.Contains(string(data), "finished") {
@@ -92,7 +92,7 @@ func TestCancelledLocalChangeDoesNotStart(t *testing.T) {
 	r, out := fakeGit(t, "echo started > $OUT\n")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := r.change(ctx, "", "merge"); !errors.Is(err, context.Canceled) {
+	if _, err := r.change(ctx, "", nil, "merge"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 	if _, err := os.Stat(out); err == nil {
@@ -105,7 +105,7 @@ func TestLocalChangeStopsAtItsLimit(t *testing.T) {
 	localChangeLimit = 100 * time.Millisecond
 	t.Cleanup(func() { localChangeLimit = old })
 	r, _ := fakeGit(t, "while :; do sleep 0.05; done\n")
-	_, err := r.change(context.Background(), "", "merge")
+	_, err := r.change(context.Background(), "", nil, "merge")
 	var stopped *StoppedError
 	if !errors.As(err, &stopped) {
 		t.Fatalf("err = %v, want a StoppedError", err)
@@ -120,7 +120,7 @@ func TestCancelKillsAfterGrace(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	if _, err := r.run(ctx, "", false, "fetch"); err == nil {
+	if _, err := r.network(ctx, "", "fetch"); err == nil {
 		t.Fatal("cancelled command must fail")
 	}
 	if d := time.Since(start); d > 5*time.Second {
@@ -139,7 +139,7 @@ func TestCancelKillsAGrandchildIgnoringSIGTERM(t *testing.T) {
 	r, out := fakeGit(t, "(trap '' TERM; exec sleep 30) >/dev/null 2>&1 &\necho $! > $OUT.pid\necho started >> $OUT\nwait\n")
 	ctx, cancel := context.WithCancel(context.Background())
 	go cancelWhenStarted(out, cancel)
-	if _, err := r.run(ctx, "", false, "fetch"); !errors.Is(err, context.Canceled) {
+	if _, err := r.network(ctx, "", "fetch"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 	pid := tu.ReadPID(t, out+".pid")
@@ -174,7 +174,7 @@ func TestGrandchildHoldingPipesDoesNotBlock(t *testing.T) {
 	// connection master.
 	r, _ := fakeGit(t, "sleep 5 &\necho ok\nexit 0\n")
 	start := time.Now()
-	res, err := r.run(context.Background(), "", false, "fetch")
+	res, err := r.network(context.Background(), "", "fetch")
 	if err != nil {
 		t.Fatalf("successful command reported %v", err)
 	}
@@ -191,8 +191,47 @@ func TestGrandchildHoldingPipesDoesNotBlock(t *testing.T) {
 // replacement character.
 func TestStderrWithCRLF(t *testing.T) {
 	r, _ := fakeGit(t, "printf 'Permission denied (publickey).\\r\\nfatal: no access\\n' >&2\nexit 128\n")
-	_, err := r.run(context.Background(), "", false, "fetch")
+	_, err := r.network(context.Background(), "", "fetch")
 	if want := "Permission denied (publickey).\nfatal: no access"; err == nil || err.Error() != want || strings.Contains(Stderr(err), "\r") {
 		t.Errorf("error = %q, stderr = %q, want %q", err, Stderr(err), want)
+	}
+}
+
+// TestEntryPointsProtectWhatTheyPromise checks the environment that each
+// entry point of the runner gives its process: a read can neither take
+// optional locks nor contact a server, also with options, while the fetch
+// and a local change keep the settings of the user.
+func TestEntryPointsProtectWhatTheyPromise(t *testing.T) {
+	t.Setenv("GIT_OPTIONAL_LOCKS", "1")
+	t.Setenv("GIT_NO_LAZY_FETCH", "0")
+	t.Setenv("GIT_ALLOW_PROTOCOL", "ssh")
+	ctx := context.Background()
+	protected := map[string]string{"GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""}
+	inherited := map[string]string{"GIT_OPTIONAL_LOCKS": "1", "GIT_NO_LAZY_FETCH": "0", "GIT_ALLOW_PROTOCOL": "ssh"}
+	for _, tc := range []struct {
+		name string
+		run  func(runner) (result, error)
+		want map[string]string
+	}{
+		{"read", func(r runner) (result, error) { return r.read(ctx, "", "status") }, protected},
+		{"readWith", func(r runner) (result, error) {
+			return r.readWith(ctx, "", runOptions{env: map[string]string{"LC_ALL": "C"}}, "status")
+		}, protected},
+		{"network", func(r runner) (result, error) { return r.network(ctx, "", "fetch") }, inherited},
+		{"change", func(r runner) (result, error) { return r.change(ctx, "", nil, "merge") }, inherited},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, _ := fakeGit(t, "env\n")
+			res, err := tc.run(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			env := envMap(strings.Split(string(res.stdout), "\n"))
+			for k, want := range tc.want {
+				if got, ok := env[k]; !ok || got != want {
+					t.Errorf("%s = %q, set %v; want %q", k, got, ok, want)
+				}
+			}
+		})
 	}
 }

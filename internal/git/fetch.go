@@ -18,7 +18,7 @@ func fetchArgs(opts FetchOptions) []string {
 // Fetch runs a non-interactive fetch. Prompts fail instead of reaching the
 // terminal.
 func (c *Client) Fetch(ctx context.Context, loc domain.Location, opts FetchOptions) error {
-	_, err := c.run.run(ctx, loc.WorktreeRoot, false, fetchArgs(opts)...)
+	_, err := c.run.network(ctx, loc.WorktreeRoot, fetchArgs(opts)...)
 	return err
 }
 
