@@ -82,6 +82,17 @@ counts as dark. The colors and presets are decided by
 version 2.0 without a legacy style, since layout and colors carry no
 function and are no public interface.
 
+**One measure of width.** Text is measured in terminal cells by grapheme
+clusters, with x/ansi, as Lip Gloss and Bubble Tea measure the frame
+(`cellWidth` in `internal/tui/layout.go`). A second measure, such as
+go-runewidth or a sum over code points, counts a character of several code
+points differently, such as an emoji with a variation selector, and pads
+text to a width at which the frame then cuts it. Text from a repository is
+measured as it is shown, after `domain.Printable`, which gives a control
+character a cell. The text of a diff is drawn character by character
+through one function, so that a tab reaches the same stop in a line that
+headquarters draws and in the output of a diff renderer.
+
 ## Consequences
 
 - A new state needs a symbol in every icon set, an entry in the legend, and
@@ -89,3 +100,6 @@ function and are no public interface.
 - Without colors, every state, the selection, and the active filter stay
   recognizable.
 - A layout change needs no deprecation; a change of a key does.
+- Where a terminal draws a character wider or narrower than x/ansi counts
+  it, the line shifts in that terminal; the measure does not follow the
+  terminal or the locale.

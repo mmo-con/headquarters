@@ -100,7 +100,7 @@ func (m *Model) contextLine() string {
 	if len(pairs) > 0 {
 		text += "   " + m.hints(pairs...)
 	}
-	return t.paint(" " + fitANSI(text, m.width-2) + " ")
+	return t.paint(" " + fitText(text, m.width-2) + " ")
 }
 
 // repoPosition is the position of the cursor among the repository rows,
@@ -318,11 +318,11 @@ func (m *Model) headerLine() string {
 	var left string
 	for _, v := range []struct{ name, short bool }{{true, false}, {false, false}, {false, true}} {
 		left = m.header(qs, counts, v.name, v.short)
-		if ansi.StringWidth(left) <= m.width {
+		if cellWidth(left) <= m.width {
 			break
 		}
 	}
-	return t.paintOn(fitANSI(left, m.width), t.band)
+	return t.paintOn(fitText(left, m.width), t.band)
 }
 
 // header renders the header with the counts of the quick filters qs, with
@@ -431,7 +431,7 @@ func (m *Model) footerLine() string {
 		pairs = []string{"Enter/y", "quit", "Esc/n", "keep running"}
 	case m.mode == modeFilter:
 		// The prompt needs the whole line; a toast shows again afterward.
-		return m.theme.paintOn(fitANSI(m.filterPrompt(), m.width), m.theme.band)
+		return m.theme.paintOn(fitText(m.filterPrompt(), m.width), m.theme.band)
 	case m.mode == modeFamily:
 		pairs = []string{"↑/↓", "move", "Enter", "choose", "Ctrl+U", "erase search", "Esc", "cancel"}
 	case m.mode == modeOperations:
@@ -493,16 +493,16 @@ func (m *Model) footerLine() string {
 	// from the activity. The message keeps at least minToast cells and
 	// beyond them gives way to the keys of marks.
 	if m.message != "" {
-		room := m.width - ansi.StringWidth(right) - ansi.StringWidth(m.hints(pairs[len(pairs)-2:]...)) - 2
+		room := m.width - cellWidth(right) - cellWidth(m.hints(pairs[len(pairs)-2:]...)) - 2
 		want := room
 		if len(kept) > 0 {
-			want -= ansi.StringWidth(m.hints(kept...)) + 3
+			want -= cellWidth(m.hints(kept...)) + 3
 		}
 		right += m.toast(room, want)
 	}
-	lw := max(m.width-ansi.StringWidth(right), 0)
+	lw := max(m.width-cellWidth(right), 0)
 	if lw == 0 {
-		return m.theme.paintOn(fitANSI(right, m.width), m.theme.band)
+		return m.theme.paintOn(fitText(right, m.width), m.theme.band)
 	}
 	if right != "" {
 		// One column keeps the hints apart from the activity.
@@ -510,7 +510,7 @@ func (m *Model) footerLine() string {
 		right = " " + right
 	}
 	left := " " + m.fitHints(pairs, dropOrder, lw-1)
-	return m.theme.paintOn(fitANSI(left, lw)+right, m.theme.band)
+	return m.theme.paintOn(fitText(left, lw)+right, m.theme.band)
 }
 
 // toast renders the message of the footer in want cells, but in at least
@@ -527,13 +527,13 @@ func (m *Model) toast(room, want int) string {
 		// filter in the header.
 		return line(m.theme.rounded(b)...) + " "
 	}
-	frame := ansi.StringWidth(render(""))
+	frame := cellWidth(render(""))
 	w := min(max(m.width/2, 20)-2, max(want-frame, minToast), room-frame)
 	if w < minToast {
 		return ""
 	}
 	msg := icon + " " + m.message
-	if ansi.StringWidth(msg) > w {
+	if cellWidth(msg) > w {
 		msg = ansi.Truncate(msg, w, "…")
 	}
 	return render(msg)
@@ -562,7 +562,7 @@ var detailHintDropOrder = []string{"f", "u", "[/]", "J/K", "y"}
 func (m *Model) fitHints(pairs, dropOrder []string, w int) string {
 	s := m.hints(pairs...)
 	for _, k := range dropOrder {
-		if ansi.StringWidth(s) <= w {
+		if cellWidth(s) <= w {
 			break
 		}
 		for i := 0; i+1 < len(pairs); i += 2 {
@@ -573,11 +573,11 @@ func (m *Model) fitHints(pairs, dropOrder []string, w int) string {
 			}
 		}
 	}
-	for ansi.StringWidth(s) > w && len(pairs) > 2 {
+	for cellWidth(s) > w && len(pairs) > 2 {
 		pairs = slices.Delete(slices.Clone(pairs), len(pairs)-4, len(pairs)-2)
 		s = m.hints(pairs...)
 	}
-	if ansi.StringWidth(s) > w {
+	if cellWidth(s) > w {
 		return ""
 	}
 	return s

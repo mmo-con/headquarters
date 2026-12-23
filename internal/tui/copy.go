@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/clipboard"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -251,7 +250,7 @@ func (m *Model) viewCopy(iw, rows int) (string, []string) {
 	// title.
 	tw := 12
 	for _, it := range items {
-		tw = max(tw, runewidth.StringWidth(it.title)+2)
+		tw = max(tw, cellWidth(it.title)+2)
 	}
 	for i, it := range items {
 		value, style := it.value, m.theme.plain
@@ -261,7 +260,7 @@ func (m *Model) viewCopy(iw, rows int) (string, []string) {
 		if it.reason != "" {
 			value, style = it.reason, m.theme.dim
 		}
-		text := runewidth.FillRight(it.title, tw) + value
+		text := padRight(it.title, tw) + value
 		body = append(body, m.menuLine("  ", it.key, true, text, i == m.overlayIdx, iw, style))
 	}
 	return title, body

@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mattn/go-runewidth"
-
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/domain"
 	"github.com/mmo-con/headquarters/internal/jobs"
@@ -27,7 +25,7 @@ func shortIDWidth(lists ...[]domain.CommitSummary) int {
 	w := 0
 	for _, l := range lists {
 		for _, c := range l {
-			w = max(w, runewidth.StringWidth(domain.Printable(c.ShortID)))
+			w = max(w, cellWidth(domain.Printable(c.ShortID)))
 		}
 	}
 	return w
@@ -154,14 +152,14 @@ func (m *Model) cachedIncoming(id domain.RepositoryID, rng app.IncomingRange) (i
 // box of the commit.
 func (m *Model) commitLine(now time.Time, c domain.CommitSummary, idWidth, width int) string {
 	t := m.theme
-	age := runewidth.FillLeft(commitAge(now, c.Time), commitAgeWidth)
-	symbol := seg{runewidth.FillRight(m.icons.commit, commitSymbolWidth), t.dim}
+	age := padLeft(commitAge(now, c.Time), commitAgeWidth)
+	symbol := seg{padRight(m.icons.commit, commitSymbolWidth), t.dim}
 	if c.IsMerge() {
-		symbol = seg{runewidth.FillRight(m.icons.merge, commitSymbolWidth), t.family}
+		symbol = seg{padRight(m.icons.merge, commitSymbolWidth), t.family}
 	}
-	id := runewidth.FillRight(domain.Printable(c.ShortID), idWidth)
-	sw := max(width-commitSymbolWidth-runewidth.StringWidth(id)-2-2-commitAgeWidth, commitSubjectMin)
-	subject := runewidth.FillRight(runewidth.Truncate(domain.Printable(c.Subject), sw, "…"), sw)
+	id := padRight(domain.Printable(c.ShortID), idWidth)
+	sw := max(width-commitSymbolWidth-cellWidth(id)-2-2-commitAgeWidth, commitSubjectMin)
+	subject := fitText(domain.Printable(c.Subject), sw)
 	return line(symbol, seg{id + "  ", t.dim}, seg{subject, t.plain}, seg{"  " + age, t.dim})
 }
 

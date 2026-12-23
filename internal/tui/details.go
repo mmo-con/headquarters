@@ -12,7 +12,6 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -202,7 +201,7 @@ func (m *Model) panelItems(r *domain.Repository) []panelItem {
 // and remembers it, so that the focused panel scrolls to it.
 func (m *Model) selectLine(d *details, l, key string) string {
 	if m.focus != nil && m.focus.key == key {
-		l = m.theme.selection(fitANSI(ansi.Strip(l), d.width))
+		l = m.theme.selection(fitText(ansi.Strip(l), d.width))
 		d.selected = l
 	}
 	return l
@@ -414,7 +413,7 @@ func shownOf(kept, total, omitted int) int {
 const detailLabelWidth = 10
 
 func (m *Model) label(s string) seg {
-	return seg{runewidth.FillRight(s, detailLabelWidth), m.theme.dim}
+	return seg{padRight(s, detailLabelWidth), m.theme.dim}
 }
 
 // detailLines builds the detail panel for a content width of width cells,
@@ -479,10 +478,10 @@ func (m *Model) detailLines(r *domain.Repository, width int) *details {
 		// Remote names take the label column, unless one is longer.
 		nameWidth := detailLabelWidth - 2
 		for _, rem := range r.Remotes.Value {
-			nameWidth = max(nameWidth, runewidth.StringWidth(domain.Printable(rem.Name)))
+			nameWidth = max(nameWidth, cellWidth(domain.Printable(rem.Name)))
 		}
 		for _, rem := range r.Remotes.Value {
-			name := runewidth.FillRight(domain.Printable(rem.Name), nameWidth)
+			name := padRight(domain.Printable(rem.Name), nameWidth)
 			d.text(seg{name + "  ", t.dim}, seg{domain.RedactURL(rem.URL), t.dim})
 		}
 		if len(r.Remotes.Value) == 0 {
@@ -615,7 +614,7 @@ func (m *Model) unknownLines(titles []string, width int) []string {
 	w := 0
 	for _, title := range titles {
 		title = capitalize(title)
-		pw := runewidth.StringWidth(title + " ?")
+		pw := cellWidth(title + " ?")
 		if len(cur) > 0 && w+3+pw > width {
 			out, cur, w = append(out, line(cur...)), nil, 0
 		}
@@ -670,13 +669,13 @@ func (m *Model) changeLine(c domain.Change, width int) string {
 	if c.Submodule {
 		suffix = " (submodule)"
 	}
-	room := width - 4 - runewidth.StringWidth(suffix)
+	room := width - 4 - cellWidth(suffix)
 	path := domain.Printable(c.Path)
 	if c.OrigPath != "" {
 		const arrow = " → "
 		// The new path keeps its room before the original path.
-		path = shortenPath(path, max(room-runewidth.StringWidth(arrow)-1, 1))
-		if orig := shortenPath(domain.Printable(c.OrigPath), room-runewidth.StringWidth(arrow)-runewidth.StringWidth(path)); orig != "" {
+		path = shortenPath(path, max(room-cellWidth(arrow)-1, 1))
+		if orig := shortenPath(domain.Printable(c.OrigPath), room-cellWidth(arrow)-cellWidth(path)); orig != "" {
 			ss = append(append(ss, m.pathSegs(orig)...), seg{arrow, t.dim})
 		}
 	} else {
@@ -704,7 +703,7 @@ func shortenPath(p string, w int) string {
 	if w <= 0 {
 		return ""
 	}
-	if runewidth.StringWidth(p) <= w {
+	if cellWidth(p) <= w {
 		return p
 	}
 	name := strings.TrimSuffix(p, "/")
@@ -715,14 +714,14 @@ func shortenPath(p string, w int) string {
 	}
 	name += slash
 	for i := 1; i <= len(dirs); i++ {
-		if s := "…/" + strings.Join(append(slices.Clone(dirs[i:]), name), "/"); runewidth.StringWidth(s) <= w {
+		if s := "…/" + strings.Join(append(slices.Clone(dirs[i:]), name), "/"); cellWidth(s) <= w {
 			return s
 		}
 	}
-	if sw := runewidth.StringWidth(slash); w > sw {
-		return runewidth.Truncate(strings.TrimSuffix(name, slash), w-sw, "…") + slash
+	if sw := cellWidth(slash); w > sw {
+		return ansi.Truncate(strings.TrimSuffix(name, slash), w-sw, "…") + slash
 	}
-	return runewidth.Truncate(name, w, "…")
+	return ansi.Truncate(name, w, "…")
 }
 
 // addCommit adds the line of a commit with its short ID in a column of
@@ -927,7 +926,7 @@ func (m *Model) errorLine(r *domain.Repository, l string, width int) string {
 	if cause == "" || !ok {
 		return l
 	}
-	return lead + truncateStart(cause, max(width-ansi.StringWidth(lead), 1))
+	return lead + truncateStart(cause, max(width-cellWidth(lead), 1))
 }
 
 // capitalize returns s with its first letter in upper case.

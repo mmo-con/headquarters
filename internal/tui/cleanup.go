@@ -7,7 +7,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -160,15 +159,15 @@ const (
 // cleanupColumns reports whether the rows of the preview have room for the
 // server, merge, and age columns.
 func cleanupColumns(iw int) bool {
-	return iw >= runewidth.StringWidth(cleanupColumnsText("", "", "", "", ""))+cleanupMinReason
+	return iw >= cellWidth(cleanupColumnsText("", "", "", "", ""))+cleanupMinReason
 }
 
 // cleanupColumnsText lays out the header or a row with the server, merge,
 // and age columns, followed by the reason.
 func cleanupColumnsText(name, branch, server, merge, age string) string {
 	return fmt.Sprintf("%s %s  %-6s  %-10s  %-6s  ",
-		runewidth.FillRight(runewidth.Truncate(name, cleanupNameWidth, "…"), cleanupNameWidth),
-		runewidth.FillRight(runewidth.Truncate(branch, cleanupBranchWidth, "…"), cleanupBranchWidth),
+		fitText(name, cleanupNameWidth),
+		fitText(branch, cleanupBranchWidth),
 		server, merge, age)
 }
 
@@ -212,7 +211,7 @@ func (m *Model) cleanupRow(c app.CleanupCandidate, columns, selected bool, iw in
 		w := []int{cleanupNameWidth + 1, cleanupBranchWidth + 2}
 		nameCell := ansi.Cut(cells, 0, w[0])
 		branchCell := ansi.Cut(cells, w[0], w[0]+w[1])
-		rest := ansi.Cut(cells, w[0]+w[1], ansi.StringWidth(cells))
+		rest := ansi.Cut(cells, w[0]+w[1], cellWidth(cells))
 		ss := []seg{{nameCell, t.plain}, {branchCell, t.branch}, {rest, t.dim}, {c.Reason.Label, t.warn}}
 		if c.Finishes() {
 			ss[3] = seg{"after switch", t.key}
@@ -222,11 +221,11 @@ func (m *Model) cleanupRow(c app.CleanupCandidate, columns, selected bool, iw in
 	if columns {
 		// A repository that cannot be planned has its reason in the
 		// branch column.
-		cell := runewidth.FillRight(runewidth.Truncate(name, cleanupNameWidth, "…"), cleanupNameWidth) + " "
+		cell := fitText(name, cleanupNameWidth) + " "
 		return m.listRow(trimSegs([]seg{{cell, t.plain}, {firstLine(c.Reason.Text), t.warn}}), selected, iw)
 	}
-	ss := []seg{{runewidth.FillRight(runewidth.Truncate(name, 24, "…"), 24) + " ", t.plain},
-		{runewidth.Truncate(branch, 32, "…"), t.branch}}
+	ss := []seg{{fitText(name, 24) + " ", t.plain},
+		{ansi.Truncate(branch, 32, "…"), t.branch}}
 	switch {
 	case c.Finishes():
 		ss = append(ss, seg{"  after switching to " + domain.Printable(c.Switch.Branch), t.key})
