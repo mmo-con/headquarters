@@ -64,6 +64,19 @@ longer holds.
   was deleted, and the message names the command. A retry finds the branch
   gone and skips the row.
 
+### The message of a missing section
+
+Git reports a missing section with status 128, as every fatal error, and
+tells it apart only in its message. The client therefore runs
+`git config --remove-section` with `LC_ALL=C` and looks for
+`no such section` in stderr. This is the only place where stderr is
+evaluated, an exception to [ADR 0081](0081-git-processes.md), and the only
+background process whose locale is set. Reading the configuration after a
+failure, to see whether the section exists, was rejected: it adds a process
+and code for what the message settles. If Git words the message differently
+one day, the row of a branch without a section fails with the message that
+names the command, after the ref was deleted, and a test notices it.
+
 The deletions are rows of the operations view
 ([ADR 0088](0088-reasons-and-the-operations-view.md)), and a failure does
 not stop the batch. They do not change the health of the repository, which
