@@ -35,8 +35,9 @@ type BranchCleanup struct {
 	// matters: with Git older than 2.44 before the containment check, which
 	// then does not run, otherwise after a check failed, and if the cleanup
 	// could finish the branch checked out in the worktree that was read,
-	// which it then keeps.
-	PartialClone bool
+	// which it then keeps. Otherwise it is unknown, which is not "no": a
+	// caller must not switch a branch on it.
+	PartialClone domain.Known[bool]
 	// SearchLimit is the number of commits of the default branch that the
 	// containment check searches for each branch.
 	SearchLimit int
@@ -212,7 +213,6 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			return BranchCleanup{}, err
 		}
 	}
-	partialRead := false
 	if st.Default != "" && c.mergeTree {
 		st.ContainmentChecked, st.SearchLimit = true, c.containmentLimit
 		var scratch *scratchObjects
@@ -244,11 +244,12 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 				// Without GIT_NO_LAZY_FETCH, the merges would fetch the
 				// objects that a partial clone lacks.
 				if !c.noLazyFetch {
-					if st.PartialClone, err = c.partialClone(ctx, dir); err != nil {
+					partial, err := c.partialClone(ctx, dir)
+					if err != nil {
 						return BranchCleanup{}, err
 					}
-					partialRead = true
-					if st.PartialClone {
+					st.PartialClone = domain.KnownValue(partial)
+					if partial {
 						st.ContainmentChecked, st.SearchLimit = false, 0
 						break
 					}
@@ -261,11 +262,15 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 			if err != nil && ctx.Err() == nil && c.noLazyFetch {
 				// A merge that needs an object the partial clone lacks
 				// fails instead of fetching it.
-				if !st.PartialClone {
-					partialRead = true
-					if st.PartialClone, _ = c.partialClone(ctx, dir); !st.PartialClone {
-						return BranchCleanup{}, err
+				if !st.PartialClone.Valid {
+					// If the configuration cannot be read either, the error
+					// of the merge stands.
+					if partial, readErr := c.partialClone(ctx, dir); readErr == nil {
+						st.PartialClone = domain.KnownValue(partial)
 					}
+				}
+				if !st.PartialClone.Value {
+					return BranchCleanup{}, err
 				}
 				b.ContainedIn, b.SearchLimited, b.MissingObjects = "", false, true
 				continue
@@ -280,10 +285,12 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 	}
 	// A switch in a partial clone could fetch the objects it lacks from the
 	// promisor remote, so the cleanup keeps such a branch (ADR 0094).
-	if !partialRead && canFinish(st, loc) {
-		if st.PartialClone, err = c.partialClone(ctx, dir); err != nil {
+	if !st.PartialClone.Valid && canFinish(st, loc) {
+		partial, err := c.partialClone(ctx, dir)
+		if err != nil {
 			return BranchCleanup{}, err
 		}
+		st.PartialClone = domain.KnownValue(partial)
 	}
 	return st, nil
 }

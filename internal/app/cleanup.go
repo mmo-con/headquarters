@@ -199,7 +199,7 @@ func planBranch(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 		default:
 			c.Reason = Reason{labelOnServer, "upstream " + b.Upstream + " still exists"}
 		}
-	case !b.MergedDefault && !st.ContainmentChecked && st.PartialClone:
+	case !b.MergedDefault && !st.ContainmentChecked && st.PartialClone.Valid && st.PartialClone.Value:
 		c.Reason = Reason{labelPartialClone, "upstream gone; squash check in a partial clone needs Git 2.44"}
 	case !b.MergedDefault && !st.ContainmentChecked:
 		c.Reason = Reason{labelNeedsGit238, "upstream gone; squash check needs Git 2.38"}
@@ -269,7 +269,12 @@ func planFinish(c *CleanupCandidate, r domain.Repository, st git.BranchCleanup, 
 		keep("checked out; " + local + " has commits that " + def + " lacks")
 	case st.Branches[i].Worktree != "":
 		keep("checked out; " + local + " is checked out in " + st.Branches[i].Worktree)
-	case st.PartialClone:
+	case !st.PartialClone.Valid:
+		// The read tells a partial clone only where it expects a switch. A
+		// state it did not read is not "no" (ADR 0006), so a rule added here
+		// alone keeps the branch instead of switching in a partial clone.
+		keep("checked out; whether this is a partial clone was not read; switch in the Git client")
+	case st.PartialClone.Value:
 		// The switch would fetch the objects it lacks from the promisor
 		// remote, which only f, F, u, and U may contact (ADR 0012).
 		keep("checked out in a partial clone; switch in the Git client")

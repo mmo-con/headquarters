@@ -525,7 +525,7 @@ func testPartialClone(t *testing.T, c *git.Client, noLazyFetch bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !st.PartialClone {
+	if st.PartialClone != domain.KnownValue(true) {
 		t.Fatal("the partial clone must be reported")
 	}
 	i := slices.IndexFunc(st.Branches, func(b git.CleanupBranch) bool { return b.Name == "feat" })
@@ -592,7 +592,7 @@ func TestReadBranchCleanupReadsAPartialClone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !st.PartialClone {
+	if st.PartialClone != domain.KnownValue(true) {
 		t.Fatal("the partial clone must be reported")
 	}
 }
@@ -610,7 +610,7 @@ func TestReadBranchCleanupCostOfAFinishableBranch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if st.PartialClone {
+		if st.PartialClone.Value {
 			t.Fatal("a partial clone reported outside a partial clone")
 		}
 		return processes()
@@ -619,6 +619,30 @@ func TestReadBranchCleanupCostOfAFinishableBranch(t *testing.T) {
 	tu.Git(t, clone, "switch", "-q", "main")
 	if n := count(); finishable != n+1 {
 		t.Fatalf("reading with done checked out started %d processes, with main %d; want one more", finishable, n)
+	}
+}
+
+// TestReadBranchCleanupKnowsAPartialCloneOnlyIfItReadIt checks that the
+// read tells "no partial clone" from "not read": it reads the state for a
+// branch that the cleanup could finish, and leaves it unknown otherwise, so
+// that no switch is planned from a state that was never read.
+func TestReadBranchCleanupKnowsAPartialCloneOnlyIfItReadIt(t *testing.T) {
+	clone, _ := finishFixture(t, false)
+	c := git.New("git")
+	loc := validate(t, c, clone)
+	read := func() domain.Known[bool] {
+		st, err := c.ReadBranchCleanup(context.Background(), loc, "origin", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st.PartialClone
+	}
+	if got := read(); got != domain.KnownValue(false) {
+		t.Errorf("with done checked out, the partial clone is %+v, want it known as false", got)
+	}
+	tu.Git(t, clone, "switch", "-q", "main")
+	if got := read(); got.Valid {
+		t.Errorf("with main checked out, the partial clone is %+v, want it unknown", got)
 	}
 }
 
