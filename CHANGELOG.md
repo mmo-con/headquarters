@@ -45,6 +45,9 @@ not listed.
 - A tab in a diff reaches the next tab stop behind a wide or a combined
   character too, such as a CJK character. The stops counted code points
   instead of cells, and differently in the output of a diff renderer.
+- The view behind a dialog keeps its columns where the right edge of the
+  dialog splits a wide character, such as a CJK character. The rest of
+  such a line moved one cell to the left.
 
 ## [5.0.0] – 2026-12-18
 

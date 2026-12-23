@@ -10025,6 +10025,25 @@ func TestDialogKeepsTheSurface(t *testing.T) {
 	}
 }
 
+// TestDialogOverAWideCharacterKeepsTheColumns checks that the view behind a
+// dialog keeps its width and its columns when an edge of the dialog splits
+// a character of two cells: a blank stands for the half beside the dialog.
+func TestDialogOverAWideCharacterKeepsTheColumns(t *testing.T) {
+	m := newModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 20, Height: 30})
+	// The dialog covers the cells 8 to 11.
+	modal := []string{"MMMM"}
+	for name, c := range map[string]struct{ background, want string }{
+		"left edge":  {"aaaaaaa世bbbbbbbbbbb", "aaaaaaa MMMMbbbbbbbb"},
+		"right edge": {"aaaaaaaaaaa世bbbbbbb", "aaaaaaaaMMMM bbbbbbb"},
+	} {
+		got := ansi.Strip(m.overlay([]string{c.background}, modal)[0])
+		if got != c.want || ansi.StringWidth(got) != 20 {
+			t.Errorf("%s: line %q in %d cells, want %q in 20", name, got, ansi.StringWidth(got), c.want)
+		}
+	}
+}
+
 // TestTreeCountsCollapsedRepositories checks that the tree names the
 // number of matching repositories, also of collapsed families.
 func TestTreeCountsCollapsedRepositories(t *testing.T) {
