@@ -148,6 +148,7 @@ func finishState() git.BranchCleanup {
 	st := cleanupState(git.CleanupBranch{Name: "done", CommitID: "c-done", Upstream: "origin/done", Gone: true,
 		Worktree: "/w/r", MergedDefault: true, MergedHead: true})
 	st.Branches[0].CommitID, st.Branches[0].Worktree, st.Branches[0].Behind = "m0", "", 2
+	st.PartialClone = domain.KnownValue(false)
 	return st
 }
 
@@ -195,8 +196,12 @@ func TestPlanCleanupFinishesCheckedOutBranch(t *testing.T) {
 			st.Branches[0].AliasOf = "refs/heads/trunk"
 		}, keep: "checked out; main is an alias of trunk", label: "checked out"},
 		{name: "partial clone", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
-			st.PartialClone = true
+			st.PartialClone = domain.KnownValue(true)
 		}, keep: "checked out in a partial clone; switch in the Git client", label: "checked out"},
+		// Unknown is not "no": a switch in a partial clone could fetch.
+		{name: "partial clone not read", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
+			st.PartialClone = domain.Known[bool]{}
+		}, keep: "checked out; whether this is a partial clone was not read; switch in the Git client", label: "checked out"},
 		{name: "rebase in the store", edit: func(_ *domain.Repository, st *git.BranchCleanup) {
 			st.InProgress = domain.Rebasing
 		}, keep: "rebase in progress", label: "rebasing"},
@@ -317,7 +322,7 @@ func TestPlanCleanupChecksSquashMergesOnlyForGoneBranches(t *testing.T) {
 	ahead := git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Ahead: 1, CommitTime: time.Now()}
 	for name, mutate := range map[string]func(*git.BranchCleanup){
 		"without the squash check": func(st *git.BranchCleanup) { st.ContainmentChecked = false },
-		"in a partial clone":       func(st *git.BranchCleanup) { st.ContainmentChecked, st.PartialClone = false, true },
+		"in a partial clone":       func(st *git.BranchCleanup) { st.ContainmentChecked, st.PartialClone = false, domain.KnownValue(true) },
 	} {
 		st := cleanupState(ahead)
 		mutate(&st)
@@ -463,13 +468,13 @@ func TestPlanCleanupWithoutContainmentCheck(t *testing.T) {
 func TestPlanCleanupInAPartialClone(t *testing.T) {
 	gone := git.CleanupBranch{Name: "a", CommitID: "x", Upstream: "origin/a", Gone: true}
 	st := cleanupState(gone)
-	st.ContainmentChecked, st.PartialClone = false, true
+	st.ContainmentChecked, st.PartialClone = false, domain.KnownValue(true)
 	if got := planned(planCleanup(cleanupRepo(), st))["a"]; !strings.Contains(got, "partial clone needs Git 2.44") {
 		t.Errorf("without the check: a = %q", got)
 	}
 	gone.MissingObjects = true
 	st = cleanupState(gone)
-	st.PartialClone = true
+	st.PartialClone = domain.KnownValue(true)
 	rows := planCleanup(cleanupRepo(), st)
 	if got := planned(rows)["a"]; !strings.Contains(got, "missing from this partial clone") {
 		t.Errorf("with missing objects: a = %q", got)
