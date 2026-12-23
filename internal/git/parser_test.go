@@ -451,12 +451,58 @@ func envMap(env []string) map[string]string {
 	return m
 }
 
+// testRef is a record of testRefs, a reader with two fields.
+type testRef struct{ name, worktree string }
+
+var testRefs = refReader[testRef]{
+	{"refname", func(r *testRef, v string) { r.name = v }},
+	{"worktreepath", func(r *testRef, v string) { r.worktree = v }},
+}
+
+// TestRefReaderKeepsANewlineInAValue checks that the records are read in
+// groups of fields and not by lines: the path of a worktree may contain a
+// newline, which must not end the record.
+func TestRefReaderKeepsANewlineInAValue(t *testing.T) {
+	if got, want := testRefs.format(), "%(refname)%00%(worktreepath)%00"; got != want {
+		t.Fatalf("format = %q, want %q", got, want)
+	}
+	refs, err := testRefs.parse([]byte("refs/heads/a\x00/w\nt\x00\nrefs/heads/b\x00\x00\nrefs/heads/c\x00\n/x\x00\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []testRef{{"refs/heads/a", "/w\nt"}, {"refs/heads/b", ""}, {"refs/heads/c", "\n/x"}}
+	if !slices.Equal(refs, want) {
+		t.Errorf("refs = %q, want %q", refs, want)
+	}
+	if refs, err := testRefs.parse(nil); err != nil || len(refs) != 0 {
+		t.Errorf("no output gave %q and %v, want no refs", refs, err)
+	}
+}
+
+// TestRefReaderRejectsOutputOutsideItsGroups checks that output that does
+// not consist of complete records is an error instead of fewer or other
+// refs.
+func TestRefReaderRejectsOutputOutsideItsGroups(t *testing.T) {
+	for name, out := range map[string]string{
+		"a field is missing":            "refs/heads/a\x00\n",
+		"a field too many":              "refs/heads/a\x00/w\x00x\x00\n",
+		"the last record does not end":  "refs/heads/a\x00/w\x00\nrefs/heads/b\x00/v\x00",
+		"the output ends within a ref":  "refs/heads/a\x00/w\x00\nrefs/heads/b\x00/v",
+		"a record follows without line": "refs/heads/a\x00/w\x00refs/heads/b\x00/v\x00\n",
+		"only a newline":                "\n",
+	} {
+		if refs, err := testRefs.parse([]byte(out)); err == nil {
+			t.Errorf("%s: %q was read as %q", name, out, refs)
+		}
+	}
+}
+
 func TestParseBranches(t *testing.T) {
-	out := " \x00refs/heads/wip\x00\x00\x00\x00\x00aaa\x00a\x00Ann\x00100\x00s1\x00\x00\n" +
-		"*\x00refs/heads/main\x00origin/main\x00refs/remotes/origin/main\x00ahead 1, behind 2\x00/wt\x00bbb\x00b\x00Bob\x00200\x00current subject\x00\x00\n" +
-		" \x00refs/heads/old\x00origin/old\x00refs/remotes/origin/old\x00gone\x00\x00ccc\x00c\x00Cy\x00300\x00s3\x00\x00\n" +
-		" \x00refs/heads/other\x00origin/other\x00refs/remotes/origin/other\x00behind 4\x00/elsewhere\x00ddd\x00d\x00Di\x00400\x00s4\x00\x00\n" +
-		" \x00refs/remotes/origin/main\x00\x00\x00\x00\x00eee\x00e\x00Ed\x00500\x00upstream subject\x00\x00\n"
+	out := " \x00refs/heads/wip\x00\x00\x00\x00\x00aaa\x00a\x00Ann\x00100\x00s1\x00\x00\x00\n" +
+		"*\x00refs/heads/main\x00origin/main\x00refs/remotes/origin/main\x00ahead 1, behind 2\x00/wt\x00bbb\x00b\x00Bob\x00200\x00current subject\x00\x00\x00\n" +
+		" \x00refs/heads/old\x00origin/old\x00refs/remotes/origin/old\x00gone\x00\x00ccc\x00c\x00Cy\x00300\x00s3\x00\x00\x00\n" +
+		" \x00refs/heads/other\x00origin/other\x00refs/remotes/origin/other\x00behind 4\x00/elsewhere\x00ddd\x00d\x00Di\x00400\x00s4\x00\x00\x00\n" +
+		" \x00refs/remotes/origin/main\x00\x00\x00\x00\x00eee\x00e\x00Ed\x00500\x00upstream subject\x00\x00\x00\n"
 	refs, err := parseBranches([]byte(out))
 	if err != nil {
 		t.Fatal(err)
@@ -480,7 +526,8 @@ func TestParseBranches(t *testing.T) {
 	if refs.currentName != "main" || refs.currentUpstream != "origin/main" || refs.upstreamID != "eee" {
 		t.Errorf("current upstream = %q %q %q", refs.currentName, refs.currentUpstream, refs.upstreamID)
 	}
-	for _, bad := range []string{"too\x00few\n", " \x00refs/heads/x\x00o/x\x00refs/remotes/o/x\x00sideways 1\x00\x00a\x00a\x00A\x001\x00s\x00\x00\n"} {
+	// Too few fields, and a tracking state that Git does not print.
+	for _, bad := range []string{"too\x00few\x00\n", " \x00refs/heads/x\x00o/x\x00refs/remotes/o/x\x00sideways 1\x00\x00a\x00a\x00A\x001\x00s\x00\x00\x00\n"} {
 		if _, err := parseBranches([]byte(bad)); err == nil {
 			t.Errorf("expected error for %q", bad)
 		}
@@ -488,7 +535,7 @@ func TestParseBranches(t *testing.T) {
 }
 
 func TestParseBranchesKeepsTheLatestCommit(t *testing.T) {
-	out := " \x00refs/heads/wip\x00\x00\x00\x00\x00aaa\x00a\x00Ann\x00100\x00work in progress\x00\x00\n"
+	out := " \x00refs/heads/wip\x00\x00\x00\x00\x00aaa\x00a\x00Ann\x00100\x00work in progress\x00\x00\x00\n"
 	refs, err := parseBranches([]byte(out))
 	if err != nil {
 		t.Fatal(err)

@@ -73,7 +73,7 @@ func (c *Client) Inspect(ctx context.Context, loc domain.Location, opts InspectO
 
 	var commit *domain.CommitSummary
 	if opts.Branches || (!st.Head.Unborn && !st.Head.Detached) {
-		args := []string{"for-each-ref", "--format=" + branchFormat, "refs/heads"}
+		args := []string{"for-each-ref", "--format=" + branchRefFields.format(), "refs/heads"}
 		if !opts.Branches {
 			args[2] += "/" + st.Head.Branch
 		}
@@ -158,12 +158,32 @@ func parseCommit(out []byte) (*domain.CommitSummary, error) {
 	}, nil
 }
 
-// branchFormat lists one ref per line with NUL-separated fields: the full
-// refname, the upstream in short and full form, and the latest commit with
-// its parents, so that a merge is known without another process.
-// Refnames, author names, and subjects cannot contain a newline.
-const branchFormat = "%(HEAD)%00%(refname)%00%(upstream:short)%00%(upstream)%00%(upstream:track,nobracket)%00" +
-	"%(worktreepath)%00%(objectname)%00%(objectname:short)%00%(authorname)%00%(committerdate:unix)%00%(subject)%00%(symref)%00%(parent)"
+// branchRef is one ref as the inspection reads it: the full refname, the
+// upstream in short and full form, and the latest commit with its parents,
+// so that a merge is known without another process.
+type branchRef struct {
+	// head is "*" for the branch checked out in the worktree that was read.
+	head, name, upstream, upstreamRef, track, worktree   string
+	commit, shortID, author, committed, subject, aliasOf string
+	// parents are the IDs of the parents of the commit, separated by spaces.
+	parents string
+}
+
+var branchRefFields = refReader[branchRef]{
+	{"HEAD", func(r *branchRef, v string) { r.head = v }},
+	{"refname", func(r *branchRef, v string) { r.name = v }},
+	{"upstream:short", func(r *branchRef, v string) { r.upstream = v }},
+	{"upstream", func(r *branchRef, v string) { r.upstreamRef = v }},
+	{"upstream:track,nobracket", func(r *branchRef, v string) { r.track = v }},
+	{"worktreepath", func(r *branchRef, v string) { r.worktree = v }},
+	{"objectname", func(r *branchRef, v string) { r.commit = v }},
+	{"objectname:short", func(r *branchRef, v string) { r.shortID = v }},
+	{"authorname", func(r *branchRef, v string) { r.author = v }},
+	{"committerdate:unix", func(r *branchRef, v string) { r.committed = v }},
+	{"subject", func(r *branchRef, v string) { r.subject = v }},
+	{"symref", func(r *branchRef, v string) { r.aliasOf = v }},
+	{"parent", func(r *branchRef, v string) { r.parents = v }},
+}
 
 // upstreamPatterns returns for-each-ref patterns that select the upstream ref
 // named by status in short form, so that the same process reports its commit.
@@ -180,7 +200,8 @@ func upstreamPatterns(u domain.UpstreamState, allBranches bool) []string {
 	return patterns
 }
 
-// branchRefs is the parsed output of for-each-ref in branchFormat.
+// branchRefs is the parsed output of for-each-ref in the format of
+// branchRefFields.
 type branchRefs struct {
 	branches []domain.BranchState
 	// current is the latest commit of the branch checked out in this
@@ -194,42 +215,41 @@ type branchRefs struct {
 	upstreamID string
 }
 
-// parseBranches parses for-each-ref output in branchFormat. Lines of refs
-// outside refs/heads/ only supply the commit of an upstream.
+// parseBranches parses for-each-ref output in the format of
+// branchRefFields. Refs outside refs/heads/ only supply the commit of an
+// upstream.
 func parseBranches(out []byte) (branchRefs, error) {
+	refs, err := branchRefFields.parse(out)
+	if err != nil {
+		return branchRefs{}, err
+	}
 	var res branchRefs
 	var upstream string
 	commits := map[string]string{}
-	for _, line := range strings.Split(string(out), "\n") {
-		if line == "" {
-			continue
-		}
-		f := strings.Split(line, "\x00")
-		if len(f) != 13 {
-			return branchRefs{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
-		}
-		commits[f[1]] = f[6]
-		name, local := strings.CutPrefix(f[1], "refs/heads/")
+	for _, ref := range refs {
+		commits[ref.name] = ref.commit
+		name, local := strings.CutPrefix(ref.name, "refs/heads/")
 		if !local {
 			continue
 		}
-		ts, err := strconv.ParseInt(f[9], 10, 64)
+		ts, err := strconv.ParseInt(ref.committed, 10, 64)
 		if err != nil {
-			return branchRefs{}, fmt.Errorf("unexpected commit timestamp %q", f[9])
+			return branchRefs{}, fmt.Errorf("unexpected commit timestamp %q", ref.committed)
 		}
 		b := domain.BranchState{
-			Name: name, CommitID: f[6], Upstream: f[2], UpstreamRef: f[3], CommitTime: time.Unix(ts, 0),
-			ShortID: f[7], Author: f[8], Subject: f[10], AliasOf: f[11], Parents: len(strings.Fields(f[12])),
-			Current: f[0] == "*", Worktree: f[5],
+			Name: name, CommitID: ref.commit, Upstream: ref.upstream, UpstreamRef: ref.upstreamRef,
+			CommitTime: time.Unix(ts, 0), ShortID: ref.shortID, Author: ref.author, Subject: ref.subject,
+			AliasOf: ref.aliasOf, Parents: len(strings.Fields(ref.parents)),
+			Current: ref.head == "*", Worktree: ref.worktree,
 		}
 		if b.Current {
 			b.Worktree = ""
-			res.current = &domain.CommitSummary{ID: f[6], ShortID: f[7], Author: f[8], Time: b.CommitTime, Subject: f[10],
-				Parents: b.Parents}
-			res.currentName, res.currentUpstream, upstream = name, f[2], f[3]
+			res.current = &domain.CommitSummary{ID: ref.commit, ShortID: ref.shortID, Author: ref.author, Time: b.CommitTime,
+				Subject: ref.subject, Parents: b.Parents}
+			res.currentName, res.currentUpstream, upstream = name, ref.upstream, ref.upstreamRef
 		}
 		if b.Upstream != "" {
-			if err := parseTrack(f[4], &b); err != nil {
+			if err := parseTrack(ref.track, &b); err != nil {
 				return branchRefs{}, err
 			}
 		}

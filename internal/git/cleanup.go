@@ -100,6 +100,24 @@ type Recheck struct {
 	ContainedIn string
 }
 
+// cleanupRef is one ref as the branch cleanup reads it.
+type cleanupRef struct {
+	// head is "*" for the branch checked out in the worktree that was read.
+	head, name, commit, upstream, track, worktree, committed, subject, aliasOf string
+}
+
+var cleanupRefFields = refReader[cleanupRef]{
+	{"HEAD", func(r *cleanupRef, v string) { r.head = v }},
+	{"refname", func(r *cleanupRef, v string) { r.name = v }},
+	{"objectname", func(r *cleanupRef, v string) { r.commit = v }},
+	{"upstream:short", func(r *cleanupRef, v string) { r.upstream = v }},
+	{"upstream:track,nobracket", func(r *cleanupRef, v string) { r.track = v }},
+	{"worktreepath", func(r *cleanupRef, v string) { r.worktree = v }},
+	{"committerdate:unix", func(r *cleanupRef, v string) { r.committed = v }},
+	{"contents:subject", func(r *cleanupRef, v string) { r.subject = v }},
+	{"symref", func(r *cleanupRef, v string) { r.aliasOf = v }},
+}
+
 // ReadBranchCleanup reads the local branches of the store of loc and whether
 // they are merged into the default branch of remote and into HEAD. It reads
 // local refs only and never fetches. With recheck nil, it searches the
@@ -130,40 +148,37 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 	if st.Default != "" {
 		patterns = append(patterns, st.Default)
 	}
-	res, err := c.run.read(ctx, dir, append([]string{"for-each-ref", "--format=" + cleanupFormat}, patterns...)...)
+	res, err := c.run.read(ctx, dir, append([]string{"for-each-ref", "--format=" + cleanupRefFields.format()}, patterns...)...)
 	if err != nil {
 		return BranchCleanup{}, fmt.Errorf("reading branches failed: %w", err)
 	}
+	refs, err := cleanupRefFields.parse(res.stdout)
+	if err != nil {
+		return BranchCleanup{}, err
+	}
 	attached := false
-	for _, line := range strings.Split(string(res.stdout), "\n") {
-		if line == "" {
-			continue
-		}
-		f := strings.Split(line, "\x00")
-		if len(f) != 9 {
-			return BranchCleanup{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
-		}
-		name, local := strings.CutPrefix(f[1], "refs/heads/")
+	for _, ref := range refs {
+		name, local := strings.CutPrefix(ref.name, "refs/heads/")
 		if !local {
-			if f[1] == st.Default {
-				st.DefaultID = f[2]
+			if ref.name == st.Default {
+				st.DefaultID = ref.commit
 			}
 			continue
 		}
-		committed, err := strconv.ParseInt(f[6], 10, 64)
+		committed, err := strconv.ParseInt(ref.committed, 10, 64)
 		if err != nil {
-			return BranchCleanup{}, fmt.Errorf("unexpected git for-each-ref output %q", line)
+			return BranchCleanup{}, fmt.Errorf("unexpected commit timestamp %q", ref.committed)
 		}
-		b := CleanupBranch{Name: name, CommitID: f[2], Upstream: f[3], Worktree: f[5],
-			CommitTime: time.Unix(committed, 0), Subject: f[7], AliasOf: f[8]}
+		b := CleanupBranch{Name: name, CommitID: ref.commit, Upstream: ref.upstream, Worktree: ref.worktree,
+			CommitTime: time.Unix(committed, 0), Subject: ref.subject, AliasOf: ref.aliasOf}
 		if b.Upstream != "" {
 			var track domain.BranchState
-			if err := parseTrack(f[4], &track); err != nil {
+			if err := parseTrack(ref.track, &track); err != nil {
 				return BranchCleanup{}, err
 			}
 			b.Gone, b.Ahead, b.Behind = track.Gone, track.Ahead, track.Behind
 		}
-		attached = attached || f[0] == "*"
+		attached = attached || ref.head == "*"
 		st.Branches = append(st.Branches, b)
 	}
 	if st.DefaultID == "" {
@@ -550,9 +565,6 @@ func firstContainedMerge(out []byte, points []mergePoint) (string, error) {
 	}
 	return "", nil
 }
-
-// cleanupFormat lists one ref per line with NUL-separated fields.
-const cleanupFormat = "%(HEAD)%00%(refname)%00%(objectname)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(worktreepath)%00%(committerdate:unix)%00%(contents:subject)%00%(symref)"
 
 // storeOperation returns a rebase or bisect in progress in any worktree of
 // the store with the common Git directory commonDir, through the file system

@@ -2598,3 +2598,48 @@ func TestCommitDiffProcesses(t *testing.T) {
 		t.Errorf("the diff of a commit started %d processes, want 2 with an unknown Git version", n)
 	}
 }
+
+// TestWorktreePathWithANewline checks that the path of another worktree
+// that contains a newline does not fail the reads that list it: Git prints
+// it as it is, and nothing else in their output can contain a newline
+// (#316).
+func TestWorktreePathWithANewline(t *testing.T) {
+	tu.IsolateGit(t)
+	base := tu.Canonical(t, t.TempDir())
+	repo := tu.InitRepo(t, filepath.Join(base, "repo"))
+	wt := filepath.Join(base, "work\ntree")
+	tu.Git(t, repo, "worktree", "add", "-q", "-b", "side", wt)
+	c := git.New("git")
+	loc := validate(t, c, repo)
+	ctx := context.Background()
+
+	t.Run("inspection", func(t *testing.T) {
+		in, err := c.Inspect(ctx, loc, git.InspectOptions{Branches: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(in.Branches.Value, func(b domain.BranchState) bool { return b.Name == "side" })
+		if !in.Branches.Valid || i < 0 || in.Branches.Value[i].Worktree != wt {
+			t.Errorf("branches = %+v, want side in %q", in.Branches, wt)
+		}
+	})
+	t.Run("branch cleanup", func(t *testing.T) {
+		st, err := c.ReadBranchCleanup(ctx, loc, "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(st.Branches, func(b git.CleanupBranch) bool { return b.Name == "side" })
+		if i < 0 || st.Branches[i].Worktree != wt {
+			t.Errorf("branches = %+v, want side in %q", st.Branches, wt)
+		}
+	})
+	t.Run("branch tip", func(t *testing.T) {
+		tip, err := c.ReadBranchTip(ctx, loc, "side", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tip.CommitID == "" || tip.Worktree != wt {
+			t.Errorf("tip = %+v, want side in %q", tip, wt)
+		}
+	})
+}
