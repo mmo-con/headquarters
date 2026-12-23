@@ -6,9 +6,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/mattn/go-runewidth"
-
-	"github.com/mmo-con/headquarters/internal/domain"
 )
 
 // maxWordTokens is the number of tokens of a line beyond which its words
@@ -225,44 +222,40 @@ func changedWords(a, b string, table *[]int) (ma, mb []bool, ok bool) {
 }
 
 // markedSegs renders the text of a diff line in at most w cells: tabs
-// expanded, through domain.Printable, and cut at the edge with an
-// ellipsis. The runes that mask marks, counted from the rune offset of
-// text, are in the style word, the others in style; fill pads the line to
-// w cells in style.
+// expanded, through domain.Printable (see nextCell), and cut at the edge
+// with an ellipsis. The characters that mask marks, which counts the runes
+// from the rune offset of text, are in the style word, the others in
+// style; fill pads the line to w cells in style.
 func markedSegs(text string, mask []bool, offset int, style, word lipgloss.Style, w int, fill bool) []seg {
 	type cell struct {
-		r      rune
+		text   string
+		width  int
 		marked bool
 	}
-	var cells []cell
-	col, n := 0, 0
-	for _, r := range text {
-		marked := n >= offset && n-offset < len(mask) && mask[n-offset]
-		n++
-		if r == '\t' {
-			for k := tabWidth - col%tabWidth; k > 0; k-- {
-				cells = append(cells, cell{' ', marked})
-				col++
-			}
-			continue
+	// A character has at least one byte, so the text bounds their number.
+	cells := make([]cell, 0, len(text))
+	width, n := 0, 0
+	for rest := text; rest != ""; {
+		shown, cw, size := nextCell(rest, width)
+		// A character of several runes is marked as a whole if one of them
+		// is: a change of the style within it would split what the terminal
+		// draws, and the panel measures, as one character.
+		marked := false
+		for range rest[:size] {
+			marked = marked || n >= offset && n-offset < len(mask) && mask[n-offset]
+			n++
 		}
-		// A control character becomes what Printable shows for it.
-		for _, p := range domain.Printable(string(r)) {
-			cells = append(cells, cell{p, marked})
-		}
-		col++
-	}
-	width := 0
-	for _, c := range cells {
-		width += runewidth.RuneWidth(c.r)
+		cells = append(cells, cell{shown, cw, marked})
+		width += cw
+		rest = rest[size:]
 	}
 	if width > w {
 		keep, used := 0, 0
-		for keep < len(cells) && used+runewidth.RuneWidth(cells[keep].r) <= w-1 {
-			used += runewidth.RuneWidth(cells[keep].r)
+		for keep < len(cells) && used+cells[keep].width <= w-1 {
+			used += cells[keep].width
 			keep++
 		}
-		cells, width = append(cells[:keep:keep], cell{'…', false}), used+1
+		cells, width = append(cells[:keep], cell{"…", 1, false}), used+1
 	}
 	var out []seg
 	var b strings.Builder
@@ -281,7 +274,7 @@ func markedSegs(text string, mask []bool, offset int, style, word lipgloss.Style
 		if i > 0 && c.marked != cells[i-1].marked {
 			flush(cells[i-1].marked)
 		}
-		b.WriteRune(c.r)
+		b.WriteString(c.text)
 	}
 	if len(cells) > 0 {
 		flush(cells[len(cells)-1].marked)

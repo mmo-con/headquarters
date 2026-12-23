@@ -3,10 +3,8 @@ package tui
 import (
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/app"
 	"github.com/mmo-con/headquarters/internal/domain"
@@ -226,15 +224,11 @@ func sanitizeRendererLine(l string, w int, bg, fg string) string {
 	}
 	for i := 0; i < len(l) && width < w; {
 		if l[i] != 0x1b {
-			r, size := utf8.DecodeRuneInString(l[i:])
+			text, cw, size := nextCell(l[i:], width)
 			i += size
-			text := domain.Printable(string(r))
-			if r == '\t' {
-				text = strings.Repeat(" ", tabWidth-width%tabWidth)
-			}
-			if rw := runewidth.StringWidth(text); width+rw <= w {
+			if width+cw <= w {
 				b.WriteString(text)
-				width += rw
+				width += cw
 			} else {
 				// A wide character does not fit before the edge.
 				width = w

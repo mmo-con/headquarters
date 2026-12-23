@@ -35,6 +35,43 @@ func cellWidth(s string) int {
 	return ansi.StringWidth(s)
 }
 
+// tabWidth is the distance of the tab stops in a diff.
+const tabWidth = 4
+
+// nextCell returns the first character of s as a line of a diff shows it at
+// the column col: a grapheme cluster, which the terminal draws as one
+// character, through domain.Printable, or for a tab the blanks up to the
+// next tab stop. width is the number of its cells and size its length in
+// s, which must not be empty. Every text of a diff is drawn through it, the
+// lines of headquarters and those of a diff renderer, so that they agree on
+// the tab stops and on the width that the panel then measures.
+func nextCell(s string, col int) (text string, width, size int) {
+	if s[0] == '\t' {
+		n := tabWidth - col%tabWidth
+		return strings.Repeat(" ", n), n, 1
+	}
+	cluster, width := ansi.FirstGraphemeCluster(s, ansi.GraphemeWidth)
+	text = domain.Printable(cluster)
+	if text != cluster {
+		// A control character takes no cell, its replacement does.
+		width = cellWidth(text)
+	}
+	return text, width, len(cluster)
+}
+
+// expandTabs returns a line of a diff as it is shown: its tabs as blanks up
+// to the next tab stop and the rest through domain.Printable.
+func expandTabs(s string) string {
+	var b strings.Builder
+	for col := 0; s != ""; {
+		text, width, size := nextCell(s, col)
+		b.WriteString(text)
+		col += width
+		s = s[size:]
+	}
+	return b.String()
+}
+
 // renderCell truncates the segments to width w, pads them, and renders them
 // on top of base, so a selected row keeps its background across segments.
 func renderCell(ss []seg, w int, base lipgloss.Style) string {
