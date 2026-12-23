@@ -37,12 +37,13 @@ paths and URLs are data, and headquarters changes no Git configuration,
 
 It parses machine-readable output only: porcelain v2, NUL delimiters, and
 explicit formats, never localized or human-oriented output, colors, column
-spacing, or stderr. Output it does not fully understand makes the state
-unknown, which stays unknown ([ADR 0006](0006-domain-state-and-errors.md)):
-an entry type or status letters it does not know, an entry without its
-path, or output without the headers that name the branch. A header it does
-not know is ignored, as the documentation of `git status` requires, since
-Git may add headers.
+spacing, or stderr; the one exception is the message of a missing
+configuration section ([ADR 0093](0093-deleting-branches.md)). Output it
+does not fully understand makes the state unknown, which stays unknown
+([ADR 0006](0006-domain-state-and-errors.md)): an entry type or status
+letters it does not know, an entry without its path, or output without the
+headers that name the branch. A header it does not know is ignored, as the
+documentation of `git status` requires, since Git may add headers.
 
 It reads files of the Git directory only where Git documents their location
 and format: the layout of gitrepository-layout(5), such as operation

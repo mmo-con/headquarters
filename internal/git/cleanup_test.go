@@ -292,8 +292,15 @@ func TestDeleteBranchRefRemovesBranchConfig(t *testing.T) {
 	}
 }
 
+// TestDeleteBranchRefWithoutBranchConfig checks that a branch without a
+// section in the configuration is deleted without error. Git reports the
+// missing section only in its message, which is read here, the one
+// exception of ADR 0093; a translated message must not hide it, where the
+// machine has the locale.
 func TestDeleteBranchRefWithoutBranchConfig(t *testing.T) {
 	tu.IsolateGit(t)
+	t.Setenv("LC_ALL", "de_DE.UTF-8")
+	t.Setenv("LANGUAGE", "de")
 	dir := tu.Canonical(t, t.TempDir())
 	tu.Git(t, "", "init", "-q", "-b", "main", dir)
 	tu.Commit(t, dir, "a", "a\n", "init")

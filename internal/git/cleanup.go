@@ -748,6 +748,9 @@ func (c *Client) DeleteBranchRef(ctx context.Context, loc domain.Location, name,
 
 // missingSection reports whether git config --remove-section failed
 // because the section does not exist: status 128 and "no such section".
+// Git tells this failure from other fatal errors only in its message, so
+// this is the one place that evaluates stderr, an exception that ADR 0093
+// records; the caller keeps the message untranslated with LC_ALL=C.
 func missingSection(err error) bool {
 	var ce *CommandError
 	return errors.As(err, &ce) && ce.ExitCode == 128 && strings.Contains(ce.Stderr, "no such section")
