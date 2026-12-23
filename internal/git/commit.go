@@ -22,40 +22,57 @@ import (
 // raw records too, of which only the status is read.
 //
 // The line counts need the blobs of the commit, which a partial clone may
-// lack; Git would fetch them from the promisor remote and run its
-// transport. With GIT_NO_LAZY_FETCH (Git 2.44), the read fails instead, and
-// older Git does not try in a partial clone; then only the header and
-// message are read, and Unread gives the reason (ADR 0103).
+// lack; readBlobs keeps Git from fetching them. If they are not read, only
+// the header and message are, and Unread gives the reason (ADR 0103).
 func (c *Client) CommitDetails(ctx context.Context, loc domain.Location, commit string) (domain.CommitDetails, error) {
 	if !isObjectID(commit) {
 		return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: invalid commit ID")
 	}
 	dir := loc.WorktreeRoot
-	if !c.noLazyFetch {
-		partial, err := c.partialClone(ctx, dir)
-		if err != nil {
-			return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: %w", err)
-		}
-		if partial {
-			return c.commitHeader(ctx, dir, commit, "changes not read in a partial clone; needs Git 2.44")
-		}
-	}
-	res, err := c.run.read(ctx, dir, "diff-tree", "-z", "-r", "--root", "-M", "--raw", "--numstat", "--always", "--abbrev",
-		"--diff-merges=first-parent", "--no-color", "--no-ext-diff", "--no-textconv",
-		"--format="+commitHeaderFormat, commit, "--")
-	if err != nil && ctx.Err() == nil && c.noLazyFetch {
-		if partial, _ := c.partialClone(ctx, dir); partial {
-			return c.commitHeader(ctx, dir, commit, "changes unavailable: objects missing from the partial clone")
-		}
-	}
+	res, unread, err := c.readBlobs(ctx, dir, "changes", func() (result, error) {
+		return c.run.read(ctx, dir, "diff-tree", "-z", "-r", "--root", "-M", "--raw", "--numstat", "--always", "--abbrev",
+			"--diff-merges=first-parent", "--no-color", "--no-ext-diff", "--no-textconv",
+			"--format="+commitHeaderFormat, commit, "--")
+	})
 	if err != nil {
 		return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: %w", err)
+	}
+	if unread != "" {
+		return c.commitHeader(ctx, dir, commit, unread)
 	}
 	d, err := parseCommitDetails(res.stdout)
 	if err != nil {
 		return domain.CommitDetails{}, fmt.Errorf("reading the commit failed: %w", err)
 	}
 	return d, nil
+}
+
+// readBlobs runs read, a command that needs trees or blobs, which a partial
+// clone may lack: Git would fetch them from the promisor remote and run its
+// transport. With GIT_NO_LAZY_FETCH (Git 2.44), read fails instead, and
+// older Git ignores the variable, so read does not run in a partial clone.
+// In both cases unread says why what, such as "diff", was not read, and
+// there is no result. Every command that reads blobs goes through
+// readBlobs, since the protection needs both halves.
+func (c *Client) readBlobs(ctx context.Context, dir, what string, read func() (result, error)) (res result, unread string, err error) {
+	if !c.noLazyFetch {
+		partial, err := c.partialClone(ctx, dir)
+		if err != nil {
+			return result{}, "", err
+		}
+		if partial {
+			return result{}, what + " not read in a partial clone; needs Git 2.44", nil
+		}
+	}
+	res, err = read()
+	if err != nil && ctx.Err() == nil && c.noLazyFetch {
+		// If the configuration cannot be read either, the error of read
+		// stands.
+		if partial, _ := c.partialClone(ctx, dir); partial {
+			return result{}, what + " unavailable: objects missing from the partial clone", nil
+		}
+	}
+	return res, "", err
 }
 
 // commitHeaderFormat lists the header fields of CommitDetails, each

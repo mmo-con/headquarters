@@ -17,33 +17,13 @@ import (
 // untracked file, and a file of an unborn HEAD, is compared with the null
 // device; a file of an unborn HEAD that is gone from the worktree shows its
 // staged content. In a partial clone it never fetches objects from the
-// promisor remote: with GIT_NO_LAZY_FETCH (Git 2.44) a missing object fails
-// the read, and older Git does not read the diff of a partial clone.
+// promisor remote, which readBlobs sees to.
 func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Change, unborn bool) (domain.Diff, error) {
 	if strings.HasSuffix(ch.Path, "/") {
 		return domain.Diff{Unread: "untracked directory; the Git client lists its files"}, nil
 	}
 	dir := loc.WorktreeRoot
-	if !c.noLazyFetch {
-		partial, err := c.partialClone(ctx, dir)
-		if err != nil {
-			return domain.Diff{}, fmt.Errorf("reading the diff failed: %w", err)
-		}
-		if partial {
-			return domain.Diff{Unread: "diff not read in a partial clone; needs Git 2.44"}, nil
-		}
-	}
 	noIndex := ch.Index == '?' || unborn && ch.Worktree != 'D'
-	if noIndex {
-		// git diff --no-index cannot read a symbolic link to a directory.
-		p := filepath.Join(dir, ch.Path)
-		if fi, err := os.Lstat(p); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-			if di, err := os.Stat(p); err == nil && di.IsDir() {
-				target, _ := os.Readlink(p)
-				return domain.Diff{Unread: "symbolic link to " + target}, nil
-			}
-		}
-	}
 	// A file name such as :(top)x would otherwise be read as pathspec magic.
 	// diff.suppressBlankEmpty of the repository would drop the space of a
 	// blank context line, which the line numbers count. With diff.submodule
@@ -66,18 +46,47 @@ func (c *Client) FileDiff(ctx context.Context, loc domain.Location, ch domain.Ch
 	default:
 		args = append(args, "HEAD", "--", ch.Path)
 	}
-	res, err := c.run.readWith(ctx, dir, runOptions{maxStdout: domain.MaxDiffBytes}, args...)
-	// With --no-index, exit status 1 means that the files differ, or an
-	// error, after which nothing was written.
-	if err != nil && !(noIndex && res.exitCode == 1 && len(res.stdout) > 0) {
-		if ctx.Err() == nil && c.noLazyFetch {
-			if partial, _ := c.partialClone(ctx, dir); partial {
-				return domain.Diff{Unread: "diff unavailable: objects missing from the partial clone"}, nil
+	target, linked := "", false
+	res, unread, err := c.readBlobs(ctx, dir, "diff", func() (result, error) {
+		if noIndex {
+			// git diff --no-index cannot read a symbolic link to a directory.
+			// The link is checked here, so that a partial clone whose diffs
+			// are not read is still named first.
+			if target, linked = directoryLink(filepath.Join(dir, ch.Path)); linked {
+				return result{}, nil
 			}
 		}
+		res, err := c.run.readWith(ctx, dir, runOptions{maxStdout: domain.MaxDiffBytes}, args...)
+		// With --no-index, exit status 1 means that the files differ, or an
+		// error, after which nothing was written.
+		if noIndex && res.exitCode == 1 && len(res.stdout) > 0 {
+			err = nil
+		}
+		return res, err
+	})
+	switch {
+	case err != nil:
 		return domain.Diff{}, fmt.Errorf("reading the diff failed: %w", err)
+	case unread != "":
+		return domain.Diff{Unread: unread}, nil
+	case linked:
+		return domain.Diff{Unread: "symbolic link to " + target}, nil
 	}
 	return parseDiff(res.stdout, res.truncated), nil
+}
+
+// directoryLink reports whether path is a symbolic link to a directory, and
+// its target.
+func directoryLink(path string) (target string, ok bool) {
+	if fi, err := os.Lstat(path); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		return "", false
+	}
+	if di, err := os.Stat(path); err != nil || !di.IsDir() {
+		return "", false
+	}
+	// A link that cannot be read anymore is named without its target.
+	target, _ = os.Readlink(path)
+	return target, true
 }
 
 // CommitDiff reads the diff of a commit for its box (ADR 0104), cut like
@@ -93,25 +102,16 @@ func (c *Client) CommitDiff(ctx context.Context, loc domain.Location, commit str
 		return domain.Diff{}, fmt.Errorf("reading the diff failed: invalid commit ID")
 	}
 	dir := loc.WorktreeRoot
-	if !c.noLazyFetch {
-		partial, err := c.partialClone(ctx, dir)
-		if err != nil {
-			return domain.Diff{}, fmt.Errorf("reading the diff failed: %w", err)
-		}
-		if partial {
-			return domain.Diff{Unread: "diff not read in a partial clone; needs Git 2.44"}, nil
-		}
-	}
-	res, err := c.run.readWith(ctx, dir, runOptions{maxStdout: domain.MaxDiffBytes},
-		"-c", "diff.suppressBlankEmpty=false", "-c", "core.quotePath=false", "diff-tree", "-p", "-r", "--root", "-M",
-		"--no-commit-id", "--diff-merges=first-parent", "--no-color", "--no-ext-diff", "--no-textconv", commit, "--")
-	if err != nil {
-		if ctx.Err() == nil && c.noLazyFetch {
-			if partial, _ := c.partialClone(ctx, dir); partial {
-				return domain.Diff{Unread: "diff unavailable: objects missing from the partial clone"}, nil
-			}
-		}
+	res, unread, err := c.readBlobs(ctx, dir, "diff", func() (result, error) {
+		return c.run.readWith(ctx, dir, runOptions{maxStdout: domain.MaxDiffBytes},
+			"-c", "diff.suppressBlankEmpty=false", "-c", "core.quotePath=false", "diff-tree", "-p", "-r", "--root", "-M",
+			"--no-commit-id", "--diff-merges=first-parent", "--no-color", "--no-ext-diff", "--no-textconv", commit, "--")
+	})
+	switch {
+	case err != nil:
 		return domain.Diff{}, fmt.Errorf("reading the diff failed: %w", err)
+	case unread != "":
+		return domain.Diff{Unread: unread}, nil
 	}
 	return parseDiff(res.stdout, res.truncated), nil
 }
