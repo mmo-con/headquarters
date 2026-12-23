@@ -52,8 +52,9 @@ func (c *Client) CommitDetails(ctx context.Context, loc domain.Location, commit 
 // transport. With GIT_NO_LAZY_FETCH (Git 2.44), read fails instead, and
 // older Git ignores the variable, so read does not run in a partial clone.
 // In both cases unread says why what, such as "diff", was not read, and
-// there is no result. Every command that reads blobs goes through
-// readBlobs, since the protection needs both halves.
+// there is no result. The reads of a commit and of a diff go through
+// readBlobs, since the protection needs both halves; the inspection and
+// the containment check, which read blobs too, have guards of their own.
 func (c *Client) readBlobs(ctx context.Context, dir, what string, read func() (result, error)) (res result, unread string, err error) {
 	if !c.noLazyFetch {
 		partial, err := c.partialClone(ctx, dir)
