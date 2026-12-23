@@ -6,7 +6,6 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/mattn/go-runewidth"
 
 	"github.com/mmo-con/headquarters/internal/domain"
 )
@@ -94,6 +93,11 @@ func renderCell(ss []seg, w int, base lipgloss.Style) string {
 		b.WriteString(base.Render(strings.Repeat(" ", left)))
 	}
 	return b.String()
+}
+
+// padRight fills s with blanks up to w cells.
+func padRight(s string, w int) string {
+	return s + strings.Repeat(" ", max(w-cellWidth(s), 0))
 }
 
 // fitANSI truncates or pads a rendered string to exactly w cells.
@@ -186,7 +190,7 @@ func (m *Model) overlay(background, modal []string) []string {
 	if len(modal) == 0 {
 		return background
 	}
-	mw := ansi.StringWidth(modal[0])
+	mw := cellWidth(modal[0])
 	x := max((m.width-mw)/2, 0)
 	y := max((len(background)-len(modal))/2, 0)
 	out := make([]string, len(background))
@@ -200,23 +204,24 @@ func (m *Model) overlay(background, modal []string) []string {
 			out[i] = m.theme.paint(m.theme.backdrop.Render(bg))
 			continue
 		}
-		left := runewidth.FillRight(runewidth.Truncate(bg, x, ""), x)
+		left := padRight(ansi.Truncate(bg, x, ""), x)
 		right := skipWidth(bg, x+mw)
 		out[i] = m.theme.paint(m.theme.backdrop.Render(left) + modal[j] + m.theme.backdrop.Render(right))
 	}
 	return out
 }
 
-// skipWidth returns s without its first n display cells.
+// skipWidth returns s, a text without escape sequences, without its first n
+// cells. A wide character that the edge splits leaves a blank for its cell
+// behind the edge, so that the rest keeps its columns.
 func skipWidth(s string, n int) string {
 	w := 0
-	for i, r := range s {
-		if w >= n {
-			return s[i:]
-		}
-		w += runewidth.RuneWidth(r)
+	for s != "" && w < n {
+		cluster, cw := ansi.FirstGraphemeCluster(s, ansi.GraphemeWidth)
+		w += cw
+		s = s[len(cluster):]
 	}
-	return ""
+	return strings.Repeat(" ", max(w-n, 0)) + s
 }
 
 // barOrder is the order of the rows of a batch in its progress bar: the
