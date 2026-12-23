@@ -122,3 +122,12 @@ func isObjectID(s string) bool {
 	}
 	return true
 }
+
+// checkBranchName refuses a name of a local branch that is empty or that
+// Git would take for an option.
+func checkBranchName(name string) error {
+	if name == "" || strings.HasPrefix(name, "-") {
+		return fmt.Errorf("invalid branch name %q", name)
+	}
+	return nil
+}

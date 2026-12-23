@@ -663,8 +663,8 @@ func (c *Client) markMerged(ctx context.Context, dir, rev string, branches []Cle
 // section is no error. The caller keeps symbolic branches; with --no-deref,
 // one created since its check is deleted itself, not the branch it points to.
 func (c *Client) DeleteBranchRef(ctx context.Context, loc domain.Location, name, commit string) error {
-	if name == "" || strings.HasPrefix(name, "-") {
-		return fmt.Errorf("invalid branch name %q", name)
+	if err := checkBranchName(name); err != nil {
+		return err
 	}
 	if !isObjectID(commit) {
 		return fmt.Errorf("invalid commit %q", commit)
@@ -692,8 +692,8 @@ func missingSection(err error) bool {
 // DeleteBranch deletes a merged local branch with git branch -d, which
 // refuses branches that are not fully merged.
 func (c *Client) DeleteBranch(ctx context.Context, loc domain.Location, name string) error {
-	if name == "" || strings.HasPrefix(name, "-") {
-		return fmt.Errorf("invalid branch name %q", name)
+	if err := checkBranchName(name); err != nil {
+		return err
 	}
 	_, err := c.run.change(ctx, loc.WorktreeRoot, nil, "branch", "-d", "--", name)
 	return err
