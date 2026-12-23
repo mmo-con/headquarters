@@ -101,6 +101,54 @@ type Recheck struct {
 	ContainedIn string
 }
 
+// ReadBranchCleanup reads the local branches of the store of loc and whether
+// they are merged into the default branch of remote and into HEAD. It reads
+// local refs only and never fetches. With recheck nil, it searches the
+// containment of every gone branch, for a preview, and reuses the result of
+// an earlier preview of c for the same store and commits. With recheck
+// set, it checks only recheck.Branch, for the recheck before deleting it,
+// and always merges: every other gone branch is left with an empty
+// ContainedIn, which is not a result, so only the row of recheck.Branch may
+// be planned from it.
+func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string, recheck *Recheck) (BranchCleanup, error) {
+	dir := loc.WorktreeRoot
+	st, attached, err := c.readCleanupRefs(ctx, dir, remote)
+	if err != nil {
+		return BranchCleanup{}, err
+	}
+	if st.InProgress, err = storeOperation(loc.CommonDir); err != nil {
+		return BranchCleanup{}, fmt.Errorf("reading the worktrees failed: %w", err)
+	}
+	if st.Default != "" {
+		if err := c.markMerged(ctx, dir, st.Default, st.Branches, func(b *CleanupBranch) { b.MergedDefault = true }); err != nil {
+			return BranchCleanup{}, err
+		}
+	}
+	if err := c.markOnlyCreated(ctx, loc, &st); err != nil {
+		return BranchCleanup{}, err
+	}
+	// Without a checked-out branch, HEAD is unborn or detached; no branch
+	// counts as merged into it, which keeps the decision conservative.
+	if attached {
+		if err := c.markMerged(ctx, dir, "HEAD", st.Branches, func(b *CleanupBranch) { b.MergedHead = true }); err != nil {
+			return BranchCleanup{}, err
+		}
+	}
+	if err := c.checkContainment(ctx, loc, &st, recheck); err != nil {
+		return BranchCleanup{}, err
+	}
+	// A switch in a partial clone could fetch the objects it lacks from the
+	// promisor remote, so the cleanup keeps such a branch (ADR 0094).
+	if !st.PartialClone.Valid && canFinish(st, loc) {
+		partial, err := c.partialClone(ctx, dir)
+		if err != nil {
+			return BranchCleanup{}, err
+		}
+		st.PartialClone = domain.KnownValue(partial)
+	}
+	return st, nil
+}
+
 // cleanupRef is one ref as the branch cleanup reads it.
 type cleanupRef struct {
 	// head is "*" for the branch checked out in the worktree that was read.
@@ -119,30 +167,15 @@ var cleanupRefFields = refReader[cleanupRef]{
 	{"symref", func(r *cleanupRef, v string) { r.aliasOf = v }},
 }
 
-// ReadBranchCleanup reads the local branches of the store of loc and whether
-// they are merged into the default branch of remote and into HEAD. It reads
-// local refs only and never fetches. With recheck nil, it searches the
-// containment of every gone branch, for a preview, and reuses the result of
-// an earlier preview of c for the same store and commits. With recheck
-// set, it checks only recheck.Branch, for the recheck before deleting it,
-// and always merges: every other gone branch is left with an empty
-// ContainedIn, which is not a result, so only the row of recheck.Branch may
-// be planned from it.
-func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, remote string, recheck *Recheck) (BranchCleanup, error) {
-	st := BranchCleanup{Remote: remote}
-	dir := loc.WorktreeRoot
+// readCleanupRefs reads the default branch of remote, which stays unknown
+// without the remote, its HEAD, or the ref that the HEAD names, and the
+// local branches with their upstreams and worktrees. attached reports that
+// the worktree in dir has a branch checked out.
+func (c *Client) readCleanupRefs(ctx context.Context, dir, remote string) (st BranchCleanup, attached bool, err error) {
+	st.Remote = remote
 	if remote != "" {
-		res, err := c.run.read(ctx, dir, "symbolic-ref", "-q", "refs/remotes/"+remote+"/HEAD")
-		var ce *CommandError
-		switch {
-		case err == nil:
-			if ref := strings.TrimSpace(string(res.stdout)); strings.HasPrefix(ref, "refs/remotes/") {
-				st.Default = ref
-			}
-		case errors.As(err, &ce) && ce.ExitCode == 1:
-			// The ref does not exist or is not symbolic.
-		default:
-			return BranchCleanup{}, fmt.Errorf("reading the default branch failed: %w", err)
+		if st.Default, err = c.remoteHead(ctx, dir, remote); err != nil {
+			return BranchCleanup{}, false, err
 		}
 	}
 	patterns := []string{"refs/heads/"}
@@ -151,13 +184,12 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 	}
 	res, err := c.run.read(ctx, dir, append([]string{"for-each-ref", "--format=" + cleanupRefFields.format()}, patterns...)...)
 	if err != nil {
-		return BranchCleanup{}, fmt.Errorf("reading branches failed: %w", err)
+		return BranchCleanup{}, false, fmt.Errorf("reading branches failed: %w", err)
 	}
 	refs, err := cleanupRefFields.parse(res.stdout)
 	if err != nil {
-		return BranchCleanup{}, err
+		return BranchCleanup{}, false, err
 	}
-	attached := false
 	for _, ref := range refs {
 		name, local := strings.CutPrefix(ref.name, "refs/heads/")
 		if !local {
@@ -168,14 +200,14 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 		}
 		committed, err := strconv.ParseInt(ref.committed, 10, 64)
 		if err != nil {
-			return BranchCleanup{}, fmt.Errorf("unexpected commit timestamp %q", ref.committed)
+			return BranchCleanup{}, false, fmt.Errorf("unexpected commit timestamp %q", ref.committed)
 		}
 		b := CleanupBranch{Name: name, CommitID: ref.commit, Upstream: ref.upstream, Worktree: ref.worktree,
 			CommitTime: time.Unix(committed, 0), Subject: ref.subject, AliasOf: ref.aliasOf}
 		if b.Upstream != "" {
 			var track domain.BranchState
 			if err := parseTrack(ref.track, &track); err != nil {
-				return BranchCleanup{}, err
+				return BranchCleanup{}, false, err
 			}
 			b.Gone, b.Ahead, b.Behind = track.Gone, track.Ahead, track.Behind
 		}
@@ -185,16 +217,30 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 	if st.DefaultID == "" {
 		st.Default = ""
 	}
-	op, err := storeOperation(loc.CommonDir)
-	if err != nil {
-		return BranchCleanup{}, fmt.Errorf("reading the worktrees failed: %w", err)
-	}
-	st.InProgress = op
-	if st.Default != "" {
-		if err := c.markMerged(ctx, dir, st.Default, st.Branches, func(b *CleanupBranch) { b.MergedDefault = true }); err != nil {
-			return BranchCleanup{}, err
+	return st, attached, nil
+}
+
+// remoteHead returns the full name of the remote-tracking ref that
+// refs/remotes/<remote>/HEAD points to, or "" if that ref does not exist or
+// is not symbolic.
+func (c *Client) remoteHead(ctx context.Context, dir, remote string) (string, error) {
+	res, err := c.run.read(ctx, dir, "symbolic-ref", "-q", "refs/remotes/"+remote+"/HEAD")
+	var ce *CommandError
+	switch {
+	case err == nil:
+		if ref := strings.TrimSpace(string(res.stdout)); strings.HasPrefix(ref, "refs/remotes/") {
+			return ref, nil
 		}
+		return "", nil
+	case errors.As(err, &ce) && ce.ExitCode == 1:
+		return "", nil
 	}
+	return "", fmt.Errorf("reading the default branch failed: %w", err)
+}
+
+// markOnlyCreated sets OnlyCreated for the branches of st that have no
+// upstream and are merged into the default branch.
+func (c *Client) markOnlyCreated(ctx context.Context, loc domain.Location, st *BranchCleanup) error {
 	for i := range st.Branches {
 		b := &st.Branches[i]
 		// A branch at the commit of the default branch has no commits of
@@ -202,97 +248,96 @@ func (c *Client) ReadBranchCleanup(ctx context.Context, loc domain.Location, rem
 		if b.Upstream != "" || !b.MergedDefault || b.CommitID == st.DefaultID {
 			continue
 		}
-		if b.OnlyCreated, err = c.onlyCreated(ctx, dir, loc.CommonDir, b.Name); err != nil {
-			return BranchCleanup{}, err
+		var err error
+		if b.OnlyCreated, err = c.onlyCreated(ctx, loc.WorktreeRoot, loc.CommonDir, b.Name); err != nil {
+			return err
 		}
 	}
-	// Without a checked-out branch, HEAD is unborn or detached; no branch
-	// counts as merged into it, which keeps the decision conservative.
-	if attached {
-		if err := c.markMerged(ctx, dir, "HEAD", st.Branches, func(b *CleanupBranch) { b.MergedHead = true }); err != nil {
-			return BranchCleanup{}, err
-		}
+	return nil
+}
+
+// checkContainment searches, for every gone branch of st that is not merged
+// into the default branch, the commit of the default branch that contains
+// its changes (ADR 0092), or checks only the branch and commit of recheck.
+// It needs git merge-tree --write-tree and leaves ContainmentChecked unset
+// without it, and in a partial clone whose objects Git older than 2.44
+// would fetch; then it sets PartialClone, as it does after a merge that
+// failed for missing objects.
+func (c *Client) checkContainment(ctx context.Context, loc domain.Location, st *BranchCleanup, recheck *Recheck) error {
+	if st.Default == "" || !c.mergeTree {
+		return nil
 	}
-	if st.Default != "" && c.mergeTree {
-		st.ContainmentChecked, st.SearchLimit = true, c.containmentLimit
-		var scratch *scratchObjects
-		defer func() { scratch.remove() }()
-		for i := range st.Branches {
-			b := &st.Branches[i]
-			if !b.Gone || b.MergedDefault {
+	dir := loc.WorktreeRoot
+	st.ContainmentChecked, st.SearchLimit = true, c.containmentLimit
+	var scratch *scratchObjects
+	defer func() { scratch.remove() }()
+	var err error
+	for i := range st.Branches {
+		b := &st.Branches[i]
+		if !b.Gone || b.MergedDefault {
+			continue
+		}
+		at := ""
+		if recheck != nil {
+			// A branch that moved since the preview is skipped by the
+			// caller, so it is not checked.
+			if b.Name != recheck.Branch || b.CommitID != recheck.CommitID || recheck.ContainedIn == "" {
 				continue
 			}
-			at := ""
-			if recheck != nil {
-				// A branch that moved since the preview is skipped by the
-				// caller, so it is not checked.
-				if b.Name != recheck.Branch || b.CommitID != recheck.CommitID || recheck.ContainedIn == "" {
-					continue
-				}
-				at = recheck.ContainedIn
+			at = recheck.ContainedIn
+		}
+		// A preview reuses an earlier result; the recheck before a
+		// deletion always merges.
+		key := containmentKey{loc.CommonDir, st.DefaultID, b.CommitID, c.containmentLimit}
+		if recheck == nil {
+			if r, ok := c.containment.get(key); ok {
+				b.ContainedIn, b.SearchLimited = r.found, r.limited
+				continue
 			}
-			// A preview reuses an earlier result; the recheck before a
-			// deletion always merges.
-			key := containmentKey{loc.CommonDir, st.DefaultID, b.CommitID, c.containmentLimit}
-			if recheck == nil {
-				if r, ok := c.containment.get(key); ok {
-					b.ContainedIn, b.SearchLimited = r.found, r.limited
-					continue
+		}
+		if scratch == nil {
+			// Without GIT_NO_LAZY_FETCH, the merges would fetch the
+			// objects that a partial clone lacks.
+			if !c.noLazyFetch {
+				var partial bool
+				if partial, err = c.partialClone(ctx, dir); err != nil {
+					return err
+				}
+				st.PartialClone = domain.KnownValue(partial)
+				if partial {
+					st.ContainmentChecked, st.SearchLimit = false, 0
+					return nil
 				}
 			}
-			if scratch == nil {
-				// Without GIT_NO_LAZY_FETCH, the merges would fetch the
-				// objects that a partial clone lacks.
-				if !c.noLazyFetch {
-					partial, err := c.partialClone(ctx, dir)
-					if err != nil {
-						return BranchCleanup{}, err
-					}
+			if scratch, err = newScratchObjects(loc.CommonDir); err != nil {
+				return err
+			}
+		}
+		b.ContainedIn, b.SearchLimited, err = c.containedIn(ctx, dir, scratch, st.DefaultID, b.CommitID, at)
+		if err != nil && ctx.Err() == nil && c.noLazyFetch {
+			// A merge that needs an object the partial clone lacks
+			// fails instead of fetching it.
+			if !st.PartialClone.Valid {
+				// If the configuration cannot be read either, the error
+				// of the merge stands.
+				if partial, readErr := c.partialClone(ctx, dir); readErr == nil {
 					st.PartialClone = domain.KnownValue(partial)
-					if partial {
-						st.ContainmentChecked, st.SearchLimit = false, 0
-						break
-					}
-				}
-				if scratch, err = newScratchObjects(loc.CommonDir); err != nil {
-					return BranchCleanup{}, err
 				}
 			}
-			b.ContainedIn, b.SearchLimited, err = c.containedIn(ctx, dir, scratch, st.DefaultID, b.CommitID, at)
-			if err != nil && ctx.Err() == nil && c.noLazyFetch {
-				// A merge that needs an object the partial clone lacks
-				// fails instead of fetching it.
-				if !st.PartialClone.Valid {
-					// If the configuration cannot be read either, the error
-					// of the merge stands.
-					if partial, readErr := c.partialClone(ctx, dir); readErr == nil {
-						st.PartialClone = domain.KnownValue(partial)
-					}
-				}
-				if !st.PartialClone.Value {
-					return BranchCleanup{}, err
-				}
-				b.ContainedIn, b.SearchLimited, b.MissingObjects = "", false, true
-				continue
+			if !st.PartialClone.Value {
+				return err
 			}
-			if err != nil {
-				return BranchCleanup{}, err
-			}
-			if recheck == nil {
-				c.containment.put(key, containmentResult{b.ContainedIn, b.SearchLimited})
-			}
+			b.ContainedIn, b.SearchLimited, b.MissingObjects = "", false, true
+			continue
 		}
-	}
-	// A switch in a partial clone could fetch the objects it lacks from the
-	// promisor remote, so the cleanup keeps such a branch (ADR 0094).
-	if !st.PartialClone.Valid && canFinish(st, loc) {
-		partial, err := c.partialClone(ctx, dir)
 		if err != nil {
-			return BranchCleanup{}, err
+			return err
 		}
-		st.PartialClone = domain.KnownValue(partial)
+		if recheck == nil {
+			c.containment.put(key, containmentResult{b.ContainedIn, b.SearchLimited})
+		}
 	}
-	return st, nil
+	return nil
 }
 
 // canFinish reports whether the cleanup could finish the branch checked out
