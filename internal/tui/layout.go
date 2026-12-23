@@ -25,6 +25,16 @@ func plain(ss []seg) string {
 	return b.String()
 }
 
+// cellWidth returns the number of terminal cells that s takes. It is the
+// measure of the package: by grapheme clusters, so that a character of
+// several code points, such as an emoji with a variation selector, counts
+// once, and without escape sequences. Lip Gloss and Bubble Tea measure the
+// frame the same way, with x/ansi; text that is measured otherwise is
+// padded to a width at which they then cut it.
+func cellWidth(s string) int {
+	return ansi.StringWidth(s)
+}
+
 // renderCell truncates the segments to width w, pads them, and renders them
 // on top of base, so a selected row keeps its background across segments.
 func renderCell(ss []seg, w int, base lipgloss.Style) string {
@@ -35,10 +45,12 @@ func renderCell(ss []seg, w int, base lipgloss.Style) string {
 			break
 		}
 		text := domain.Printable(s.text)
-		if runewidth.StringWidth(text) > left {
-			text = runewidth.Truncate(text, left, "…")
+		tw := cellWidth(text)
+		if tw > left {
+			text = ansi.Truncate(text, left, "…")
+			tw = cellWidth(text)
 		}
-		left -= runewidth.StringWidth(text)
+		left -= tw
 		b.WriteString(s.style.Inherit(base).Render(text))
 	}
 	if left > 0 {

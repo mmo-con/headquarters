@@ -1187,6 +1187,23 @@ func TestAmbiguousSymbolsTakeOneCell(t *testing.T) {
 	}
 }
 
+// TestTableMeasuresANameAsItIsShown checks that the table sizes a column to
+// the text that it draws: a tab or a control character in a name takes a
+// cell once it is replaced, so a width measured before that would cut the
+// name.
+func TestTableMeasuresANameAsItIsShown(t *testing.T) {
+	m := newModel(t)
+	m.Update(inventoryMsg{result: inventory.Result{Repositories: []domain.Repository{repo("a\tname\twith\ttabs\x01", "Work", false)}}})
+	v := ansi.Strip(m.View())
+	// The row of the table, not the title of the detail panel.
+	row := slices.IndexFunc(strings.Split(v, "\n"), func(l string) bool {
+		return strings.Contains(l, "a name with tabs\ufffd ") && strings.Contains(l, "not a repository")
+	})
+	if row < 0 {
+		t.Errorf("the row must show the whole name:\n%s", v)
+	}
+}
+
 func TestStatusTexts(t *testing.T) {
 	m := newModel(t)
 	r := repo("x", "", false)

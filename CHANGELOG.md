@@ -35,6 +35,9 @@ not listed.
   inspected, and its branches are updated and cleaned up. Each of these
   failed with `unexpected git for-each-ref output`, so the repository was
   shown with an error.
+- The table shows the whole name of a repository whose name contains a tab
+  or a control character. Its column was measured before the character was
+  replaced, so the name ended in `…`.
 
 ## [5.0.0] – 2026-12-18
 
