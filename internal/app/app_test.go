@@ -172,7 +172,7 @@ func TestLabelsFitTheLimit(t *testing.T) {
 
 // fakeGit is called concurrently by scheduler workers.
 type fakeGit struct {
-	git.Interface
+	gitClient
 	mu         sync.Mutex
 	inspection domain.Inspection
 	merged     int
@@ -355,8 +355,8 @@ func runJobs(t *testing.T, js []jobs.Job) []jobs.Event {
 
 // jobsOf creates the job of each candidate in the store of r with job, in
 // their order.
-func jobsOf[C any](job func(git.Interface, []domain.RepositoryID, C, time.Duration) jobs.Job,
-	client git.Interface, r domain.Repository, cs []C, timeout time.Duration) []jobs.Job {
+func jobsOf[C any](job func(gitClient, []domain.RepositoryID, C, time.Duration) jobs.Job,
+	client gitClient, r domain.Repository, cs []C, timeout time.Duration) []jobs.Job {
 	members := storeMembers([]domain.Repository{r}, r)
 	var out []jobs.Job
 	for _, c := range cs {
