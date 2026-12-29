@@ -16,7 +16,9 @@ not listed.
 
 ## [Unreleased]
 
-### Changed
+## [5.0.1] – 2026-12-29
+
+### Fixed
 
 - The operations view names a branch that the branch cleanup kept with the
   short reason of the preview, such as `unpushed` or `on server`. It showed
@@ -24,14 +26,19 @@ not listed.
   list. During a rebase or bisect, the preview names the reason `rebasing`
   or `bisecting`, like the update, instead of `rebase running` or
   `bisect running`.
-
-### Fixed
-
 - In a terminal with 256 colors, the selected row stands out from the
   surface in every preset with fixed colors. In `tokyonight-day` it had
   the color of the surface, because only the darkest of the greys was
   taken into account for the nearest color. With all 24 greys, the shades
   of surfaces, bands, and selections change there.
+- In a terminal with 256 colors, the diff of a file marks added and removed
+  lines with `+` and `-` in `headquarters-dark`, `catppuccin-mocha`,
+  `dracula`, `gruvbox-dark`, `one-light`, and `tokyonight-night`. They were
+  tinted with colors far from those of the preset, such as teal and purple
+  in `headquarters-dark`, which are one grey by the corrected distance.
+- In a terminal with 256 colors, the `error` color of `one-dark`,
+  `catppuccin-latte`, `headquarters-light`, and `tokyonight-day` is a red.
+  It was shown as the darkest grey.
 - A retry in the operations view (`x`) after a reload of the configuration
   runs with the reloaded configuration, such as a raised `fetch_timeout`,
   `fetch_prune`, or another Git executable. It ran with the configuration
@@ -1367,7 +1374,8 @@ status overview, families, list and tree views, filters and sorting,
 concurrent fetch, safe fast-forward updates after one confirmation, and
 handover to lazygit.
 
-[Unreleased]: https://github.com/mmo-con/headquarters/compare/v5.0.0...HEAD
+[Unreleased]: https://github.com/mmo-con/headquarters/compare/v5.0.1...HEAD
+[5.0.1]: https://github.com/mmo-con/headquarters/compare/v5.0.0...v5.0.1
 [5.0.0]: https://github.com/mmo-con/headquarters/compare/v4.2.0...v5.0.0
 [4.2.0]: https://github.com/mmo-con/headquarters/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/mmo-con/headquarters/compare/v4.0.0...v4.1.0
