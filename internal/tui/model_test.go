@@ -6947,15 +6947,15 @@ func TestDiffCountsBlankContextLines(t *testing.T) {
 
 // TestDiffTintNeedsDistinctColors checks that the markers stay where the
 // terminal shows the tints of added and removed lines alike, as some themes
-// do in 256 colors, and give way where it tells them apart.
+// do in 256 colors, and give way where it tells them apart. Two of the 256
+// colors that hardly differ, such as the grey 253 and the color 188 of
+// catppuccin-latte, count as alike.
 func TestDiffTintNeedsDistinctColors(t *testing.T) {
-	old := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+	with256Colors(t)
 	m, r := itemsModel(t)
 	c := r.Changes.Value.Entries[0]
 	setDiff(m, diffKeyOf(r, c), diffEntry{diff: domain.Diff{Lines: []string{"@@ -1 +1 @@", "-old", "+new"}}})
-	for preset, want := range map[string]string{"one-dark": "  -old", "headquarters-dark": "  old"} {
+	for preset, want := range map[string]string{"one-dark": "  -old", "catppuccin-latte": "  -old", "headquarters-light": "  old"} {
 		m.theme = newTheme(config.ThemePresets[preset])
 		if got := strings.TrimRight(ansi.Strip(m.diffLines(r, c, 30)[1]), " "); got != want {
 			t.Errorf("%s in 256 colors: %q, want %q", preset, got, want)
@@ -9075,6 +9075,19 @@ func withColors(t *testing.T) {
 	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
 }
 
+// with256Colors renders with 256 colors for the rest of the test, as in a
+// terminal without true colors.
+func with256Colors(t *testing.T) {
+	t.Helper()
+	old := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+}
+
+// background256 finds the number of the 256 colors that rendered text has
+// as its background.
+var background256 = regexp.MustCompile(`48;5;(\d+)`)
+
 // bandTheme returns the ansi preset with a band of 256 colors, whose
 // sequence the tests look for.
 func bandTheme() config.Theme {
@@ -10214,6 +10227,65 @@ func TestSolidBadgeInTheDefaultColorStaysVisible(t *testing.T) {
 	th := newTheme(c)
 	if s := th.badge("✗ error", tierSolid, th.err).style; !s.GetReverse() {
 		t.Errorf("solid badge %v must be inverted", s)
+	}
+}
+
+// TestSelectionDiffersFromSurfaceIn256Colors checks that a selected row
+// stands out from the surface in every preset with fixed colors where the
+// terminal shows 256 colors. Lip Gloss leaves the choice of the color to
+// termenv, which knows one grey only, so that a surface and a selection
+// that are both dark, or both light, became one color. Two colors that
+// hardly differ, such as neighboring greys, do not stand out either.
+func TestSelectionDiffersFromSurfaceIn256Colors(t *testing.T) {
+	with256Colors(t)
+	for _, name := range slices.Sorted(maps.Keys(config.ThemePresets)) {
+		preset := config.ThemePresets[name]
+		if _, ok := rgb(config.ResolveColor(preset.Surface)); !ok {
+			continue
+		}
+		th := newTheme(preset)
+		selected, surface := background256.FindStringSubmatch(th.selection("x")), background256.FindStringSubmatch(th.paint("x"))
+		if selected == nil || surface == nil || selected[1] == surface[1] {
+			t.Errorf("%s: the selection has the background %v on the surface %v", name, selected, surface)
+		}
+		if alike(config.ResolveColor(preset.SelectedBackground), config.ResolveColor(preset.Surface)) {
+			t.Errorf("%s: the selection %v hardly differs from the surface %v", name, selected, surface)
+		}
+	}
+}
+
+// TestThemeColorsUseTheGreysOfThe256Colors checks that a dark surface is
+// the grey nearest to it, not the darkest of the greys.
+func TestThemeColorsUseTheGreysOfThe256Colors(t *testing.T) {
+	with256Colors(t)
+	th := newTheme(config.ThemePresets["headquarters-dark"])
+	if got := th.paint("x"); !strings.Contains(got, "48;5;234") {
+		t.Errorf("the surface #151823 is drawn as %q, want the grey 234", got)
+	}
+}
+
+// TestThemeColorsStayAsConfiguredInTrueColor checks that only a terminal
+// with 256 colors gets the colors of a theme mapped.
+func TestThemeColorsStayAsConfiguredInTrueColor(t *testing.T) {
+	withColors(t)
+	th := newTheme(config.ThemePresets["headquarters-dark"])
+	if got := th.paint("x"); !strings.Contains(got, "48;2;21;24;35") {
+		t.Errorf("the surface #151823 is drawn as %q", got)
+	}
+}
+
+// TestBadgeTintIsMixedBeforeItIsMappedTo256Colors checks that a soft badge
+// keeps its tint in 256 colors: the #rrggbb colors are mixed, and the mix
+// becomes one of the 256, since two of the 256 colors cannot be mixed.
+func TestBadgeTintIsMixedBeforeItIsMappedTo256Colors(t *testing.T) {
+	with256Colors(t)
+	c := bandTheme()
+	c.Dirty, c.Band = "#ff0000", "#000000"
+	th := newTheme(c)
+	tint, _ := mix(c.Dirty, c.Band, 0.25)
+	want := shown(tint)
+	if bg := th.badge("● dirty", tierSoft, th.dirty).style.GetBackground(); bg != want || bg == th.band || strings.HasPrefix(string(want), "#") {
+		t.Errorf("tint = %v on the band %v, want %v, one of the 256 colors", bg, th.band, want)
 	}
 }
 

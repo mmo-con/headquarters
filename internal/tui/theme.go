@@ -2,11 +2,13 @@ package tui
 
 import (
 	"fmt"
+	"image/color"
 	"strconv"
 	"strings"
 	"sync/atomic"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
 	"github.com/mmo-con/headquarters/internal/config"
@@ -56,13 +58,26 @@ type theme struct {
 	// no colors, such as with NO_COLOR.
 	surface, band, foreground lipgloss.Color
 	noColor                   bool
+	// badgeTint is the background of a soft or quiet badge in a color of the
+	// theme: the color mixed into the band, for the colors that can be
+	// mixed. They are mixed when the theme is made, since its styles hold
+	// the colors as the terminal shows them (see shown).
+	badgeTint map[lipgloss.Color]lipgloss.Color
 	// capLeft and capRight are the rounded ends of badges, pills, and
 	// keycaps; empty means padding, as outside the nerd icon set.
 	capLeft, capRight string
 }
 
 func newTheme(t config.Theme) theme {
-	c := func(v string) lipgloss.Color { return lipgloss.Color(config.ResolveColor(v)) }
+	badgeTint := map[lipgloss.Color]lipgloss.Color{}
+	c := func(v string) lipgloss.Color {
+		v = config.ResolveColor(v)
+		col := shown(v)
+		if tint, ok := mix(v, config.ResolveColor(t.Band), badgeTintShare); ok {
+			badgeTint[col] = shown(tint)
+		}
+		return col
+	}
 	fg := func(v string) lipgloss.Style { return lipgloss.NewStyle().Foreground(c(v)) }
 	// A section title is in the selected foreground on its band; without a
 	// band it is a rule on the panel, where the selected foreground, bright
@@ -110,6 +125,7 @@ func newTheme(t config.Theme) theme {
 		band:        c(t.Band),
 		foreground:  c(t.Foreground),
 		noColor:     noColor,
+		badgeTint:   badgeTint,
 	}
 }
 
@@ -122,7 +138,7 @@ var themeIDs atomic.Uint64
 // styles of the changed words of such lines (see wordStyle).
 func diffStyles(t config.Theme) (added, removed, addedWord, removedWord lipgloss.Style, tinted bool) {
 	fg := func(v string) lipgloss.Style {
-		return lipgloss.NewStyle().Foreground(lipgloss.Color(config.ResolveColor(v)))
+		return lipgloss.NewStyle().Foreground(shown(config.ResolveColor(v)))
 	}
 	added, removed = fg(t.Clean), fg(t.Error)
 	surface := config.ResolveColor(t.Surface)
@@ -136,13 +152,10 @@ func diffStyles(t config.Theme) (added, removed, addedWord, removedWord lipgloss
 	}
 	// With fewer colors, such as 256, both tints can become one color, or
 	// the surface; the markers then stay.
-	if p := lipgloss.ColorProfile(); p != termenv.TrueColor {
-		ca, cr, cs := fmt.Sprint(p.Color(a)), fmt.Sprint(p.Color(r)), fmt.Sprint(p.Color(surface))
-		if ca == cr || ca == cs || cr == cs {
-			return plain()
-		}
+	if alike(a, r) || alike(a, surface) || alike(r, surface) {
+		return plain()
 	}
-	added, removed = added.Background(lipgloss.Color(a)), removed.Background(lipgloss.Color(r))
+	added, removed = added.Background(shown(a)), removed.Background(shown(r))
 	return added, removed, wordStyle(t.Clean, t.Surface, a, added), wordStyle(t.Error, t.Surface, r, removed), true
 }
 
@@ -157,11 +170,39 @@ func wordStyle(color, surface, tint string, line lipgloss.Style) lipgloss.Style 
 	if tint == "" || !ok {
 		return line.Reverse(true)
 	}
-	if p := lipgloss.ColorProfile(); p != termenv.TrueColor && fmt.Sprint(p.Color(strong)) == fmt.Sprint(p.Color(tint)) {
+	if alike(strong, tint) {
 		return line.Reverse(true)
 	}
-	return line.Background(lipgloss.Color(strong))
+	return line.Background(shown(strong))
 }
+
+// alike reports whether the terminal shows the #rrggbb colors a and b as
+// one color, or as two that are hard to tell apart, as it can with fewer
+// colors than true color: of the 256 colors, a grey differs from the next
+// by greyStep, and from a color of the cube beside it by less.
+func alike(a, b string) bool {
+	p := lipgloss.ColorProfile()
+	if p == termenv.TrueColor {
+		return false
+	}
+	// A color of the terminal prints as its #rrggbb value, no color as none.
+	sa, sb := fmt.Sprint(p.Color(string(shown(a)))), fmt.Sprint(p.Color(string(shown(b))))
+	ra, ok1 := rgb(sa)
+	rb, ok2 := rgb(sb)
+	if !ok1 || !ok2 {
+		return sa == sb
+	}
+	for i := range ra {
+		if d := ra[i] - rb[i]; d > greyStep || d < -greyStep {
+			return false
+		}
+	}
+	return true
+}
+
+// greyStep is the difference between two neighbors of the 24 greys of the
+// 256 colors, in each of red, green, and blue.
+const greyStep = 10
 
 // diffWordTint is the share of the line color in the background of a
 // changed word, which stands out from the tint of its line.
@@ -171,6 +212,10 @@ const diffWordTint = 0.4
 // line: enough to tell the lines apart, little enough to keep the text
 // readable.
 const diffTint = 0.15
+
+// badgeTintShare is the share of the state color in the background of a
+// soft or quiet badge.
+const badgeTintShare = 0.25
 
 // selection renders text as selected. Without colors, the style would leave
 // no trace, so the text is in reverse video then, which Lip Gloss drops
@@ -301,8 +346,9 @@ const (
 // badge shows text, a symbol and a word, in the color of state with one
 // cell of padding on each side. A solid badge has the state color as its
 // background; soft and quiet badges have the band tinted with the state
-// color, or the band alone unless both are #rrggbb colors. Without colors
-// or a band, brackets replace the padding, so the badge keeps its width.
+// color (see badgeTint), or the band alone unless both are #rrggbb colors.
+// Without colors or a band, brackets replace the padding, so the badge
+// keeps its width.
 func (t theme) badge(text string, tier badgeTier, state lipgloss.Style) seg {
 	if t.noColor {
 		return seg{"[" + text + "]", t.plain}
@@ -323,8 +369,8 @@ func (t theme) badge(text string, tier badgeTier, state lipgloss.Style) seg {
 	}
 	bg := t.band
 	if c, ok := fg.(lipgloss.Color); ok {
-		if tint, ok := mix(string(c), string(t.band), 0.25); ok {
-			bg = lipgloss.Color(tint)
+		if tint, ok := t.badgeTint[c]; ok {
+			bg = tint
 		}
 	}
 	return seg{" " + text + " ", style.Foreground(fg).Background(bg)}
@@ -362,6 +408,23 @@ func (t theme) uncapped(text string) string {
 		return text
 	}
 	return strings.NewReplacer(t.capLeft, " ", t.capRight, " ").Replace(text)
+}
+
+// shown returns the color c as the terminal is to show it. Where it has 256
+// colors, a #rrggbb color becomes the nearest of them here, and every other
+// color, like every color in another terminal, stays c. Left to Lip Gloss,
+// termenv would choose it, which takes only the darkest of the 24 greys
+// into account, so that dark colors of little saturation, such as the
+// surface, the band, and the selection of a dark theme, become one color
+// (ADR 0108). Colors are mixed before they pass through here, since two of
+// the 256 colors cannot be mixed.
+func shown(c string) lipgloss.Color {
+	v, ok := rgb(c)
+	if !ok || lipgloss.ColorProfile() != termenv.ANSI256 {
+		return lipgloss.Color(c)
+	}
+	nearest := ansi.Convert256(color.RGBA{R: uint8(v[0]), G: uint8(v[1]), B: uint8(v[2]), A: 0xff})
+	return lipgloss.Color(strconv.Itoa(int(nearest)))
 }
 
 // mix blends f of color a into color b; both must be #rrggbb colors.

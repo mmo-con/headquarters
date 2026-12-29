@@ -32,7 +32,9 @@ cost the narrow panel about five more cells.
 **Colors.** Added and removed lines are green and red, on a tint of their
 color across the width of the box, as delta draws them, if the theme gives
 both as `#rrggbb` colors and the terminal tells the tints apart from each
-other and from the surface; the markers `+` and `-` are then left out.
+other and from the surface; the markers `+` and `-` are then left out. Two
+of the 256 colors that hardly differ count as one
+([ADR 0108](0108-theme-colors-in-256-colors.md)).
 Otherwise, as in the presets based on ANSI colors and without colors, the
 text alone is colored and the markers stay, since they are the only sign.
 

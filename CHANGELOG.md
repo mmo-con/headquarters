@@ -27,6 +27,11 @@ not listed.
 
 ### Fixed
 
+- In a terminal with 256 colors, the selected row stands out from the
+  surface in every preset with fixed colors. In `tokyonight-day` it had
+  the color of the surface, because only the darkest of the greys was
+  taken into account for the nearest color. With all 24 greys, the shades
+  of surfaces, bands, and selections change there.
 - A retry in the operations view (`x`) after a reload of the configuration
   runs with the reloaded configuration, such as a raised `fetch_timeout`,
   `fetch_prune`, or another Git executable. It ran with the configuration
