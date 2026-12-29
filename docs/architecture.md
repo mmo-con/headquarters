@@ -83,6 +83,7 @@ The [ADR index](adr/README.md) explains how the records are maintained.
 | Reading diffs | [ADR 0104](adr/0104-reading-diffs.md) |
 | Diff renderer | [ADR 0106](adr/0106-diff-renderer.md) |
 | Unpublished commits of the checked-out branch | [ADR 0107](adr/0107-unpublished-commits-of-the-checked-out-branch.md) |
+| Theme colors in 256 colors | [ADR 0108](adr/0108-theme-colors-in-256-colors.md) |
 
 Installation and the command line, the configuration, the dashboard, and the
 status command are documented in [installation.md](installation.md),
